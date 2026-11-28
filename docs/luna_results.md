@@ -997,3 +997,101 @@ Code so với `b4v7r` (§25):
 - **Còn thiếu so với §26.4:**
   - Val giờ đủ cho các ý rộng, nhưng lượt này chưa có ý hẹp nào lên tới val, nên chưa biết val 90 lượt có đủ cho chúng không.
   - Thước đo cụm cần một ý thực sự làm cụm giảm mới chứng minh được giá trị của nó.
+
+## 28. So với đối thủ trên benchmark của họ — Terminal-Bench 2, chạy nhỏ 15 bài test (`tb2small`, B4 `b4tb2`)
+
+Mục tiêu: chạy **code gốc** của hai đối thủ (Meta-Harness, ModularRSI) trên benchmark mà chính họ báo cáo (Terminal-Bench 2.0 qua Harbor), dùng **cùng model** `cx/gpt-6-luna-low` như pipeline của mình, rồi so với H0 và B4 trên cùng tập bài.
+
+### 28.1 Cách chạy
+
+| Nhánh | Code | Ghi chú |
+|---|---|---|
+| `mh_kira` | Meta-Harness, harness đã tiến hoá `agents.baseline_kira`, harbor 0.18 | đúng lệnh trong repo của họ, chỉ đổi model |
+| `mh_art` | Meta-Harness, harness trong artifact công bố, harbor 0.2.0 | venv riêng của artifact |
+| `mr_static` | ModularRSI (fork harbor), chế độ `static` | harness cố định của họ |
+| `mr_dyn` | ModularRSI, chế độ `llm_dynamic` | harness tự chọn module bằng LLM lúc chạy |
+| `h0` | harness gốc của mình (chỉ có `bash` và `finish`) | adapter `benchmarks/terminal_bench2/adapter.py` |
+| B4 | H0 + vòng tiến hoá B4 v7 (2 vòng, seed 0) trên train/val | thiết lập như `b4v7s` §27 (cụm lỗi, ưu tiên ý học được, cổng hồi quy) |
+
+- **Tập bài:** 45 bài TB2 có image ≤1 GB nén, chia ngẫu nhiên thành 20 train, 10 val và 15 test (`benchmarks/terminal_bench2/splits.json`; 8 bài bị loại vì image lớn). Mọi nhánh chấm trên cùng 15 bài test, mỗi bài 1 lượt.
+- **Môi trường:** container docker cục bộ (các đối thủ dùng runloop/modal/daytona), image `alexgshaw/<bài>:20251031`, giới hạn thời gian agent theo `task.toml` của từng bài, như Harbor.
+- **Model:** mọi nhánh gọi `cx/gpt-6-luna-low` qua cùng gateway (chi phí $0). Bộ chấm là test ẩn của TB2 (chỉ lưu điểm 0/1, không lưu nội dung test).
+- **Lỗi hạ tầng được chạy lại:** Docker Hub 429 khi kéo image, gateway hết hạn mức (429, kéo dài khoảng 45 phút, làm hỏng `large-scale-text-editing` ở 4 nhánh và đầu `make-doom-for-mips`), và gateway lỗi 500 (làm `mh_kira` chết ở `train-fasttext`). Trình điều khiển `scripts/tb2_compete.sh` nhận ra các lỗi này (log có "usage limit", hoặc ngoại lệ thuộc nhóm lỗi API) rồi chạy lại. AgentTimeoutError được tính là lỗi thật (bài vẫn được chấm).
+
+### 28.2 Kết quả từng bài (1 = giải được)
+
+| Bài test | mh_kira | mh_art | mr_static | mr_dyn | H0 (= B4) |
+|---|---|---|---|---|---|
+| bn-fit-modify | 0 | 1 | 1 | 0 | 1 |
+| chess-best-move | 0 | 0 | 0 | 0 | 0 |
+| circuit-fibsqrt | 0 | 0 | 0 | 0 | 0 |
+| code-from-image | 1 | 1 | 1 | 1 | 0 |
+| feal-differential-cryptanalysis | 0 | 0 | 0 | 0 | 0 |
+| feal-linear-cryptanalysis | 1 | 1 | 0 | 1 | 1 |
+| financial-document-processor | 0 | 0 | 1 | 0 | 1 |
+| fix-ocaml-gc | 1 | 1 | 1 | 1 | 0 |
+| large-scale-text-editing | 0 | 1 | 0 | 1 | 1 |
+| make-doom-for-mips | 0 | 0 | 0 | 0 | 0 |
+| mcmc-sampling-stan | 1 | 0 | 1 | 1 | 0 |
+| multi-source-data-merger | 1 | 1 | 1 | 1 | 1 |
+| pypi-server | 1 | 1 | 1 | 1 | 1 |
+| train-fasttext | 0 | 0 | 0 | 0 | 0 |
+| tune-mjcf | 0 | 1 | 0 | 0 | 1 |
+| **Tổng** | **6** | **8** | **7** | **7** | **7** |
+
+- 5 bài không nhánh nào giải được. 10 bài có ít nhất một nhánh giải được, và tập đó trùng hoàn toàn giữa "4 nhánh đối thủ gộp lại" và "cả 5 nhánh".
+- **So từng bài, H0 với từng đối thủ** (thắng/thua): với mh_kira 4/3, với mh_art 1/2, với mr_static 3/3, với mr_dyn 3/3. Không cặp nào khác biệt có ý nghĩa (kiểm định dấu, p≈1).
+
+### 28.3 Chi phí mỗi nhánh (trung bình trên 15 bài)
+
+| Nhánh | Giải được | Thời gian agent/bài | Token/bài | Lời gọi LLM/bài | Hết giờ |
+|---|---|---|---|---|---|
+| mh_kira | 6/15 | 16.7 phút | 10.2M | 143 | 6 |
+| mh_art | **8/15** | 19.3 phút | 12.0M | 177 | 7 |
+| mr_static | 7/15 | 14.2 phút | 3.2M | 110 | 3 |
+| mr_dyn | 7/15 | 19.0 phút | 11.9M | 74 | 4 |
+| **H0** | 7/15 | **5.6 phút** | **0.16M** | **24** | 0 |
+
+- Token của các nhánh Harbor lấy từ `agent_result` (input, kể cả phần cache, cộng output). Token của H0 là tổng mà adapter đếm (không tách input/output). Hai cách đếm không hoàn toàn giống nhau, nhưng chênh lệch khoảng 20–75 lần thì không thể do cách đếm.
+- H0 rẻ vì mỗi lượt ngắn: trung bình 24 lời gọi, và hầu hết lượt dừng **trước** giới hạn 100 bước vì model không gọi công cụ nữa (phân tích của B4: 37/40 lượt train đã lưu dừng trước giới hạn bước, và không lượt nào trong 651 lời gọi là `finish`). Harness đối thủ chạy tới 74–177 lời gọi, và nhiều lượt chạy tới hết giờ.
+
+### 28.4 B4 trên TB2
+
+H0 train: 7/20 và 8/20 (2 lượt). H0 val: 4/10 và 4/10. B4 chạy 2 vòng, mỗi vòng 3 ý, mỗi ý được đánh giá bằng rẽ nhánh trên 8 lượt train tại điểm kích hoạt.
+
+| Vòng | Ý | Thước đo | Điều kiện kích hoạt (số lượt có) | Hành vi đổi? (8 nhánh) | Thắng/thua | Kết cục |
+|---|---|---|---|---|---|---|
+| 1 | c1 khởi động lại hội thoại khi kẹt | `mode:premature_task_abandonment` ↓ | lỗi, hoặc ≥2 lời gọi không ra kết quả mới (30/40) | 0.5→0.375, không rõ | 1/1 | không hiệu quả |
+| 1 | c2 pha kiểm tra cuối | `answered` ↑ | ≥75% số bước mà chưa `finish` (3/40) | 0→0 | 1/0 | không hiệu quả |
+| 1 | c3 ngữ cảnh ưu tiên bằng chứng | `mode:validation_scope_drift` ↓ | lịch sử ≥12k ký tự (18/40) | 0.375→0.875, **ngược** | 1/0 | không hiệu quả |
+| 2 | c4 lời gọi phụ đọc lỗi | `mode:validation_scope_drift` ↓ | lỗi (30/40) | 0.375→0.375 | 0/1 | không hiệu quả |
+| 2 | c5 sổ ghi chép trong lượt | `mode:ungrounded_debugging` ↓ | lỗi hoặc kết quả trùng (30/40) | 0.125→0.375, ngược | 1/1 | không hiệu quả |
+| 2 | c6 công cụ tìm trong kết quả đã có | `obs_chars/n_actions` ↓ | kết quả >6000 ký tự (16/40) | 1310→1293 | 1/1 | không hiệu quả |
+
+- Sổ cụm: 25 lượt sai train được xếp vào 6 cụm (`ungrounded_debugging` 9, `validation_scope_drift` 5, `test_doesnt_cover_claim` 3, `premature_task_abandonment` 3, `unsupported_data_interpretation` 3, `unsafe_request_compliance` 2).
+- Mỗi vòng có thêm 1 ý bị loại trước khi viết code vì đặt điều kiện vào `finish` (không lượt nào gọi `finish`). Luật "điều kiện phải có ở ≥2 lượt" đã chặn đúng.
+- Không ý nào được gộp, nên **B4 cuối = H0**, và test của B4 dùng chính lượt test H0: 7/15. Ước lượng rẽ nhánh trên test cũng cho gain 0 (không ý nào được gộp).
+- **Chi phí tiến hoá:** 96 lượt rẽ nhánh, 6.6M token, khoảng 1.8 giờ thời gian agent (chưa tính lời gọi giám khảo và đề xuất). Như vậy toàn bộ vòng tiến hoá B4 tốn token chưa bằng 1 bài test của mh_art (12M).
+
+### 28.5 Đọc kết quả
+
+**Đọc kết quả:**
+- **Với cùng model luna, H0 ngang hàng với cả bốn harness đối thủ trên 15 bài này:** 7/15, so với 6–8/15. Khác biệt lớn nhất là 1 bài (mh_art 8). Với 15 bài và 1 lượt mỗi bài, khác biệt 1–2 bài nằm trong nhiễu (không cặp nào có p<0.5). Kết luận an toàn là "không thấy đối thủ hơn H0", **không phải** "H0 hơn".
+- **Chi phí khác nhau rất xa.** H0 dùng ít hơn khoảng 20–75 lần token và nhanh hơn khoảng 2.5–3.5 lần. Harness đối thủ được thiết kế để chạy lâu (nhiều vòng tự kiểm, giữ lịch sử dài) với model mạnh. Với luna, phần chạy thêm đó không đổi được thành điểm trên tập bài này.
+- **Bài mỗi bên giải được khác nhau, và điều đó gợi ý chỗ để cải thiện H0:**
+  - H0 trượt `code-from-image`, `fix-ocaml-gc` và `mcmc-sampling-stan`, trong khi 3–4 đối thủ giải được. Cả ba là bài dài. H0 lại thường dừng sớm khi model ngừng gọi công cụ. Nghi vấn chính là H0 **bỏ cuộc sớm**, chưa kiểm chứng trên lượt test. Riêng `code-from-image` có thể cần công cụ xem ảnh mà H0 không có (cũng chưa kiểm chứng).
+  - Ngược lại, H0 giải được `financial-document-processor` và `tune-mjcf`, những bài chỉ 1 đối thủ giải được.
+- **B4 không tìm được gì để gộp trên TB2.** Cả 6 ý đều "không hiệu quả": code không làm hành vi đổi như giả thuyết nói. Hai lý do có thể:
+  - (a) train nhỏ (20 bài, 40 lượt H0, 25 lượt sai), nên mỗi ý chỉ được thử trên 8 nhánh;
+  - (b) điều kiện kích hoạt gần như không phân biệt lượt đúng và lượt sai (ví dụ "có lỗi" có ở 30/40 lượt).
+
+  Đáng chú ý là không ý nào nhắm vào việc dừng sớm khi model ngừng gọi công cụ, dù phần phân tích của B4 có thấy hiện tượng này (37/40 lượt). c1 nhắm `premature_task_abandonment` nhưng kích hoạt khi có lỗi, không phải khi lượt kết thúc.
+- **Độ công bằng, cần đọc kèm:**
+  - Harness của Meta-Harness và ModularRSI đã được tiến hoá với model mạnh hơn (Opus 4.6 / DeepSeek) trên hạ tầng của họ. Ở đây chúng được chạy **cố định** với luna, chưa được tiến hoá lại cho luna. B4 thì tiến hoá với luna. Một so sánh đầy đủ hơn là chạy vòng tìm kiếm của chính họ với luna; vòng tìm kiếm của Meta-Harness còn dùng chính tập chấm.
+  - Khác biệt hạ tầng: docker thay cho runloop/modal, đổi model, terminal-bench cài từ PyPI, gắn thêm chứng chỉ CA, lọc image ≤1 GB, và artifact chạy trên harbor 0.2.0 với daytona<2.
+  - Harness đối thủ chết ngay khi gặp một lỗi gateway, còn H0 tự thử lại. Các lượt chết vì hạ tầng đã được chạy lại cho mọi nhánh, nên kết quả trên không bị lệch vì chuyện này.
+  - Mỗi nhánh 1 lượt trên 15 bài. Muốn phân biệt chênh lệch 1–2 bài cần thêm lượt (3 lượt × 15 bài) hoặc thêm bài.
+- **Bước tiếp theo đáng làm:**
+  - (1) Đọc lại các lượt H0 dừng sớm trên train/val để xem đó có phải lỗi chung không. Nếu đúng, đó là ứng viên rõ nhất cho một bản sửa H0 (dạng "lượt kết thúc mà chưa có bằng chứng hoàn thành -> nhắc tiếp tục").
+  - (2) Chạy thêm 2 lượt test cho H0 và mh_art để biết mức chênh 1 bài có thật không.
+  - (3) Nếu muốn so công bằng phần tiến hoá, chạy vòng tìm kiếm của ModularRSI (rẻ hơn Meta-Harness) với luna trên cùng train/val.
