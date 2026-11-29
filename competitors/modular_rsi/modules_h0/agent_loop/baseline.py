@@ -19,6 +19,7 @@ import asyncio
 import json
 import random
 import time
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
 
@@ -86,6 +87,7 @@ class H0ReactLoop:
         self._usage = {"in": 0, "out": 0, "cache": 0, "calls": 0}
         self._outcome = "max_steps"
         self._steps = 0
+        self._episode = 0
 
     def get_metrics(self) -> dict:
         return {"api_request_times_msec": list(self.api_request_times), "n_episodes": self._steps,
@@ -136,6 +138,38 @@ class H0ReactLoop:
         raise RuntimeError(f"LLM failed after {MAX_RETRIES} retries: {last}")
 
     # ------------------------------------------------------------------ helpers
+    @staticmethod
+    def _episode_paths(ctx: ModuleCtx, episode: int):
+        """Per-call `episode-N/{prompt,response}.txt`, as ModularRSI's own loop writes them (its trace analysis reads
+        what the agent saw and did from these files)."""
+        logs_dir = getattr(getattr(ctx, "state", None), "logs_dir", None)
+        if not logs_dir:
+            return None, None
+        try:
+            d = Path(logs_dir) / f"episode-{episode}"
+            d.mkdir(parents=True, exist_ok=True)
+            return d / "prompt.txt", d / "response.txt"
+        except Exception:
+            return None, None
+
+    @staticmethod
+    def _write(path, text: str) -> None:
+        if path is not None:
+            try:
+                path.write_text(text)
+            except Exception:
+                pass
+
+    @staticmethod
+    def _new_input(messages: list[dict]) -> str:
+        """What the agent sees new this call: the messages after its last reply (tool results, nudges)."""
+        last = max((i for i, m in enumerate(messages) if m.get("role") == "assistant"), default=-1)
+        parts = []
+        for m in messages[last + 1:]:
+            c = m.get("content") or ""
+            parts.append(c if m.get("role") == "user" else f"[{m.get('role')}] {c}")
+        return "\n\n".join(parts)
+
     @staticmethod
     def _reply(history: list[dict], act: dict, text: str) -> None:
         if act.get("id"):
@@ -188,6 +222,10 @@ class H0ReactLoop:
                 tool_choice = {"type": "function", "function": {"name": finish}}
             view = (await context_mgmt.maybe_compress(chat, original_instruction, ctx)).chat.messages
             msgs = ([{"role": "system", "content": system}] if system else []) + list(view)
+            prompt_path, response_path = self._episode_paths(ctx, self._episode)
+            self._episode += 1
+            self._write(prompt_path, (system + "\n\n" + self._new_input(list(view))) if self._episode == 1
+                        else self._new_input(list(view)))
             try:
                 msg, usage = await self._llm(chat, msgs, schemas, tool_choice)
             except litellm.exceptions.ContextWindowExceededError:
@@ -197,15 +235,19 @@ class H0ReactLoop:
                     msg, usage = await self._llm(chat, msgs, schemas, tool_choice)
                 except Exception as e:
                     logger.warning("LLM call failed after context reduction: %s", e)
+                    self._write(response_path, f"LLM call failed after context reduction: {e}")
                     self._outcome = "context_overflow"
                     return AgentLoopResult(success=False, failure_tag="context_overflow")
             except Exception as e:
                 logger.warning("LLM call failed: %s", e)
+                self._write(response_path, f"LLM call failed: {e}")
                 self._outcome = "llm_call_failed"
                 return AgentLoopResult(success=False, failure_tag="llm_call_failed")
             content = msg.content or ""
             native = [{"id": tc.id, "name": tc.function.name or "", "arguments": tc.function.arguments or "{}"}
                       for tc in (getattr(msg, "tool_calls", None) or [])]
+            self._write(response_path, "\n".join([content] + [f"<tool_call name=\"{t['name']}\">{t['arguments']}"
+                                                               "</tool_call>" for t in native]).strip())
             parse = tools.parse_llm_response(json.dumps({"content": content, "tool_calls": native}))
             acts = list(getattr(parse, "actions", []) or [])
             am: dict[str, Any] = {"role": "assistant", "content": content}
