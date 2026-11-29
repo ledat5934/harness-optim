@@ -119,6 +119,8 @@ def propose_claude(task_prompt, iteration, timeout=2400):''')
     mh = sub(mh, '''                "baseline_kira.py",
                 "baseline_terminus2.py",''', '''                "h0_seed.py",''')
     mh = sub(mh, "Evolution (KIRA track)", "Evolution (H0 track)")
+    mh = sub(mh, '        # Propose\n        if PENDING_EVAL.exists():\n            PENDING_EVAL.unlink()\n\n        propose_start = time.time()\n        task_prompt = render_task_prompt(iteration, args.trials)\n        print(f"  {_ts()} {_cyan(\'proposing\')} new candidates...", flush=True)\n        ok = propose_claude(task_prompt, iteration, timeout=args.propose_timeout)\n        propose_time = time.time() - propose_start\n',
+             '        # Propose (resume after a machine restart: an unfinished iteration\'s proposal is evaluated, not redone)\n        propose_start = time.time()\n        if (PENDING_EVAL.exists() and os.environ.get("MH_RESUME_PENDING")\n                and json.loads(PENDING_EVAL.read_text()).get("iteration") == iteration):\n            print(f"  {_ts()} {_cyan(\'resuming\')} pending candidates of iteration {iteration}", flush=True)\n            ok = True\n        else:\n            if PENDING_EVAL.exists():\n                PENDING_EVAL.unlink()\n            task_prompt = render_task_prompt(iteration, args.trials)\n            print(f"  {_ts()} {_cyan(\'proposing\')} new candidates...", flush=True)\n            ok = propose_claude(task_prompt, iteration, timeout=args.propose_timeout)\n        propose_time = time.time() - propose_start\n')
     (work / "meta_harness.py").write_text(mh)
 
     # eval script: docker + sandbox CA, train-split filter, gateway model
