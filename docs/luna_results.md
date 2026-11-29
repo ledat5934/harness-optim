@@ -1096,3 +1096,100 @@ H0 train: 7/20 và 8/20 (2 lượt). H0 val: 4/10 và 4/10. B4 chạy 2 vòng, m
   - (1) Đọc lại các lượt H0 dừng sớm trên train/val để xem đó có phải lỗi chung không. Nếu đúng, đó là ứng viên rõ nhất cho một bản sửa H0 (dạng "lượt kết thúc mà chưa có bằng chứng hoàn thành -> nhắc tiếp tục").
   - (2) Chạy thêm 2 lượt test cho H0 và mh_art để biết mức chênh 1 bài có thật không.
   - (3) Nếu muốn so công bằng phần tiến hoá, chạy vòng tìm kiếm của ModularRSI (rẻ hơn Meta-Harness) với luna trên cùng train/val.
+
+## 29. Chạy vòng tiến hoá của đối thủ xuất phát từ H0 — Terminal-Bench 2, luna (`mh_h0`, `mr_h0`)
+
+Mục tiêu: so **pipeline tiến hoá** của hai đối thủ với B4, cùng điểm xuất phát. H0 được port sang dạng ứng viên mà mỗi bên dùng, rồi chạy vòng tìm kiếm của Meta-Harness (MH) và vòng tiến hoá module của ModularRSI (MR) bằng code gốc của họ. Cả hai dùng luna (`cx/gpt-6-luna-low`), 20 bài train TB2 như B4, và ngân sách cỡ B4. Bản cuối của mỗi bên chấm trên 15 bài test của §28.
+
+> **Chưa đủ:** từ 09:40 UTC gateway hết hạn mức (429 "usage limit has been reached") và vẫn bị chặn lúc 12:52. Vì vậy test của MR chỉ có 3/15 lượt hợp lệ, và lượt H0 qua runner MH còn thiếu 1 bài. Các con số dưới đây ghi rõ phần thiếu. Tất cả lượt tiến hoá và lượt test MH đều xong trước sự cố (0 file có "usage limit").
+
+### 29.1 Cách chạy
+
+| Nhánh | Pipeline | Điểm xuất phát | Ngân sách |
+|---|---|---|---|
+| MH-từ-H0 | `meta_harness.py` gốc: proposer (claude CLI, gọi luna) đọc log/ứng viên cũ, viết ứng viên mới, chấm trên 20 bài train | `agents/h0_seed.py` (port H0 1 file: bash + finish, 100 bước, temperature 0) | 5 vòng, 1 ứng viên/vòng, 1 lượt/bài |
+| MR-từ-H0 | vòng tiến hoá module của ModularRSI: mỗi module (tools, agent_loop, context_mgmt, observation, verification) 5 bài × 3 lượt, editor đọc trajectory rồi đề xuất sửa, chỉ giữ khi qua cổng | `h0_modules` (H0 tách thành 5 module của MR) | 5 module nối tiếp, rồi gộp |
+| B4 | §28.4 | H0 | 2 vòng × 3 ý |
+
+- Proposer MH chỉ thấy train. Đã kiểm 16 transcript của proposer: 0 lần nhắc tên bài val/test.
+- Test MH chạy qua runner của MH (`scripts/run_eval.sh`). Test MR chạy qua runner của MR (`evaluate.sh`, `llm_dynamic`, max_turns 200, mặc định của họ). H0 ở §28 chạy qua adapter của mình. Để tách ảnh hưởng của runner, có chạy thêm `h0_seed` qua runner MH.
+
+### 29.2 Trên train (20 bài, 1 lượt)
+
+| Vòng MH | Ứng viên | Train |
+|---|---|---|
+| 0 | `h0_seed` (mốc) | 6/20 |
+| 1 | `verified_finish_gate`: chỉ nhận `finish` khi vừa có một lệnh kiểm tra chạy thành công, nếu không thì từ chối và yêu cầu kiểm tra | **8/20** (frontier) |
+| 2 | `general_check_recognition` (nới cách nhận ra lệnh kiểm tra) | 8/20 |
+| 3 | `shorter_recent_context` | 8/20 |
+| 4 | `compact_history_state` | 8/20 |
+| 5 | `repeated_command_loop_breaker` | 7/20 |
+
+- Mốc 6/20 có thể thấp: 3 bài của mốc lỗi vì đầy đĩa (build-cython-ext, vulnerable-secret, write-compressor). H0 qua adapter của mình được 7/20 và 8/20 (§28.4). Như vậy +2 bài của MH trên train nằm trong nhiễu.
+- Hai bài torch-* lỗi đĩa ở mọi ứng viên (verifier cài torch vài GB). Lỗi này ảnh hưởng đều mọi ứng viên, không làm lệch thứ hạng.
+
+**MR, từng module** (cặp đúng/sai = bài có cả lượt đạt và lượt trượt trong 3 lượt):
+
+| Module | Bài (đạt/3 lượt) | Phát hiện | Sửa được giữ |
+|---|---|---|---|
+| tools | 3, 1, 1, 2, 1 | 4 | 0 |
+| agent_loop | 0, 0, 0, 2, 1 | 5 | 0 |
+| context_mgmt | 3, 2, 2, 0 (1 bài loại do Docker Hub 429) | 3 | 0 |
+| observation | 0, 3, 0, 0, 0 | 4 | 0 |
+| verification | 3, 2, 1, 3, 0 | 3 | 0 |
+
+- 19 phát hiện, **0 phát hiện quy cho đúng module đang mở**, khoảng 6 phát hiện luna trả sai định dạng ("no finding parsed"). **Bản cuối của MR giống hệt H0 port** (`diff -r` không khác), nên bước gộp không có gì để gộp.
+- Hành vi quan sát được ở editor luna: dừng sau 3–4 bước (giới hạn 80), và đọc trajectory bằng đường dẫn tương đối nên gặp "file not found". Code gốc cho đọc đường dẫn tuyệt đối mà prompt đã đưa. Đây là cách pipeline MR chạy với luna, không phải lỗi port, nên tôi giữ nguyên, không sửa prompt của họ.
+- Nhiều bài 0/3 hoặc 3/3, nên lens "contrast" (so lượt đúng với lượt sai) thiếu bằng chứng. Đây cũng là vấn đề B4 gặp ở §28.4: train nhỏ.
+
+### 29.3 Trên test (15 bài, 1 lượt, 1 = giải được)
+
+| Bài test | H0 (adapter mình, = B4) | H0 qua runner MH | MH-từ-H0 (`verified_finish_gate`) | MR-từ-H0 (= H0 port) |
+|---|---|---|---|---|
+| bn-fit-modify | 1 | 1 | 0 | – |
+| chess-best-move | 0 | 0 | 0 | – |
+| circuit-fibsqrt | 0 | 0 | 0 | – |
+| code-from-image | 0 | 1 | 1 | – |
+| feal-differential-cryptanalysis | 0 | 0 | 0 | – |
+| feal-linear-cryptanalysis | 1 | 0 | 1 | 0 |
+| financial-document-processor | 1 | 0 | 0 | – |
+| fix-ocaml-gc | 0 | – (hết giờ, verifier treo) | 1 | – |
+| large-scale-text-editing | 1 | 1 | 1 | – |
+| make-doom-for-mips | 0 | 0 | 0 | – |
+| mcmc-sampling-stan | 0 | 0 | 0 | – |
+| multi-source-data-merger | 1 | 1 | 1 | 1 |
+| pypi-server | 1 | 1 | 1 | 1 |
+| train-fasttext | 0 | 0 (hết giờ) | 0 (hết giờ) | – |
+| tune-mjcf | 1 | 1 | 0 (hết giờ) | – |
+| **Tổng** | **7/15** | **6/14** | **6/15** | **2/3 hợp lệ** |
+
+"–" = chưa có điểm hợp lệ. MR: 12 lượt chết vì gateway hết hạn mức (đã cất vào `jobs/mr_h0_test/invalid_usage_limit_429`). H0 qua runner MH, fix-ocaml-gc: agent hết giờ, sau đó verifier treo ở `apt-get` tới khi lượt chạy bị dừng.
+
+**Chi phí test (trung bình/bài):**
+
+| Nhánh | Thời gian agent | Token | Lời gọi LLM | Hết giờ |
+|---|---|---|---|---|
+| H0 (adapter mình) | 5.6 phút | 0.16M | 24 | 0 |
+| H0 qua runner MH (14 bài) | 6.2 phút | 0.16M | 24 | 1 |
+| MH-từ-H0 | 11.4 phút | 0.47M | 53 | 2 |
+
+### 29.4 Chi phí tiến hoá
+
+| Pipeline | Lượt chạy agent | Token agent | Thời gian | Phần LLM ngoài agent |
+|---|---|---|---|---|
+| MH (5 vòng) | 100 lượt ứng viên (+20 lượt mốc, +5 smoke) | ≈18.2M (ứng viên) | ≈87 phút tường chấm ứng viên (4 song song) | proposer 5 phiên, 88 lượt, ≈37 phút, ≈1.3M token vào + 44k ra |
+| MR (5 module) | 73 lượt solver | 3.5M | 1.56 giờ agent, ≈2.3 giờ tường | editor 19 phiên, 44 bước, 0.31M token |
+| B4 (2 vòng) | 96 lượt rẽ nhánh | 6.6M | ≈1.8 giờ agent | giám khảo + đề xuất (chưa đếm) |
+
+Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 lần B4, vì ứng viên của MH chạy lượt dài hơn (ứng viên frontier 0.31M token/bài train).
+
+### 29.5 Đọc kết quả
+
+- **Cùng điểm xuất phát H0 và cùng ngân sách cỡ nhau, không pipeline nào cho bản tốt hơn H0 rõ ràng trên test.**
+  - MH tìm được một ứng viên +2 bài trên train (nằm trong nhiễu, vì mốc có lỗi đĩa). Trên test, ứng viên đó được 6/15, so với H0 7/15 (adapter mình) và 6/14 (cùng runner MH).
+  - So cùng runner MH, từng bài: MH thắng feal-linear và fix-ocaml-gc (bài fix-ocaml-gc của H0 chưa có điểm), thua bn-fit-modify và tune-mjcf (tune-mjcf thua vì hết giờ).
+  - MR không giữ bản sửa nào, nên bản cuối chính là H0. B4 cũng không gộp ý nào (§28.4). Cả ba kết thúc ở H0 hoặc gần H0.
+- **Ý MH tìm ra nhắm đúng chỗ mà §28.5 nghi ngờ:** H0 dừng sớm hoặc kết thúc mà chưa kiểm chứng. "Cổng `finish` cần kiểm tra gần đây" làm lượt dài hơn (53 so với 24 lời gọi/bài) và giải được fix-ocaml-gc, bài mà H0 trượt ở §28 (code-from-image cũng đạt, nhưng H0 qua cùng runner MH cũng đạt, nên đó là ảnh hưởng của runner). Đổi lại, nó làm hết giờ ở tune-mjcf và mất bn-fit-modify. B4 thì không đề xuất ý nào nhắm vào việc kết thúc (§28.4). Đây là một điểm proposer của MH làm tốt hơn khâu đề xuất của B4 trên TB2.
+- **Ảnh hưởng của runner không nhỏ:** cùng H0, adapter mình được 7/15, runner MH được 6/14. Khác nhau ở code-from-image (runner MH đạt), feal-linear và financial-document-processor (adapter mình đạt). Với 1 lượt/bài, chênh 1–2 bài giữa hai runner cho thấy nhiễu từng lượt lớn cỡ chênh lệch giữa các pipeline.
+- **MR với luna hầu như không có bằng chứng để sửa:** editor ngắn và hay sai định dạng, và 5 bài × 3 lượt thường không có cặp đúng/sai. Tuy vậy, đây là kết quả trên 1 seed và 5 bài mỗi module.
+- **Phần còn thiếu:** (1) 12 bài test của MR. Bản cuối MR giống hệt H0 port, nên điểm test chỉ cho biết ảnh hưởng của runner MR (max_turns 200), không cho biết gì thêm về pipeline. (2) fix-ocaml-gc của H0 qua runner MH. Cả hai cần chạy lại khi gateway mở.
