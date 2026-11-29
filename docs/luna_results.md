@@ -1101,7 +1101,7 @@ H0 train: 7/20 và 8/20 (2 lượt). H0 val: 4/10 và 4/10. B4 chạy 2 vòng, m
 
 Mục tiêu: so **pipeline tiến hoá** của hai đối thủ với B4, cùng điểm xuất phát. H0 được port sang dạng ứng viên mà mỗi bên dùng, rồi chạy vòng tìm kiếm của Meta-Harness (MH) và vòng tiến hoá module của ModularRSI (MR) bằng code gốc của họ. Cả hai dùng luna (`cx/gpt-6-luna-low`), 20 bài train TB2 như B4, và ngân sách cỡ B4. Bản cuối của mỗi bên chấm trên 15 bài test của §28.
 
-> **Chưa đủ:** từ 09:40 UTC gateway hết hạn mức (429 "usage limit has been reached") và vẫn bị chặn lúc 12:52. Vì vậy test của MR chỉ có 3/15 lượt hợp lệ, và lượt H0 qua runner MH còn thiếu 1 bài. Các con số dưới đây ghi rõ phần thiếu. Tất cả lượt tiến hoá và lượt test MH đều xong trước sự cố (0 file có "usage limit").
+> **Lỗi hạ tầng được chạy lại** (chi tiết ở `results/tb2/logs/s29_notes.md`): (1) đĩa đầy hai lần khi test MH và tiến hoá MR chạy song song; lượt hỏng đã được cất và chạy lại; (2) Docker Hub 429 sau khi dọn image, làm mất 1 bài ở module context_mgmt của MR, và lượt observation phải chạy lại; (3) gateway hết hạn mức từ 09:40 tới khoảng 14:45 UTC, làm 12/15 lượt test MR chết sau vài bước; 12 lượt này được chạy lại sau khi gateway mở; (4) verifier của fix-ocaml-gc (H0 qua runner MH) treo ở `apt-get`, nên bài này được chạy lại; (5) code-from-image (test MR) hết đĩa máy chủ khi agent cài torch, nên được chạy lại riêng. Các lượt hỏng được cất riêng, không tính điểm. Lượt tiến hoá và lượt test MH không dính lỗi hạn mức (0 file có "usage limit").
 
 ### 29.1 Cách chạy
 
@@ -1144,34 +1144,35 @@ Mục tiêu: so **pipeline tiến hoá** của hai đối thủ với B4, cùng 
 
 ### 29.3 Trên test (15 bài, 1 lượt, 1 = giải được)
 
-| Bài test | H0 (adapter mình, = B4) | H0 qua runner MH | MH-từ-H0 (`verified_finish_gate`) | MR-từ-H0 (= H0 port) |
+| Bài test | H0 (adapter mình, = B4) | H0 qua runner MH | MH-từ-H0 (`verified_finish_gate`) | MR-từ-H0 (= H0 port, runner MR) |
 |---|---|---|---|---|
-| bn-fit-modify | 1 | 1 | 0 | – |
-| chess-best-move | 0 | 0 | 0 | – |
-| circuit-fibsqrt | 0 | 0 | 0 | – |
-| code-from-image | 0 | 1 | 1 | – |
-| feal-differential-cryptanalysis | 0 | 0 | 0 | – |
+| bn-fit-modify | 1 | 1 | 0 | 0 |
+| chess-best-move | 0 | 0 | 0 | 0 |
+| circuit-fibsqrt | 0 | 0 | 0 | 0 |
+| code-from-image | 0 | 1 | 1 | 1 |
+| feal-differential-cryptanalysis | 0 | 0 | 0 | 0 |
 | feal-linear-cryptanalysis | 1 | 0 | 1 | 0 |
-| financial-document-processor | 1 | 0 | 0 | – |
-| fix-ocaml-gc | 0 | – (hết giờ, verifier treo) | 1 | – |
-| large-scale-text-editing | 1 | 1 | 1 | – |
-| make-doom-for-mips | 0 | 0 | 0 | – |
-| mcmc-sampling-stan | 0 | 0 | 0 | – |
+| financial-document-processor | 1 | 0 | 0 | 1 |
+| fix-ocaml-gc | 0 | 1 | 1 | 0 |
+| large-scale-text-editing | 1 | 1 | 1 | 0 |
+| make-doom-for-mips | 0 | 0 | 0 | 0 |
+| mcmc-sampling-stan | 0 | 0 | 0 | 0 |
 | multi-source-data-merger | 1 | 1 | 1 | 1 |
 | pypi-server | 1 | 1 | 1 | 1 |
-| train-fasttext | 0 | 0 (hết giờ) | 0 (hết giờ) | – |
-| tune-mjcf | 1 | 1 | 0 (hết giờ) | – |
-| **Tổng** | **7/15** | **6/14** | **6/15** | **2/3 hợp lệ** |
+| train-fasttext | 0 | 0 (hết giờ) | 0 (hết giờ) | 0 |
+| tune-mjcf | 1 | 1 | 0 (hết giờ) | 1 |
+| **Tổng** | **7/15** | **7/15** | **6/15** | **5/15** |
 
-"–" = chưa có điểm hợp lệ. MR: 12 lượt chết vì gateway hết hạn mức (đã cất vào `jobs/mr_h0_test/invalid_usage_limit_429`). H0 qua runner MH, fix-ocaml-gc: agent hết giờ, sau đó verifier treo ở `apt-get` tới khi lượt chạy bị dừng.
+Lần chạy đầu của fix-ocaml-gc (H0 qua runner MH) hết giờ, rồi verifier treo. Lần chạy lại đạt.
 
 **Chi phí test (trung bình/bài):**
 
 | Nhánh | Thời gian agent | Token | Lời gọi LLM | Hết giờ |
 |---|---|---|---|---|
 | H0 (adapter mình) | 5.6 phút | 0.16M | 24 | 0 |
-| H0 qua runner MH (14 bài) | 6.2 phút | 0.16M | 24 | 1 |
+| H0 qua runner MH | 6.4 phút | 0.19M | 25 | 1 |
 | MH-từ-H0 | 11.4 phút | 0.47M | 53 | 2 |
+| MR-từ-H0 (runner MR) | 4.8 phút | 0.10M | 13 | 0 |
 
 ### 29.4 Chi phí tiến hoá
 
@@ -1185,11 +1186,21 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
 
 ### 29.5 Đọc kết quả
 
-- **Cùng điểm xuất phát H0 và cùng ngân sách cỡ nhau, không pipeline nào cho bản tốt hơn H0 rõ ràng trên test.**
-  - MH tìm được một ứng viên +2 bài trên train (nằm trong nhiễu, vì mốc có lỗi đĩa). Trên test, ứng viên đó được 6/15, so với H0 7/15 (adapter mình) và 6/14 (cùng runner MH).
-  - So cùng runner MH, từng bài: MH thắng feal-linear và fix-ocaml-gc (bài fix-ocaml-gc của H0 chưa có điểm), thua bn-fit-modify và tune-mjcf (tune-mjcf thua vì hết giờ).
-  - MR không giữ bản sửa nào, nên bản cuối chính là H0. B4 cũng không gộp ý nào (§28.4). Cả ba kết thúc ở H0 hoặc gần H0.
-- **Ý MH tìm ra nhắm đúng chỗ mà §28.5 nghi ngờ:** H0 dừng sớm hoặc kết thúc mà chưa kiểm chứng. "Cổng `finish` cần kiểm tra gần đây" làm lượt dài hơn (53 so với 24 lời gọi/bài) và giải được fix-ocaml-gc, bài mà H0 trượt ở §28 (code-from-image cũng đạt, nhưng H0 qua cùng runner MH cũng đạt, nên đó là ảnh hưởng của runner). Đổi lại, nó làm hết giờ ở tune-mjcf và mất bn-fit-modify. B4 thì không đề xuất ý nào nhắm vào việc kết thúc (§28.4). Đây là một điểm proposer của MH làm tốt hơn khâu đề xuất của B4 trên TB2.
-- **Ảnh hưởng của runner không nhỏ:** cùng H0, adapter mình được 7/15, runner MH được 6/14. Khác nhau ở code-from-image (runner MH đạt), feal-linear và financial-document-processor (adapter mình đạt). Với 1 lượt/bài, chênh 1–2 bài giữa hai runner cho thấy nhiễu từng lượt lớn cỡ chênh lệch giữa các pipeline.
-- **MR với luna hầu như không có bằng chứng để sửa:** editor ngắn và hay sai định dạng, và 5 bài × 3 lượt thường không có cặp đúng/sai. Tuy vậy, đây là kết quả trên 1 seed và 5 bài mỗi module.
-- **Phần còn thiếu:** (1) 12 bài test của MR. Bản cuối MR giống hệt H0 port, nên điểm test chỉ cho biết ảnh hưởng của runner MR (max_turns 200), không cho biết gì thêm về pipeline. (2) fix-ocaml-gc của H0 qua runner MH. Cả hai cần chạy lại khi gateway mở.
+- **Với cùng điểm xuất phát H0 và ngân sách cỡ nhau, không pipeline nào cho bản tốt hơn H0 trên test:** MH 6/15, MR 5/15 và B4 7/15, so với H0 7/15 (qua adapter mình hoặc runner MH).
+  - **MH** tìm được một ứng viên hơn 2 bài trên train. Mức này nằm trong nhiễu vì mốc bị lỗi đĩa. Trên test, khi so cùng runner MH, ứng viên này được 6, còn H0 được 7. Từng bài: thắng feal-linear; thua bn-fit-modify và tune-mjcf (tune-mjcf thua vì hết giờ).
+  - **MR** không giữ được bản sửa nào, nên bản cuối chính là H0. 5/15 là điểm của H0 chạy qua runner MR.
+  - **B4** cũng không gộp được ý nào (§28.4).
+  - Cả ba pipeline đều kết thúc ở H0 hoặc gần H0.
+- **Ý MH tìm ra nhắm đúng chỗ mà §28.5 nghi ngờ:** H0 dừng sớm, hoặc kết thúc khi chưa kiểm chứng. "Cổng `finish` cần kiểm tra gần đây" làm lượt dài hơn (53 so với 24 lời gọi/bài) nhưng không đổi được thành điểm trên test.
+  - Hai bài mà ứng viên này "gỡ" được so với §28, code-from-image và fix-ocaml-gc, thì H0 qua cùng runner MH cũng giải được.
+  - B4 không đề xuất ý nào nhắm vào việc kết thúc (§28.4). Về mặt *chọn đúng chỗ để sửa*, proposer của MH làm tốt hơn khâu đề xuất của B4 trên TB2, dù kết quả cuối không tốt hơn.
+- **Runner và nhiễu từng lượt lớn cỡ chênh lệch giữa các pipeline:**
+  - Cùng harness H0, ba runner cho 7, 7 và 5/15. Hai lượt 7/15 chỉ trùng nhau 5 bài đạt.
+  - Runner MR cho lượt ngắn hơn hẳn (13 so với 24–25 lời gọi/bài), có lẽ vì cách loop của MR kết thúc lượt. Tôi chưa kiểm tra điều này.
+  - Riêng fix-ocaml-gc cùng harness cùng runner: lần đầu hết giờ, lần sau đạt.
+  - Với 15 bài và 1 lượt/bài, chênh 1–2 bài không phân biệt được.
+- **MR với luna hầu như không có bằng chứng để sửa:** editor chạy ngắn và hay trả sai định dạng, và 5 bài × 3 lượt thường không có cặp đúng/sai. Đây là kết quả trên 1 seed, 5 bài mỗi module.
+- **Chi phí:**
+  - Phần tiến hoá: MR rẻ nhất (3.5M token agent), B4 6.6M, MH đắt nhất (≈18M + proposer).
+  - Phần test: bản cuối của MH tốn token gấp khoảng 3 lần H0.
+- **Bài học cho B4:** điểm khác biệt hữu ích duy nhất thấy được là MH đề xuất đúng vào hành vi kết thúc lượt. Điều này khớp với bước tiếp theo đã nêu ở §28.5: xét điều kiện "lượt kết thúc mà chưa có bằng chứng hoàn thành" làm ứng viên. Muốn biết ứng viên kiểu này có giúp thật không, cần thêm lượt (≥3 lượt × 15 bài), vì nhiễu từng lượt lớn.
