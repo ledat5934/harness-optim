@@ -10,3 +10,4 @@
 - Kiểm tra lịch sử proposer MH (16 transcript): 0 lần nhắc tên bài val/test.
 - MR v2 context_mgmt: 3 phát hiện (1 bài loại do 429), 0 quy cho context_mgmt, 0 sửa. Một phát hiện chỉ sang tools (lỗi thực thi công cụ) nhưng module tools đã chạy xong trước đó.
 - MR v2 observation lần 1: 2/5 bài (protein-assembly, raman-fitting) hỏng do Docker Hub 429 → chỉ 3 bài bằng chứng, 0 sửa. Cất vào `runs_429_4_observation`, kéo sẵn image cho observation + verification, chạy lại observation. Tác vụ dọn đĩa đổi sang chỉ xoá image ngoài danh sách giữ lại (10 image của MR).
+- MR v2 observation chạy lại: đủ 5 bài (4 bài 0/3, git-leak-recovery 3/3 → không có cặp đúng/sai nào), 4 phát hiện, 0 quy cho observation, 0 sửa.
