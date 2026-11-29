@@ -9,3 +9,4 @@
 - 08:00 tác vụ tự dọn xoá image (ngưỡng 5GB) → image phải kéo lại → Docker Hub 429 ở MR context_mgmt bài filter-js-from-html (MR loại khỏi phân tích, không tính trượt; module này còn 4 bài bằng chứng). Hạ ngưỡng dọn xuống 3GB lúc 08:18.
 - Kiểm tra lịch sử proposer MH (16 transcript): 0 lần nhắc tên bài val/test.
 - MR v2 context_mgmt: 3 phát hiện (1 bài loại do 429), 0 quy cho context_mgmt, 0 sửa. Một phát hiện chỉ sang tools (lỗi thực thi công cụ) nhưng module tools đã chạy xong trước đó.
+- MR v2 observation lần 1: 2/5 bài (protein-assembly, raman-fitting) hỏng do Docker Hub 429 → chỉ 3 bài bằng chứng, 0 sửa. Cất vào `runs_429_4_observation`, kéo sẵn image cho observation + verification, chạy lại observation. Tác vụ dọn đĩa đổi sang chỉ xoá image ngoài danh sách giữ lại (10 image của MR).
