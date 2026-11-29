@@ -6,3 +6,5 @@
   - Nguyên nhân quan sát được: editor luna dừng sau 3–4 bước (giới hạn là 80), đọc trajectory bằng đường dẫn tương đối (bị hiểu là trong staging → "file not found") thay vì đường dẫn tuyệt đối mà prompt đưa; có lượt chỉ glob staging rồi kết luận "không có trajectory". Code gốc cho đọc đường dẫn tuyệt đối dưới solver/ (trừ file đáp án), nên đây là hành vi của pipeline MR với luna, không phải lỗi port. Giữ nguyên, không sửa prompt của họ.
   - 2 lượt "no finding parsed" (luna trả sai định dạng).
 - MH frontier (verified_finish_gate) test: 6/15, hết giờ 2, 11.4 phút agent/bài, 0.47M token/bài, 53 lời gọi/bài. So với H0 (7/15, runner của mình): thắng code-from-image, fix-ocaml-gc; thua bn-fit-modify, financial-document-processor, tune-mjcf (hết giờ). Đang chạy lại h0_seed qua runner MH trên test để tách ảnh hưởng runner.
+- 08:00 tác vụ tự dọn xoá image (ngưỡng 5GB) → image phải kéo lại → Docker Hub 429 ở MR context_mgmt bài filter-js-from-html (MR loại khỏi phân tích, không tính trượt; module này còn 4 bài bằng chứng). Hạ ngưỡng dọn xuống 3GB lúc 08:18.
+- Kiểm tra lịch sử proposer MH (16 transcript): 0 lần nhắc tên bài val/test.
