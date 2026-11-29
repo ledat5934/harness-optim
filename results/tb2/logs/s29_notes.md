@@ -8,3 +8,4 @@
 - MH frontier (verified_finish_gate) test: 6/15, hết giờ 2, 11.4 phút agent/bài, 0.47M token/bài, 53 lời gọi/bài. So với H0 (7/15, runner của mình): thắng code-from-image, fix-ocaml-gc; thua bn-fit-modify, financial-document-processor, tune-mjcf (hết giờ). Đang chạy lại h0_seed qua runner MH trên test để tách ảnh hưởng runner.
 - 08:00 tác vụ tự dọn xoá image (ngưỡng 5GB) → image phải kéo lại → Docker Hub 429 ở MR context_mgmt bài filter-js-from-html (MR loại khỏi phân tích, không tính trượt; module này còn 4 bài bằng chứng). Hạ ngưỡng dọn xuống 3GB lúc 08:18.
 - Kiểm tra lịch sử proposer MH (16 transcript): 0 lần nhắc tên bài val/test.
+- MR v2 context_mgmt: 3 phát hiện (1 bài loại do 429), 0 quy cho context_mgmt, 0 sửa. Một phát hiện chỉ sang tools (lỗi thực thi công cụ) nhưng module tools đã chạy xong trước đó.
