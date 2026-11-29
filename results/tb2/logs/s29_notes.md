@@ -11,3 +11,7 @@
 - MR v2 context_mgmt: 3 phát hiện (1 bài loại do 429), 0 quy cho context_mgmt, 0 sửa. Một phát hiện chỉ sang tools (lỗi thực thi công cụ) nhưng module tools đã chạy xong trước đó.
 - MR v2 observation lần 1: 2/5 bài (protein-assembly, raman-fitting) hỏng do Docker Hub 429 → chỉ 3 bài bằng chứng, 0 sửa. Cất vào `runs_429_4_observation`, kéo sẵn image cho observation + verification, chạy lại observation. Tác vụ dọn đĩa đổi sang chỉ xoá image ngoài danh sách giữ lại (10 image của MR).
 - MR v2 observation chạy lại: đủ 5 bài (4 bài 0/3, git-leak-recovery 3/3 → không có cặp đúng/sai nào), 4 phát hiện, 0 quy cho observation, 0 sửa.
+- MR v2 verification: 3 phát hiện (2 "no finding parsed", 1 rỗng), 0 sửa. **Cả 5 module: 0 bản sửa → bản cuối giống hệt H0 port** (diff -r h0_modules vs runs/5_verification/gen_0/modules: không khác). Bước "gộp" không có gì để gộp.
+- Tổng phát hiện của MR trên 5 module: 4+5+3+4+3 = 19, 0 quy cho module đang mở, ~6 không đọc được (luna sai định dạng). Nhiều bài không có cặp đúng/sai (0/3 hoặc 3/3) nên lens "contrast" thiếu bằng chứng.
+- MR test: bản cuối chạy qua runner MR (evaluate.sh, llm_dynamic, multiplier 1, max_turns 200 — mặc định của họ; H0 gốc giới hạn 100 bước).
+- H0 seed qua runner MH trên test: 6/14 (fix-ocaml-gc còn chạy).
