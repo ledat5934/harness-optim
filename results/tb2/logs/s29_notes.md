@@ -15,3 +15,7 @@
 - Tổng phát hiện của MR trên 5 module: 4+5+3+4+3 = 19, 0 quy cho module đang mở, ~6 không đọc được (luna sai định dạng). Nhiều bài không có cặp đúng/sai (0/3 hoặc 3/3) nên lens "contrast" thiếu bằng chứng.
 - MR test: bản cuối chạy qua runner MR (evaluate.sh, llm_dynamic, multiplier 1, max_turns 200 — mặc định của họ; H0 gốc giới hạn 100 bước).
 - H0 seed qua runner MH trên test: 6/14 (fix-ocaml-gc còn chạy).
+- MR test lần 1 (09:34): gateway hết hạn mức (429 "usage limit has been reached") từ khoảng 09:40 → 12/15 lượt chết sau 0–8 bước (3 lời gọi/bài). Chỉ 3 lượt hợp lệ: feal-linear 0, multi-source 1, pypi-server 1. Cất 12 lượt hỏng vào `jobs/mr_h0_test/invalid_usage_limit_429`, chờ hạn mức mở lại rồi chạy lại đúng 12 bài (`jobs/mr_h0_test_rerun`). Các lượt tiến hoá MR/MH và test MH trước đó: 0 file có "usage limit".
+- H0 seed qua runner MH, fix-ocaml-gc: AgentTimeoutError lúc 09:29 (trước khi hết hạn mức), 17 lời gọi.
+- Chi phí tìm kiếm MH (5 vòng): 5 lượt đánh giá ứng viên × 20 bài = 100 lượt (+20 lượt mốc H0, +5 smoke), token agent ≈ 0.91M×20 = 18.2M cho 100 lượt ứng viên; thời gian đánh giá ứng viên ≈ 87 phút tường (4 song song); proposer (claude CLI gọi luna) 5 phiên, 88 lượt, ≈ 37 phút, ≈ 1.32M token vào (kể cả cache) + 44k ra.
+- Chi phí tiến hoá MR (5 module): 73 lượt solver (15/module, context_mgmt 13), 1.56 giờ agent, 3.49M token, 705 lời gọi; editor 19 phiên, 44 bước, 0.31M token. Thời gian tường 07:13→09:33 (≈2.3 giờ, kể cả 25 phút chờ chạy lại observation).
