@@ -1,0 +1,7 @@
+# Ghi chú cho §29 (MH-từ-H0 vs MR-từ-H0 vs B4)
+
+- 07:10 và 07:44 UTC: đĩa đầy (MH test + MR chạy song song, bài nặng cài gói trong container). Lần test MH đầu và lượt module tools MR v2 đầu bị hỏng → cất (`crashed-diskfull-*`, `runs_crashed_diskfull_1_tools`), chạy lại. Sau đó có tác vụ tự xoá image không dùng khi trống < 5GB.
+- Bài torch-* (pipeline/tensor parallelism): verifier cài torch+triton nhiều GB, thiếu đĩa ở mọi ứng viên MH → ảnh hưởng đều, không lệch thứ hạng. Mốc H0 trong MH thêm 3 bài lỗi đĩa (build-cython-ext, vulnerable-secret, write-compressor) → mốc 6/20 có thể thấp.
+- MR v2, module tools: 4 phát hiện, 0 quy cho tools, 0 sửa. Module agent_loop: 5 phát hiện, 0 quy cho agent_loop, 0 sửa.
+  - Nguyên nhân quan sát được: editor luna dừng sau 3–4 bước (giới hạn là 80), đọc trajectory bằng đường dẫn tương đối (bị hiểu là trong staging → "file not found") thay vì đường dẫn tuyệt đối mà prompt đưa; có lượt chỉ glob staging rồi kết luận "không có trajectory". Code gốc cho đọc đường dẫn tuyệt đối dưới solver/ (trừ file đáp án), nên đây là hành vi của pipeline MR với luna, không phải lỗi port. Giữ nguyên, không sửa prompt của họ.
+  - 2 lượt "no finding parsed" (luna trả sai định dạng).
