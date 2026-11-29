@@ -1006,10 +1006,10 @@ Mục tiêu: chạy **code gốc** của hai đối thủ (Meta-Harness, Modular
 
 | Nhánh | Code | Ghi chú |
 |---|---|---|
-| `mh_kira` | Meta-Harness, harness đã tiến hoá `agents.baseline_kira`, harbor 0.18 | đúng lệnh trong repo của họ, chỉ đổi model |
-| `mh_art` | Meta-Harness, harness trong artifact công bố, harbor 0.2.0 | venv riêng của artifact |
-| `mr_static` | ModularRSI (fork harbor), chế độ `static` | harness cố định của họ |
-| `mr_dyn` | ModularRSI, chế độ `llm_dynamic` | harness tự chọn module bằng LLM lúc chạy |
+| `mh_kira` | Meta-Harness, **điểm xuất phát** `agents.baseline_kira` (Terminus-KIRA, chưa tiến hoá), harbor 0.18 | harness gốc mà vòng tìm kiếm của họ bắt đầu từ đó; đúng lệnh trong repo, chỉ đổi model |
+| `mh_art` | Meta-Harness, **harness đã tiến hoá** trong repo artifact riêng (`agent.py`, 76.4% với Opus 4.6), harbor 0.2.0 | KIRA + chụp nhanh môi trường trước vòng lặp; venv riêng của artifact |
+| `mr_static` | ModularRSI (fork harbor), chế độ `static` | README của họ ghi rõ chế độ này trả về **bộ module gốc** (bản này không ghim bộ đã tiến hoá), dùng làm đối chứng chưa tiến hoá |
+| `mr_dyn` | ModularRSI, chế độ `llm_dynamic`, thư viện `generations/merged_active` | **harness đã tiến hoá**: LLM chọn trong 20 module đã tiến hoá (tiến hoá với DeepSeek-V4-Flash-Preview) cho từng bài |
 | `h0` | harness gốc của mình (chỉ có `bash` và `finish`) | adapter `benchmarks/terminal_bench2/adapter.py` |
 | B4 | H0 + vòng tiến hoá B4 v7 (2 vòng, seed 0) trên train/val | thiết lập như `b4v7s` §27 (cụm lỗi, ưu tiên ý học được, cổng hồi quy) |
 
@@ -1076,7 +1076,8 @@ H0 train: 7/20 và 8/20 (2 lượt). H0 val: 4/10 và 4/10. B4 chạy 2 vòng, m
 ### 28.5 Đọc kết quả
 
 **Đọc kết quả:**
-- **Với cùng model luna, H0 ngang hàng với cả bốn harness đối thủ trên 15 bài này:** 7/15, so với 6–8/15. Khác biệt lớn nhất là 1 bài (mh_art 8). Với 15 bài và 1 lượt mỗi bài, khác biệt 1–2 bài nằm trong nhiễu (không cặp nào có p<0.5). Kết luận an toàn là "không thấy đối thủ hơn H0", **không phải** "H0 hơn".
+- **Với cùng model luna, H0 ngang hàng với cả bốn nhánh đối thủ trên 15 bài này:** 7/15, so với 6–8/15. Khác biệt lớn nhất là 1 bài (mh_art 8). Với 15 bài và 1 lượt mỗi bài, khác biệt 1–2 bài nằm trong nhiễu (kiểm định dấu từng cặp p≈1). Kết luận an toàn là "không thấy đối thủ hơn H0", **không phải** "H0 hơn".
+- **Bản đã tiến hoá so với bản gốc của chính họ, với luna:** Meta-Harness 6 → 8 (+2, bài thắng/thua 3/1), ModularRSI 7 → 7 (thắng/thua 2/2). Họ công bố 76.4% cho bản tiến hoá của Meta-Harness (Opus 4.6; README không ghi điểm của bản gốc KIRA cùng điều kiện), và 47.57% → 52.43% cho ModularRSI (DeepSeek). Trên 15 bài thì +2 bài vẫn nằm trong nhiễu, nên chưa thấy rõ phần tiến hoá của họ chuyển được sang luna.
 - **Chi phí khác nhau rất xa.** H0 dùng ít hơn khoảng 20–75 lần token và nhanh hơn khoảng 2.5–3.5 lần. Harness đối thủ được thiết kế để chạy lâu (nhiều vòng tự kiểm, giữ lịch sử dài) với model mạnh. Với luna, phần chạy thêm đó không đổi được thành điểm trên tập bài này.
 - **Bài mỗi bên giải được khác nhau, và điều đó gợi ý chỗ để cải thiện H0:**
   - H0 trượt `code-from-image`, `fix-ocaml-gc` và `mcmc-sampling-stan`, trong khi 3–4 đối thủ giải được. Cả ba là bài dài. H0 lại thường dừng sớm khi model ngừng gọi công cụ. Nghi vấn chính là H0 **bỏ cuộc sớm**, chưa kiểm chứng trên lượt test. Riêng `code-from-image` có thể cần công cụ xem ảnh mà H0 không có (cũng chưa kiểm chứng).
@@ -1087,7 +1088,7 @@ H0 train: 7/20 và 8/20 (2 lượt). H0 val: 4/10 và 4/10. B4 chạy 2 vòng, m
 
   Đáng chú ý là không ý nào nhắm vào việc dừng sớm khi model ngừng gọi công cụ, dù phần phân tích của B4 có thấy hiện tượng này (37/40 lượt). c1 nhắm `premature_task_abandonment` nhưng kích hoạt khi có lỗi, không phải khi lượt kết thúc.
 - **Độ công bằng, cần đọc kèm:**
-  - Harness của Meta-Harness và ModularRSI đã được tiến hoá với model mạnh hơn (Opus 4.6 / DeepSeek) trên hạ tầng của họ. Ở đây chúng được chạy **cố định** với luna, chưa được tiến hoá lại cho luna. B4 thì tiến hoá với luna. Một so sánh đầy đủ hơn là chạy vòng tìm kiếm của chính họ với luna; vòng tìm kiếm của Meta-Harness còn dùng chính tập chấm.
+  - Hai nhánh đã tiến hoá (`mh_art`, `mr_dyn`) được tiến hoá với model khác (Opus 4.6 / DeepSeek) trên hạ tầng của họ. Ở đây chúng được chạy **cố định** với luna, chưa được tiến hoá lại cho luna. Hai nhánh còn lại (`mh_kira`, `mr_static`) là điểm xuất phát chưa tiến hoá của họ. B4 thì tiến hoá với luna. Một so sánh đầy đủ hơn là chạy vòng tìm kiếm của chính họ với luna; vòng tìm kiếm của Meta-Harness còn dùng chính tập chấm.
   - Khác biệt hạ tầng: docker thay cho runloop/modal, đổi model, terminal-bench cài từ PyPI, gắn thêm chứng chỉ CA, lọc image ≤1 GB, và artifact chạy trên harbor 0.2.0 với daytona<2.
   - Harness đối thủ chết ngay khi gặp một lỗi gateway, còn H0 tự thử lại. Các lượt chết vì hạ tầng đã được chạy lại cho mọi nhánh, nên kết quả trên không bị lệch vì chuyện này.
   - Mỗi nhánh 1 lượt trên 15 bài. Muốn phân biệt chênh lệch 1–2 bài cần thêm lượt (3 lượt × 15 bài) hoặc thêm bài.
