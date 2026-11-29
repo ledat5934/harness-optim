@@ -5,3 +5,4 @@
 - MR v2, module tools: 4 phát hiện, 0 quy cho tools, 0 sửa. Module agent_loop: 5 phát hiện, 0 quy cho agent_loop, 0 sửa.
   - Nguyên nhân quan sát được: editor luna dừng sau 3–4 bước (giới hạn là 80), đọc trajectory bằng đường dẫn tương đối (bị hiểu là trong staging → "file not found") thay vì đường dẫn tuyệt đối mà prompt đưa; có lượt chỉ glob staging rồi kết luận "không có trajectory". Code gốc cho đọc đường dẫn tuyệt đối dưới solver/ (trừ file đáp án), nên đây là hành vi của pipeline MR với luna, không phải lỗi port. Giữ nguyên, không sửa prompt của họ.
   - 2 lượt "no finding parsed" (luna trả sai định dạng).
+- MH frontier (verified_finish_gate) test: 6/15, hết giờ 2, 11.4 phút agent/bài, 0.47M token/bài, 53 lời gọi/bài. So với H0 (7/15, runner của mình): thắng code-from-image, fix-ocaml-gc; thua bn-fit-modify, financial-document-processor, tune-mjcf (hết giờ). Đang chạy lại h0_seed qua runner MH trên test để tách ảnh hưởng runner.
