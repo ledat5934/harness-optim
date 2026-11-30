@@ -63,9 +63,71 @@ N_LABEL = int(os.environ.get("B4_N_LABEL", "16"))  # v4: failed runs given an op
 LLM_MODES = os.environ.get("B4_LLM_MODES", "1") == "1"  # v4: LLM-discovered failure modes (0 = v3 rule modes)
 SEED = int(os.environ.get("B4_SEED", "0"))  # independent repeat: proposer/sampling rng + output names
 TAG = os.environ.get("B4_TAG") or ("b4" if SEED == 0 else f"b4s{SEED}")
-FINISH = {"browsecomp_plus": "finish"}
-V5 = os.environ.get("B4_V5", "1") == "1"            # v5: fired-only credit + replay pre-check
+# benchmark -> name of the tool that submits the run. Filled by `resolve_finish` from the benchmark's own
+# saved runs (never written by hand per benchmark): a hand-kept table silently says "no finish tool" for
+# every benchmark it forgets, and every finish-based feature then reads 0.
+FINISH: dict[str, str] = {}
+V5 =os.environ.get("B4_V5", "1") == "1"            # v5: fired-only credit + replay pre-check
 LLM_CHECK = os.environ.get("B4_LLM_CHECK", "1") == "1"  # v5: proposer may add a tier-2 llm_check
+
+def finish_tool_of(paths) -> str | None:
+    """The tool that submits a run, read from saved trajectories.
+
+    The task event names it when the recorder knows it (`finish_tool`); older trajectories do not, so a
+    run whose outcome says it stopped by finishing tells it instead: its last executed call is the
+    finish call. Tasks that end inside the environment (outcome `done`) have none."""
+    named, ended = Counter(), Counter()
+    for p in paths:
+        try:
+            d = json.loads(Path(p).read_text())
+        except (OSError, ValueError):
+            continue
+        ev = d.get("events") or []
+        task = next((e for e in ev if e.get("type") == "task"), {})
+        if task.get("finish_tool"):
+            named[task["finish_tool"]] += 1
+        steps = [e for e in ev if e.get("type") == "step"]
+        if (d.get("outcome") or {}).get("stopped") == "finish" and steps and steps[-1].get("tool"):
+            ended[steps[-1]["tool"]] += 1
+    top = (named or ended).most_common(1)
+    return top[0][0] if top else None
+
+
+def resolve_finish(bench: str, recs) -> str | None:
+    """Set FINISH[bench] from the benchmark's saved runs and return it (None: no finish tool)."""
+    fin = finish_tool_of(r.get("trajectory_path") for r in recs if r.get("trajectory_path"))
+    if fin:
+        FINISH[bench] = fin
+    else:
+        FINISH.pop(bench, None)
+    return fin
+
+
+def finish_check(bench: str, recs, fin: str | None) -> str:
+    """Cross-check the finish tool against how the saved runs say they ended.
+
+    Raises when features would contradict the trajectories (runs recorded as stopped by finishing, but
+    no finish tool is known, or the known tool never ends such a run): proposing from such features
+    feeds the proposer false facts. Returns a one-line summary of run endings."""
+    stops = Counter()
+    ends_on_fin = 0
+    for r in recs:
+        p = r.get("trajectory_path")
+        try:
+            d = json.loads(Path(p).read_text()) if p else {}
+        except (OSError, ValueError):
+            continue
+        st = (d.get("outcome") or {}).get("stopped") or "unknown"
+        stops[st] += 1
+        steps = [e for e in d.get("events") or [] if e.get("type") == "step"]
+        if st == "finish" and fin and steps and steps[-1].get("tool") == fin:
+            ends_on_fin += 1
+    if stops.get("finish") and not fin:
+        raise SystemExit(f"{bench}: {stops['finish']} saved runs stopped by finishing but no finish tool was found")
+    if stops.get("finish") and ends_on_fin < stops["finish"] / 2:
+        raise SystemExit(f"{bench}: finish tool {fin!r} ends only {ends_on_fin}/{stops['finish']} finished runs")
+    return ", ".join(f"{k} {v}" for k, v in stops.most_common())
+
 
 # ---------------------------------------------------------------- behaviour
 MODES = {
@@ -652,7 +714,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     tr_split, val_split = tasks["train"][0], tasks["val"][0]
     val_ids = tasks["val"][1]
     rng = random.Random(SEED)
-    fin = FINISH.get(bench)
+    fin = resolve_finish(bench, shared["h0_train"] + shared["h0_val"])
+    finish_check(bench, shared["h0_train"], fin)
 
     p_h0 = h0_task_stats(shared["h0_train"])
     sig_by_task: dict[str, list[dict]] = defaultdict(list)

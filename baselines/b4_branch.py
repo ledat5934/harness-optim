@@ -311,7 +311,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     tasks = shared["tasks"]
     tr_split, val_split = tasks["train"][0], tasks["val"][0]
     rng = random.Random(B.SEED)
-    fin = B.FINISH.get(bench)
+    fin = B.resolve_finish(bench, [r for r in shared["h0_train"] + shared["h0_val"] if r.get("trajectory_path")])
+    B.finish_check(bench, shared["h0_train"], fin)
 
     def usable(recs):
         return [x for x in recs if x.get("trajectory_path") and Path(x["trajectory_path"]).exists()]

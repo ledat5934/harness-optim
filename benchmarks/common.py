@@ -123,7 +123,8 @@ def run_with_env(benchmark: str, task_id: str, make_env: Callable[[], Env], harn
         env = make_env()
         task = env.reset()
         instruction = task.instruction
-        rec.note("task", instruction=task.instruction, max_steps=max_steps or task.max_steps)
+        rec.note("task", instruction=task.instruction, max_steps=max_steps or task.max_steps,
+                 finish_tool=getattr(task, "finish_tool", "") or "")
         if max_steps:
             task.max_steps = max_steps
         outcome = harness.run(task, env, llm, rec)

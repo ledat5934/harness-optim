@@ -1621,10 +1621,12 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     tasks = shared["tasks"]
     tr_split, val_split = tasks["train"][0], tasks["val"][0]
     rng = random.Random(B.SEED)
-    fin = B.FINISH.get(bench)
-
     def usable(recs):
         return [x for x in recs if x.get("trajectory_path") and Path(x["trajectory_path"]).exists() and not x.get("error")]
+    # the finish tool comes from the saved runs themselves, and must agree with how they say they ended
+    fin = B.resolve_finish(bench, usable(shared["h0_train"]) + usable(shared["h0_val"]))
+    print(f"  [b4 {bench}] finish tool: {fin!r}; H0 runs ended by: "
+          f"{B.finish_check(bench, usable(shared['h0_train']), fin)}", flush=True)
     cur, curv = usable(shared["h0_train"]), usable(shared["h0_val"])
     if not cur or not curv:
         raise SystemExit("B4 v7 forks the saved H0 runs: the H0 train/val records need their trajectory files")
