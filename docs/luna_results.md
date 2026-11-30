@@ -1207,3 +1207,56 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
   - Phần tiến hoá: MR rẻ nhất (3.5M token agent), B4 6.6M, MH đắt nhất (≈18M + proposer).
   - Phần test: bản cuối của MH tốn token gấp khoảng 3 lần H0.
 - **Bài học cho B4:** ý "nộp bài mà chưa có bằng chứng hoàn thành" là ứng viên chung của cả MH và B4. Với B4, nó chỉ bị chặn bởi lỗi đo (đã sửa và chạy lại ở §30). Muốn biết ứng viên kiểu này có giúp thật không, cần thêm lượt (≥3 lượt × 15 bài), vì nhiễu từng lượt lớn.
+
+## 30. Sửa lỗi đo công cụ kết thúc của B4 và chạy lại trên TB2 (`b4tb2b`)
+
+### 30.1 Lỗi
+- B4 lấy tên công cụ nộp bài từ một bảng viết tay. Bảng này chỉ có BrowseComp-Plus. Trên TB2 (công cụ `finish`), mọi đặc trưng dựa vào việc nộp bài đều đọc ra 0: `is_finish`, `answered`, `answer_len`. Thực tế cả 42 lượt train H0 đều kết thúc bằng `finish` (42 trong 659 lời gọi, trung bình 16 bước).
+- **Hậu quả ở lượt `b4tb2` (§28):**
+  - (1) Hai ý kiểm tra lúc nộp bài (`require_completion_evidence`, `require_grounded_finish`, cả hai có `when: is_finish == 1`) bị loại trước khi viết code, với lý do "tình huống không xuất hiện".
+  - (2) Ý c2 được chấm bằng `answered`, một thước đo luôn bằng 0.
+  - (3) Proposer được cho biết "không lượt nào gọi `finish`", và chính tôi đã chép điều đó vào §28–§29. Các chỗ này đã được đính chính ngay trong §28–§29.
+- AppWorld không bị ảnh hưởng (lượt kết thúc do môi trường báo xong, không qua công cụ nộp bài). BCP cũng không bị ảnh hưởng (có trong bảng).
+
+### 30.2 Sửa
+- `b4_repertoire.resolve_finish`: tên công cụ nộp bài được lấy từ chính các lượt đã lưu, không viết tay theo benchmark. Thứ tự ưu tiên:
+  - trường `finish_tool` của sự kiện `task` (runner giờ ghi trường này, `benchmarks/common.py`);
+  - nếu không có, lời gọi cuối của các lượt có `outcome.stopped == "finish"`.
+- `finish_check`: dừng hẳn lượt chạy nếu có lượt kết thúc bằng nộp bài mà không xác định được công cụ, hoặc nếu công cụ tìm được không kết thúc ít nhất nửa số lượt đó. Tức là đặc trưng không được phép mâu thuẫn với cách lượt chạy thực sự kết thúc.
+- Kiểm tra trên dữ liệu thật:
+
+  | Benchmark | Công cụ tìm được | Cách lượt kết thúc |
+  |---|---|---|
+  | BCP | `finish` | 166 lượt nộp bài |
+  | AppWorld | không có | 154 lượt `done` |
+  | TB2 | `finish` | 42 lượt nộp bài |
+
+  Trên TB2, `answered` đổi từ 0/42 thành 42/42.
+- Test: `tests/test_b4_finish.py` (4 test). Cả bộ: 100 test đều qua.
+
+### 30.3 Chạy lại (cùng cài đặt với `b4tb2`: seed 0, 2 vòng, cùng H0 train/val/test)
+
+| Vòng | Ý | Thước đo | Điều kiện (số lượt có, /40) | Hành vi đổi? (8 nhánh) | Thắng/thua | Kết cục |
+|---|---|---|---|---|---|---|
+| 1 | c1 khởi động lại hội thoại khi kẹt | `stale_streak` ↓ | ≥2 lời gọi không ra kết quả mới (4) | 0→0.25, ngược | 0/0 | không hiệu quả |
+| 1 | c2 pha kiểm tra sau 70% số bước | lời gọi lặp ↓ | ≥70% số bước (3) | 0→0.125, ngược | 1/0 | không hiệu quả |
+| 1 | c3 thu gọn ngữ cảnh | `tokens` ↓ | lịch sử ≥12k ký tự (18) | 29.6k→27.8k, 4 đúng hướng / 4 ngược | 1/2 | không hiệu quả |
+| 2 | c4 gom lệnh kiểm tra | `steps` ↓ | ≥10 lời gọi liền cùng công cụ, chưa nộp (14) | 7.5→8.75, ngược | 1/0 | không hiệu quả |
+| 2 | c5 lời gọi phụ chẩn đoán lỗi | `n_errors` ↓ | có lỗi (30) | 1.6→3.0, ngược | 1/0 | không hiệu quả |
+| 2 | c6 sổ ghi chép trong ngữ cảnh | `stale_streak` ↓ | lịch sử >12k ký tự (18) | 0→0.125, ngược | 0/0 | không hiệu quả |
+
+- Không ý nào được gộp, nên **B4 cuối = H0 = 7/15 trên test**, giống lượt cũ. Chi phí tiến hoá: 96 nhánh, 10.8M token. Riêng một nhánh của c1 trên `protein-assembly` đã tốn 1.6M token. Lượt cũ tốn 6.6M.
+- **Ý kiểm tra lúc nộp bài giờ qua được cổng tiền điều kiện**, nhưng **vẫn chưa được viết code**:
+  - Proposer đề xuất ý này ở cả hai vòng: vòng 1 là `artifact_evidence_gate`, vòng 2 là `require_artifact_verification` (verifier, `when: is_finish == 1`). Điều kiện có ở 40/40 lượt, đúng như thực tế.
+  - Mỗi vòng chỉ viết code 3/5 ý. Thứ tự viết code chỉ đổi khi có bằng chứng quan sát rõ, hoặc khi điều kiện chênh ≥0.2 giữa lượt sai và lượt đúng.
+  - Ý này có chênh bằng 0 (nộp bài có ở mọi lượt) và không có bằng chứng quan sát. Nó vì thế giữ nguyên chỗ proposer đặt, tức vị trí cuối ở cả hai vòng.
+  - Chú ý là các ý khác cũng không được ưu tiên (chênh của chúng đều <0.2). Vậy luật xếp thứ tự không *đẩy lùi* ý này, mà chỉ không *kéo lên*.
+
+### 30.4 Đọc kết quả
+- **Sửa lỗi không đổi kết quả cuối trên TB2:** B4 vẫn = H0, và 6/6 ý đã thử đều không làm hành vi đổi như giả thuyết. Ở 5/6 ý, hành vi còn đổi theo hướng *ngược* với dự đoán. Cùng cài đặt, cùng train nhỏ (8 nhánh mỗi ý), nên điểm yếu "thiếu lực thống kê" ở §28.5(a) vẫn còn nguyên.
+- **Câu hỏi "ý kiểm tra lúc nộp bài có giúp không" vẫn chưa được B4 trả lời.**
+  - Bằng chứng duy nhất hiện có là từ Meta-Harness (§29). Ý gần giống ("cổng `finish` cần kiểm tra gần đây") cho train 6→8/20 nhưng test 6/15, so với H0 7/15 qua cùng runner. Tức chưa thấy ý này giúp trên test.
+- **Điểm yếu mới của B4 thấy được:** với điều kiện xuất hiện ở *mọi* lượt (nộp bài, bước đầu, …), cách xếp thứ tự hiện tại không có thông tin gì để xếp, và ý rơi về chỗ proposer đặt.
+  - Một cách sửa tổng quát là đo độ phân biệt trên *nội dung* của bước thoả điều kiện thay vì chỉ đo việc điều kiện có xảy ra hay không. Ví dụ: lúc nộp bài, lượt sai có ít bằng chứng kiểm chứng gần đó hơn lượt đúng không.
+  - Một cách khác là để mỗi vòng viết code đủ cả 5 ý khi ngân sách cho phép.
+  - Hai cách này chưa làm.
