@@ -1053,7 +1053,8 @@ Mục tiêu: chạy **code gốc** của hai đối thủ (Meta-Harness, Modular
 | **H0** | 7/15 | **5.6 phút** | **0.16M** | **24** | 0 |
 
 - Token của các nhánh Harbor lấy từ `agent_result` (input, kể cả phần cache, cộng output). Token của H0 là tổng mà adapter đếm (không tách input/output). Hai cách đếm không hoàn toàn giống nhau, nhưng chênh lệch khoảng 20–75 lần thì không thể do cách đếm.
-- H0 rẻ vì mỗi lượt ngắn: trung bình 24 lời gọi, và hầu hết lượt dừng **trước** giới hạn 100 bước vì model không gọi công cụ nữa (phân tích của B4: 37/40 lượt train đã lưu dừng trước giới hạn bước, và không lượt nào trong 651 lời gọi là `finish`). Harness đối thủ chạy tới 74–177 lời gọi, và nhiều lượt chạy tới hết giờ.
+- H0 rẻ vì mỗi lượt ngắn: trung bình 24 lời gọi, và lượt kết thúc sớm: cả 42 lượt train H0 đều kết thúc bằng lời gọi `finish`, trung bình sau 16 bước (giới hạn 100).
+- *Đính chính (xem §30):* bản trước của mục này ghi rằng lượt dừng vì model ngừng gọi công cụ và không lượt nào gọi `finish`. Điều đó **sai**. Con số lấy từ phần đặc trưng của B4, mà phần này đo sai công cụ kết thúc trên TB2. Harness đối thủ chạy tới 74–177 lời gọi, và nhiều lượt chạy tới hết giờ.
 
 ### 28.4 B4 trên TB2
 
@@ -1062,14 +1063,15 @@ H0 train: 7/20 và 8/20 (2 lượt). H0 val: 4/10 và 4/10. B4 chạy 2 vòng, m
 | Vòng | Ý | Thước đo | Điều kiện kích hoạt (số lượt có) | Hành vi đổi? (8 nhánh) | Thắng/thua | Kết cục |
 |---|---|---|---|---|---|---|
 | 1 | c1 khởi động lại hội thoại khi kẹt | `mode:premature_task_abandonment` ↓ | lỗi, hoặc ≥2 lời gọi không ra kết quả mới (30/40) | 0.5→0.375, không rõ | 1/1 | không hiệu quả |
-| 1 | c2 pha kiểm tra cuối | `answered` ↑ | ≥75% số bước mà chưa `finish` (3/40) | 0→0 | 1/0 | không hiệu quả |
+| 1 | c2 pha kiểm tra cuối | `answered` ↑ | ≥75% số bước mà chưa `finish` (3/40) | 0→0 *(đo sai, xem §30)* | 1/0 | không hiệu quả |
 | 1 | c3 ngữ cảnh ưu tiên bằng chứng | `mode:validation_scope_drift` ↓ | lịch sử ≥12k ký tự (18/40) | 0.375→0.875, **ngược** | 1/0 | không hiệu quả |
 | 2 | c4 lời gọi phụ đọc lỗi | `mode:validation_scope_drift` ↓ | lỗi (30/40) | 0.375→0.375 | 0/1 | không hiệu quả |
 | 2 | c5 sổ ghi chép trong lượt | `mode:ungrounded_debugging` ↓ | lỗi hoặc kết quả trùng (30/40) | 0.125→0.375, ngược | 1/1 | không hiệu quả |
 | 2 | c6 công cụ tìm trong kết quả đã có | `obs_chars/n_actions` ↓ | kết quả >6000 ký tự (16/40) | 1310→1293 | 1/1 | không hiệu quả |
 
 - Sổ cụm: 25 lượt sai train được xếp vào 6 cụm (`ungrounded_debugging` 9, `validation_scope_drift` 5, `test_doesnt_cover_claim` 3, `premature_task_abandonment` 3, `unsupported_data_interpretation` 3, `unsafe_request_compliance` 2).
-- Mỗi vòng có thêm 1 ý bị loại trước khi viết code vì đặt điều kiện vào `finish` (không lượt nào gọi `finish`). Luật "điều kiện phải có ở ≥2 lượt" đã chặn đúng.
+- Mỗi vòng có thêm 1 ý bị loại trước khi viết code vì đặt điều kiện vào `finish`: `require_completion_evidence` (vòng 1) và `require_grounded_finish` (vòng 2), cả hai đều có `when: is_finish == 1`.
+- *Đính chính (xem §30):* bản trước ghi rằng luật "điều kiện phải có ở ≥2 lượt" đã chặn đúng. Thật ra đây là **lỗi**: B4 chỉ biết tên công cụ kết thúc của BrowseComp-Plus. Trên TB2, mọi đặc trưng dựa vào `finish` (`is_finish`, `answered`, `answer_len`) đều đọc ra 0, trong khi thực tế cả 40 lượt đều gọi `finish`. Vì vậy hai ý trên bị loại oan. Ý c2 thì đo bằng `answered`, một thước đo luôn bằng 0, nên kết quả "0→0" của nó không có nghĩa.
 - Không ý nào được gộp, nên **B4 cuối = H0**, và test của B4 dùng chính lượt test H0: 7/15. Ước lượng rẽ nhánh trên test cũng cho gain 0 (không ý nào được gộp).
 - **Chi phí tiến hoá:** 96 lượt rẽ nhánh, 6.6M token, khoảng 1.8 giờ thời gian agent (chưa tính lời gọi giám khảo và đề xuất). Như vậy toàn bộ vòng tiến hoá B4 tốn token chưa bằng 1 bài test của mh_art (12M).
 
@@ -1080,20 +1082,21 @@ H0 train: 7/20 và 8/20 (2 lượt). H0 val: 4/10 và 4/10. B4 chạy 2 vòng, m
 - **Bản đã tiến hoá so với bản gốc của chính họ, với luna:** Meta-Harness 6 → 8 (+2, bài thắng/thua 3/1), ModularRSI 7 → 7 (thắng/thua 2/2). Họ công bố 76.4% cho bản tiến hoá của Meta-Harness (Opus 4.6; README không ghi điểm của bản gốc KIRA cùng điều kiện), và 47.57% → 52.43% cho ModularRSI (DeepSeek). Trên 15 bài thì +2 bài vẫn nằm trong nhiễu, nên chưa thấy rõ phần tiến hoá của họ chuyển được sang luna.
 - **Chi phí khác nhau rất xa.** H0 dùng ít hơn khoảng 20–75 lần token và nhanh hơn khoảng 2.5–3.5 lần. Harness đối thủ được thiết kế để chạy lâu (nhiều vòng tự kiểm, giữ lịch sử dài) với model mạnh. Với luna, phần chạy thêm đó không đổi được thành điểm trên tập bài này.
 - **Bài mỗi bên giải được khác nhau, và điều đó gợi ý chỗ để cải thiện H0:**
-  - H0 trượt `code-from-image`, `fix-ocaml-gc` và `mcmc-sampling-stan`, trong khi 3–4 đối thủ giải được. Cả ba là bài dài. H0 lại thường dừng sớm khi model ngừng gọi công cụ. Nghi vấn chính là H0 **bỏ cuộc sớm**, chưa kiểm chứng trên lượt test. Riêng `code-from-image` có thể cần công cụ xem ảnh mà H0 không có (cũng chưa kiểm chứng).
+  - H0 trượt `code-from-image`, `fix-ocaml-gc` và `mcmc-sampling-stan`, trong khi 3–4 đối thủ giải được. Cả ba là bài dài, trong khi H0 thường gọi `finish` sớm (trung bình 16 bước trên train). Nghi vấn chính là H0 **nộp bài sớm khi chưa kiểm chứng**, nhưng điều này chưa được kiểm chứng trên lượt test. Riêng `code-from-image` có thể cần công cụ xem ảnh mà H0 không có (cũng chưa kiểm chứng).
   - Ngược lại, H0 giải được `financial-document-processor` và `tune-mjcf`, những bài chỉ 1 đối thủ giải được.
-- **B4 không tìm được gì để gộp trên TB2.** Cả 6 ý đều "không hiệu quả": code không làm hành vi đổi như giả thuyết nói. Hai lý do có thể:
+- **B4 không tìm được gì để gộp trên TB2.** Cả 6 ý đều "không hiệu quả": code không làm hành vi đổi như giả thuyết nói. Ba lý do có thể:
   - (a) train nhỏ (20 bài, 40 lượt H0, 25 lượt sai), nên mỗi ý chỉ được thử trên 8 nhánh;
-  - (b) điều kiện kích hoạt gần như không phân biệt lượt đúng và lượt sai (ví dụ "có lỗi" có ở 30/40 lượt).
+  - (b) điều kiện kích hoạt gần như không phân biệt lượt đúng và lượt sai (ví dụ "có lỗi" có ở 30/40 lượt);
+  - (c) *(thêm sau, §30)* lỗi đo công cụ kết thúc đã loại oan cả hai ý nhắm vào lúc nộp bài (`is_finish == 1`).
 
-  Đáng chú ý là không ý nào nhắm vào việc dừng sớm khi model ngừng gọi công cụ, dù phần phân tích của B4 có thấy hiện tượng này (37/40 lượt). c1 nhắm `premature_task_abandonment` nhưng kích hoạt khi có lỗi, không phải khi lượt kết thúc.
+  *Đính chính:* bản trước ghi rằng không ý nào nhắm vào việc dừng sớm. Điều đó sai: proposer của B4 có đề xuất, nhưng bị lỗi đo chặn trước khi viết code.
 - **Độ công bằng, cần đọc kèm:**
   - Hai nhánh đã tiến hoá (`mh_art`, `mr_dyn`) được tiến hoá với model khác (Opus 4.6 / DeepSeek) trên hạ tầng của họ. Ở đây chúng được chạy **cố định** với luna, chưa được tiến hoá lại cho luna. Hai nhánh còn lại (`mh_kira`, `mr_static`) là điểm xuất phát chưa tiến hoá của họ. B4 thì tiến hoá với luna. Một so sánh đầy đủ hơn là chạy vòng tìm kiếm của chính họ với luna; vòng tìm kiếm của Meta-Harness còn dùng chính tập chấm.
   - Khác biệt hạ tầng: docker thay cho runloop/modal, đổi model, terminal-bench cài từ PyPI, gắn thêm chứng chỉ CA, lọc image ≤1 GB, và artifact chạy trên harbor 0.2.0 với daytona<2.
   - Harness đối thủ chết ngay khi gặp một lỗi gateway, còn H0 tự thử lại. Các lượt chết vì hạ tầng đã được chạy lại cho mọi nhánh, nên kết quả trên không bị lệch vì chuyện này.
   - Mỗi nhánh 1 lượt trên 15 bài. Muốn phân biệt chênh lệch 1–2 bài cần thêm lượt (3 lượt × 15 bài) hoặc thêm bài.
 - **Bước tiếp theo đáng làm:**
-  - (1) Đọc lại các lượt H0 dừng sớm trên train/val để xem đó có phải lỗi chung không. Nếu đúng, đó là ứng viên rõ nhất cho một bản sửa H0 (dạng "lượt kết thúc mà chưa có bằng chứng hoàn thành -> nhắc tiếp tục").
+  - (1) Sửa lỗi đo công cụ kết thúc rồi chạy lại B4, để các ý dạng "gọi `finish` mà chưa có bằng chứng hoàn thành -> từ chối, nhắc kiểm chứng" được thử thật (đã làm, §30).
   - (2) Chạy thêm 2 lượt test cho H0 và mh_art để biết mức chênh 1 bài có thật không.
   - (3) Nếu muốn so công bằng phần tiến hoá, chạy vòng tìm kiếm của ModularRSI (rẻ hơn Meta-Harness) với luna trên cùng train/val.
 
@@ -1191,9 +1194,9 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
   - **MR** không giữ được bản sửa nào, nên bản cuối chính là H0. 5/15 là điểm của H0 chạy qua runner MR.
   - **B4** cũng không gộp được ý nào (§28.4).
   - Cả ba pipeline đều kết thúc ở H0 hoặc gần H0.
-- **Ý MH tìm ra nhắm đúng chỗ mà §28.5 nghi ngờ:** H0 dừng sớm, hoặc kết thúc khi chưa kiểm chứng. "Cổng `finish` cần kiểm tra gần đây" làm lượt dài hơn (53 so với 24 lời gọi/bài) nhưng không đổi được thành điểm trên test.
+- **Ý MH tìm ra nhắm đúng chỗ mà §28.5 nghi ngờ:** H0 nộp bài (`finish`) sớm khi chưa kiểm chứng. "Cổng `finish` cần kiểm tra gần đây" làm lượt dài hơn (53 so với 24 lời gọi/bài) nhưng không đổi được thành điểm trên test.
   - Hai bài mà ứng viên này "gỡ" được so với §28, code-from-image và fix-ocaml-gc, thì H0 qua cùng runner MH cũng giải được.
-  - B4 không đề xuất ý nào nhắm vào việc kết thúc (§28.4). Về mặt *chọn đúng chỗ để sửa*, proposer của MH làm tốt hơn khâu đề xuất của B4 trên TB2, dù kết quả cuối không tốt hơn.
+  - *Đính chính (xem §30):* bản trước ghi rằng B4 không đề xuất ý nào nhắm vào việc kết thúc, và proposer của MH chọn chỗ sửa tốt hơn B4. Điều đó **sai**. Proposer của B4 có đề xuất đúng loại ý này ở cả hai vòng (`require_completion_evidence`, `require_grounded_finish`). Cả hai bị loại trước khi viết code vì lỗi đo công cụ kết thúc trên TB2. Chỗ yếu nằm ở khâu đo của B4, không phải ở khâu đề xuất.
 - **Runner và nhiễu từng lượt lớn cỡ chênh lệch giữa các pipeline:**
   - Cùng harness H0, ba runner cho 7, 7 và 5/15. Hai lượt 7/15 chỉ trùng nhau 5 bài đạt.
   - Runner MR cho lượt ngắn hơn hẳn (13 so với 24–25 lời gọi/bài), có lẽ vì cách loop của MR kết thúc lượt. Tôi chưa kiểm tra điều này.
@@ -1203,4 +1206,4 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
 - **Chi phí:**
   - Phần tiến hoá: MR rẻ nhất (3.5M token agent), B4 6.6M, MH đắt nhất (≈18M + proposer).
   - Phần test: bản cuối của MH tốn token gấp khoảng 3 lần H0.
-- **Bài học cho B4:** điểm khác biệt hữu ích duy nhất thấy được là MH đề xuất đúng vào hành vi kết thúc lượt. Điều này khớp với bước tiếp theo đã nêu ở §28.5: xét điều kiện "lượt kết thúc mà chưa có bằng chứng hoàn thành" làm ứng viên. Muốn biết ứng viên kiểu này có giúp thật không, cần thêm lượt (≥3 lượt × 15 bài), vì nhiễu từng lượt lớn.
+- **Bài học cho B4:** ý "nộp bài mà chưa có bằng chứng hoàn thành" là ứng viên chung của cả MH và B4. Với B4, nó chỉ bị chặn bởi lỗi đo (đã sửa và chạy lại ở §30). Muốn biết ứng viên kiểu này có giúp thật không, cần thêm lượt (≥3 lượt × 15 bài), vì nhiễu từng lượt lớn.
