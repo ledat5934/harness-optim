@@ -130,7 +130,8 @@ def test_trial_supported_candidate():
     M.SHIFT_MARGIN, M.SHIFT_ALPHA = 3, 0.1
 
 
-def test_trial_dead_code_then_repair():
+def test_trial_dead_code_then_repair(monkeypatch):
+    monkeypatch.setattr(M, "DECOUPLE", False)  # the behaviour-gated path (DECOUPLE: tests/test_b4_power.py)
     tmp, src = T._setup()
     M.C.RUNS = tmp / "runs"
     good = (T.VARIANTS / "verifier" / "unread_items.py").read_text()

@@ -47,7 +47,10 @@ MEDIUM = {"name": "medium", "n_train": 50, "n_val": 30, "n_test": 100, "n_check"
 # benchmarks/terminal_bench2/splits.json (scripts/make_tb2_splits.py), episodes are minutes long -> few rolls.
 TB2SMALL = {"name": "tb2small", "n_train": 20, "n_val": 10, "n_test": 15, "n_check": 2, "rounds": 2, "workers": 3,
             "k": 2}
-PROTOCOLS = {"smoke": SMOKE, "medium": MEDIUM, "tb2small": TB2SMALL}
+# Terminal-Bench 2, more tasks (power): tb2small's splits plus the unused tasks dealt by a seeded shuffle into
+# train2 / test2 (scripts/make_tb2_splits.py --extend). The tb2small task lists stay a prefix-free subset.
+TB2MID = {**TB2SMALL, "name": "tb2mid", "n_train": 38, "n_test": 33, "extra": True}
+PROTOCOLS = {"smoke": SMOKE, "medium": MEDIUM, "tb2small": TB2SMALL, "tb2mid": TB2MID}
 
 
 def use_protocol(cfg: dict) -> None:
@@ -99,7 +102,10 @@ def _protocol_tasks(bench: str, cfg: dict, ad, s: dict, tr: list[str]) -> dict[s
         test = _interleave_types(ad.list_tasks(s["test"]))[: cfg["n_test"]]
         return {"train": (s["train"], train), "val": (s["train"], val), "test": (s["test"], test)}
     if bench == "terminal_bench2":
-        return {ph: (s[ph], ad.list_tasks(s[ph])[: cfg[f"n_{ph}"]]) for ph in ("train", "val", "test")}
+        def ids(ph):
+            extra = ad.list_tasks(f"{s[ph]}2") if cfg.get("extra") and ph != "val" else []
+            return (ad.list_tasks(s[ph]) + extra)[: cfg[f"n_{ph}"]]
+        return {ph: (s[ph], ids(ph)) for ph in ("train", "val", "test")}
     if bench == "appworld":
         train = tr[: cfg["n_train"]]
         val = ad.list_tasks(s["val"])[: cfg["n_val"]]

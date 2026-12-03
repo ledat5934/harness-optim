@@ -20,7 +20,9 @@ class MinStepsFinish:
 
 
 def register(reg):
+    # `base`: the verifier variant it wraps (default: H0's), so the rule can sit on an evolved harness unchanged
     reg.register("verifier", "control_min_steps_finish",
-                 lambda c: MinStepsFinish(reg.instantiate("verifier", "default", {}), **c),
+                 lambda c: MinStepsFinish(reg.instantiate("verifier", c.get("base", "default"), c.get("base_config", {})),
+                                          min_step=c.get("min_step", 0)),
                  "CONTROL: refuse any finish before `min_step` steps (equal-cost comparison, not a candidate).",
-                 config_schema={"min_step": "int"})
+                 config_schema={"min_step": "int", "base": "str", "base_config": "dict"})

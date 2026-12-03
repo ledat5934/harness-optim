@@ -20,12 +20,22 @@ A run counts as changed when a request differs, when the candidate asks for a re
 (terminal divergence: the saved run was over, so its outcome from that state is certain), or when the executed
 actions differ although every request matched (e.g. the run ends earlier). Otherwise it is the saved run.
 Cross-episode components (memory) are out of scope: a saved run must not depend on other runs.
+
+Environments are rarely bit-for-bit repeatable (clock times in listings, process ids, sizes, hashes). Two things keep
+such runs forkable (B4_VOLATILE, B4_PREFIX, both on by default):
+  - requests and observations are compared modulo volatile tokens (digit runs, hex ids, run-length of blanks), so a
+    replay whose only differences are such tokens is the same run;
+  - a run that still differs is forkable up to the first observation that differs (`prefix`: the requests sent
+    before it). A divergence there is the edit's doing; one at or after it may be the environment's, and the branch
+    is dropped before any model call.
 """
 from __future__ import annotations
 
 import dataclasses
 import hashlib
 import json
+import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -35,13 +45,47 @@ from baselines import b4_branch as V
 from baselines import common as C
 
 
+VOLATILE = os.environ.get("B4_VOLATILE", "1") == "1"  # compare requests/observations modulo volatile tokens
+PREFIX = os.environ.get("B4_PREFIX", "1") == "1"      # fork a not fully repeatable run before its first difference
+
+_HEX = re.compile(r"\b(?=[0-9a-fA-F]*\d)[0-9a-fA-F]{6,}\b")
+_DIG = re.compile(r"\d+")
+_BLANK = re.compile(r"[ \t]+")
+_CAL = re.compile(r"\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|"
+                  r"Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Mon(?:day)?|Tue(?:sday)?|"
+                  r"Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\b")
+
+
+def volatile_norm(text: str) -> str:
+    """Text with the tokens that differ between two runs from the same state masked: hex ids and hashes, digit runs
+    (times, dates, sizes, process ids, durations), month and weekday names, and the width of blank runs (column
+    padding)."""
+    return _BLANK.sub(" ", _DIG.sub("#", _HEX.sub("H", _CAL.sub("D", text)))) if VOLATILE else text
+
+
 class DryStop(Exception):
     """Raised at the divergence point of a dry replay (no model call is made)."""
 
 
 def req_hash(msgs, tools, kw: dict) -> str:
     blob = json.dumps([msgs, tools, kw.get("tool_choice")], sort_keys=True, default=str, ensure_ascii=False)
-    return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha1(volatile_norm(blob).encode("utf-8")).hexdigest()[:16]
+
+
+def faithful_prefix(new: list[dict], old: list[dict]) -> int:
+    """Agent requests of the replay `new` sent before its first step that differs from the saved run `old` (tool, or
+    observation modulo volatile tokens). Every one of them saw exactly the saved run's history."""
+    so = [e for e in old if e.get("type") == "step"]
+    k = si = 0
+    for e in new:
+        if e.get("type") == "llm" and "check" not in e:
+            k += 1
+        elif e.get("type") == "step":
+            if si >= len(so) or e.get("tool") != so[si].get("tool") or \
+                    volatile_norm(str(e.get("observation"))) != volatile_norm(str(so[si].get("observation"))):
+                return k
+            si += 1
+    return k
 
 
 def _saved(e: dict):
@@ -57,11 +101,18 @@ class DiffLLM:
     request that differs. `ref=None` records the reference hashes instead (and never calls the model)."""
 
     def __init__(self, real, events: list[dict], ref: list[str] | None = None, dry: bool = False,
-                 judge: bool = False):
-        self.real, self.ref, self.dry, self.judge = real, ref, dry, judge
+                 judge: bool = False, limit: int | None = None):
+        self.real, self.ref, self.dry, self.judge, self.limit = real, ref, dry, judge, limit
         self.saved = [e for e in events if e.get("type") == "llm" and "check" not in e]
         self.hashes: list[str] = []
-        self.i, self.live, self.fork_call = 0, False, None
+        self.i, self.live, self.fork_call, self.beyond = 0, False, None, False
+
+    def _go_live(self):
+        """The divergence point. Past the faithful prefix it may be the environment's doing: stop, no model call."""
+        if self.limit is not None and self.i >= self.limit:
+            self.beyond = True
+            raise DryStop(f"diverged at call {self.i}, past the faithful prefix ({self.limit})")
+        self.live, self.fork_call = True, self.i
 
     def chat(self, msgs, tools=None, tag: str = "", **kw):
         agent = str(tag).startswith("h:") and not str(tag).endswith(":check")
@@ -78,12 +129,12 @@ class DiffLLM:
             if self.i < len(self.saved) and self.i < len(self.ref) and req_hash(msgs, tools, kw) == self.ref[self.i]:
                 self.i += 1
                 return _saved(self.saved[self.i - 1])
-            self.live, self.fork_call = True, self.i
+            self._go_live()
         if self.dry and self.live:
             raise DryStop(f"diverged at call {self.fork_call}")
         if not agent and not self.live:
             if not str(tag).startswith("judge"):  # an auxiliary model call the source harness never made
-                self.live, self.fork_call = True, self.i
+                self._go_live()
                 if self.dry:
                     raise DryStop(f"diverged at call {self.fork_call}")
             elif not self.judge:  # an unchanged run keeps its saved verdict: no judge call
@@ -106,7 +157,9 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     f = cache / f"{V._fid(src['trajectory_path'])}.json"
     if f.exists():
         try:
-            return json.loads(f.read_text(encoding="utf-8"))
+            d = json.loads(f.read_text(encoding="utf-8"))
+            if d.get("volatile", False) == VOLATILE and "prefix" in d:  # made under the same comparison
+                return d
         except Exception:
             pass
     ev = V.load_events(src["trajectory_path"])
@@ -114,9 +167,10 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     res = C.adapter(bench).run_episode(src["task_id"], C.LazyHarness(src_root), bl, split=split,
                                        run_tag=f"ref_{V._fid(src['trajectory_path'])}")
     new = V.load_events(res.trajectory_path)
-    obs = lambda evs: [str(e.get("observation")) for e in evs if e.get("type") == "step"]  # noqa: E731
+    obs = lambda evs: [volatile_norm(str(e.get("observation"))) for e in evs if e.get("type") == "step"]  # noqa: E731
     ok = not res.error and bl.i == len(bl.saved) and _steps(new) == _steps(ev) and obs(new) == obs(ev)
-    out = {"hashes": bl.hashes, "faithful": bool(ok), "error": res.error}
+    out = {"hashes": bl.hashes, "faithful": bool(ok), "error": res.error, "volatile": VOLATILE,
+           "prefix": len(bl.saved) if ok else min(len(bl.hashes), faithful_prefix(new, ev))}
     cache.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(out), encoding="utf-8")
     return out
@@ -144,12 +198,16 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         ref = reference(bench, split, src, src_root, cache)
         base = {"task_id": src["task_id"], "split": split, "run_tag": run_tag, "root": str(root), **(label or {}),
                 "fork_of": src["trajectory_path"], "src_success": bool(src["success"]), "k": k}
-        if not ref["faithful"]:
-            return {**base, "success": bool(src["success"]), "branched": False, "unfaithful": True, "error": None}
+        lim = None if ref["faithful"] else ref.get("prefix", 0) if PREFIX else 0
+        unforkable = {**base, "success": bool(src["success"]), "branched": False, "unfaithful": True, "error": None}
+        if lim == 0:
+            return unforkable
         ev = V.load_events(src["trajectory_path"])
-        bl = DiffLLM(client, ev, ref["hashes"], dry=dry)
+        bl = DiffLLM(client, ev, ref["hashes"], dry=dry, limit=lim)
         t0 = time.time()
         res = ad.run_episode(src["task_id"], C.LazyHarness(root), bl, split=split, run_tag=run_tag)
+        if bl.beyond or (lim is not None and not bl.live):  # no divergence inside the repeatable prefix
+            return {**unforkable, "beyond_prefix": bl.beyond, "prefix": lim}
         err = None if dry and bl.live else res.error
         same = not bl.live and not err and bl.i == len(bl.saved) and _steps(V.load_events(res.trajectory_path)) == _steps(ev)
         if not same and not bl.live and not err and not dry:  # ended differently without a new request: judge it

@@ -31,6 +31,20 @@ closed and listed in the prompt; B4_DIVERSE (1): the candidates that get code in
 edit and include a structural one (composite tool, harness tool, helper call, phases, restart, working notes) when
 proposed; each round assigns the proposer the B4_N_HYP kinds of edit the ledger has tried least, B4_N_STRUCT (3) of
 them structural, one candidate per kind.
+Evaluation power (v7t):
+  - B4_CONTROL (1): an admitted edit that makes runs clearly longer (>= CONTROL_RATIO x the steps of the runs it
+    forks) is also compared, on the same forks, with the blind rule "refuse every final answer before step N" (N =
+    the edit's mean steps; baselines/controls/min_steps_finish.py wrapping the incumbent verifier). When the blind
+    rule does clearly better (MARGIN), the edit is not merged: its gain is the extra steps, not the idea. The final
+    harness is also compared with that rule on the test tasks when it is longer.
+  - B4_CONTENT_DISC (0.4): a precondition that holds in nearly every run (e.g. "a final answer is submitted") says
+    nothing by its occurrence; its rank then uses how well the state AT that step separates failed from successful
+    runs (best step feature, |2 AUC - 1|).
+  - B4_DECOUPLE (1): the probe lets an edit go on to the outcome screen when it wins more branches than it loses,
+    whether or not the predicted behaviour moved (it may help through another mechanism); without wins and without
+    the behaviour, it is revised once as before.
+  - B4_RAW (1): the proposer also reads raw excerpts of saved runs, paired where a task has both outcomes (the end
+    of a successful and of a failed run of the same task), not only aggregated features.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
 answers, long literals and the benchmark's name may not.
 """
@@ -87,6 +101,13 @@ SENTINEL = os.environ.get("B4_SENTINEL", "0") == "1"  # regression gate on tasks
 N_SENT = int(os.environ.get("B4_N_SENT", "8"))       # such runs branched right after the probe
 SENT_Q0 = float(os.environ.get("B4_SENT_Q0", "0.1"))  # loss rate on them that two runs of one harness can show
 SENT_ALPHA, SENT_MIN_L = 0.05, 2                     # binomial test of their losses against SENT_Q0
+CONTROL = os.environ.get("B4_CONTROL", "1") == "1"   # blind equal-steps rule compared on the same forks before a merge
+CONTROL_RATIO = float(os.environ.get("B4_CONTROL_RATIO", "1.2"))  # longer than this x the forked runs -> control
+CONTROL_SRC = Path(__file__).resolve().parent / "controls" / "min_steps_finish.py"
+CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
+DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
+RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
+RAW_CHARS = int(os.environ.get("B4_RAW_CHARS", "24000"))
 CLUSTER = os.environ.get("B4_CLUSTER", "0") == "1"  # every failed run filed in a failure cluster; `mode:<cluster>` is a behaviour
 TOOLS_SEEN: set = set()  # tools the environment offered the model in the saved runs
 CL: K.Clusters | None = None                         # the registry of the running search (set in run())
@@ -240,6 +261,9 @@ STEP_FEATURES = {
                      "verify / establish; or unknown, not known, insufficient, no (reliable / clear) information or "
                      "evidence, unclear, I don't know, n/a, undetermined, not (be) determined",
     "is_last": "1 if this is the last executed call of the run (is_last and not is_finish: the run ended unanswered)",
+    "errors_so_far": "error-like results of the run so far, this call's included",
+    "since_error": "executed calls since the last error-like result (0: this one; step number if none yet)",
+    "new_so_far": "calls of the run so far whose result was new in the run (new information found)",
 }
 
 
@@ -248,7 +272,8 @@ def step_rows(path: str, fin: str | None) -> list[dict]:
     ev = V.load_events(path)
     budget = max(1, int(next((e for e in ev if e.get("type") == "task"), {}).get("max_steps") or 30))
     rows, calls, results, tools = [], set(), set(), []
-    hist = idle = bare = reply = since = 0
+    hist = idle = bare = reply = since = errs = newn = 0
+    last_err = None
     for e in ev:
         if e.get("type") == "llm" and "check" not in e:
             idle += 1
@@ -267,7 +292,10 @@ def step_rows(path: str, fin: str | None) -> list[dict]:
             run_len += 1
         hist += len(obs)
         since = 0 if (obs and obs not in results) else since + 1
+        newn += int(bool(obs) and obs not in results)
         n = len(rows) + 1
+        if _is_error(obs):
+            errs, last_err = errs + 1, n
         rows.append({"step": n, "step_frac": n / budget, "steps_left": max(0, budget - n), "result_chars": len(obs),
                      "is_error": int(_is_error(obs)), "is_repeat": int(key in calls),
                      "dup_result": int(bool(obs) and obs in results), "calls_since_new": since,
@@ -277,7 +305,8 @@ def step_rows(path: str, fin: str | None) -> list[dict]:
                      "refused_calls": max(0, idle - 1 - bare), "reply_chars": reply,
                      "is_finish": int(is_fin), "answer_len": len(ans) if is_fin else 0,
                      "answer_hedged": int(is_fin and (not ans.strip() or bool(R._HEDGE.search(ans[:400])))),
-                     "is_last": 0})
+                     "is_last": 0, "errors_so_far": errs, "since_error": n - last_err if last_err else n,
+                     "new_so_far": newn})
         calls.add(key)
         results.add(obs)
         tools.append(tool)
@@ -298,6 +327,7 @@ def when(code, recs: list[dict], srows) -> dict:
     hit = {True: 0, False: 0}
     n = {True: 0, False: 0}
     first = []
+    trig = {True: [], False: []}  # the state at the first step where it holds, by outcome of the run
     for x in recs:
         rows = srows(x["trajectory_path"])
         total += len(rows)
@@ -315,18 +345,52 @@ def when(code, recs: list[dict], srows) -> dict:
             steps += len(at)
             hit[ok] += 1
             first.append(at[0])
+            trig[ok].append(rows[at[0] - 1])
     first.sort()
     return {"runs": runs, "n_runs": len(recs), "steps": steps, "n_steps": total,
             "in_failed": round(hit[False] / n[False], 3) if n[False] else None,
             "in_success": round(hit[True] / n[True], 3) if n[True] else None,
-            "first_step": first[len(first) // 2] if first else None}
+            "first_step": first[len(first) // 2] if first else None,
+            "content": content_disc(trig[False], trig[True])}
+
+
+def auc(a: list[float], b: list[float]) -> float:
+    """P(a random value of `a` > a random value of `b`), ties counted half."""
+    if not a or not b:
+        return 0.5
+    gt = sum((x > y) + 0.5 * (x == y) for x in a for y in b)
+    return gt / (len(a) * len(b))
+
+
+def content_disc(fail: list[dict], good: list[dict], min_n: int = 3) -> dict | None:
+    """How well the state at the step where a precondition first holds separates failed from successful runs: the
+    step feature with the largest |2 AUC - 1| (failed vs successful). None with fewer than `min_n` runs per side."""
+    if len(fail) < min_n or len(good) < min_n:
+        return None
+    best = None
+    for k in STEP_FEATURES:
+        a, b = [float(r.get(k) or 0) for r in fail], [float(r.get(k) or 0) for r in good]
+        if len(set(a + b)) < 2:
+            continue
+        u = auc(a, b)
+        d = abs(2 * u - 1)
+        if best is None or d > best["d"]:
+            best = {"feature": k, "d": round(d, 3), "auc": round(u, 3), "fail_mean": round(sum(a) / len(a), 2),
+                    "success_mean": round(sum(b) / len(b), 2), "n_fail": len(a), "n_success": len(b)}
+    return best
 
 
 def when_disc(w: dict | None) -> float:
-    """How much more often a precondition holds in failed than in successful saved runs (-1..1; 0 when unknown)."""
+    """How much more often a precondition holds in failed than in successful saved runs (-1..1; 0 when unknown).
+    A precondition that holds in nearly every run (both shares >= 0.8) carries no information by its occurrence:
+    then the state at the step where it holds counts, when it clearly separates the outcomes (CONTENT_DISC)."""
     if not w or None in (w.get("in_failed"), w.get("in_success")):
         return 0.0
-    return round(w["in_failed"] - w["in_success"], 3)
+    d = round(w["in_failed"] - w["in_success"], 3)
+    c = w.get("content") or {}
+    if abs(d) < WHEN_DISC and min(w["in_failed"], w["in_success"]) >= 0.8 and c.get("d", 0) >= CONTENT_DISC:
+        return c["d"]
+    return d
 
 
 def when_defs(expr: str | None) -> str:
@@ -335,9 +399,12 @@ def when_defs(expr: str | None) -> str:
 
 
 def when_view(expr: str, w: dict) -> str:
+    c = w.get("content") or {}
     return (f"`{expr}` holds at {w['steps']} of {w['n_steps']} executed calls, in {w['runs']} of {w['n_runs']} saved "
             f"runs" + (f" (first at step {w['first_step']} in the median run; in {w['in_failed']:.0%} of failed and "
-                       f"{w['in_success']:.0%} of successful runs)" if w["runs"] and None not in (w["in_failed"], w["in_success"]) else ""))
+                       f"{w['in_success']:.0%} of successful runs)" if w["runs"] and None not in (w["in_failed"], w["in_success"]) else "")
+            + (f"; at that step the state differs most in `{c['feature']}`: mean {c['fail_mean']} in failed vs "
+               f"{c['success_mean']} in successful runs (separation {c['d']})" if c.get("d", 0) >= 0.2 else ""))
 
 
 def check_when(c: dict, recs: list[dict], srows) -> dict:
@@ -711,7 +778,7 @@ Reviews of single runs:
 {reports}
 Digests of failed runs:
 {digests}
-
+{raw}
 ## Experiment ledger (earlier candidates of this search; "behaviour" = did the agent act differently, "outcome" =
 paired wins/losses of branches against the saved runs)
 {ledger}
@@ -950,6 +1017,63 @@ def _endings(fs: list[dict]) -> str:
             + ")")
 
 
+def _cut(t: str, n: int) -> str:
+    return t if len(t) <= n else t[: n // 2] + f" ...[{len(t) - n} chars]... " + t[-(n // 2):]
+
+
+def raw_excerpt(path: str, last: int = 10, args_chars: int = 400, obs_chars: int = 600) -> str:
+    """The end of a saved run as it happened: the model's text before each call, the call, and the raw result."""
+    ev = V.load_events(path)
+    steps = [e for e in ev if e.get("type") == "step"]
+    keep = {id(e) for e in steps[-last:]}
+    out = [f"  ({len(steps)} executed calls" + (f"; the first {len(steps) - last} omitted)" if len(steps) > last else ")")]
+    said, inwin = "", not steps or len(steps) <= last
+    for e in ev:
+        if e.get("type") == "llm" and "check" not in e:
+            said = str(e.get("content") or "").strip()
+        elif e.get("type") == "verifier_reject" and inwin:
+            out.append(f"    harness refused the final answer: {_cut(str(e.get('feedback') or ''), 200)}")
+        elif e.get("type") == "step" and id(e) in keep:
+            inwin = True
+            if said:
+                out.append(f"    model: {_cut(said, 300)}")
+                said = ""
+            args = json.dumps(e.get("args"), ensure_ascii=False, default=str)
+            out.append(f"  [{e.get('n')}] {e.get('tool')}({_cut(args, args_chars)})\n"
+                       f"      -> {_cut(str(e.get('observation') or ''), obs_chars)}")
+    return "\n".join(out)
+
+
+def raw_view(recs: list[dict], seed: int, max_chars: int = RAW_CHARS) -> str:
+    """Raw excerpts for the proposer, read like a person would: first tasks with BOTH outcomes among the saved runs
+    (a successful and a failed run of the same task: what did one do that the other did not), then failed runs of
+    tasks never solved. Training runs only; bounded by `max_chars`."""
+    by: dict = defaultdict(lambda: {True: [], False: []})
+    for x in recs:
+        by[x["task_id"]][bool(x.get("success"))].append(x)
+    mixed = sorted(t for t, v in by.items() if v[True] and v[False])
+    never = sorted(t for t, v in by.items() if v[False] and not v[True])
+    rng = random.Random(seed)
+    rng.shuffle(mixed)
+    rng.shuffle(never)
+
+    def task_text(path):
+        ins = next((e.get("instruction") for e in V.load_events(path) if e.get("type") == "task"), "") or ""
+        return _cut(str(ins), 500)
+    parts, used = [], 0
+    blocks = [(f"### Same task, two runs of the current harness\nTASK: {task_text(by[t][True][0]['trajectory_path'])}\n"
+               f"RUN A (succeeded):\n{raw_excerpt(by[t][True][0]['trajectory_path'])}\n"
+               f"RUN B (failed):\n{raw_excerpt(by[t][False][0]['trajectory_path'])}") for t in mixed]
+    blocks += [(f"### A task no saved run solved\nTASK: {task_text(by[t][False][0]['trajectory_path'])}\n"
+                f"RUN (failed):\n{raw_excerpt(by[t][False][0]['trajectory_path'])}") for t in never]
+    for b in blocks:
+        if used + len(b) > max_chars:
+            continue
+        parts.append(b)
+        used += len(b)
+    return "\n\n".join(parts)
+
+
 def reports_view(reps: list[dict]) -> str:
     out = []
     for x in reps:
@@ -987,6 +1111,11 @@ def propose(client, bench: str, ctx: dict, ledger: list[dict], r: int, ws: Path,
     prompt = HYP.format(edit_types=EDIT_TYPES, tree=ctx["tree"], n_runs=ctx["n_runs"], succ=ctx["succ"],
                         feat_table=ctx["feat_table"], facts=ctx["facts"], modes=ctx["modes"], reports=ctx["reports"],
                         digests="\n\n".join(ctx["digests"]), ledger=ledger_view(ledger), n=N_HYP,
+                        raw=("\n## Raw excerpts of saved runs (the end of each run as it happened)\nRead them as a "
+                             "person debugging the agent would: where a task has a successful and a failed run, what "
+                             "did the successful one do (check, look at, decide) that the failed one did not? Name "
+                             "only general situations and actions, never this task's content.\n" + ctx["raw"] + "\n")
+                        if ctx.get("raw") else "",
                         graph=("\n## Causal map derived from the ledger (edit -> behaviour change -> outcome)\n"
                                + ctx["graph"] + "\nUse the map: prefer edits that cause a behaviour measured with more "
                                "wins than losses by a NEW route, avoid behaviours measured with more losses, and say in "
@@ -1419,6 +1548,12 @@ def sentinel_view(recs: list[dict], st: dict) -> dict:
     return {"n": len(b), "L": lo, "p": round(p, 4), "bad": lo >= SENT_MIN_L and p <= SENT_ALPHA}
 
 
+def probe_passes(sh: dict, t: dict) -> bool:
+    """After the behaviour probe: go on to the outcome screen? The predicted behaviour moved, or the branches already
+    win clearly; with DECOUPLE also when they win more than they lose (benefit through another mechanism)."""
+    return bool(sh.get("shifted")) or t["W"] - t["L"] >= V.MARGIN or (DECOUPLE and t["W"] > t["L"])
+
+
 def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path, out: Path, linter, cfg, rng, fin,
           feats, r: int, facts: str = "", fb: str = "", suffix: str = "", history: str = "") -> dict:
     """Stages 1-3 for one candidate. Returns its ledger row (and private fields `_root`, `_recs`, `_touched`)."""
@@ -1459,7 +1594,9 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                           k=0, workers=cfg["workers"], label=label)
         sh, t = behaviour_shift(code, cand["direction"], recs, feats), V.tally(recs)
         row.update(shift=sh, outcome=t, _root=root, _recs=recs, _touched=touched, _parent=inc_root)
-        if sh["shifted"] or t["W"] - t["L"] >= V.MARGIN:
+        if probe_passes(sh, t):
+            if not sh["shifted"]:  # on to the screen for its wins, through whatever mechanism
+                row["route"] = "outcome without the predicted behaviour"
             break
         if rev == 0:  # the code did not cause the behaviour: one revision, told what was measured
             fb = (f"The component ran and changed {dmap['touched']} of {dmap['n']} saved runs, but the behaviour it was "
@@ -1529,6 +1666,57 @@ def advance(bench, split, recs, touched_paths: set, have: dict, root, src_root, 
         b = have.get(x["trajectory_path"]) or got.get(x["trajectory_path"])
         res.append(b if b and not b.get("error") and b.get("branched") and b.get("trajectory_path") else x)
     return res
+
+
+def control_root(inc_root: Path, n: int, dest: Path) -> Path:
+    """The incumbent harness with its verifier wrapped by the blind rule "refuse every final answer before step n"
+    (never a candidate: it answers "is the gain only the extra steps?")."""
+    if (dest / "bundle.json").exists():
+        return dest
+    C.new_candidate(dest, inc_root, {"method": "control", "min_step": n})
+    shutil.copy2(CONTROL_SRC, dest / "variants" / "verifier" / CONTROL_SRC.name)
+    bundle = root_bundle_raw(inc_root)
+    base = bundle.get("verifier") or {"name": "default", "config": {}}
+    bundle["verifier"] = {"name": "control_min_steps_finish",
+                          "config": {"min_step": int(n), "base": base["name"], "base_config": base.get("config") or {}}}
+    (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    return dest
+
+
+def vs_control(bench, split, row: dict, cur: list[dict], inc_root: Path, client, ws: Path, out, cfg, feats,
+               fin) -> dict:
+    """The edit against the blind equal-steps rule on the SAME forks. Only for an edit that makes runs clearly longer
+    (CONTROL_RATIO) on a benchmark with a final-answer tool. Paired per fork: the edit's branch vs the control's
+    continuation of the same saved run (an untouched saved run is itself a run of the control)."""
+    br = [x for x in V.distinct(row.get("_recs") or []) if x.get("trajectory_path") and x.get("k", 0) == 0]
+    if not br or not fin:
+        return {"needed": False, "why": "no final-answer tool" if not fin else "no branches"}
+    mean = lambda xs: sum(xs) / max(1, len(xs))  # noqa: E731
+    cs, ss = mean([feats(x["trajectory_path"])["steps"] for x in br]), mean([feats(x["fork_of"])["steps"] for x in br])
+    if ss <= 0 or cs < CONTROL_RATIO * ss:
+        return {"needed": False, "cand_steps": round(cs, 1), "src_steps": round(ss, 1)}
+    n = max(1, round(cs))
+    root = control_root(inc_root, n, ws / "roots" / f"control_{C.tree_hash(Path(inc_root))[:8]}_n{n}")
+    srcs = [x for x in cur if x["trajectory_path"] in {b["fork_of"] for b in br}]
+    crecs = D.run_diff(bench, split, srcs, root, inc_root, client, f"{B.TAG}_{bench}_{root.name}", out,
+                       ref_cache(bench, inc_root), k=0, workers=cfg["workers"],
+                       label={"method": "b4", "phase": "control", "cand": row["id"], "min_step": n})
+    by = {x["fork_of"]: x for x in crecs if not x.get("error") and not x.get("unfaithful")}
+    w = l = m = 0
+    steps = []
+    for x in br:
+        c = by.get(x["fork_of"])
+        if c is None:
+            continue
+        m += 1
+        ok_c = bool(c["success"]) if c.get("branched") else bool(x["src_success"])
+        steps.append(feats(c["trajectory_path"])["steps"] if c.get("branched") and c.get("trajectory_path")
+                     else feats(x["fork_of"])["steps"])
+        w += bool(x["success"]) and not ok_c
+        l += ok_c and not bool(x["success"])
+    return {"needed": True, "min_step": n, "W": w, "L": l, "n": m, "p": round(V.sign_p(w, l), 4),
+            "cand_steps": round(cs, 1), "src_steps": round(ss, 1), "ctrl_steps": round(mean(steps), 1),
+            "worse": l - w >= V.MARGIN}
 
 
 def merge_ok(train: dict, val: dict) -> bool:
@@ -1669,7 +1857,9 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "impl_tries": IMPL_TRIES, "merge_alpha": MERGE_ALPHA, "multi_merge": MULTI_MERGE,
                       "early_stop": EARLY_STOP, "when": WHEN, "when_min_share": WHEN_MIN_SHARE,
                       "when_disc": WHEN_DISC, "reach_min": REACH_MIN, "reach_tries": REACH_TRIES,
-                      "learn": LEARN, "sentinel": SENTINEL, "n_sent": N_SENT, "sent_q0": SENT_Q0, "cluster": CLUSTER}}
+                      "learn": LEARN, "sentinel": SENTINEL, "n_sent": N_SENT, "sent_q0": SENT_Q0, "cluster": CLUSTER,
+                      "control": CONTROL, "control_ratio": CONTROL_RATIO, "content_disc": CONTENT_DISC,
+                      "decouple": DECOUPLE, "raw": RAW, "volatile": D.VOLATILE, "prefix": D.PREFIX}}
     stall, n_c = 0, 0
     for r in range(1, cfg["rounds"] + 1):
         C.budget_check(f"b4[{bench}] round {r}")
@@ -1698,6 +1888,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                            for x in dig[:5]]}
         if WHEN:
             ctx["step_facts"] = step_facts(cur, srows)
+        if RAW:
+            ctx["raw"] = raw_view(cur, B.SEED * 1000 + r)
         graph = GR.build(ledger)
         (ws / "graph.json").write_text(json.dumps({"round": r, **graph}, indent=1, default=str))
         ctx["graph"] = GR.view(graph) if CGRAPH else ""
@@ -1801,6 +1993,16 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                           key=lambda x: (x.get("basis") != "success", -(x["outcome"]["W"] - x["outcome"]["L"]),
                                          x["outcome"]["p"], -x.get("gain", 0))):
             root, composed = row["_root"], False
+            if CONTROL and not merged:  # is the gain more than what the same extra steps buy blindly?
+                row["vs_control"] = vs_control(bench, tr_split, row, cur, inc_root, client, ws, out, cfg, feats, fin)
+                vc = row["vs_control"]
+                print(f"  [b4 {bench}] round {r} {row['id']} vs blind equal-steps rule: {vc}", flush=True)
+                if vc.get("worse"):
+                    row.update(status="not_confirmed", decision=(
+                        f"NOT ADOPTED: on the same forks, refusing every final answer before step {vc['min_step']} "
+                        f"did better ({vc['L']} forks where only the rule succeeded / {vc['W']} where only the edit "
+                        f"did): its gain is the extra steps, not the idea"))
+                    continue
             if merged:
                 root = compose(row["_root"], row, inc_root, ws / "roots" / f"{row['id']}_on_{merged_ids[-1]}") \
                     if MULTI_MERGE else None
@@ -1899,6 +2101,18 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         test = list(shared.get("h0_test") or [])
     print(f"  [b4 {bench}] test_branch: {log['test_branch']}", flush=True)
     log["test"] = {"success": C.score(test), "n": len(test), "rerun": bool(merged_ids)}
+    if CONTROL and merged_ids and h0_test and fin:  # the final harness against the blind rule at its own length
+        tsteps = sum(x.get("steps") or 0 for x in test) / max(1, len(test))
+        hsteps = sum(x.get("steps") or 0 for x in h0_test) / max(1, len(h0_test))
+        log["test_control"] = {"b4_steps": round(tsteps, 1), "h0_steps": round(hsteps, 1)}
+        if hsteps and tsteps >= CONTROL_RATIO * hsteps:
+            n = max(1, round(tsteps))
+            croot = control_root(Path(C.H0_ROOT), n, ws / "roots" / f"control_h0_test_n{n}")
+            ctest = B._evaluate(bench, tasks["test"][0], tasks["test"][1], croot, client, f"{B.TAG}_{bench}_testctrl",
+                                out, workers=cfg["workers"], label={"method": "b4", "phase": "test_control", "min_step": n})
+            log["test_control"].update(min_step=n, success=C.score(ctest), n=len(ctest),
+                                       steps=round(sum(x.get("steps") or 0 for x in ctest) / max(1, len(ctest)), 1))
+        print(f"  [b4 {bench}] test vs blind equal-steps rule: {log['test_control']}", flush=True)
     recs = [json.loads(l) for l in out.read_text(encoding="utf-8").splitlines() if l.strip()] if out.exists() else []
     spent = lambda x: max(0, (x.get("tokens") or 0) - (x.get("tokens_replayed") or 0))  # noqa: E731 - replayed: not paid
     log["cost"] = {"episodes": len(recs), "tokens": sum(spent(x) for x in recs),
