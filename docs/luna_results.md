@@ -1260,3 +1260,78 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
   - Một cách sửa tổng quát là đo độ phân biệt trên *nội dung* của bước thoả điều kiện thay vì chỉ đo việc điều kiện có xảy ra hay không. Ví dụ: lúc nộp bài, lượt sai có ít bằng chứng kiểm chứng gần đó hơn lượt đúng không.
   - Một cách khác là để mỗi vòng viết code đủ cả 5 ý khi ngân sách cho phép.
   - Hai cách này chưa làm.
+
+## 31. Nhiều bài hơn + bốn ý cải tiến cho B4 — Terminal-Bench 2 (`tb2mid`, B4 `b4tb2m`)
+
+### 31.1 Vì sao phải đổi cách đo
+- Ở §28–§30 mỗi ý chỉ được thử trên khoảng 8 nhánh. Nguyên nhân không nằm ở số lần chạy lại: trong 40 lượt train đã lưu, **chỉ 8 lượt phát lại đúng** (replay khớp từng quan sát).
+- Các lượt còn lại lệch vì những thứ thay đổi mỗi lần chạy: dấu thời gian, PID, mã băm, tên tháng ("Nov" khi lưu, "Dec" khi phát lại). Lượt nào lệch thì không rẽ nhánh được, nên mỗi ý chỉ có tối đa ~8 nhánh.
+
+### 31.2 Thay đổi
+**Thêm bài (`tb2mid`):**
+- Chia 36 bài chưa dùng của TB2 ngẫu nhiên (`Random(seed+1)`) thành `train2` (18) và `test2` (18).
+- Kết quả: train 38 bài × 2 lượt, val 10 × 2, test 33 (15 bài cũ + 18 mới).
+- H0 trên `tb2mid`: train 15/38 và 16/38, val 4/10 ×2, **test 13/33** (bài cũ 7/15, bài mới 6/18).
+
+**Phát lại khớp hơn (`baselines/b4_diff.py`):**
+- Chuẩn hoá các token dễ đổi trước khi so khớp yêu cầu và quan sát: dãy số → `#`, mã hex → `H`, tên tháng/thứ → `D`, gộp khoảng trắng.
+- Rẽ nhánh theo tiền tố: lượt không khớp hoàn toàn vẫn rẽ nhánh được nếu điểm rẽ nằm trong đoạn đầu còn khớp.
+- Phát lại khô (`ReplayEnv`): khi chỉ cần biết code mới có chạm lượt nào không, B4 trả lại quan sát đã lưu thay vì chạy lại docker. Một lần kiểm tra code giảm từ ~1–1.5 giờ xuống vài phút.
+- Kết quả: **56/76 lượt train phát lại đúng hoàn toàn** (trước: 8/40); 20 lượt còn lại rẽ nhánh được theo tiền tố; không lượt nào bị loại. Mỗi ý giờ có 12 nhánh ở bước thăm dò.
+
+**Bốn ý:**
+1. **Đối chứng cùng chi phí** (`B4_CONTROL`): nếu ý làm lượt dài hơn ≥1.2 lần, nó phải thắng luật "mù" `control_min_steps_finish` (từ chối mọi lần nộp bài trước bước N, N = số bước trung bình của ý) trên cùng các nhánh, trước khi được xét trên val. Nếu được gộp, luật này cũng được chạy trên test để so.
+2. **Thử được ý kiểm tra lúc nộp bài:**
+   - Với điều kiện có ở hầu hết mọi lượt (như `is_finish`), độ phân biệt được đo trên *nội dung* của bước thoả điều kiện (đặc trưng tốt nhất theo |2AUC−1|, ngưỡng `B4_CONTENT_DISC=0.4`).
+   - Thêm đặc trưng bước `errors_so_far`, `since_error`, `new_so_far`.
+   - Mỗi vòng viết code đủ cả 5 ý (`B4_N_CAND=5`).
+3. **Tách lợi ích khỏi hành vi dự đoán** (`B4_DECOUPLE`): ý được đi tiếp sang bước sàng lọc nếu thắng nhiều nhánh hơn thua, kể cả khi hành vi không đổi như dự đoán.
+4. **Proposer đọc trace thô** (`B4_RAW`): prompt có thêm đoạn trích thô (lời model, lời gọi, quan sát) của từng cặp lượt đúng/sai cùng bài, tối đa 24k ký tự.
+
+**Sửa trong lúc chạy:**
+- **Hành động gắn với số đếm cộng dồn:**
+  - Code của c1 khởi động lại hội thoại "khi `errors_so_far >= 3`". Số đếm này không bao giờ giảm, nên sau lỗi thứ ba code khởi động lại ở *mọi* bước. Cả 12 nhánh chạy hết 100 bước, trong khi các lượt gốc dừng sau 8–32 bước. Bản sửa lỗi của B4 giữ nguyên lỗi này.
+  - Đã thêm vào prompt viết code luật tổng quát: số đếm "đến giờ" không giảm, nên hành động phải xảy ra một lần ở bước điều kiện bắt đầu đúng, hoặc đặt lại số đếm. Định nghĩa đặc trưng giờ ghi "(never decreases)".
+  - Phản hồi sửa lỗi giờ nói rõ khi phần lớn nhánh của các lượt vốn dừng kịp lại chạy tới giới hạn bước (`runaway`).
+  - Lượt chạy dùng cache nên c1 **không được viết lại**. Ý khởi động lại vì vậy vẫn chưa được thử đúng.
+- **Docker Hub:** bộ giữ ổ đĩa xoá image để lấy chỗ, nên một nhánh của c9 phải kéo image lại và gặp lỗi 429 (giới hạn tần suất). Chỉ 1/216 nhánh bị lỗi này.
+- Test: 112 test đều qua.
+
+### 31.3 Kết quả (seed 0, 2 vòng × 5 ý, cùng H0)
+
+| Vòng | Ý | Thước đo | Điều kiện (lượt có /76; sai / đúng) | Chạm | Hành vi (nhánh) | Thắng/thua |
+|---|---|---|---|---|---|---|
+| 1 | c1 khởi động lại khi kẹt | `stale_streak` ↓ | 21; 36% / 16% | 38% | 0.58→6.17, 1 đúng / 11 ngược (chạy tới giới hạn bước) | 0/1 |
+| 1 | c2 khám phá rồi kiểm chứng | cụm "phân tích vội" ↓ | 7; 16% / 0% | 12% | 0.86→0.71, 1/0 | 0/0 |
+| 1 | c3 sổ bằng chứng | `distinct_results` ↑ | 60; 82% / 74% | 100% | 7.8→11.3, 7/3 | 2/5 |
+| 1 | c4 giữ bằng chứng quyết định trong ngữ cảnh | cụm "vá mù sau lỗi" ↓ | 60 | 80% | 0.83→0.83, 0/0 | 0/2 |
+| 1 | c5 **kiểm tra trước khi nộp bài** (verifier) | cụm "vá mù sau lỗi" ↓ | 53; 73% / 65% (`is_finish and errors_so_far >= 1`) | 11% | 0.17→0.17, 0/0 | 0/0 |
+| 2 | c6 tra lại bằng chứng khi kết quả lặp | `stale_streak` ↓ | 14; 29% / 3% | 27% | 2.5→1.75, 6/3 | 0/0 |
+| 2 | c7 chẩn đoán lỗi | cụm "đổi công cụ liên tục" ↓ | 53 | 78% | 0.83→0.75, 1/0 | 0/0 |
+| 2 | c8 xem kỹ kết quả dài | `distinct_results` ↑ | 54 | 73% | 13.4→13.7, 4/6 | 1/1 |
+| 2 | c9 sửa lệnh shell lỗi (tool_policy) | `n_errors` ↓ | 53 | 29% | 7.9→3.5, 6/2 (11 nhánh) | 0/1 |
+| 2 | c10 giữ cấu trúc kết quả dài | ký tự quan sát / lời gọi ↓ | 54 | 73% | 127.7k→4.3k, 6/5 | 0/2 |
+
+- Cả 10 ý đều **không hiệu quả** (hành vi không đổi rõ, kể cả sau một lần sửa). Không ý nào được gộp, nên **B4 cuối = H0 = 13/33 trên test** (train 0.41, val 0.40).
+- Chi phí tiến hoá: 216 nhánh, 46M token (54M tính cả phần phát lại). Lượt `b4tb2b`: 96 nhánh, 10.8M.
+- **Bốn ý có được dùng không:**
+  - (1) Đối chứng cùng chi phí: **không chạy**, vì không ý nào tới bước val.
+  - (2) Ý kiểm tra lúc nộp bài: **lần đầu được viết code và thử (c5)**.
+    - Độ phân biệt theo nội dung lúc nộp bài là 0.27 (lượt sai có trung bình 4.8 lỗi trước đó, lượt đúng 1.1), dưới ngưỡng 0.4. Ý này được viết code chỉ vì mỗi vòng viết đủ 5 ý.
+    - Cả 3 lần viết code đều chỉ chạm 6/56 lượt: code chỉ chặn khi kết quả *gần nhất* là lỗi, hẹp hơn điều kiện "đã có lỗi".
+    - Trên 6 nhánh: 0 thắng, 0 thua.
+  - (3) Tách lợi ích khỏi hành vi: **không kích hoạt**, vì không ý nào thắng nhiều hơn thua.
+  - (4) Trace thô: có trong cả hai prompt (2 cặp đúng/sai mỗi vòng). Các ý vòng 2 (tra lại kết quả lặp, sửa lệnh shell, giữ cấu trúc kết quả) cụ thể hơn vòng 1, nhưng không đo được phần đóng góp riêng của trace thô.
+
+### 31.4 Đọc kết quả
+- **Đo đã đủ lực hơn, và cho thấy các ý đang làm hại:**
+  - Gộp cả 215 nhánh của mọi ý và mọi bản sửa: **7 thắng trên 163 nhánh rẽ từ lượt sai (4%)**, nhưng **22 thua trên 52 nhánh rẽ từ lượt đúng (42%)**.
+  - So với độ dao động của chính H0 giữa hai lượt chạy cùng bài (train/val, 48 bài): 3/19 lượt đúng thành sai (16%), 4/29 lượt sai thành đúng (14%). Mà một nhánh chỉ chạy lại *phần sau* điểm rẽ, nên dao động của nhánh còn nhỏ hơn thế.
+  - Vậy các thay đổi đang **phá lượt đúng nhiều hơn hẳn nhiễu**, và cứu lượt sai ít hơn nhiễu.
+  - Ở §28–§30 với 8 nhánh/ý thì không thấy được điều này.
+- **Hành vi gần như không bao giờ đổi như giả thuyết.** Ở 10/10 ý, bộ đếm dấu (sign test) không vượt ngưỡng; c6 và c9 gần nhất (6 đúng/3 ngược và 6/2).
+  - Một phần do thước đo: c10 giảm ký tự quan sát trung bình 30 lần nhưng chỉ 6/11 nhánh đi đúng hướng. Trung bình bị vài lượt rất dài kéo, còn sign test chỉ đếm hướng.
+- **Ý kiểm tra lúc nộp bài đã được thử, nhưng ở dạng quá hẹp** (11% lượt). Câu hỏi "nó có giúp không" vì vậy vẫn chỉ có câu trả lời yếu: trên 6 nhánh không đổi gì.
+- **Điểm yếu tiếp theo cần sửa (chưa làm):**
+  - Khi code hẹp hơn điều kiện qua nhiều lần viết, nên đưa cho người viết code chính các bước thoả điều kiện mà code không chạm.
+  - Nên chặn ý làm thua trên lượt đúng sớm hơn, ngay từ bước thăm dò, vì hiện tượng thua 42% ở trên là chung cho mọi ý.
