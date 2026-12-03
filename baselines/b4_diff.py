@@ -45,6 +45,7 @@ from baselines import b4_branch as V
 from baselines import common as C
 
 
+REPLAY_ENV = os.environ.get("B4_REPLAY_ENV", "1") == "1"  # dry replays serve saved observations: no environment
 VOLATILE = os.environ.get("B4_VOLATILE", "1") == "1"  # compare requests/observations modulo volatile tokens
 PREFIX = os.environ.get("B4_PREFIX", "1") == "1"      # fork a not fully repeatable run before its first difference
 
@@ -145,6 +146,72 @@ class DiffLLM:
         return getattr(self.real, k)
 
 
+class _Captured(Exception):
+    """Raised by `_SpecOnly` once it holds the task: no step and no grading is run."""
+
+
+class _SpecOnly:
+    """A harness that only records the TaskSpec the environment hands it."""
+
+    def __init__(self):
+        self.spec = None
+
+    def run(self, task, env, llm, rec):
+        self.spec = dataclasses.asdict(task)
+        raise _Captured()
+
+
+def task_spec(bench: str, split: str, task_id: str, cache: Path) -> dict | None:
+    """The task as the harness receives it (instruction, tools, initial observation, budget), from one environment
+    reset (cached per task). None when the environment cannot be started."""
+    f = Path(cache) / "spec" / f"{hashlib.sha1(task_id.encode()).hexdigest()[:12]}.json"
+    if f.exists():
+        try:
+            return json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    h = _SpecOnly()
+    C.adapter(bench).run_episode(task_id, h, None, split=split, run_tag="spec")
+    if h.spec is None:
+        return None
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(h.spec, default=str), encoding="utf-8")
+    return h.spec
+
+
+class ReplayEnv:
+    """The environment of a saved run, served from the run itself, for dry replays: while the harness executes the
+    saved actions it gets the saved observations back. An action the saved run did not take at that point is a
+    change of the run (`diverged`): the replay stops there, as at a differing model request."""
+
+    def __init__(self, spec: dict, events: list[dict]):
+        from benchmarks.common import TaskSpec
+        self.spec = TaskSpec(**{k: v for k, v in spec.items() if k in TaskSpec.__dataclass_fields__})
+        self.saved = [e for e in events if e.get("type") == "step"]
+        self.done_last, self.bl = False, None
+        self.i, self.diverged, self.at = 0, False, None
+
+    def reset(self):
+        return self.spec
+
+    def step(self, tool, args):
+        from benchmarks.common import StepResult
+        key = lambda t, a: (t, json.dumps(a, sort_keys=True, default=str))  # noqa: E731
+        if self.i >= len(self.saved) or key(tool, args) != key(self.saved[self.i].get("tool"), self.saved[self.i].get("args")):
+            if not self.diverged:  # the first change (a harness may catch the stop and go on)
+                self.diverged, self.at = True, self.bl.i if self.bl is not None else None
+            raise DryStop(f"executed action {self.i} differs from the saved run")
+        e = self.saved[self.i]
+        self.i += 1
+        return StepResult(str(e.get("observation") or ""), done=self.done_last and self.i == len(self.saved))
+
+    def evaluate(self):
+        return False, {}
+
+    def close(self):
+        pass
+
+
 def _steps(events: list[dict]) -> list:
     return [(e.get("tool"), json.dumps(e.get("args"), sort_keys=True, default=str)) for e in events
             if e.get("type") == "step"]
@@ -205,7 +272,20 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         ev = V.load_events(src["trajectory_path"])
         bl = DiffLLM(client, ev, ref["hashes"], dry=dry, limit=lim)
         t0 = time.time()
-        res = ad.run_episode(src["task_id"], C.LazyHarness(root), bl, split=split, run_tag=run_tag)
+        spec = task_spec(bench, split, src["task_id"], cache) if dry and REPLAY_ENV else None
+        renv = None
+        if spec is not None:  # no environment: the saved observations are served back
+            from benchmarks.common import run_with_env
+            renv = ReplayEnv(spec, ev)
+            renv.bl = bl
+            d = json.loads(Path(src["trajectory_path"]).read_text(encoding="utf-8"))
+            renv.done_last = (d.get("outcome") or {}).get("stopped") == "done" if isinstance(d.get("outcome"), dict) else False
+            res = run_with_env(bench, src["task_id"], lambda: renv, C.LazyHarness(root), bl, run_tag=run_tag)
+        else:
+            res = ad.run_episode(src["task_id"], C.LazyHarness(root), bl, split=split, run_tag=run_tag)
+        if renv is not None and renv.diverged and (bl.fork_call is None or renv.at <= bl.fork_call) and \
+                (lim is None or renv.at < lim):  # the edit changed an executed action first (inside the prefix)
+            bl.live, bl.fork_call, bl.beyond = True, renv.at, False
         if bl.beyond or (lim is not None and not bl.live):  # no divergence inside the repeatable prefix
             return {**unforkable, "beyond_prefix": bl.beyond, "prefix": lim}
         err = None if dry and bl.live else res.error

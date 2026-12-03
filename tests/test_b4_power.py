@@ -131,3 +131,40 @@ def test_vs_control_only_for_clearly_longer_edits():
     vc = M.vs_control("x", "train", row, [], Path("."), None, Path("."), None, {"workers": 1}, feats.__getitem__, "finish")
     assert vc["needed"] is False and vc["cand_steps"] == 11
     assert M.vs_control("x", "train", row, [], Path("."), None, Path("."), None, {}, feats.__getitem__, None)["needed"] is False
+
+
+def test_dry_replay_without_environment_matches_the_real_one(monkeypatch):
+    """A dry replay that serves the saved observations (no environment) finds the same divergence as one that runs
+    the environment; an edit that changes an executed action is a change of the run."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import test_b4_diff as T
+    tmp, src = T._setup()
+    calls = {"env": 0}
+
+    class Counting(T.Env):
+        def reset(self):
+            calls["env"] += 1
+            return super().reset()
+    monkeypatch.setattr(T, "Env", Counting)
+    for slot, name in (("tool_policy", "fit_items"), ("verifier", "unread_items")):
+        root = T._root(tmp, slot, name)
+        monkeypatch.setattr(D, "REPLAY_ENV", False)
+        real = D.run_diff("toy", None, [src], root, C.H0_ROOT, T.Script([]), "t", None, tmp / "ref", dry=True)[0]
+        monkeypatch.setattr(D, "REPLAY_ENV", True)
+        D.task_spec("toy", None, "t1", tmp / "ref")  # one reset per task, cached
+        n0 = calls["env"]
+        rep = D.run_diff("toy", None, [src], root, C.H0_ROOT, T.Script([]), "t2", None, tmp / "ref", dry=True)[0]
+        assert calls["env"] == n0, "the dry replay started the environment"
+        assert (rep["branched"], rep["fork_call"], rep["terminal"]) == (real["branched"], real["fork_call"], real["terminal"])
+    same = D.run_diff("toy", None, [src], C.H0_ROOT, C.H0_ROOT, T.Script([]), "t3", None, tmp / "ref", dry=True)[0]
+    assert not same["branched"]
+
+
+def test_replay_env_flags_an_action_the_saved_run_did_not_take():
+    ev = [{"type": "step", "tool": "sh", "args": {"cmd": "ls"}, "observation": "a b"}]
+    spec = {"task_id": "t", "benchmark": "x", "instruction": "i", "initial_observation": "", "tools": []}
+    env = D.ReplayEnv(spec, ev)
+    assert env.reset().instruction == "i" and env.step("sh", {"cmd": "ls"}).observation == "a b"
+    with pytest.raises(D.DryStop):
+        env.step("sh", {"cmd": "rm"})
+    assert env.diverged
