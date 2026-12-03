@@ -395,7 +395,26 @@ def when_disc(w: dict | None) -> float:
 
 def when_defs(expr: str | None) -> str:
     """How each step-level feature named in a precondition is measured (for whoever writes the code)."""
-    return "\n".join(f"  {k}: {v}" for k, v in STEP_FEATURES.items() if re.search(r"\b%s\b" % k, expr or ""))
+    return "\n".join(f"  {k}: {v}" + (" (never decreases)" if k in CUMULATIVE else "")
+                     for k, v in STEP_FEATURES.items() if re.search(r"\b%s\b" % k, expr or ""))
+
+
+CUMULATIVE = ("tools_so_far", "errors_so_far", "new_so_far", "step_frac")  # step-level features that never decrease
+
+
+def runaway(recs: list[dict], feats) -> str:
+    """A change that keeps acting at every step once its condition holds drives the branches to the step limit.
+    Says so when most branches end at the limit and clearly more of them than of the saved runs they fork."""
+    pairs = [(feats(x["fork_of"]), feats(x["trajectory_path"])) for x in V.distinct(recs) if x.get("trajectory_path")]
+    if not pairs:
+        return ""
+    old = sum(a["loop_frac"] >= 0.98 for a, _ in pairs)
+    new = sum(b["loop_frac"] >= 0.98 for _, b in pairs)
+    if new * 2 < len(pairs) or new < 2 * max(1, old):
+        return ""
+    return (f" {new} of {len(pairs)} branched runs ran to the step limit (of the saved runs they fork: {old}): the "
+            "action most likely repeats at every step once its condition holds, which keeps the agent from "
+            "finishing. Make it act once where the condition starts to hold, or reset what the condition counts.")
 
 
 def when_view(expr: str, w: dict) -> str:
@@ -871,6 +890,9 @@ class StepResult: observation (str), done (bool), info (dict)
   must be produced by the mechanism from the state of the run (e.g. what was cut, what was refused and why), and
   no string constant may exceed {max_literal} characters.
 - The mechanism must act on real runs. A component whose condition never holds is rejected.
+- A count of the run so far never goes down: once a condition holds through it, it holds at every later step. Act
+  on the step where the condition starts to hold (or reset what it depends on after acting), so that an action
+  meant to happen once is not repeated at every later step.
 - Model calls from agent_loop other than the main one must use `tag=f"h:{{task.benchmark}}:check"` and be recorded
   with `rec.llm(resp, step=state.step, check="<purpose>")` (they count as `check_calls`, not as agent turns).
 - A composite tool or a harness tool is an agent_loop edit: at each step add its schema to the list from
@@ -1602,12 +1624,14 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
             fb = (f"The component ran and changed {dmap['touched']} of {dmap['n']} saved runs, but the behaviour it was "
                   f"meant to cause did not appear: `{beh_text(cand['behaviour'])}` went from {sh['before']} to {sh['after']} over "
                   f"{sh['n']} branched runs ({sh['as_predicted']} in the predicted direction, {sh['opposite']} against). "
-                  f"What did move clearly on those branches: {effects_view(effects(recs, feats))}. "
+                  f"What did move clearly on those branches: {effects_view(effects(recs, feats))}."
+                  f"{runaway(recs, feats)} "
                   "Change the mechanism so that the agent actually behaves differently." + prev_code(root, cand))
             suffix += "_rev"
             continue
         row.update(verdict="INEFFECTIVE: the code did not cause the behaviour (after one revision); "
-                           "the hypothesis itself is untested")
+                           "the hypothesis itself is untested" + ("; it ran away to the step limit"
+                                                                  if runaway(recs, feats) else ""))
         return row
     # outcome screen: more branches (other touched runs first, then second branches of the same forks)
     rest, k1 = order[N_PROBE:N_SCREEN], order[:max(0, N_SCREEN - len(order))]

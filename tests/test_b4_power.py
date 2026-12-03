@@ -168,3 +168,14 @@ def test_replay_env_flags_an_action_the_saved_run_did_not_take():
     with pytest.raises(D.DryStop):
         env.step("sh", {"cmd": "rm"})
     assert env.diverged
+
+
+def test_runaway_flags_branches_stuck_at_step_limit(monkeypatch):
+    from baselines import b4_comp as M
+    f = {"a": {"loop_frac": 0.3}, "b": {"loop_frac": 1.0}}
+    recs = [{"fork_of": "a", "trajectory_path": "b", "task_id": f"t{i}", "branched": True} for i in range(4)]
+    monkeypatch.setattr(M.V, "distinct", lambda r: r)
+    assert "step limit" in M.runaway(recs, f.__getitem__)
+    same = [{"fork_of": "b", "trajectory_path": "b", "task_id": f"t{i}"} for i in range(4)]
+    assert M.runaway(same, f.__getitem__) == ""
+    assert "never decreases" in M.when_defs("errors_so_far >= 3")
