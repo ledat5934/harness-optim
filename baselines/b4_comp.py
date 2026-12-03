@@ -404,13 +404,14 @@ CUMULATIVE = ("tools_so_far", "errors_so_far", "new_so_far", "step_frac")  # ste
 
 def runaway(recs: list[dict], feats) -> str:
     """A change that keeps acting at every step once its condition holds drives the branches to the step limit.
-    Says so when most branches end at the limit and clearly more of them than of the saved runs they fork."""
+    Says so when most branches of saved runs that ended in time run to the limit (at least 3 such branches)."""
     pairs = [(feats(x["fork_of"]), feats(x["trajectory_path"])) for x in V.distinct(recs) if x.get("trajectory_path")]
     if not pairs:
         return ""
     old = sum(a["loop_frac"] >= 0.98 for a, _ in pairs)
     new = sum(b["loop_frac"] >= 0.98 for _, b in pairs)
-    if new * 2 < len(pairs) or new < 2 * max(1, old):
+    free = [b["loop_frac"] >= 0.98 for a, b in pairs if a["loop_frac"] < 0.98]  # forks of runs that ended in time
+    if len(free) < 3 or sum(free) * 2 <= len(free):
         return ""
     return (f" {new} of {len(pairs)} branched runs ran to the step limit (of the saved runs they fork: {old}): the "
             "action most likely repeats at every step once its condition holds, which keeps the agent from "

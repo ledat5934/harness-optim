@@ -178,4 +178,6 @@ def test_runaway_flags_branches_stuck_at_step_limit(monkeypatch):
     assert "step limit" in M.runaway(recs, f.__getitem__)
     same = [{"fork_of": "b", "trajectory_path": "b", "task_id": f"t{i}"} for i in range(4)]
     assert M.runaway(same, f.__getitem__) == ""
+    mixed = recs[:2] + [{"fork_of": "a", "trajectory_path": "a"}] * 3  # 2 of 5 timely runs ran away: not a runaway
+    assert M.runaway(mixed, f.__getitem__) == ""
     assert "never decreases" in M.when_defs("errors_so_far >= 3")
