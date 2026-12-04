@@ -107,6 +107,7 @@ class DiffLLM:
         self.saved = [e for e in events if e.get("type") == "llm" and "check" not in e]
         self.hashes: list[str] = []
         self.i, self.live, self.fork_call, self.beyond = 0, False, None, False
+        self.view = None  # what the harness sent at the divergence point (for whoever reviews the code)
 
     def _go_live(self):
         """The divergence point. Past the faithful prefix it may be the environment's doing: stop, no model call."""
@@ -130,11 +131,13 @@ class DiffLLM:
             if self.i < len(self.saved) and self.i < len(self.ref) and req_hash(msgs, tools, kw) == self.ref[self.i]:
                 self.i += 1
                 return _saved(self.saved[self.i - 1])
+            self.view = request_view(msgs, tools, self.i)
             self._go_live()
         if self.dry and self.live:
             raise DryStop(f"diverged at call {self.fork_call}")
         if not agent and not self.live:
             if not str(tag).startswith("judge"):  # an auxiliary model call the source harness never made
+                self.view = f"an extra model call ({tag}) before agent call {self.i}:\n" + request_view(msgs, tools, self.i)
                 self._go_live()
                 if self.dry:
                     raise DryStop(f"diverged at call {self.fork_call}")
@@ -144,6 +147,19 @@ class DiffLLM:
 
     def __getattr__(self, k):
         return getattr(self.real, k)
+
+
+def request_view(msgs, tools, i: int, chars: int = 700) -> str:
+    """The end of a model request as the harness built it: how many messages, which tools, and the last two
+    messages (cut). Enough to see what an edit injected, replaced or removed at the point it first acted."""
+    tail = []
+    for m in (msgs or [])[-2:]:
+        c = m.get("content")
+        c = c if isinstance(c, str) else json.dumps(c, default=str)
+        calls = [((t.get("function") or {}).get("name")) for t in (m.get("tool_calls") or [])]
+        tail.append(f"[{m.get('role')}]{' calls ' + str(calls) if calls else ''} {c[:chars]}")
+    names = sorted({(t.get("function") or {}).get("name") for t in (tools or []) if isinstance(t, dict)} - {None})
+    return f"agent call {i}: {len(msgs or [])} messages, tools {names}\n" + "\n".join(tail)
 
 
 class _Captured(Exception):
@@ -189,7 +205,7 @@ class ReplayEnv:
         self.spec = TaskSpec(**{k: v for k, v in spec.items() if k in TaskSpec.__dataclass_fields__})
         self.saved = [e for e in events if e.get("type") == "step"]
         self.done_last, self.bl = False, None
-        self.i, self.diverged, self.at = 0, False, None
+        self.i, self.diverged, self.at, self.view = 0, False, None, None
 
     def reset(self):
         return self.spec
@@ -200,6 +216,9 @@ class ReplayEnv:
         if self.i >= len(self.saved) or key(tool, args) != key(self.saved[self.i].get("tool"), self.saved[self.i].get("args")):
             if not self.diverged:  # the first change (a harness may catch the stop and go on)
                 self.diverged, self.at = True, self.bl.i if self.bl is not None else None
+                was = self.saved[self.i] if self.i < len(self.saved) else {}
+                self.view = (f"executed action {self.i}: {tool} {json.dumps(args, default=str)[:500]} (the saved run "
+                             f"executed: {was.get('tool')} {json.dumps(was.get('args'), default=str)[:300]})")
             raise DryStop(f"executed action {self.i} differs from the saved run")
         e = self.saved[self.i]
         self.i += 1
@@ -297,6 +316,8 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         rec = {**dataclasses.asdict(res), **base, "error": err, "wall_s": round(time.time() - t0, 1),
                "model": getattr(client, "model", None), "branched": not same and not err, "fork_call": bl.fork_call, "live": bool(bl.live),
                "replayed": bl.i, "n_saved": len(bl.saved),
+               "fork_view": (renv.view if renv is not None and renv.diverged and renv.at == bl.fork_call else bl.view)
+               if dry else None,
                "tokens_replayed": sum(int(e.get("pt") or 0) + int(e.get("ct") or 0) for e in bl.saved[:bl.i]),
                # terminal: the candidate continues after the saved run's last response, or ends differently with
                # every request identical: the saved run's outcome from the divergence state is certain

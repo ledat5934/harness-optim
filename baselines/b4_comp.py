@@ -67,6 +67,7 @@ from baselines import b4_diff as D
 from baselines import b4_graph as GR
 from baselines import b4_modes as G
 from baselines import b4_repertoire as B
+from baselines import b4_v8 as X
 from baselines import common as C
 from baselines.hg import runtime as R
 from baselines.proposer_io import apply_files, extract_json, gate_hint, reply_files
@@ -565,9 +566,8 @@ edit changes something, and continues live from there; it is compared with the s
 - share of saved runs the edit changes: {coverage}
 - predicted behaviour `{behaviour}` ({direction}): {before} -> {after} ({as_predicted} branches as predicted,
   {opposite} against, of {n_shift})
-- success: of {n} branches, {same} ended like the saved run they fork, {W} succeeded where the saved run failed,
-  {L} failed where it succeeded: net change {net:+d} (one-sided sign test of a gain: p = {p}). Two runs of the SAME
-  harness on a task also differ now and then, so a few wins and losses in equal number are what "no change" looks like.
+- {outcome_line} Two runs of the SAME harness on a task also differ now and then, so a few wins and losses in equal
+  number are what "no change" looks like.
 - reading of the hypothesis: {verdict}
 - every feature that changed clearly (mean before -> after): {effects}
 Features: {features}
@@ -599,6 +599,19 @@ edit is measured again from scratch.
 """
 
 
+def outcome_line(t: dict) -> str:
+    b = t.get("bin") or t
+    line = (f"success: of {b.get('n')} branches, {b.get('n', 0) - b.get('W', 0) - b.get('L', 0)} ended like the saved run "
+            f"they fork, {b.get('W')} succeeded where the saved run failed, {b.get('L')} failed where it succeeded.")
+    if t.get("graded"):
+        line += (f" Graded (share of the grader's hidden checks passed): {t['W']} branches passed more checks than the "
+                 f"saved run, {t['L']} fewer, mean change {t.get('mean_delta'):+.2f}: net {t['W'] - t['L']:+d} "
+                 f"(one-sided sign test of a gain: p = {t['p']}).")
+    else:
+        line = line[:-1] + f": net change {t.get('W', 0) - t.get('L', 0):+d} (one-sided sign test of a gain: p = {t.get('p')})."
+    return line
+
+
 def review(client, bench: str, row: dict, state: str, can_revise: bool = False) -> dict:
     """The adoption decision is a judgement of value (is this trade worth it), made by the LLM from the measured
     effects; `apply_review` and the held-out check keep it inside what the measurements support."""
@@ -607,8 +620,7 @@ def review(client, bench: str, row: dict, state: str, can_revise: bool = False) 
         slot=row["slot"], hypothesis=row["hypothesis"], mechanism=row["mechanism"], coverage=row.get("coverage"),
         behaviour=beh_text(row["behaviour"]), direction=row["direction"], before=sh.get("before"), after=sh.get("after"),
         as_predicted=sh.get("as_predicted"), opposite=sh.get("opposite"), n_shift=sh.get("n"), W=t.get("W"),
-        L=t.get("L"), n=t.get("n"), p=t.get("p"), same=t.get("n", 0) - t.get("W", 0) - t.get("L", 0),
-        net=t.get("W", 0) - t.get("L", 0), revise=REVISE if can_revise else "",
+        outcome_line=outcome_line(t), revise=REVISE if can_revise else "",
         can_success=("possible: the gain is statistically reliable" + (
             f" ({t.get('Wt', 0)} of the wins came where the saved run had already given its final answer and the "
             "edit alone changed the ending: such a win is caused by the edit, it is not run-to-run variation, so "
@@ -1002,6 +1014,10 @@ def reply_shapes(recs: list[dict]) -> list[str]:
             f"pair, {as_json} start as JSON. Do not expect any markup the counts do not show."]
 
 
+def _budget(f: dict) -> int:
+    return int(round(f["steps"] / f["step_frac"])) if f.get("step_frac") else 30
+
+
 def run_facts(recs: list[dict], feats: dict, budget=None) -> str:
     """Distributions the proposer needs to choose a precondition that actually holds on runs of this harness."""
     def q(xs):
@@ -1079,6 +1095,13 @@ def raw_view(recs: list[dict], seed: int, max_chars: int = RAW_CHARS) -> str:
     rng = random.Random(seed)
     rng.shuffle(mixed)
     rng.shuffle(never)
+    if X.DENSE:  # the failures closest to success first: there the harness most likely made the difference
+        never.sort(key=lambda t: -max(X.score_path(x["trajectory_path"]) for x in by[t][False]))
+
+    def _graded(x):
+        if not X.DENSE or X.score_path(x["trajectory_path"]) <= 0:
+            return ""
+        return f"; passed {X.score_path(x['trajectory_path']):.0%} of the grader's hidden checks; {x.get('steps')} steps"
 
     def task_text(path):
         ins = next((e.get("instruction") for e in V.load_events(path) if e.get("type") == "task"), "") or ""
@@ -1086,9 +1109,9 @@ def raw_view(recs: list[dict], seed: int, max_chars: int = RAW_CHARS) -> str:
     parts, used = [], 0
     blocks = [(f"### Same task, two runs of the current harness\nTASK: {task_text(by[t][True][0]['trajectory_path'])}\n"
                f"RUN A (succeeded):\n{raw_excerpt(by[t][True][0]['trajectory_path'])}\n"
-               f"RUN B (failed):\n{raw_excerpt(by[t][False][0]['trajectory_path'])}") for t in mixed]
+               f"RUN B (failed{_graded(by[t][False][0])}):\n{raw_excerpt(by[t][False][0]['trajectory_path'])}") for t in mixed]
     blocks += [(f"### A task no saved run solved\nTASK: {task_text(by[t][False][0]['trajectory_path'])}\n"
-                f"RUN (failed):\n{raw_excerpt(by[t][False][0]['trajectory_path'])}") for t in never]
+                f"RUN (failed{_graded(by[t][False][0])}):\n{raw_excerpt(by[t][False][0]['trajectory_path'])}") for t in never]
     for b in blocks:
         if used + len(b) > max_chars:
             continue
@@ -1307,6 +1330,8 @@ def implement(client, bench: str, cand: dict, parent: Path, dest: Path, feedback
                                + when_view(cand["when"], cand["when_obs"]) + ". The condition in your code must hold "
                                "in that situation, tested on what the component itself receives. How the pipeline "
                                "measures it:\n" + when_defs(cand["when"]) + "\n")
+                         + (("Where reviewers who rehearsed the idea on real failed runs say it must act:\n- "
+                             + "\n- ".join(cand["sim"]["notes"]) + "\n") if (cand.get("sim") or {}).get("notes") else "")
                          if cand.get("when_obs") else "",
                          vname=vname, base=cur["name"], base_cfg=json.dumps(cur.get("config") or {}),
                          imports=", ".join(sorted(IMPORTS - {"__future__"})), max_literal=MAX_LITERAL,
@@ -1499,6 +1524,7 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
     why = ""
     shapes = obs_shapes(cur)
     best, asked = None, 0  # widest-reaching build that passed every gate; rewrites asked for reach
+    criticised = 0  # rewrites asked by the fidelity critic (B4_CRITIC)
     for attempt in range(tries or IMPL_TRIES):
         root = ws / "roots" / f"{cand['id']}{suffix}_a{attempt}"
         ok, why = implement(client, bench, cand, inc_root, root, feedback, shapes, history)
@@ -1533,12 +1559,24 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                        + (" The saved runs look like this:\n" + facts if facts else ""))
             else:
                 got = {"root": root, "dry": dry, "map": dmap, "attempts": attempt + 1}
-                if best is None or dmap["touched"] > best["map"]["touched"]:
-                    best = got
                 short = reach_gap(cand, dmap)
-                if not short or asked >= REACH_TRIES:
+                cv = None
+                if X.CRITIC and criticised < X.CRITIC_TRIES and attempt + 1 < (tries or IMPL_TRIES):
+                    vfile = root / "variants" / cand["slot"] / f"{cand['vname']}.py"
+                    cv = X.critic(client, bench, cand, vfile.read_text(encoding="utf-8"), dry, cur, dmap,
+                                  when_defs(cand.get("when")), B._ask_json)
+                    got["critic"] = cv
+                if best is None or (cv is None or cv["ok"]) and (not (best.get("critic") or {}).get("ok", True)
+                                                                 or dmap["touched"] > best["map"]["touched"]):
+                    best = got  # a build the critic passed is preferred to a wider one it found defects in
+                if cv is not None and not cv["ok"]:
+                    criticised += 1
+                    why = ("a reviewer who read your code and what it did on the replayed runs found defects:\n- "
+                           + "\n- ".join(cv["defects"]) + ("\nAlso: " + short if short else ""))
+                elif not short or asked >= REACH_TRIES:
                     return best
-                asked, why = asked + 1, short
+                else:
+                    asked, why = asked + 1, short
         print(f"    [{cand['id']}] attempt {attempt}: {why[:160]}", flush=True)
         feedback = why + prev_code(root, cand)
     if best:  # a narrow edit that works is still measured
@@ -1569,6 +1607,11 @@ def sentinel_view(recs: list[dict], st: dict) -> dict:
     lo = sum(1 for x in b if x["src_success"] and not x["success"])
     p = sum(math.comb(len(b), i) * SENT_Q0 ** i * (1 - SENT_Q0) ** (len(b) - i) for i in range(lo, len(b) + 1))
     return {"n": len(b), "L": lo, "p": round(p, 4), "bad": lo >= SENT_MIN_L and p <= SENT_ALPHA}
+
+
+def otally(recs: list[dict]) -> dict:
+    """The outcome tally: graded (share of the grader's checks passed) with B4_DENSE, else binary success."""
+    return X.tally(recs) if X.DENSE else V.tally(recs)
 
 
 def probe_passes(sh: dict, t: dict) -> bool:
@@ -1602,7 +1645,9 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
         order = list(touched)
         rng.shuffle(order)
         st = strata(cur)
-        if LEARN:  # stable: the shuffle breaks ties
+        if X.TARGET:  # failed runs already passing some checks first, solved-on-every-roll last
+            order.sort(key=lambda x: X.order_key(st, x))
+        elif LEARN:  # stable: the shuffle breaks ties
             order.sort(key=lambda x: learn_rank(st, x))
         if isinstance(code, K.ModeMetric):  # the probe forks runs filed in the cluster: only there can it go down
             mem = CL.members(code.name)
@@ -1615,7 +1660,7 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
         label = {"method": "b4", "phase": "screen", "round": r, "cand": cand["id"]}
         recs = D.run_diff(bench, split, order[:N_PROBE], root, inc_root, client, tag, out, ref_cache(bench, inc_root),
                           k=0, workers=cfg["workers"], label=label)
-        sh, t = behaviour_shift(code, cand["direction"], recs, feats), V.tally(recs)
+        sh, t = behaviour_shift(code, cand["direction"], recs, feats), otally(recs)
         row.update(shift=sh, outcome=t, _root=root, _recs=recs, _touched=touched, _parent=inc_root)
         if probe_passes(sh, t):
             if not sh["shifted"]:  # on to the screen for its wins, through whatever mechanism
@@ -1642,10 +1687,10 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
             continue
         recs += D.run_diff(bench, split, srcs, root, inc_root, client, tag, out, ref_cache(bench, inc_root), k=k,
                            workers=cfg["workers"], label=label)
-        t = V.tally(recs)
+        t = otally(recs)
         if t["L"] - t["W"] >= 3 or (SENTINEL and sentinel_view(recs, st)["bad"]):  # clearly harmful: stop paying
             break
-    sh, t = behaviour_shift(code, cand["direction"], recs, feats), V.tally(recs)
+    sh, t = behaviour_shift(code, cand["direction"], recs, feats), otally(recs)
     if SENTINEL:
         row["sentinel"] = sentinel_view(recs, st)
     gain = dmap["coverage"] * (t["W"] - t["L"]) / max(1, t["n"])
@@ -1785,7 +1830,8 @@ def select(hyps: list[dict]) -> list[int]:
     def tier(h):  # a situation of the failed runs first, one of the successful runs last
         d = when_disc(h.get("when_obs"))
         return 0 if d >= WHEN_DISC else 2 if d <= -WHEN_DISC else 1
-    order = sorted(range(len(hyps)), key=lambda i: (cls(hyps[i]), tier(hyps[i]), i))
+    sim = lambda i: -(hyps[i].get("sim") or {}).get("score", 0)  # noqa: E731  (rehearsal first, when there is one)
+    order = sorted(range(len(hyps)), key=lambda i: (sim(i), cls(hyps[i]), tier(hyps[i]), i))
     return diversify(order, hyps) if DIVERSE else order
 
 
@@ -1884,7 +1930,9 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "when_disc": WHEN_DISC, "reach_min": REACH_MIN, "reach_tries": REACH_TRIES,
                       "learn": LEARN, "sentinel": SENTINEL, "n_sent": N_SENT, "sent_q0": SENT_Q0, "cluster": CLUSTER,
                       "control": CONTROL, "control_ratio": CONTROL_RATIO, "content_disc": CONTENT_DISC,
-                      "decouple": DECOUPLE, "raw": RAW, "volatile": D.VOLATILE, "prefix": D.PREFIX}}
+                      "decouple": DECOUPLE, "raw": RAW, "volatile": D.VOLATILE, "prefix": D.PREFIX,
+                      "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
+                      "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS}}
     stall, n_c = 0, 0
     for r in range(1, cfg["rounds"] + 1):
         C.budget_check(f"b4[{bench}] round {r}")
@@ -1907,7 +1955,9 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         rng.shuffle(dig)
         fmap = {x["trajectory_path"]: feats(x["trajectory_path"]) for x in cur}
         ctx = {"tree": C.tree_text(inc_root, None), "n_runs": len(cur), "succ": f"{C.score(cur):.1%}",
-               "feat_table": feat_table(cur, fmap), "facts": run_facts(cur, fmap), "modes": modes,
+               "feat_table": feat_table(cur, fmap), "modes": modes,
+               "facts": run_facts(cur, fmap) + ("\n  " + X.graded_view(cur, lambda x: _budget(fmap[x["trajectory_path"]]))
+                                               if X.DENSE else ""),
                "reports": reports_view(reps), "tools": tools,
                "digests": [C.summarize_trajectory(x["trajectory_path"], max_events=24, max_chars=300, task_chars=400)
                            for x in dig[:5]]}
@@ -1952,6 +2002,11 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         "reason), in the same JSON form.")
         d = d0 if hyps and not d.get("analysis") else d
         rd["analysis"] = str(d.get("analysis", ""))[:600]
+        if X.SIM and hyps:  # each idea rehearsed on real failed runs by a panel, before any code is written
+            X.rehearse(client, bench, hyps, cur, raw_excerpt, B.SEED * 1000 + r, B._ask_json)
+            for h in hyps:
+                print(f"  [b4 {bench}] round {r} rehearsal {h['slot']}/{h['name']}: {h['sim']['score']:+d} "
+                      f"{h['sim']['votes']}", flush=True)
         quota = kind_quota(ledger, r)  # a repaired candidate keeps the place of its assigned kind
         hyps.sort(key=lambda h: quota.index(h["edit_type"]) if h["edit_type"] in quota else len(quota))
         ranked = select(hyps)
@@ -2008,7 +2063,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       f"-> {row2['verdict']} | effects: {effects_view(row2.get('effects'))} | review: "
                       f"{row2.get('review')} -> {row2['status']}", flush=True)
         rd["hypotheses"] = [{**{k: hyps[i].get(k) for k in ("name", "slot", "behaviour", "direction", "observational",
-                                                            "when", "when_obs")},
+                                                            "when", "when_obs", "sim")},
                              "chosen": i in tried} for i in ranked]
         # stage 4: confirmation on held-out tasks, strongest training evidence first. After a merge, an admitted
         # edit of another slot is placed on the new harness and confirmed against it (its training evidence was
@@ -2045,7 +2100,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                 vrecs += D.run_diff(bench, val_split, vhit, root, inc_root, client, vtag, out,
                                     ref_cache(bench, inc_root), k=k, workers=cfg["workers"],
                                     label={"method": "b4", "phase": "val", "round": r, "cand": row["id"]})
-            tv = V.tally(vrecs)
+            tv = otally(vrecs)
             both = pooled(row["outcome"], tv)
             row["val"] = {k: tv[k] for k in ("W", "L", "n", "p", "Wt", "Lt")}
             row["pooled"] = both

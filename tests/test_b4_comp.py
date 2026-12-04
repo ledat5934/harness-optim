@@ -131,6 +131,7 @@ def test_trial_supported_candidate():
 
 
 def test_trial_dead_code_then_repair(monkeypatch):
+    monkeypatch.setattr(M.X, "CRITIC", False)  # the toy client answers no critic
     monkeypatch.setattr(M, "DECOUPLE", False)  # the behaviour-gated path (DECOUPLE: tests/test_b4_power.py)
     tmp, src = T._setup()
     M.C.RUNS = tmp / "runs"

@@ -1324,14 +1324,67 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
   - (4) Trace thô: có trong cả hai prompt (2 cặp đúng/sai mỗi vòng). Các ý vòng 2 (tra lại kết quả lặp, sửa lệnh shell, giữ cấu trúc kết quả) cụ thể hơn vòng 1, nhưng không đo được phần đóng góp riêng của trace thô.
 
 ### 31.4 Đọc kết quả
-- **Đo đã đủ lực hơn, và cho thấy các ý đang làm hại:**
-  - Gộp cả 215 nhánh của mọi ý và mọi bản sửa: **7 thắng trên 163 nhánh rẽ từ lượt sai (4%)**, nhưng **22 thua trên 52 nhánh rẽ từ lượt đúng (42%)**.
-  - So với độ dao động của chính H0 giữa hai lượt chạy cùng bài (train/val, 48 bài): 3/19 lượt đúng thành sai (16%), 4/29 lượt sai thành đúng (14%). Mà một nhánh chỉ chạy lại *phần sau* điểm rẽ, nên dao động của nhánh còn nhỏ hơn thế.
-  - Vậy các thay đổi đang **phá lượt đúng nhiều hơn hẳn nhiễu**, và cứu lượt sai ít hơn nhiễu.
-  - Ở §28–§30 với 8 nhánh/ý thì không thấy được điều này.
+- **Đính chính (§32): kết luận "các ý đang làm hại" ở bản trước của mục này là sai.**
+  - Gộp cả 215 nhánh: 7 thắng trên 163 nhánh rẽ từ lượt sai, 22 thua trên 52 nhánh rẽ từ lượt đúng. Nhưng 21/22 lần thua nằm trên 7 bài mà chính H0 chỉ giải được 1 trong 2 lượt (bài "lúc được lúc không"). Rẽ nhánh lại một lượt đúng may mắn của bài như vậy thì thua là chuyện thường.
+  - Trên 16 bài H0 giải được ở mọi lượt: chỉ **1 thua trên 20 nhánh**. Không có dấu hiệu các ý làm hỏng bài vốn chạy tốt.
+  - Điều số liệu thật sự cho thấy: trên 25 bài H0 chưa giải được lần nào, **chỉ 1 thắng trên 137 nhánh**. Mọi cải thiện phải đến từ nhóm bài này, và không ý nào chạm được tới đó.
 - **Hành vi gần như không bao giờ đổi như giả thuyết.** Ở 10/10 ý, bộ đếm dấu (sign test) không vượt ngưỡng; c6 và c9 gần nhất (6 đúng/3 ngược và 6/2).
   - Một phần do thước đo: c10 giảm ký tự quan sát trung bình 30 lần nhưng chỉ 6/11 nhánh đi đúng hướng. Trung bình bị vài lượt rất dài kéo, còn sign test chỉ đếm hướng.
 - **Ý kiểm tra lúc nộp bài đã được thử, nhưng ở dạng quá hẹp** (11% lượt). Câu hỏi "nó có giúp không" vì vậy vẫn chỉ có câu trả lời yếu: trên 6 nhánh không đổi gì.
 - **Điểm yếu tiếp theo cần sửa (chưa làm):**
   - Khi code hẹp hơn điều kiện qua nhiều lần viết, nên đưa cho người viết code chính các bước thoả điều kiện mà code không chạm.
-  - Nên chặn ý làm thua trên lượt đúng sớm hơn, ngay từ bước thăm dò, vì hiện tượng thua 42% ở trên là chung cho mọi ý.
+  - (Bản trước ghi "nên chặn ý làm thua trên lượt đúng sớm hơn": bỏ, xem đính chính ở trên.)
+
+## 32. Đọc log hành vi và đổi pipeline B4 (v8: điểm theo phần test qua, kiểm tra code, diễn tập ý tưởng)
+
+### 32.1 Log hành vi nói gì (H0 trên `tb2mid`)
+- **Thất bại điển hình là nộp bài sớm khi lời giải mới đúng một phần.**
+  - Trên test: 10/20 lượt sai nộp bài sau ≤9 bước (ngân sách 100 bước), và 14/20 lượt sai đã qua *một phần* test ẩn.
+  - Đọc 3 lượt ngắn nhất: agent đọc đề, viết lời giải, chạy thử một lần (hoặc không chạy), rồi nộp ngay. Nó không đối chiếu kết quả với yêu cầu, ví dụ so truy vấn mới với kết quả truy vấn gốc, hay so đầu ra với ví dụ trong đề.
+- **Train cho thấy đúng mẫu này, nên pipeline lẽ ra phải tự thấy.** Trong 52 lượt của các bài chưa giải được lần nào, 41 lượt dừng trước 30% ngân sách và 26 lượt đã qua một phần test.
+- Vì vậy các thay đổi dưới đây là nguyên tắc chung cho mọi benchmark có đếm số test qua, không chứa gì riêng của bài nào. Lưu ý: tôi đã đọc log test để chọn hướng sửa pipeline, nên lần chạy tới trên `tb2mid` không còn hoàn toàn "mù" với test ở tầng thiết kế pipeline. Muốn đánh giá sạch cần một tập test mới.
+
+### 32.2 Pipeline v7 hỏng ở đâu (từ log `b4tb2m`)
+1. **Không thấy tiến bộ ở nơi cần tiến bộ.** Chỉ đếm đúng/sai, nên một nhánh qua 3/4 test thay vì 1/4 vẫn tính là "không đổi". Trên 25 bài chưa giải được, 137 nhánh chỉ có 1 lần đổi kết quả.
+2. **Code không làm đúng ý tưởng, và không ai kiểm tra trước khi tốn lượt chạy thật.**
+   - c1 khởi động lại ở mọi bước sau lỗi thứ ba.
+   - c5 chỉ chặn khi kết quả *gần nhất* là lỗi: chạm 6/56 lượt dù điều kiện có ở 53/76.
+   - c9 chạm 10–17/57 lượt.
+3. **Nguồn rẽ nhánh ưu tiên bài "lúc được lúc không"** (`learn_rank`). Thắng/thua ở các bài này phần lớn là nhiễu (21/22 lần thua nằm ở đây).
+4. **Ý tưởng không được thử trên lượt thật trước khi viết code.** 8/10 ý không tác động được vào những lượt sai gần đúng.
+
+### 32.3 Thay đổi (v8, `baselines/b4_v8.py`, mỗi cái có cờ riêng, mặc định bật)
+- **Điểm theo phần test qua (`B4_DENSE`).**
+  - Điểm của một lượt = tỉ lệ test ẩn qua (1.0 nếu thành công). Chỉ dùng số đếm, không bao giờ biết test nào hay vì sao.
+  - Nhánh thắng nếu qua nhiều test hơn lượt gốc. Mọi quyết định cũ (thăm dò, sàng lọc, val, gộp) giữ nguyên quy tắc nhưng đọc điểm này. Kết quả đúng/sai vẫn được báo kèm.
+  - Benchmark không có số đếm thì quay về đúng/sai.
+- **Thứ tự rẽ nhánh (`B4_TARGET`):**
+  1. Lượt sai đã qua một phần test (gần đúng nhất trước).
+  2. Bài "lúc được lúc không".
+  3. Lượt sai không qua test nào.
+  4. Bài luôn giải được (vẫn có vài nhánh "lính gác" như cũ).
+- **Agent kiểm tra code (`B4_CRITIC`, đa tác tử).**
+  - Một model *khác người viết code* đọc ý tưởng, code, và chính những gì code đã làm khi phát lại khô trên các lượt đã lưu: nó tác động ở lời gọi nào, model nhận được gì ở đó, đổi bao nhiêu lượt so với số lượt có điều kiện. Phát lại khô giờ ghi lại yêu cầu tại điểm rẽ (`fork_view`).
+  - Model kiểm tra phải điền một bảng: điều kiện thật trong code; hẹp hơn / rộng hơn / bằng điều kiện; tác động một lần hay lặp mỗi bước; nội dung đưa cho model tốt hay rác; có thể chặn một lượt đang tốt không.
+  - Pipeline tự suy ra lỗi từ bảng, không dựa vào câu "ổn" chung chung của người kiểm tra. Lỗi được gửi lại người viết code trước khi tốn lượt chạy thật (tối đa 2 lần).
+- **Diễn tập ý tưởng trước khi viết code (`B4_SIM`, hội đồng 2 tác tử).**
+  - Proposer đưa 8 ý. Mỗi ý được 2 người diễn tập độc lập, mỗi người trên 4 lượt sai gần đúng nhất (khác nhau) và 1 lượt đúng.
+  - Với từng lượt, người diễn tập trả lời: cơ chế tác động ở đâu, kết quả có thể là sửa được / gần hơn / không đổi / hại. Điểm = 2·sửa + gần − 2·hại.
+  - 5 ý điểm cao nhất được viết code. Ghi chú "cơ chế phải tác động ở đâu" của người diễn tập được đưa cho người viết code.
+- **Proposer thấy điểm theo test.** Bảng sự kiện thêm: bao nhiêu lượt sai qua ≥½ test, bao nhiêu dừng trước 30% ngân sách. Đoạn trace thô ghi tỉ lệ test qua và đưa lượt gần đúng lên trước.
+- Test: `tests/test_b4_v8.py` (6 test). Cả bộ: 118 test đều qua. Script: `scripts/tb2mid_b4v8.sh` (tag `b4tb2v8`, cùng H0, seed, ngân sách như `b4tb2m`).
+
+### 32.4 Kiểm tra lại trên số liệu cũ (không tốn lượt chạy)
+- Chấm lại 215 nhánh của `b4tb2m` bằng điểm theo test: 29 thắng / 38 thua, so với 7 / 22 khi chỉ đếm đúng/sai. Tức là số nhánh có thay đổi đo được tăng khoảng 2.3 lần.
+- Không ý nào của v7 tốt rõ theo điểm mới. Gần nhất:
+  - c5 (kiểm tra trước khi nộp): 2/0, điểm trung bình +0.12 trên 12 nhánh.
+  - c8: 4/2.
+- Vậy đo tốt hơn là cần nhưng chưa đủ. Phần còn lại phải đến từ ý tốt hơn (diễn tập) và code đúng ý (kiểm tra code).
+
+### 32.5 Trạng thái
+- **Chưa chạy được v8.** Cả hai tài khoản của gateway đang hỏng: tài khoản 1 bị thu hồi token đăng nhập (401, cần đăng nhập lại trên dashboard 9router), tài khoản 2 hết hạn mức (429).
+- Kiểm tra model kiểm tra code trên code lỗi thật (c1, c5) chưa thực hiện được vì lý do trên. Hai lần gọi trước khi phát hiện ra lỗi gateway đều trả về rỗng, không phải "code ổn".
+- Khi gateway chạy lại:
+  1. Chạy `scripts/critic_check` trên c1/c5 (xem bảng kiểm tra có bắt được hai lỗi không).
+  2. Chạy `scripts/tb2mid_b4v8.sh`.
+  3. So với H0 (13/33) và `b4tb2m`.
