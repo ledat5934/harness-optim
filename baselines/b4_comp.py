@@ -2206,17 +2206,20 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     C.budget_check(f"b4[{bench}] test")
     h0_test = usable(shared.get("h0_test") or [])
     base = C.score(h0_test) if h0_test else 0.0
-    if merged_ids and h0_test:
+    if merged_ids:
         ts = tasks["test"][0]
-        tag = f"{B.TAG}_{bench}_testfork"
-        tdry = D.run_diff(bench, ts, h0_test, inc_root, C.H0_ROOT, client, tag, None, ref_cache(bench, C.H0_ROOT),
-                          dry=True, workers=cfg["workers"])
-        hit = [s for s, x in zip(h0_test, tdry) if x.get("branched")]
-        trecs = []
-        for k in range(K_TEST):
-            trecs += D.run_diff(bench, ts, hit, inc_root, C.H0_ROOT, client, tag, out, ref_cache(bench, C.H0_ROOT), k=k,
-                                workers=cfg["workers"], label={"method": "b4", "phase": "test_branch"})
-        log["test_branch"] = {**D.estimate(h0_test, trecs), "k": K_TEST, "map": D.divergence_map(tdry)}
+        if h0_test:  # branch estimate: forks of the saved H0 test runs (needs their trajectory files)
+            tag = f"{B.TAG}_{bench}_testfork"
+            tdry = D.run_diff(bench, ts, h0_test, inc_root, C.H0_ROOT, client, tag, None, ref_cache(bench, C.H0_ROOT),
+                              dry=True, workers=cfg["workers"])
+            hit = [s for s, x in zip(h0_test, tdry) if x.get("branched")]
+            trecs = []
+            for k in range(K_TEST):
+                trecs += D.run_diff(bench, ts, hit, inc_root, C.H0_ROOT, client, tag, out, ref_cache(bench, C.H0_ROOT),
+                                    k=k, workers=cfg["workers"], label={"method": "b4", "phase": "test_branch"})
+            log["test_branch"] = {**D.estimate(h0_test, trecs), "k": K_TEST, "map": D.divergence_map(tdry)}
+        else:  # the H0 test records have no trajectory files: no branch estimate, the full re-run still decides
+            log["test_branch"] = {"skipped": "H0 test runs have no trajectory files"}
         test = B._evaluate(bench, ts, tasks["test"][1], inc_root, client, f"{B.TAG}_{bench}_test", out,
                            workers=cfg["workers"], label={"method": "b4", "phase": "test"})
     else:  # the final harness is H0: its test runs are the shared H0 test runs
@@ -2224,9 +2227,10 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         test = list(shared.get("h0_test") or [])
     print(f"  [b4 {bench}] test_branch: {log['test_branch']}", flush=True)
     log["test"] = {"success": C.score(test), "n": len(test), "rerun": bool(merged_ids)}
-    if CONTROL and merged_ids and h0_test and fin:  # the final harness against the blind rule at its own length
+    h0_test_all = [x for x in (shared.get("h0_test") or []) if not x.get("error")]
+    if CONTROL and merged_ids and h0_test_all and fin:  # the final harness against the blind rule at its own length
         tsteps = sum(x.get("steps") or 0 for x in test) / max(1, len(test))
-        hsteps = sum(x.get("steps") or 0 for x in h0_test) / max(1, len(h0_test))
+        hsteps = sum(x.get("steps") or 0 for x in h0_test_all) / max(1, len(h0_test_all))
         log["test_control"] = {"b4_steps": round(tsteps, 1), "h0_steps": round(hsteps, 1)}
         if hsteps and tsteps >= CONTROL_RATIO * hsteps:
             n = max(1, round(tsteps))
