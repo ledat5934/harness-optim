@@ -1410,3 +1410,57 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
 - Đây là cách B1 chọn bản cuối (theo val). Khác biệt: ứng viên của B4 đã qua sàng lọc trên nhánh. Test không tham gia vào lựa chọn.
 - Code: `baselines/b4_v8.py` (`runners_up`, `mean_score`), `baselines/b4_comp.py` (`bakeoff`). Test: `tests/test_b4_v8.py`.
 - Thêm: điểm từng phần đọc được cả số unit test qua/trượt (AppWorld), không chỉ `tests` của TB2.
+- Thêm (chốt chặn, `B4_BAKE_GUARD`, mặc định bật): không đổi sang ứng viên giải trọn ít lượt val hơn harness hiện tại, dù điểm từng phần cao hơn (thước đo báo cáo là giải trọn).
+
+### 33.3 Kết quả đã có (test, mức `low`, cùng H0 trong mỗi benchmark)
+
+Bảng do `python scripts/compare_methods.py <thư mục kết quả> <benchmark>` sinh ra. Cột cuối so từng bài với H0 (phương pháp thắng/thua, kiểm định dấu hai phía).
+
+**BrowseComp-Plus** (100 bài test):
+
+| Phương pháp | Test | Bước/bài | Token/bài | So từng bài với H0 |
+|---|---|---|---|---|
+| H0 | 25% | 5.6 | 24k | – |
+| B1 | 24% | 5.9 | 27k | 7/8 (p=1.00) |
+| B2 | 24% | 5.8 | 28k | 5/6 (p=1.00) |
+| B3 | 17% | 6.0 | 43k | 2/10 (p=0.04) |
+| B4 | đang chạy | | | |
+
+**AppWorld** (99 bài test):
+
+| Phương pháp | Test | Điểm từng phần | Bước/bài | Token/bài | So từng bài với H0 |
+|---|---|---|---|---|---|
+| H0 | 75.8% | 0.895 | 13.8 | 92k | – |
+| B1 | 73.7% | 0.886 | 13.5 | 87k | 7/9 (p=0.80) |
+| B2 | 77.8% | 0.905 | 13.3 | 84k | 7/5 (p=0.77) |
+| B3 | **81.8%** | 0.935 | 14.9 | 144k | 8/2 (p=0.11) |
+| B4 | đang chạy (v10) | | | | |
+
+H0 AppWorld lượt này cao hơn hẳn các lượt trước (47.5% ở §23), cùng harness; chỉ so trong cùng lượt.
+
+**Terminal-Bench 2** (`tb2mid`, 33 bài test, 1 lượt):
+
+| Phương pháp | Test | Điểm từng phần | Bước/bài | Token/bài | So từng bài với H0 |
+|---|---|---|---|---|---|
+| H0 (chạy lại cùng ngày) | 36.4% (12/33) | 0.610 | 14.0 | 109k | – |
+| B4 v9 (`b4tb2v8`: c6 + luật `control_n28` qua bake-off) | **42.4% (14/33)** | 0.677 | 27.1 | 348k | 5/3 (p=0.73) |
+| B1, B2, B3 | chưa chạy | | | | |
+
+Ghi chú TB2: lượt B4 trước báo test = 0.394, thực chất là H0 test cũ chép sang, vì code bỏ qua bước chạy test khi bản ghi H0 test thiếu trace. Đã sửa (a922553): harness cuối luôn được chạy lại trên test; H0 test cũng được chạy lại cùng ngày.
+
+### 33.4 B4 v10: bài học rút từ train làm thêm một ứng viên bake-off (`B4_LESSONS`, mặc định bật)
+
+**Vì sao.** B3 vượt H0 trên AppWorld 6 điểm nhờ đưa vào system prompt các quy tắc rút từ kinh nghiệm train: kiểm tra đủ trang kết quả, đặt giới hạn ngày tháng, kiểm tra trạng thái trước khi kết thúc. Mỗi ứng viên của B4 là một cơ chế hẹp, có điều kiện kích hoạt riêng, nên B4 không bao giờ đề xuất được loại sửa này.
+
+**Bước mới** (`baselines/b4_lessons.py`, chỉ đọc lượt train):
+1. Bằng chứng: các cặp lượt chạy cùng một bài, một lượt được và một lượt trượt (đối chiếu chỉ ra agent đã làm khác ở đâu), cộng một số lượt trượt của bài chưa bao giờ giải được. Mỗi lượt hiện như đã diễn ra (đề bài, lời model, lời gọi, kết quả thô). Lượt trượt chỉ kèm tỉ lệ kiểm tra ẩn đã qua, không kèm tên kiểm tra. Có trần độ dài (bỏ lượt chưa giải được trước, rồi bớt cặp).
+2. Một lời gọi model viết tối đa 8 bài học dạng `when` (tình huống quan sát được trong lượt chạy) → `do` (hành động), kèm số lượt chạy ủng hộ.
+3. Cổng khái quát hoá tầng 1 (tĩnh, `docs/idea_v2.md` mục 3.1): linter chung (ID bài, đoạn 6 từ chép từ đề, số dài), cộng: không chứa tên riêng mà đề bài dùng giữa câu (người, sản phẩm, nơi chốn) trừ tên tool, và không trích nguyên văn đề.
+4. Các bài học còn lại, xếp theo bằng chứng, được nối vào system prompt của harness hiện tại. Harness đó là một ứng viên bake-off như mọi ứng viên khác: chạy trọn trên val, chỉ được giữ nếu điểm val cao hơn và không giải trọn ít hơn. Val không bao giờ được cho người viết bài học xem.
+5. Nếu một ứng viên khác thắng bake-off và bài học cũng thắng harness hiện tại, bài học được đặt thêm lên ứng viên thắng và chạy val thêm một lượt (hai thay đổi tác động lên hai phần khác nhau của harness).
+
+**Sửa kèm (resume):** một bản ghi đã lưu chỉ được dùng lại nếu chạy cùng harness. Trước đây, chạy lại một lượt B4 mà harness cuối đã đổi vẫn lấy lại kết quả test của harness cũ (cùng tên lượt chạy).
+
+**Kế hoạch chạy:** AppWorld chạy B4 v10 từ đầu (`b4v8`). BCP và TB2 chạy tiếp từ cache (vòng tiến hoá không đổi, chỉ thêm ứng viên bài học vào bake-off; test chạy lại nếu harness cuối đổi).
+
+Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeoff`). Test: `tests/test_b4_lessons.py`.
