@@ -242,3 +242,27 @@ rounds: 3
     [b4v8_appworld_c6_a3_k0_ecd0d7b4] 34d9492_1                                ok=False was=False branched=True at=15/15 tok=415027 err=
     [b4v8_appworld_c6_a3_k0_6807749c] afc0fce_2                                ok=False was=False branched=True at=13/13 tok=446761 err=
     [b4v8_appworld_c6_a3_k0_d57b9b4d] 6104387_2                                ok=False was=False branched=True at=19/19 tok=566146 err=
+== 23:16:30 restarted B4 AppWorld (resume) to pick up the lessons wording fix c3887fd
+shared H0 appworld: train=150 val=90 test=99
+rounds: 3
+  [b4 appworld] finish tool: None; H0 runs ended by: done 150
+[budget] b4[appworld] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=545132
+  [b4 appworld] round 1 rehearsal agent_loop/error_restart_summary: -6 {'none': 4, 'harm': 4, 'help': 2}
+  [b4 appworld] round 1 rehearsal agent_loop/verify_phase_tools: +5 {'help': 5, 'none': 5}
+  [b4 appworld] round 1 rehearsal agent_loop/run_evidence_notes: +6 {'none': 4, 'help': 6}
+  [b4 appworld] round 1 rehearsal context_mgmt/compact_old_observations: +0 {'none': 10}
+  [b4 appworld] round 1 rehearsal verifier/gate_irreversible_action: -1 {'none': 8, 'harm': 1, 'help': 1}
+  [b4 appworld] round 1 rehearsal tool_policy/mark_truncation_and_tail: +3 {'help': 3, 'none': 7}
+  [b4 appworld] round 1 rehearsal tool_policy/repair_python_retries: +0 {'none': 10}
+  [b4 appworld] round 1 rehearsal agent_loop/retry_after_tool_error: +0 {'none': 10}
+  [b4 appworld] round 1 c1 agent_loop/run_evidence_notes: `mode:irreversible_action_without_completeness` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 6} when=`dup_result == 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Records every result without checking whether it duplicates an earlier resul
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Duplicate detection compares result text alone, so identical results from di
+  [b4 appworld] round 1 c1: cover=1.0 shift={'n': 64, 'before': 0.125, 'after': 0.094, 'as_predicted': 2, 'opposite': 0, 'p': 0.25, 'shifted': False} outcome={'W': 14, 'L': 9, 'n': 64, 'p': 0.2024} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c1] effects: tokens: 109273.938 -> 129561.188 (higher in 51, lower in 13 of 64 branches)
+    [c1] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The proposed success benefit is inconclusive, and the edit increased token use substantially (109274 to 129561 on average), with no measured benefit that offsets that cost. It also did not reduce the targeted behavior as predicted, so there is no clear benefit to carry forward for held-out evaluation.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 1 c2 agent_loop/verify_phase_tools: `mode:acted_without_verifying_source` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 18} when=`step_frac >= 0.2 and is_error == 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger adds conditions beyond step_frac >= 0.2 and is_error == 0, inclu
