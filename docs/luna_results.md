@@ -1388,3 +1388,25 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
   1. Chạy `scripts/critic_check` trên c1/c5 (xem bảng kiểm tra có bắt được hai lỗi không).
   2. Chạy `scripts/tb2mid_b4v8.sh`.
   3. So với H0 (13/33) và `b4tb2m`.
+
+## 33. So mọi phương pháp trong cùng một cài đặt, và B4 v9 (bước bake-off)
+
+### 33.1 Vì sao phải chạy lại baseline
+- Mục tiêu: pipeline của mình (B4) phải vượt mọi baseline trên mọi benchmark đang dùng (BrowseComp-Plus, AppWorld, Terminal-Bench 2; ALFWorld đã bỏ từ §21).
+- Số liệu B1–B3 hiện có đều không so được với B4:
+  - B1–B3 trên BCP/AppWorld chỉ có ở mức suy nghĩ `medium` và trong môi trường AppWorld cũ (§1, §20.1). B4 mới nhất chạy ở `low`.
+  - Trên TB2, chỉ có code gốc của Meta-Harness và ModularRSI chạy trên `tb2small` (§28–§29). B1–B3 chưa chạy trên TB2.
+- Container cũ đã mất (môi trường, trace H0). Vì vậy mọi phương pháp được chạy lại trong cùng một container, cùng mức `low`, cùng một lượt H0 dùng chung:
+  - BCP, AppWorld: `results/medium_luna6low/`, script `scripts/medium_low_chain.sh`. Chạy H0 (train ×3, val ×1 cho BCP và ×3 cho AppWorld, test ×1), rồi B1, B2, B3, rồi B4.
+  - TB2: `results/tb2mid/`, H0 train/val chạy lại (trace cũ đã mất; H0 test giữ 13/33), rồi B4, rồi B1–B3 (`scripts/tb2mid_baselines.sh`).
+  - Cài môi trường trên Linux thường: `scripts/linux_setup_bench.sh`.
+
+### 33.2 B4 v9: bake-off ở cuối lượt chạy (`B4_BAKEOFF`, mặc định bật)
+- **Vấn đề:** cổng gộp đòi bằng chứng gộp train + val qua kiểm định dấu p ≤ 0.1. Trên benchmark ít bài (TB2: 38 bài train, 10 bài val), một ý có lợi thật nhưng vừa phải gần như không bao giờ qua được. Kết quả là B4 = H0 ở cả ba lượt TB2 trước.
+- **Bước mới:** sau vòng cuối, so harness hiện tại với tối đa 3 ứng viên mạnh nhất chưa được gộp (`B4_BAKE_N`). Ứng viên mạnh là:
+  - ý thắng nhiều hơn thua trên các nhánh (theo điểm từng phần), không bị đánh dấu có hại;
+  - luật mù "cấm nộp bài trước bước N", nếu khi so trên cùng các nhánh, chính luật này thắng lượt gốc nhiều hơn thua.
+- Mỗi ứng viên được đặt lên harness hiện tại rồi chạy trọn trên mọi bài val, số lượt như H0 val. Bên có điểm val trung bình cao nhất được giữ; hòa thì giữ harness hiện tại.
+- Đây là cách B1 chọn bản cuối (theo val). Khác biệt: ứng viên của B4 đã qua sàng lọc trên nhánh. Test không tham gia vào lựa chọn.
+- Code: `baselines/b4_v8.py` (`runners_up`, `mean_score`), `baselines/b4_comp.py` (`bakeoff`). Test: `tests/test_b4_v8.py`.
+- Thêm: điểm từng phần đọc được cả số unit test qua/trượt (AppWorld), không chỉ `tests` của TB2.
