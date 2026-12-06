@@ -165,3 +165,46 @@ def test_evidence_stays_within_budget_dropping_never_solved_runs_first(tmp_path)
     assert full.count("### Pair") == 3 and full.count("### Never-solved") == 3
     cut = LS.evidence(pr, fl, ex, max_chars=800)
     assert cut.count("### Never-solved") == 0 and 1 <= cut.count("### Pair") <= 3 and len(cut) <= 900
+
+
+def test_names_that_recur_across_many_task_statements_count_as_environment():
+    ins = [f"please log into Shopwise and pay {who} back" for who in ("Ana", "Bo", "Cy", "Di", "Ed")]
+    ents = LS.entity_words(ins)
+    assert "Shopwise" not in ents and {"Ana", "Bo"} <= ents
+    assert "Shopwise" in LS.entity_words(ins, min_tasks=6)
+    assert "Shopwise" not in LS.entity_words(ins + ins)  # repeated statements (several rolls) count once
+    assert len(LS.entity_words(ins + ins)) == 5
+
+
+class _Seq:
+    def __init__(self, *replies):
+        self.replies, self.prompts = list(replies), []
+
+    def chat(self, messages, **kw):
+        self.prompts.append(messages[0]["content"])
+        return type("R", (), {"content": self.replies.pop(0)})()
+
+
+def test_workflows_from_solved_runs_are_gated_and_appended(tmp_path, monkeypatch):
+    monkeypatch.setattr(LS, "WORKFLOWS", True)
+    recs = [_run(tmp_path, f"{t}{i}", t, i == 0) for t in "abcd" for i in range(2)]
+    lessons = json.dumps({"lessons": [{"when": "a list is returned", "do": "Fetch every page.", "evidence": 3}]})
+    wfs = json.dumps({"workflows": [
+        {"when": "a payment task", "steps": ["List the payments with <page>", "Pay <amount> to <name>",
+                                             "Check the balance"], "evidence": 3},
+        {"when": "a booking task", "steps": ["Book on Skyhop for <date>"], "evidence": 4}]})
+    cl = _Seq(lessons, wfs)
+    res = LS.distill(cl, "toy", recs, None, {"execute"}, _linter(), INSTR, lambda p, **kw: "(run)", tmp_path)
+    assert res["solved_runs"] == 4 and len(res["workflows"]) == 1 and "Skyhop" in res["wf_dropped"][0]["why"]
+    assert res["workflows"][0]["steps"][-1] == "Check the balance"
+    assert "- When a list is returned: Fetch every page." in res["text"]
+    assert "1. A payment task:\n   - List the payments with <page>" in res["text"]
+    assert "before finishing the task" in cl.prompts[1] and "SOLVED run" in cl.prompts[1]
+
+
+def test_a_path_from_few_task_statements_is_dropped():
+    ins = ["move the files in ~/notes/old to the archive", "clean ~/tmp please", "x", "y", "z"]
+    raw = [{"when": "archiving", "do": "List ~/notes/old first.", "evidence": 2},
+           {"when": "archiving", "do": "List the directory with /bin/ls first.", "evidence": 1}]
+    kept, dropped = LS.gate(raw, B.Linter(ins, [], {"execute"}), ins, {"execute"})
+    assert [d["why"][:24] for d in dropped] == ["names a path from a task"] and kept[0]["do"].startswith("List the")
