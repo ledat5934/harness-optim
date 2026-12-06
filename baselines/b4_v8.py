@@ -269,3 +269,43 @@ def rehearse(client, bench: str, hyps: list[dict], recs: list[dict], excerpt, se
                 notes.append(str(d["where_it_matters"])[:300])
         h["sim"] = {"score": sum(_W[k] * n for k, n in votes.items()), "votes": dict(votes), "notes": notes}
 
+
+
+# ---------------------------------------------------------------- finalist bake-off (v9)
+# The merge gate asks for significant pooled evidence on forks, which a benchmark with few tasks rarely gives: an edit
+# with a real but modest effect is then never adopted. The bake-off is the last step of a run: the incumbent and the
+# strongest runners-up (edits with more wins than losses on the forks that were not adopted, and the blind
+# equal-steps rule when it beat the saved runs on the same forks) are each run in full on the held-out tasks, and the
+# best mean outcome is kept. Only held-out outcomes decide, as in a validation-selected search.
+BAKEOFF = os.environ.get("B4_BAKEOFF", "1") == "1"
+BAKE_N = int(os.environ.get("B4_BAKE_N", "3"))          # runners-up run in full on the held-out tasks
+BAKE_ROLLS = int(os.environ.get("B4_BAKE_ROLLS", "0"))  # full runs per held-out task (0: as many as the incumbent has)
+BAKE_MIN = float(os.environ.get("B4_BAKE_MIN", "0.0"))  # mean held-out gain over the incumbent needed to switch
+
+
+def mean_score(recs: list[dict]) -> float:
+    rs = [x for x in recs if not x.get("error")]
+    if not rs:
+        return 0.0
+    return sum(score_rec(x) if DENSE else float(bool(x.get("success"))) for x in rs) / len(rs)
+
+
+def runners_up(rows: list[dict], n: int = BAKE_N) -> list[dict]:
+    """Edits not adopted whose fork evidence still leans positive (more wins than losses, not flagged harmful), and
+    equal-steps rules that beat the saved runs; strongest net evidence first."""
+    out = []
+    for r in rows:
+        t = r.get("outcome") or {}
+        bad = (r.get("sentinel") or {}).get("bad") or str(r.get("verdict", "")).startswith(("HARMFUL", "REFUTED"))
+        if r.get("status") != "merged" and r.get("_root") and not bad and t.get("W", 0) > t.get("L", 0):
+            out.append({"kind": "edit", "id": r["id"], "row": r, "net": t["W"] - t["L"]})
+        vc = r.get("vs_control") or {}
+        if vc.get("needed") and vc.get("ctrl_W", 0) > vc.get("ctrl_L", 0):
+            out.append({"kind": "control", "id": f"control_n{vc['min_step']}", "min_step": vc["min_step"],
+                        "net": vc["ctrl_W"] - vc["ctrl_L"]})
+    seen, uniq = set(), []
+    for f in sorted(out, key=lambda f: -f["net"]):
+        if f["id"] not in seen:
+            seen.add(f["id"])
+            uniq.append(f)
+    return uniq[:n]

@@ -94,3 +94,40 @@ def test_score_info_unit_test_counts():
     assert X._score_info({"tests": {"passed": 1, "failed": 3}}, False) == 0.25
     assert X._score_info({}, False) is None and X._score_info({"passes": 0, "failures": 0}, False) is None
     assert X._score_info({}, True) == 1.0
+
+
+def test_runners_up_keep_leaning_positive_edits_and_a_winning_rule():
+    rows = [{"id": "c1", "status": "rejected", "_root": "r1", "outcome": {"W": 3, "L": 1}, "verdict": "INCONCLUSIVE"},
+            {"id": "c2", "status": "merged", "_root": "r2", "outcome": {"W": 9, "L": 0}, "verdict": "SUPPORTED"},
+            {"id": "c3", "status": "rejected", "_root": "r3", "outcome": {"W": 4, "L": 0}, "verdict": "HARMFUL x"},
+            {"id": "c4", "status": "not_confirmed", "_root": "r4", "outcome": {"W": 2, "L": 2}, "verdict": "x",
+             "vs_control": {"needed": True, "min_step": 20, "ctrl_W": 5, "ctrl_L": 1}},
+            {"id": "c5", "status": "admitted", "_root": "r5", "outcome": {"W": 2, "L": 1}, "verdict": "x",
+             "sentinel": {"bad": True}}]
+    got = X.runners_up(rows, n=5)
+    assert [f["id"] for f in got] == ["control_n20", "c1"]  # merged, harmful, tied and sentinel-flagged ones are out
+    assert X.runners_up(rows, n=1)[0]["kind"] == "control"
+
+
+def test_bakeoff_switches_only_to_a_better_held_out_mean(tmp_path, monkeypatch):
+    inc = tmp_path / "inc"
+    inc.mkdir()
+    rows = [{"id": "c1", "status": "rejected", "_root": str(tmp_path / "c1"), "_parent": str(inc),
+             "outcome": {"W": 3, "L": 1}, "verdict": "INCONCLUSIVE"},
+            {"id": "c2", "status": "rejected", "_root": str(tmp_path / "c2"), "_parent": str(inc),
+             "outcome": {"W": 2, "L": 1}, "verdict": "INCONCLUSIVE"}]
+    rate = {"c1": 0.4, "c2": 0.8}
+
+    def ev(bench, split, ids, root, client, tag, out, **kw):
+        name = Path(root).name
+        return [{"task_id": t, "success": i < rate[name] * len(ids)} for i, t in enumerate(ids)]
+    monkeypatch.setattr(M.B, "_evaluate", ev)
+    monkeypatch.setattr(X, "DENSE", False)
+    curv = [{"task_id": f"v{i}", "success": i < 5} for i in range(10)]  # incumbent: 0.5
+    root, res = M.bakeoff("toy", "val", [f"v{i}" for i in range(10)], rows, inc, curv, None, tmp_path, None,
+                          {"workers": 1})
+    assert res["chosen"] == "c2" and Path(root).name == "c2" and res["incumbent"]["score"] == 0.5
+    rate["c2"] = 0.5  # a tie keeps the incumbent
+    root, res = M.bakeoff("toy", "val", [f"v{i}" for i in range(10)], rows, inc, curv, None, tmp_path, None,
+                          {"workers": 1})
+    assert res["chosen"] == "incumbent" and root == inc

@@ -1772,7 +1772,7 @@ def vs_control(bench, split, row: dict, cur: list[dict], inc_root: Path, client,
                        ref_cache(bench, inc_root), k=0, workers=cfg["workers"],
                        label={"method": "b4", "phase": "control", "cand": row["id"], "min_step": n})
     by = {x["fork_of"]: x for x in crecs if not x.get("error") and not x.get("unfaithful")}
-    w = l = m = 0
+    w = l = m = cw = cl = 0
     steps = []
     for x in br:
         c = by.get(x["fork_of"])
@@ -1784,9 +1784,11 @@ def vs_control(bench, split, row: dict, cur: list[dict], inc_root: Path, client,
                      else feats(x["fork_of"])["steps"])
         w += bool(x["success"]) and not ok_c
         l += ok_c and not bool(x["success"])
+        cw += ok_c and not bool(x["src_success"])  # the rule itself against the saved run it continues
+        cl += bool(x["src_success"]) and not ok_c
     return {"needed": True, "min_step": n, "W": w, "L": l, "n": m, "p": round(V.sign_p(w, l), 4),
             "cand_steps": round(cs, 1), "src_steps": round(ss, 1), "ctrl_steps": round(mean(steps), 1),
-            "worse": l - w >= V.MARGIN}
+            "ctrl_W": cw, "ctrl_L": cl, "worse": l - w >= V.MARGIN}
 
 
 def merge_ok(train: dict, val: dict) -> bool:
@@ -1866,6 +1868,37 @@ def harness_state(recs: list[dict], fmap: dict, merged: list[dict]) -> str:
             "edits adopted so far: " + ("; ".join(f"{e['slot']}/{e['name']} ({e.get('basis')})" for e in merged) or "none"))
 
 
+def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv: list[dict], client, ws: Path, out,
+            cfg) -> tuple[Path, dict]:
+    """Finalists = the incumbent + X.runners_up(tested). Each runner-up is placed on the incumbent (its variant in its
+    slot, or the equal-steps rule around the incumbent's verifier) and run in full on every held-out task,
+    BAKE_ROLLS times; the incumbent's held-out runs are the ones it already has. The best mean outcome is kept, the
+    incumbent on ties (a switch needs more than BAKE_MIN)."""
+    rolls = X.BAKE_ROLLS or max(1, round(len(curv) / max(1, len(val_ids))))
+    inc_score = X.mean_score(curv)
+    res = {"incumbent": {"score": round(inc_score, 4), "n": len(curv)}, "rolls": rolls, "chosen": "incumbent"}
+    best, best_root = inc_score + X.BAKE_MIN, inc_root
+    for f in X.runners_up(tested):
+        dest = ws / "roots" / f"bake_{f['id']}_on_{C.tree_hash(Path(inc_root))[:8]}"
+        if f["kind"] == "control":
+            root = control_root(inc_root, f["min_step"], dest)
+        else:
+            row = f["row"]
+            root = row["_root"] if Path(row["_parent"]) == Path(inc_root) else compose(row["_root"], row, inc_root, dest)
+        if root is None:
+            res[f["id"]] = {"skipped": "could not be placed on the incumbent"}
+            continue
+        recs = []
+        for k in range(rolls):
+            recs += B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}",
+                                out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": f["id"]})
+        sc = X.mean_score(recs)
+        res[f["id"]] = {"score": round(sc, 4), "n": len(recs), "net_on_forks": f["net"], "kind": f["kind"]}
+        if sc > best:
+            best, best_root, res["chosen"] = sc, Path(root), f["id"]
+    return best_root, res
+
+
 # ---------------------------------------------------------------- main loop
 def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     ws = C.RUNS / B.TAG / bench
@@ -1932,8 +1965,10 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "control": CONTROL, "control_ratio": CONTROL_RATIO, "content_disc": CONTENT_DISC,
                       "decouple": DECOUPLE, "raw": RAW, "volatile": D.VOLATILE, "prefix": D.PREFIX,
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
-                      "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS}}
+                      "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
+                      "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN}}
     stall, n_c = 0, 0
+    tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
     for r in range(1, cfg["rounds"] + 1):
         C.budget_check(f"b4[{bench}] round {r}")
         rd = {"round": r, "train": round(C.score(cur), 4), "val": round(C.score(curv), 4)}
@@ -2146,6 +2181,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         rd["result"] = "; ".join(results)
         if not merged:
             rd["result"] = "no merge" if any(x["status"] == "not_confirmed" for x in rows) else "no candidate admitted"
+        tested += rows
         ledger += [public(x) for x in rows]
         rd["candidates"] = [public(x) for x in rows]
         stall = 0 if merged else stall + 1
@@ -2157,6 +2193,12 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         if EARLY_STOP and stall >= B.STALL_ROUNDS and B.MIN_ROUNDS <= r < cfg["rounds"]:
             log["early_stop"] = {"round": r, "reason": f"{stall} rounds without a merge"}
             break
+    if X.BAKEOFF:  # the incumbent against its strongest runners-up, each run in full on the held-out tasks
+        inc_root, bk = bakeoff(bench, val_split, tasks["val"][1], tested, inc_root, curv, client, ws, out, cfg)
+        log["bakeoff"] = bk
+        if bk.get("chosen") not in (None, "incumbent"):
+            merged_ids.append(f"{bk['chosen']}(bakeoff)")
+        print(f"  [b4 {bench}] bake-off: {bk}", flush=True)
     # ---- freeze and test
     log["final"] = {"root": str(inc_root), "merged": merged_ids, "train": C.score(cur), "val": C.score(curv)}
     (ws / "final.json").write_text(json.dumps(log["final"], indent=1, default=str))
