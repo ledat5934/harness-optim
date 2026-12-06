@@ -1361,3 +1361,130 @@ variant load failed /home/user/harness-optim/results/tb2mid/runs/b4tb2v8/termina
   [b4 terminal_bench2] test vs blind equal-steps rule: {'b4_steps': 27.1, 'h0_steps': 14.0, 'min_step': 27, 'success': 0.5151515151515151, 'n': 33, 'steps': 31.5}
 DONE terminal_bench2 tag done, test=0.42424242424242425 merged=['c6', 'control_n28(bakeoff)'] test_branch={'base': 0.3636, 'est': 0.3636, 'gain': 0.0, 'n': 33, 'touched': 0, 'task_wins': 0, 'task_losses': 0, 'task_p': 1.0, 'branch': {'W': 0, 'L': 0, 'n': 0, 'p': 1.0, 'Wt': 0, 'Lt': 0}, 'errors': 0, 'tokens': 0, 'k': 0, 'map': {'n': 21, 'unfaithful': 12, 'errors': 0, 'touched': 21, 'coverage': 1.0, 'terminal': 21, 'at_first_call': 0, 'median_position': 1.0, 'touched_failing': 1.0, 'touched_passing': 1.0}}
 B4V8_TB2MID_DONE
+== B4 v10 resume (lessons finalist) Sun Dec  6 22:15:01 UTC 2026
+shared H0 terminal_bench2: train=76 val=20 test=33
+rounds: 2
+  [b4 terminal_bench2] finish tool: 'finish'; H0 runs ended by: finish 76
+[budget] b4[terminal_bench2] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=537488
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/restart_after_stall: +2 {'help': 4, 'none': 5, 'harm': 1}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/explore_then_verify: +3 {'help': 7, 'harm': 2, 'none': 1}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/track_evidence_state: +8 {'help': 8, 'none': 2}
+  [b4 terminal_bench2] round 1 rehearsal context_mgmt/preserve_key_results: +3 {'help': 3, 'none': 7}
+  [b4 terminal_bench2] round 1 rehearsal verifier/reject_unverified_finish: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/recover_after_errors: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 1 rehearsal tool_policy/preserve_error_context: +2 {'help': 2, 'none': 8}
+  [b4 terminal_bench2] round 1 rehearsal tool_policy/avoid_stale_retries: +0 {'none': 10}
+  [b4 terminal_bench2] round 1 c1 agent_loop/track_evidence_state: `mode:unvalidated_heuristic_revision` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 11} when=`step >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is populated only after executed tool results or verifier rejecti
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Ledger context is shown before step >= 1, including before any tool call -> 
+    [c1] attempt 0: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/tb2mid/runs/b4tb2v8/terminal_bench2/roots/c1_rev_a
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger context replaces the recalled notes instead of supplementing them
+  [b4 terminal_bench2] round 1 c1: cover=1.0 shift={'n': 12, 'before': 1.0, 'after': 1.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 1, 'L': 4, 'n': 12, 'p': 0.9688} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c2 verifier/reject_unverified_finish: `finish_rejects` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 7, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`is_finish and errors_so_far >= 1` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not check is_finish and errors_so_far >= 1 as its action condition; it 
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a verification claim and an unresolved error, so it does not reject
+    [c2] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+    [c2] attempt 3: the file must call reg.register("verifier", "c2_reject_unverified_finish", ...)
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a verification-claim phrase before examining errors or missing chec
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires an unresolved error for every rejection, so it does not reject a cl
+    [c2] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+    [c2] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+  [b4 terminal_bench2] round 1 c2: cover=0.017 shift={'n': 1, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 1, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c3 agent_loop/recover_after_errors: `stale_streak` down obs={'mean_success': 0.029, 'mean_fail': 0.366, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`errors_so_far >= 2 and calls_since_new >= 1` {'runs': 9, 'n_runs': 76, 'in_failed': 0.195, 'in_success': 0.029}
+    [c3] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Text-based error detection treats ordinary evidence containing words such as
+    [c3] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The extra recovery_due_at != step check suppresses recovery when the conditi
+  [b4 terminal_bench2] round 1 c3: cover=0.167 shift={'n': 20, 'before': 1.2, 'after': 0.95, 'as_predicted': 3, 'opposite': 0, 'p': 0.125, 'shifted': False} outcome={'W': 2, 'L': 0, 'n': 20, 'p': 0.25} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c3] effects: steps: 24.6 -> 26.65 (higher in 14, lower in 4 of 20 branches); step_frac: 0.246 -> 0.267 (higher in 14, lower in 4 of 20 branches); loop_frac: 0.246 -> 0.267 (higher in 14, lower in 4 of 20 branches); llm_calls: 26.3 -> 27.45 (higher in 14, lower in 4 of 20 branches); n_actions: 23.6 -> 25.7 (higher in 14, lower in 3 of 20 branches); distinct_actions: 23.1 -> 25.4 (higher in 15, lower in 3 of 20 branches); obs_chars: 42532.9 -> 77986.9 (higher in 15, lower in 3 of 20 branches); tokens: 197721.9 -> 325372.2 (higher in 16, lower in 4 of 20 branches); distinct_results: 19.4 -> 22.7 (higher in 14, lower in 4 of 20 branches); max_tool_streak: 23.6 -> 25.7 (higher in 14, lower in 3 of 20 branches)
+    [c3] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The predicted reduction in stale_streak was not observed: its mean moved from 1.2 to 0.95, but the pipeline classifies behaviour as not changed as predicted. Success gains are too small to distinguish from noise, while tokens, steps, and tool-result volume rose substantially. No clear measured benefit justifies the added complexity.', 'claim': {'behaviour': 'stale_streak', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 terminal_bench2] round 1 c4 agent_loop/explore_then_verify: `mode:false_positive_validation` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 5} when=`is_finish and new_so_far >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c4] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The finish gate is based on a phase transition and absence of a verification
+    [c4] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The finish gate adds verification_started, no prior verification action, ref
+    [c4] attempt 2: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c4] attempt 3: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c4] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The finish gate additionally requires verification_started, which depends on
+    [c4] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The finish gate can withhold only two finish attempts, so a run can finish w
+    [c4] attempt 2: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c4] attempt 3: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+  [b4 terminal_bench2] round 1 c4: cover=0.033 shift={'n': 2, 'before': 0.0, 'after': 0.5, 'as_predicted': 0, 'opposite': 1, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 2, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c5 context_mgmt/preserve_key_results: `n_actions - distinct_actions` down obs={'mean_success': 0.029, 'mean_fail': 0.122, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`step >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c5] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only after history exceeds keep_turns, rather than on every executed to
+    [c5] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only when history groups exceed keep_turns, rather than on every execut
+    [c5] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only after history groups exceed keep_turns, rather than on every execu
+    [c5] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The digest is built from all tool results in history and selects results usi
+    [c5] attempt 2: the edit works but is too narrow: it changed 3 of 60 saved runs, while its precondition `step >= 1` holds at 887 of 887 executed calls, in 76 of 76 saved runs (
+    [c5] attempt 3: the edit works but is too narrow: it changed 3 of 60 saved runs, while its precondition `step >= 1` holds at 887 of 887 executed calls, in 76 of 76 saved runs (
+  [b4 terminal_bench2] round 1 c5: cover=0.05 shift={'n': 3, 'before': 1.667, 'after': 2.0, 'as_predicted': 1, 'opposite': 1, 'p': 0.75, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 3, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1: [('c1', 'agent_loop', 'INEFFECTIVE'), ('c2', 'verifier', 'INEFFECTIVE'), ('c3', 'agent_loop', 'INCONCLUSIVE'), ('c4', 'agent_loop', 'INEFFECTIVE'), ('c5', 'context_mgmt', 'INEFFECTIVE')] -> no candidate admitted
+[budget] b4[terminal_bench2] round 2 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=537491
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/diagnostic_helper_call: +6 {'none': 4, 'help': 6}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/fresh_context_restart: +5 {'help': 5, 'none': 5}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/search_open_composite: +0 {'none': 10}
+  [b4 terminal_bench2] round 2 rehearsal tool_policy/normalize_call_args: +1 {'none': 6, 'harm': 1, 'help': 3}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/run_artifact_audit: +5 {'help': 7, 'none': 2, 'harm': 1}
+  [b4 terminal_bench2] round 2 rehearsal tool_policy/offer_shell_check: +6 {'help': 6, 'none': 4}
+  [b4 terminal_bench2] round 2 rehearsal tool_policy/retain_error_tail: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 2 c6 agent_loop/diagnostic_helper_call: `check_calls` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 7, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`is_finish and new_so_far >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c6] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The wrapper returns every LLM response unchanged and never checks finish act
+    [c6] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only when the response contains a finish action and results are recorde
+    [c6] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c6] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c6] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The shown code never adds tool results to state["results"], so the evidence 
+    [c6] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The results list is never populated: _record_result is defined but never cal
+    [c6] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+  [b4 terminal_bench2] round 2 c6: cover=1.0 shift={'n': 32, 'before': 0.0, 'after': 7.281, 'as_predicted': 32, 'opposite': 0, 'p': 0.0, 'shifted': True} outcome={'W': 4, 'L': 0, 'n': 32, 'p': 0.0625} -> SUPPORTED on training runs (behaviour changed as predicted)
+    [c6] effects: steps: 9.719 -> 28.0 (higher in 16, lower in 5 of 32 branches); step_frac: 0.097 -> 0.28 (higher in 16, lower in 5 of 32 branches); loop_frac: 0.097 -> 0.29 (higher in 27, lower in 0 of 32 branches); unexecuted_calls: 0.0 -> 1.0 (higher in 32, lower in 0 of 32 branches); llm_calls: 10.0 -> 53.656 (higher in 32, lower in 0 of 32 branches); n_actions: 8.719 -> 28.0 (higher in 27, lower in 0 of 32 branches); distinct_actions: 8.688 -> 26.781 (higher in 27, lower in 0 of 32 branches); repeat_ratio: 0.001 -> 0.016 (higher in 6, lower in 0 of 32 branches); n_errors: 1.188 -> 1.938 (higher in 8, lower in 0 of 32 branches); obs_chars: 28897.719 -> 587041.0 (higher in 28, lower in 0 of 32 branches); answered: 1.0 -> 0.0 (higher in 0, lower in 32 of 32 branches); answer_hedged: 1.0 -> 0.0 (higher in 0, lower in 32 of 32 branches); tokens: 51531.562 -> 420086.562 (higher in 32, lower in 0 of 32 branches); check_calls: 0.0 -> 7.281 (higher in 32, lower in 0 of 32 branches); distinct_results: 8.531 -> 23.844 (higher in 27, lower in 0 of 32 branches); max_tool_streak: 8.719 -> 28.0 (higher in 27, lower in 0 of 32 branches); stale_streak: 0.156 -> 1.094 (higher in 10, lower in 0 of 32 branches)
+    [c6] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'The edit produced four higher-graded runs and no lower-graded runs, for a net gain of four checks; the gain is statistically reliable, and three wins were directly caused by the edit rather than run-to-run variation. The substantial increases in tokens, steps, and tool results are acceptable costs for this measured success benefit, which must be confirmed on held-out tasks.', 'votes': {'adopt': 2, 'reject': 1}} -> admitted
+  [b4 terminal_bench2] round 2 c7 tool_policy/offer_shell_check: `n_actions` up obs={'mean_success': 8.943, 'mean_fail': 12.146, 'mixed_tasks': 7, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`errors_so_far >= 1 and is_finish == 0` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c7] attempt 0: generalisation gate: import of 'shlex' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib', 'functools'
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Tool availability depends on bash and whether harness_check already exists, 
+    [c7] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Triggers on an error-like observation regardless of whether an artifact exis
+  [b4 terminal_bench2] round 2 c7: cover=0.646 shift={'n': 32, 'before': 9.719, 'after': 14.75, 'as_predicted': 15, 'opposite': 10, 'p': 0.2122, 'shifted': False} outcome={'W': 4, 'L': 2, 'n': 32, 'p': 0.3438} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c7] effects: stale_streak: 0.156 -> 0.438 (higher in 6, lower in 1 of 32 branches)
+    [c7] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit did not produce a reliable success gain, and it increased stale_streak without a measured benefit in cost or another useful outcome. More actions and repeated stale results add complexity without evidence that they improve the harness.', 'claim': {'behaviour': 'stale_streak', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 terminal_bench2] round 2 c8 agent_loop/fresh_context_restart: `stale_streak` down obs={'mean_success': 0.029, 'mean_fail': 0.366, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`errors_so_far >= 2 and calls_since_new >= 1` {'runs': 9, 'n_runs': 76, 'in_failed': 0.195, 'in_success': 0.029}
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses distinct raw results, rather than the precondition's new-result determi
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Rejected finish attempts increment calls_since_new without checking whether 
+    [c8] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `errors_so_far >= 2 and calls_since_new >= 1` holds at 40 of 887 execute
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger is evaluated only after processing a result, and calls_since_new
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart condition is not the stated per-executed-call precondition: reje
+  [b4 terminal_bench2] round 2 c8: cover=0.167 shift={'n': 20, 'before': 1.2, 'after': 1.15, 'as_predicted': 3, 'opposite': 2, 'p': 0.5, 'shifted': False} outcome={'W': 3, 'L': 0, 'n': 20, 'p': 0.125} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c8] effects: steps: 24.6 -> 20.75 (higher in 13, lower in 5 of 20 branches); step_frac: 0.246 -> 0.208 (higher in 13, lower in 5 of 20 branches); loop_frac: 0.246 -> 0.208 (higher in 13, lower in 5 of 20 branches); llm_calls: 26.3 -> 22.35 (higher in 13, lower in 5 of 20 branches); n_actions: 23.6 -> 19.75 (higher in 13, lower in 5 of 20 branches); distinct_actions: 23.1 -> 19.35 (higher in 13, lower in 5 of 20 branches); obs_chars: 42532.9 -> 112118.5 (higher in 16, lower in 2 of 20 branches); tokens: 197721.9 -> 158665.9 (higher in 13, lower in 6 of 20 branches); distinct_results: 19.4 -> 17.45 (higher in 13, lower in 5 of 20 branches); max_tool_streak: 23.6 -> 19.75 (higher in 13, lower in 5 of 20 branches)
+    [c8] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'The edit reduced mean tokens by about 20% and steps by about 16%, with no measured success losses, so it shows a potentially valuable efficiency benefit. However, the evidence is weak: only 20 branches, with graded gains in 3 and none in success, while the edit increased observation characters substantially; the token reduction should be validated on held-out tasks before adoption.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'adopt': 1, 'reject': 1, 'revise': 1}} -> rejected
+  [b4 terminal_bench2] round 2 c9 agent_loop/run_artifact_audit: `n_actions - distinct_actions` up obs={'mean_success': 0.029, 'mean_fail': 0.122, 'mixed_tasks': 7, 'agree': 1, 'disagree': 0, 'score': 1.0} when=`errors_so_far >= 1 and is_finish == 0` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c9] attempt 0: generalisation gate: import from 'pathlib' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib', 'functo
+    [c9] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Audit is available even when errors_so_far is 0 and is_finish is 0, and the 
+    [c9] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The audit is offered only after an error-like observation, not when an artif
