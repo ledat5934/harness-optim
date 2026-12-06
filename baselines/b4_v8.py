@@ -34,9 +34,20 @@ EPS = 1e-9
 def _score_info(info: dict | None, success) -> float | None:
     if success:
         return 1.0
-    t = (info or {}).get("tests") or {}
-    n = sum(int(t.get(k, 0)) for k in ("passed", "failed", "error", "errors"))
-    return int(t.get("passed", 0)) / n if n else None
+    info = info or {}
+    t = info.get("tests") or {}
+    if isinstance(t, dict) and t:
+        n = sum(int(t.get(k, 0) or 0) for k in ("passed", "failed", "error", "errors"))
+        return int(t.get("passed", 0) or 0) / n if n else None
+    # graders that report pass/fail counts at the top level (unit-test style: passes, failures, num_tests)
+    p, f = info.get("passes"), info.get("failures")
+    if isinstance(p, list):
+        p = len(p)
+    if isinstance(f, list):
+        f = len(f)
+    if isinstance(p, (int, float)) and isinstance(f, (int, float)) and p + f > 0:
+        return float(p) / (p + f)
+    return None
 
 
 @lru_cache(maxsize=200_000)

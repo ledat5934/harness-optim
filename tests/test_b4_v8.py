@@ -85,3 +85,12 @@ def test_request_view_shows_what_the_harness_sent():
         {"function": {"name": "finish"}}]}, {"role": "tool", "content": "Not accepted yet: " + "x" * 2000}],
         [{"function": {"name": "bash"}}, {"function": {"name": "finish"}}], 7)
     assert v.startswith("agent call 7: 3 messages, tools ['bash', 'finish']") and "Not accepted yet" in v and len(v) < 1700
+
+
+def test_score_info_unit_test_counts():
+    # graders that report top-level pass/fail counts (lists or ints) are graded too; no counts -> None
+    assert X._score_info({"num_tests": 4, "passes": 3, "failures": 1}, False) == 0.75
+    assert X._score_info({"passes": ["a"], "failures": ["b", "c", "d"]}, False) == 0.25
+    assert X._score_info({"tests": {"passed": 1, "failed": 3}}, False) == 0.25
+    assert X._score_info({}, False) is None and X._score_info({"passes": 0, "failures": 0}, False) is None
+    assert X._score_info({}, True) == 1.0
