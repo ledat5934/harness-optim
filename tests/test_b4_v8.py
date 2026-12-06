@@ -147,3 +147,25 @@ def test_bakeoff_runs_an_edit_of_an_occupied_slot_as_its_own_harness(tmp_path, m
     root, res = M.bakeoff("toy", "val", [f"v{i}" for i in range(10)], rows, inc, curv, None, tmp_path, None,
                           {"workers": 1})
     assert res["chosen"] == "c3" and res["standalone"] == ["c3"] and Path(root).name == "c3"
+
+
+def test_bakeoff_guard_keeps_the_incumbent_over_partial_credit_with_fewer_solves(tmp_path, monkeypatch):
+    inc = tmp_path / "inc"
+    inc.mkdir()
+    rows = [{"id": "c1", "status": "rejected", "_root": str(tmp_path / "c1"), "_parent": str(inc),
+             "outcome": {"W": 3, "L": 1}, "verdict": "INCONCLUSIVE"}]
+    # the challenger raises partial credit everywhere but fully solves fewer runs
+    monkeypatch.setattr(M.B, "_evaluate", lambda bench, split, ids, root, *a, **k: [
+        {"task_id": t, "success": i < 3, "extra": {"eval_info": {"passes": 9 if i >= 3 else 10, "failures": 1 if i >= 3 else 0}}}
+        for i, t in enumerate(ids)])
+    monkeypatch.setattr(X, "DENSE", True)
+    ids = [f"v{i}" for i in range(10)]
+    curv = [{"task_id": t, "success": i < 5, "extra": {"eval_info": {"passes": 10 if i < 5 else 0, "failures": 0 if i < 5 else 10}}}
+            for i, t in enumerate(ids)]
+    monkeypatch.setattr(X, "BAKE_GUARD", True)
+    root, res = M.bakeoff("toy", "val", ids, rows, inc, curv, None, tmp_path, None, {"workers": 1})
+    assert res["c1"]["score"] > res["incumbent"]["score"] and res["chosen"] == "incumbent" and root == inc
+    assert "guard" in res["c1"]
+    monkeypatch.setattr(X, "BAKE_GUARD", False)
+    root, res = M.bakeoff("toy", "val", ids, rows, inc, curv, None, tmp_path, None, {"workers": 1})
+    assert res["chosen"] == "c1"

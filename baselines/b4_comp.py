@@ -1874,10 +1874,12 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
     slot, or the equal-steps rule around the incumbent's verifier); one whose slot holds an adopted edit competes as
     the harness it was built on. Each is run in full on every held-out task,
     BAKE_ROLLS times; the incumbent's held-out runs are the ones it already has. The best mean outcome is kept, the
-    incumbent on ties (a switch needs more than BAKE_MIN)."""
+    incumbent on ties (a switch needs more than BAKE_MIN), and, with BAKE_GUARD, never one that fully solves fewer
+    held-out runs than the incumbent."""
     rolls = X.BAKE_ROLLS or max(1, round(len(curv) / max(1, len(val_ids))))
-    inc_score = X.mean_score(curv)
-    res = {"incumbent": {"score": round(inc_score, 4), "n": len(curv)}, "rolls": rolls, "chosen": "incumbent"}
+    inc_score, inc_solve = X.mean_score(curv), X.solve_rate(curv)
+    res = {"incumbent": {"score": round(inc_score, 4), "solve": round(inc_solve, 4), "n": len(curv)}, "rolls": rolls,
+           "chosen": "incumbent"}
     best, best_root = inc_score + X.BAKE_MIN, inc_root
     for f in X.runners_up(tested):
         dest = ws / "roots" / f"bake_{f['id']}_on_{C.tree_hash(Path(inc_root))[:8]}"
@@ -1893,9 +1895,12 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
         for k in range(rolls):
             recs += B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}",
                                 out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": f["id"]})
-        sc = X.mean_score(recs)
-        res[f["id"]] = {"score": round(sc, 4), "n": len(recs), "net_on_forks": f["net"], "kind": f["kind"]}
-        if sc > best:
+        sc, so = X.mean_score(recs), X.solve_rate(recs)
+        res[f["id"]] = {"score": round(sc, 4), "solve": round(so, 4), "n": len(recs), "net_on_forks": f["net"],
+                        "kind": f["kind"]}
+        if X.BAKE_GUARD and so < inc_solve:
+            res[f["id"]]["guard"] = "fewer full solves than the incumbent"
+        elif sc > best:
             best, best_root, res["chosen"] = sc, Path(root), f["id"]
     return best_root, res
 
@@ -1967,7 +1972,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "decouple": DECOUPLE, "raw": RAW, "volatile": D.VOLATILE, "prefix": D.PREFIX,
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
-                      "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN}}
+                      "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
+                      "bake_guard": X.BAKE_GUARD}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
     for r in range(1, cfg["rounds"] + 1):

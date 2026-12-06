@@ -281,6 +281,9 @@ BAKEOFF = os.environ.get("B4_BAKEOFF", "1") == "1"
 BAKE_N = int(os.environ.get("B4_BAKE_N", "3"))          # runners-up run in full on the held-out tasks
 BAKE_ROLLS = int(os.environ.get("B4_BAKE_ROLLS", "0"))  # full runs per held-out task (0: as many as the incumbent has)
 BAKE_MIN = float(os.environ.get("B4_BAKE_MIN", "0.0"))  # mean held-out gain over the incumbent needed to switch
+# a graded winner must not solve fewer held-out runs outright: the reported metric is the binary one, and a gain in
+# partial credit alone can come with fewer full solves
+BAKE_GUARD = os.environ.get("B4_BAKE_GUARD", "1") == "1"
 
 
 def mean_score(recs: list[dict]) -> float:
@@ -288,6 +291,11 @@ def mean_score(recs: list[dict]) -> float:
     if not rs:
         return 0.0
     return sum(score_rec(x) if DENSE else float(bool(x.get("success"))) for x in rs) / len(rs)
+
+
+def solve_rate(recs: list[dict]) -> float:
+    rs = [x for x in recs if not x.get("error")]
+    return sum(bool(x.get("success")) for x in rs) / len(rs) if rs else 0.0
 
 
 def runners_up(rows: list[dict], n: int = BAKE_N) -> list[dict]:
