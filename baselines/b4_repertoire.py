@@ -501,7 +501,10 @@ def _evaluate(bench, split, task_ids, root, client, run_tag, out, **kw):
                 rec = json.loads(l)
             except Exception:
                 continue
-            if rec.get("run_tag") == run_tag and rec.get("task_id") in task_ids and not rec.get("error"):
+            # a record of the same tag counts only if it was run with this harness root (a re-run whose final
+            # harness changed must not reuse the earlier harness's runs)
+            if (rec.get("run_tag") == run_tag and rec.get("task_id") in task_ids and not rec.get("error")
+                    and rec.get("root") in (None, str(root))):
                 done[rec["task_id"]] = rec
     todo = [t for t in task_ids if t not in done]
     if done:

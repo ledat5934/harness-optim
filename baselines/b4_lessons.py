@@ -1,0 +1,188 @@
+"""B4 v10: lessons distilled from the training runs, run as one more bake-off finalist (B4_LESSONS, default 1).
+
+Every other B4 candidate is one narrow mechanism, so B4 can never adopt what a person would write after reading
+the runs: a few general rules on how solved runs differ from failed ones on the same kind of task. This step
+writes them:
+
+1. Evidence, training runs only. Pairs of saved runs of the SAME task where one roll solved it and another did not
+   (the contrast isolates what the agent did differently), plus failed runs of tasks never solved. Each run is shown
+   as it happened (the task statement, the model's words, the calls, the raw results); a failed run also shows the
+   share of hidden checks it passed (the count only).
+2. One model call writes at most N lessons in the principle form `when` (a situation observable during a run) ->
+   `do` (an action), each with the number of pairs that support it.
+3. Generalization gate, tier 1 (static, docs/idea_v2.md 3.1): the shared linter (no task id, no 6-word copy of a
+   task statement, no long number), plus no capitalised name that task statements use mid-sentence (people,
+   products, places) unless it is a tool name, and no quoted string taken from a task statement.
+4. The kept lessons, strongest evidence first, are appended to the system prompt of the incumbent harness. That
+   harness is a bake-off finalist like the others: run in full on the held-out tasks, kept only if its held-out
+   mean beats the incumbent (and, with the guard, it solves no fewer runs). Held-out runs are never shown to the
+   writer, so they judge the lessons fairly.
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+import re
+from collections import defaultdict
+from pathlib import Path
+
+from baselines import b4_branch as V
+from baselines import b4_v8 as X
+from baselines.proposer_io import extract_json
+
+LESSONS = os.environ.get("B4_LESSONS", "1") == "1"
+N_LESSONS = int(os.environ.get("B4_N_LESSONS", "8"))   # lessons kept, strongest evidence first
+N_PAIRS = int(os.environ.get("B4_LESSON_PAIRS", "12"))  # solved/failed pairs shown to the writer
+N_FAILS = int(os.environ.get("B4_LESSON_FAILS", "6"))   # failed runs of never-solved tasks shown
+EX_STEPS = int(os.environ.get("B4_LESSON_STEPS", "14"))  # calls shown per run (its end)
+MAX_CHARS = int(os.environ.get("B4_LESSON_CHARS", "140000"))  # evidence budget: never-solved runs go first, then pairs
+TASK_CHARS = 700
+ARGS_CHARS, OBS_CHARS = 300, 350  # per call shown
+
+PROMPT = """You are improving the standing instructions of an AI agent that solves a family of tasks by calling tools.
+Below are runs of the SAME agent. Each pair shows two runs of the SAME task: one solved it, the other did not
+(a hidden grader decided). After the pairs come failed runs of tasks the agent never solved.
+
+Read them as a person debugging the agent would. For each pair, find the first point where the two runs part ways
+and what the solved run did there that the failed one did not: what it looked up or listed, which results it
+checked, how it handled pages, limits, dates, errors or ambiguity, what it verified before finishing. Then find the
+mistakes that recur across failed runs.
+
+Write at most {n} lessons that would turn failed runs like these into solved ones on NEW tasks of this family.
+Each lesson has:
+- "when": the situation in which it applies, observable during a run (for example: at the start of a task, after
+  a call returns a list, after an error, before calling the finish tool `{fin}`);
+- "do": what to do then, imperative, at most 40 words;
+- "evidence": how many of the runs below show it (a number).
+Rules:
+- General only. Never name a person, product, item, place, value, date or number from any task, and never quote a
+  task. Tool names are allowed: {tools}.
+- Prefer lessons that several runs support. Skip what every run already does, and skip advice that only says
+  "be careful" without an action.
+
+Answer ONLY with JSON: {{"lessons": [{{"when": "...", "do": "...", "evidence": 0}}]}}
+
+{evidence}
+"""
+
+
+def _instruction(path: str) -> str:
+    for e in V.load_events(path):
+        if e.get("type") == "task":
+            return str(e.get("instruction") or "")
+    return ""
+
+
+def pairs(recs: list[dict], rng: random.Random, n_pairs: int = N_PAIRS, n_fails: int = N_FAILS):
+    """(solved, failed) runs of the same task, and failed runs of tasks with no solved run. Only runs with their
+    trajectory file. Ties broken by `rng`."""
+    by = defaultdict(list)
+    for x in recs:
+        if x.get("trajectory_path") and Path(x["trajectory_path"]).exists() and not x.get("error"):
+            by[x["task_id"]].append(x)
+    pr, fl = [], []
+    for t in sorted(by):
+        ok = [x for x in by[t] if x.get("success")]
+        bad = [x for x in by[t] if not x.get("success")]
+        if ok and bad:
+            pr.append((rng.choice(ok), rng.choice(bad)))
+        elif bad:
+            fl.append(rng.choice(bad))
+    rng.shuffle(pr)
+    rng.shuffle(fl)
+    return pr[:n_pairs], fl[:n_fails]
+
+
+def evidence(pr: list[tuple], fl: list[dict], excerpt, max_chars: int = MAX_CHARS) -> str:
+    def failed(x):
+        return f"FAILED run (passed {X.score_rec(x):.0%} of the hidden checks)"
+
+    def ex(x):
+        return excerpt(x["trajectory_path"], last=EX_STEPS, args_chars=ARGS_CHARS, obs_chars=OBS_CHARS)
+    ps = [f"Task: {_instruction(s['trajectory_path'])[:TASK_CHARS]}\n-- SOLVED run:\n{ex(s)}\n-- {failed(f)}:\n{ex(f)}"
+          for s, f in pr]
+    fs = [f"Task: {_instruction(f['trajectory_path'])[:TASK_CHARS]}\n-- {failed(f)}:\n{ex(f)}" for f in fl]
+    while fs and sum(map(len, ps + fs)) > max_chars:  # over budget: drop never-solved runs, then pairs
+        fs.pop()
+    while len(ps) > 1 and sum(map(len, ps)) > max_chars:
+        ps.pop()
+    return "\n\n".join([f"### Pair {i}\n{t}" for i, t in enumerate(ps, 1)]
+                       + [f"### Never-solved task {i}\n{t}" for i, t in enumerate(fs, 1)])
+
+
+def entity_words(instructions: list[str]) -> set[str]:
+    """Capitalised words that task statements use mid-sentence (after a lower-case word): names of people,
+    products, places. A lesson must not carry them."""
+    out = set()
+    for ins in instructions:
+        for m in re.finditer(r"\b[a-z][a-z,]*\s+((?:[A-Z][\w'-]*\s*)+)", ins):  # a run of capitalised words
+            out.update(w.strip("'-") for w in m.group(1).split() if len(w.strip("'-")) > 1)
+    return out
+
+
+def gate(lessons: list, linter, instructions: list[str], tools: set) -> tuple[list[dict], list[dict]]:
+    ents = entity_words(instructions) - set(tools)
+    low = [i.lower() for i in instructions]
+    kept, dropped = [], []
+    for item in lessons if isinstance(lessons, list) else []:
+        if not isinstance(item, dict):
+            continue
+        when = re.sub(r"^\s*when\s+", "", str(item.get("when") or "").strip(), flags=re.I).rstrip(":, ")
+        do = str(item.get("do") or "").strip()
+        try:
+            ev = int(item.get("evidence") or 0)
+        except (TypeError, ValueError):
+            ev = 0
+        les = {"when": when, "do": do, "evidence": ev}
+        why = None
+        if not when or not do:
+            why = "empty"
+        elif len(do) > 400 or len(when) > 200:
+            why = "too long"
+        else:
+            why = linter.check({"text": do, "precondition": when})
+        if not why:
+            hit = sorted(w for w in re.findall(r"\b[A-Z][\w'-]+", f"{when} {do}") if w in ents)
+            if hit:
+                why = f"names an entity from a task statement: {hit[0]}"
+        if not why:
+            for q in re.findall(r"['\"]([^'\"]{4,})['\"]", f"{when} {do}"):
+                if q not in tools and any(q.lower() in s for s in low):
+                    why = f"quotes a task statement: {q!r}"
+                    break
+        (dropped if why else kept).append({**les, **({"why": why} if why else {})})
+    kept.sort(key=lambda x: -x["evidence"])
+    return kept[:N_LESSONS], dropped
+
+
+def render(kept: list[dict]) -> str:
+    if not kept:
+        return ""
+    return ("Lessons from earlier runs of tasks like this one. They are general rules; apply each one when its "
+            "situation arises:\n" + "\n".join(f"- When {x['when']}: {x['do']}" for x in kept))
+
+
+def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instructions: list[str], excerpt,
+            ws: Path, seed: int = 0) -> dict:
+    """Lessons from the training runs `recs` (never held-out runs). Returns {"text", "lessons", "dropped", ...};
+    "text" is empty when there is too little contrast or nothing passes the gate."""
+    pr, fl = pairs(recs, random.Random(seed))
+    res = {"pairs": len(pr), "fails": len(fl), "text": "", "lessons": [], "dropped": []}
+    if len(pr) + len(fl) < 3:
+        res["skipped"] = "too few contrasting training runs"
+        return res
+    prompt = PROMPT.format(n=N_LESSONS, fin=fin or "(none)", tools=", ".join(sorted(tools)) or "(none)",
+                           evidence=evidence(pr, fl, excerpt))
+    (ws / "lessons_prompt.txt").write_text(prompt, encoding="utf-8")
+    d = {}
+    for _ in range(2):
+        resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:lessons", max_tokens=4000,
+                           fallback_no_reasoning=True)
+        d = extract_json(resp.content or "", key="lessons")
+        if isinstance(d, dict) and isinstance(d.get("lessons"), list) and d["lessons"]:
+            break
+    kept, dropped = gate((d or {}).get("lessons") if isinstance(d, dict) else [], linter, instructions, tools)
+    res.update(lessons=kept, dropped=dropped, text=render(kept))
+    (ws / "lessons.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    return res

@@ -65,6 +65,7 @@ from baselines import b4_branch as V
 from baselines import b4_cluster as K
 from baselines import b4_diff as D
 from baselines import b4_graph as GR
+from baselines import b4_lessons as LS
 from baselines import b4_modes as G
 from baselines import b4_repertoire as B
 from baselines import b4_v8 as X
@@ -1817,6 +1818,22 @@ def compose(root: Path, row: dict, inc_root: Path, dest: Path) -> Path | None:
     return dest if C.static_gate(dest)[0] else None
 
 
+def lessons_root(inc_root: Path, text: str, dest: Path) -> Path | None:
+    """The incumbent with `text` appended to its system prompt (the context manager's `extra_system`). None when
+    the incumbent's context manager does not take that setting or the result fails the static gate."""
+    bundle = root_bundle_raw(inc_root)
+    cm = bundle.get("context_mgmt") or {"name": "default", "config": {}}
+    src = Path(inc_root) / "variants" / "context_mgmt" / f"{cm['name']}.py"
+    if not text or not src.exists() or "extra_system" not in src.read_text(encoding="utf-8"):
+        return None
+    C.new_candidate(dest, inc_root, {"method": "b4", "cand": "lessons"})
+    cfg = dict(cm.get("config") or {})
+    cfg["extra_system"] = "\n\n".join(x for x in (cfg.get("extra_system") or "", text) if x)
+    bundle["context_mgmt"] = {"name": cm["name"], "config": cfg}
+    (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    return dest if C.static_gate(dest)[0] else None
+
+
 def public(row: dict) -> dict:
     return {k: v for k, v in row.items() if not k.startswith("_")}
 
@@ -1869,21 +1886,40 @@ def harness_state(recs: list[dict], fmap: dict, merged: list[dict]) -> str:
 
 
 def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv: list[dict], client, ws: Path, out,
-            cfg) -> tuple[Path, dict]:
+            cfg, lessons: str = "") -> tuple[Path, dict]:
     """Finalists = the incumbent + X.runners_up(tested). Each runner-up is placed on the incumbent (its variant in its
     slot, or the equal-steps rule around the incumbent's verifier); one whose slot holds an adopted edit competes as
     the harness it was built on. Each is run in full on every held-out task,
     BAKE_ROLLS times; the incumbent's held-out runs are the ones it already has. The best mean outcome is kept, the
     incumbent on ties (a switch needs more than BAKE_MIN), and, with BAKE_GUARD, never one that fully solves fewer
-    held-out runs than the incumbent."""
+    held-out runs than the incumbent.
+    `lessons` (B4 v10): the incumbent with these lessons in its system prompt is one more finalist. When a runner-up
+    wins and the lessons also beat the incumbent, the lessons placed on the winner get one more full held-out run
+    (the two changes act on different parts of the harness)."""
     rolls = X.BAKE_ROLLS or max(1, round(len(curv) / max(1, len(val_ids))))
     inc_score, inc_solve = X.mean_score(curv), X.solve_rate(curv)
     res = {"incumbent": {"score": round(inc_score, 4), "solve": round(inc_solve, 4), "n": len(curv)}, "rolls": rolls,
            "chosen": "incumbent"}
     best, best_root = inc_score + X.BAKE_MIN, inc_root
-    for f in X.runners_up(tested):
+    fins = X.runners_up(tested)
+    if lessons:
+        fins.append({"kind": "lessons", "id": "lessons", "net": None})
+
+    def run_one(root, cid):
+        recs = []
+        for k in range(rolls):
+            recs += B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}",
+                                out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": cid})
+        return X.mean_score(recs), X.solve_rate(recs), len(recs)
+
+    for f in fins:
         dest = ws / "roots" / f"bake_{f['id']}_on_{C.tree_hash(Path(inc_root))[:8]}"
-        if f["kind"] == "control":
+        if f["kind"] == "lessons":
+            root = lessons_root(inc_root, lessons, dest)
+            if root is None:
+                res["lessons"] = {"skipped": "the incumbent's context manager takes no extra system text"}
+                continue
+        elif f["kind"] == "control":
             root = control_root(inc_root, f["min_step"], dest)
         else:
             row = f["row"]
@@ -1891,17 +1927,25 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
             if root is None:  # its slot holds an adopted edit: it competes as the harness it was built on instead
                 root = row["_root"]
                 res.setdefault("standalone", []).append(f["id"])
-        recs = []
-        for k in range(rolls):
-            recs += B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}",
-                                out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": f["id"]})
-        sc, so = X.mean_score(recs), X.solve_rate(recs)
-        res[f["id"]] = {"score": round(sc, 4), "solve": round(so, 4), "n": len(recs), "net_on_forks": f["net"],
+        sc, so, n = run_one(root, f["id"])
+        res[f["id"]] = {"score": round(sc, 4), "solve": round(so, 4), "n": n, "net_on_forks": f["net"],
                         "kind": f["kind"]}
         if X.BAKE_GUARD and so < inc_solve:
             res[f["id"]]["guard"] = "fewer full solves than the incumbent"
         elif sc > best:
             best, best_root, res["chosen"] = sc, Path(root), f["id"]
+    ls = res.get("lessons") or {}
+    if (lessons and res["chosen"] not in ("incumbent", "lessons") and ls.get("score", 0) > inc_score + X.BAKE_MIN
+            and not ls.get("guard")):
+        root = lessons_root(best_root, lessons, ws / "roots" / f"bake_lessons_on_{C.tree_hash(best_root)[:8]}")
+        if root is not None:
+            key = f"lessons+{res['chosen']}"
+            sc, so, n = run_one(root, key)
+            res[key] = {"score": round(sc, 4), "solve": round(so, 4), "n": n, "kind": "stack"}
+            if X.BAKE_GUARD and so < inc_solve:
+                res[key]["guard"] = "fewer full solves than the incumbent"
+            elif sc > best:
+                best, best_root, res["chosen"] = sc, Path(root), key
     return best_root, res
 
 
@@ -1973,7 +2017,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD}}
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "n_lessons": LS.N_LESSONS,
+                      "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
     for r in range(1, cfg["rounds"] + 1):
@@ -2200,8 +2245,17 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         if EARLY_STOP and stall >= B.STALL_ROUNDS and B.MIN_ROUNDS <= r < cfg["rounds"]:
             log["early_stop"] = {"round": r, "reason": f"{stall} rounds without a merge"}
             break
+    lessons = ""
+    if X.BAKEOFF and LS.LESSONS:  # B4 v10: general lessons from the training runs (never the held-out ones)
+        les = LS.distill(client, bench, usable(shared["h0_train"]), fin, tools, linter, instructions, raw_excerpt, ws,
+                         seed=B.SEED)
+        log["lessons"] = {k: v for k, v in les.items() if k != "text"}
+        lessons = les.get("text") or ""
+        print(f"  [b4 {bench}] lessons: {len(les.get('lessons') or [])} kept, {len(les.get('dropped') or [])} dropped "
+              f"({les.get('pairs')} pairs, {les.get('fails')} never-solved)", flush=True)
     if X.BAKEOFF:  # the incumbent against its strongest runners-up, each run in full on the held-out tasks
-        inc_root, bk = bakeoff(bench, val_split, tasks["val"][1], tested, inc_root, curv, client, ws, out, cfg)
+        inc_root, bk = bakeoff(bench, val_split, tasks["val"][1], tested, inc_root, curv, client, ws, out, cfg,
+                               lessons=lessons)
         log["bakeoff"] = bk
         if bk.get("chosen") not in (None, "incumbent"):
             merged_ids.append(f"{bk['chosen']}(bakeoff)")
