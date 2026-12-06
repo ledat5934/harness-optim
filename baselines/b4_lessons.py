@@ -21,6 +21,7 @@ writes them:
 from __future__ import annotations
 
 import json
+import math
 import os
 import random
 import re
@@ -38,6 +39,11 @@ N_FAILS = int(os.environ.get("B4_LESSON_FAILS", "6"))   # failed runs of never-s
 EX_STEPS = int(os.environ.get("B4_LESSON_STEPS", "14"))  # calls shown per run (its end)
 MAX_CHARS = int(os.environ.get("B4_LESSON_CHARS", "140000"))  # evidence budget: never-solved runs go first, then pairs
 TASK_CHARS = 700
+ENV_MIN = int(os.environ.get("B4_LESSON_ENV_MIN", "4"))  # task statements a name must recur in to count as environment
+WORKFLOWS = os.environ.get("B4_WORKFLOWS", "1") == "1"   # also distil reusable workflows from solved training runs
+N_WORKFLOWS = int(os.environ.get("B4_N_WORKFLOWS", "10"))
+N_SOLVED = int(os.environ.get("B4_WF_RUNS", "24"))       # solved runs shown (one per task)
+WF_CHARS = int(os.environ.get("B4_WF_CHARS", "130000"))
 ARGS_CHARS, OBS_CHARS = 300, 350  # per call shown
 
 PROMPT = """You are improving the standing instructions of an AI agent that solves a family of tasks by calling tools.
@@ -62,6 +68,27 @@ Rules:
   "be careful" without an action.
 
 Answer ONLY with JSON: {{"lessons": [{{"when": "...", "do": "...", "evidence": 0}}]}}
+
+{evidence}
+"""
+
+
+WF_PROMPT = """You are building a memory of reusable workflows for an AI agent that solves a family of tasks by calling
+tools. Below are runs of the agent that SOLVED their task (a hidden grader checked each one), one run per task.
+
+From them, write at most {n} workflows the agent can reuse on NEW tasks of this family. A workflow has:
+- "when": the kind of task it serves, described generally (what is asked, which part of the environment it uses);
+- "steps": 3 to 8 short steps in order: which tools, interfaces or functions the solved runs called and how
+  (arguments by role, e.g. <the item's id>, <page number>), how they made sure they had every relevant record,
+  and how they checked the result before {fin};
+- "evidence": how many of the runs below follow it (a number).
+Rules:
+- Never copy a value from a task: no person, item, date, amount or text from a task statement; write placeholders
+  such as <name>, <date>, <amount>. Names of the tools, applications and functions the environment provides are
+  allowed.
+- Merge runs that follow the same procedure into one workflow; prefer workflows several runs follow.
+
+Answer ONLY with JSON: {{"workflows": [{{"when": "...", "steps": ["..."], "evidence": 0}}]}}
 
 {evidence}
 """
@@ -111,17 +138,71 @@ def evidence(pr: list[tuple], fl: list[dict], excerpt, max_chars: int = MAX_CHAR
                        + [f"### Never-solved task {i}\n{t}" for i, t in enumerate(fs, 1)])
 
 
-def entity_words(instructions: list[str]) -> set[str]:
+def solved(recs: list[dict], rng: random.Random, n: int = N_SOLVED) -> list[dict]:
+    """One solved run per task (with its trajectory file), tasks in random order."""
+    by = defaultdict(list)
+    for x in recs:
+        if x.get("success") and x.get("trajectory_path") and Path(x["trajectory_path"]).exists() and not x.get("error"):
+            by[x["task_id"]].append(x)
+    out = [rng.choice(by[t]) for t in sorted(by)]
+    rng.shuffle(out)
+    return out[:n]
+
+
+def wf_evidence(runs: list[dict], excerpt, max_chars: int = WF_CHARS) -> str:
+    parts = [f"Task: {_instruction(x['trajectory_path'])[:TASK_CHARS]}\n-- SOLVED run:\n"
+             f"{excerpt(x['trajectory_path'], last=2 * EX_STEPS, args_chars=2 * ARGS_CHARS, obs_chars=OBS_CHARS // 2)}"
+             for x in runs]
+    while len(parts) > 1 and sum(map(len, parts)) > max_chars:
+        parts.pop()
+    return "\n\n".join(f"### Solved run {i}\n{t}" for i, t in enumerate(parts, 1))
+
+
+def wf_gate(wfs: list, linter, instructions: list[str], tools: set) -> tuple[list[dict], list[dict]]:
+    """The lesson gate applied to a workflow's situation and steps together."""
+    items, back = [], []
+    for w in wfs if isinstance(wfs, list) else []:
+        if not isinstance(w, dict):
+            continue
+        steps = [str(x).strip() for x in (w.get("steps") or []) if str(x).strip()][:8]
+        items.append({"when": str(w.get("when") or ""), "do": " ".join(steps) if steps else "",
+                      "evidence": w.get("evidence")})
+        back.append(steps)
+    kept, dropped = gate(items, linter, instructions, tools, max_do=1600, keep=N_WORKFLOWS)
+    by_do = {" ".join(st): st for st in back}
+    return [{"when": k["when"], "steps": by_do.get(k["do"], [k["do"]]), "evidence": k["evidence"]} for k in kept], dropped
+
+
+def render_wf(kept: list[dict]) -> str:
+    if not kept:
+        return ""
+    out = ["Workflows that solved tasks like this one before. Adapt them: every task has its own values, and a "
+           "workflow only helps when its situation matches:"]
+    for i, w in enumerate(kept, 1):
+        out.append(f"{i}. {w['when'][0].upper() + w['when'][1:]}:")
+        out += [f"   - {st}" for st in w["steps"]]
+    return "\n".join(out)
+
+
+def entity_words(instructions: list[str], min_tasks: int | None = None) -> set[str]:
     """Capitalised words that task statements use mid-sentence (after a lower-case word): names of people,
-    products, places. A lesson must not carry them."""
-    out = set()
-    for ins in instructions:
+    products, places. A lesson must not carry them, unless the word recurs across many different task statements
+    (at least `min_tasks`, default max(ENV_MIN, 5% of them)): then it names part of the environment every task
+    shares (an application, a service), not an entity of one task."""
+    texts = sorted(set(instructions))
+    min_tasks = min_tasks or max(ENV_MIN, math.ceil(0.05 * len(texts)))
+    seen: dict[str, int] = defaultdict(int)
+    for ins in texts:
+        found = set()
         for m in re.finditer(r"\b[a-z][a-z,]*\s+((?:[A-Z][\w'-]*\s*)+)", ins):  # a run of capitalised words
-            out.update(w.strip("'-") for w in m.group(1).split() if len(w.strip("'-")) > 1)
-    return out
+            found.update(w.strip("'-") for w in m.group(1).split() if len(w.strip("'-")) > 1)
+        for w in found:
+            seen[w] += 1
+    return {w for w, n in seen.items() if n < min_tasks}
 
 
-def gate(lessons: list, linter, instructions: list[str], tools: set) -> tuple[list[dict], list[dict]]:
+def gate(lessons: list, linter, instructions: list[str], tools: set, max_do: int = 400,
+         keep: int | None = None) -> tuple[list[dict], list[dict]]:
     ents = entity_words(instructions) - set(tools)
     low = [i.lower() for i in instructions]
     kept, dropped = [], []
@@ -138,7 +219,7 @@ def gate(lessons: list, linter, instructions: list[str], tools: set) -> tuple[li
         why = None
         if not when or not do:
             why = "empty"
-        elif len(do) > 400 or len(when) > 200:
+        elif len(do) > max_do or len(when) > 200:
             why = "too long"
         else:
             why = linter.check({"text": do, "precondition": when})
@@ -146,6 +227,12 @@ def gate(lessons: list, linter, instructions: list[str], tools: set) -> tuple[li
             hit = sorted(w for w in re.findall(r"\b[A-Z][\w'-]+", f"{when} {do}") if w in ents)
             if hit:
                 why = f"names an entity from a task statement: {hit[0]}"
+        if not why:  # a path is an entity too unless many task statements share it
+            for pth in re.findall(r"(?<![\w/])(?:~/|/)[\w.-]+(?:/[\w.-]+)*", f"{when} {do}"):
+                if sum(pth.lower() in s for s in set(low)) < max(ENV_MIN, math.ceil(0.05 * len(set(low)))) and \
+                        any(pth.lower() in s for s in low):
+                    why = f"names a path from a task statement: {pth}"
+                    break
         if not why:
             for q in re.findall(r"['\"]([^'\"]{4,})['\"]", f"{when} {do}"):
                 if q not in tools and any(q.lower() in s for s in low):
@@ -153,7 +240,7 @@ def gate(lessons: list, linter, instructions: list[str], tools: set) -> tuple[li
                     break
         (dropped if why else kept).append({**les, **({"why": why} if why else {})})
     kept.sort(key=lambda x: -x["evidence"])
-    return kept[:N_LESSONS], dropped
+    return kept[:keep or N_LESSONS], dropped
 
 
 _LEAD = re.compile(r"^(before|after|at|while|once|whenever|if|on|during|as soon as|upon)\b", re.I)
@@ -190,5 +277,22 @@ def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instr
             break
     kept, dropped = gate((d or {}).get("lessons") if isinstance(d, dict) else [], linter, instructions, tools)
     res.update(lessons=kept, dropped=dropped, text=render(kept))
+    if WORKFLOWS:
+        runs = solved(recs, random.Random(seed))
+        res["solved_runs"] = len(runs)
+        if len(runs) >= 3:
+            wp = WF_PROMPT.format(n=N_WORKFLOWS, fin=f"calling the finish tool `{fin}`" if fin else "finishing the task",
+                                  evidence=wf_evidence(runs, excerpt))
+            (ws / "workflows_prompt.txt").write_text(wp, encoding="utf-8")
+            w = {}
+            for _ in range(2):
+                resp = client.chat([{"role": "user", "content": wp}], tag=f"b4:{bench}:workflows", max_tokens=6000,
+                                   fallback_no_reasoning=True)
+                w = extract_json(resp.content or "", key="workflows")
+                if isinstance(w, dict) and isinstance(w.get("workflows"), list) and w["workflows"]:
+                    break
+            wk, wd = wf_gate((w or {}).get("workflows") if isinstance(w, dict) else [], linter, instructions, tools)
+            res.update(workflows=wk, wf_dropped=wd)
+            res["text"] = "\n\n".join(t for t in (res["text"], render_wf(wk)) if t)
     (ws / "lessons.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     return res
