@@ -1871,7 +1871,8 @@ def harness_state(recs: list[dict], fmap: dict, merged: list[dict]) -> str:
 def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv: list[dict], client, ws: Path, out,
             cfg) -> tuple[Path, dict]:
     """Finalists = the incumbent + X.runners_up(tested). Each runner-up is placed on the incumbent (its variant in its
-    slot, or the equal-steps rule around the incumbent's verifier) and run in full on every held-out task,
+    slot, or the equal-steps rule around the incumbent's verifier); one whose slot holds an adopted edit competes as
+    the harness it was built on. Each is run in full on every held-out task,
     BAKE_ROLLS times; the incumbent's held-out runs are the ones it already has. The best mean outcome is kept, the
     incumbent on ties (a switch needs more than BAKE_MIN)."""
     rolls = X.BAKE_ROLLS or max(1, round(len(curv) / max(1, len(val_ids))))
@@ -1885,9 +1886,9 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
         else:
             row = f["row"]
             root = row["_root"] if Path(row["_parent"]) == Path(inc_root) else compose(row["_root"], row, inc_root, dest)
-        if root is None:
-            res[f["id"]] = {"skipped": "could not be placed on the incumbent"}
-            continue
+            if root is None:  # its slot holds an adopted edit: it competes as the harness it was built on instead
+                root = row["_root"]
+                res.setdefault("standalone", []).append(f["id"])
         recs = []
         for k in range(rolls):
             recs += B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}",

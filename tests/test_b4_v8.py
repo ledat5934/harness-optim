@@ -131,3 +131,19 @@ def test_bakeoff_switches_only_to_a_better_held_out_mean(tmp_path, monkeypatch):
     root, res = M.bakeoff("toy", "val", [f"v{i}" for i in range(10)], rows, inc, curv, None, tmp_path, None,
                           {"workers": 1})
     assert res["chosen"] == "incumbent" and root == inc
+
+
+def test_bakeoff_runs_an_edit_of_an_occupied_slot_as_its_own_harness(tmp_path, monkeypatch):
+    inc, old = tmp_path / "inc", tmp_path / "h0"
+    inc.mkdir()
+    old.mkdir()
+    rows = [{"id": "c3", "status": "rejected", "_root": str(tmp_path / "c3"), "_parent": str(old), "slot": "agent_loop",
+             "variant": "v", "outcome": {"W": 3, "L": 1}, "verdict": "INCONCLUSIVE"}]
+    monkeypatch.setattr(M, "compose", lambda *a, **k: None)  # its slot is taken on the incumbent
+    monkeypatch.setattr(M.B, "_evaluate", lambda bench, split, ids, root, *a, **k:
+                        [{"task_id": t, "success": True} for t in ids])
+    monkeypatch.setattr(X, "DENSE", False)
+    curv = [{"task_id": f"v{i}", "success": i < 5} for i in range(10)]
+    root, res = M.bakeoff("toy", "val", [f"v{i}" for i in range(10)], rows, inc, curv, None, tmp_path, None,
+                          {"workers": 1})
+    assert res["chosen"] == "c3" and res["standalone"] == ["c3"] and Path(root).name == "c3"
