@@ -52,7 +52,7 @@ mistakes that recur across failed runs.
 Write at most {n} lessons that would turn failed runs like these into solved ones on NEW tasks of this family.
 Each lesson has:
 - "when": the situation in which it applies, observable during a run (for example: at the start of a task, after
-  a call returns a list, after an error, before calling the finish tool `{fin}`);
+  a call returns a list, after an error, before {fin});
 - "do": what to do then, imperative, at most 40 words;
 - "evidence": how many of the runs below show it (a number).
 Rules:
@@ -156,11 +156,17 @@ def gate(lessons: list, linter, instructions: list[str], tools: set) -> tuple[li
     return kept[:N_LESSONS], dropped
 
 
+_LEAD = re.compile(r"^(before|after|at|while|once|whenever|if|on|during|as soon as|upon)\b", re.I)
+
+
 def render(kept: list[dict]) -> str:
     if not kept:
         return ""
+
+    def head(w):  # "After an error" stays as it is; a bare situation gets "When"
+        return w[0].upper() + w[1:] if _LEAD.match(w) else f"When {w}"
     return ("Lessons from earlier runs of tasks like this one. They are general rules; apply each one when its "
-            "situation arises:\n" + "\n".join(f"- When {x['when']}: {x['do']}" for x in kept))
+            "situation arises:\n" + "\n".join(f"- {head(x['when'])}: {x['do']}" for x in kept))
 
 
 def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instructions: list[str], excerpt,
@@ -172,7 +178,7 @@ def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instr
     if len(pr) + len(fl) < 3:
         res["skipped"] = "too few contrasting training runs"
         return res
-    prompt = PROMPT.format(n=N_LESSONS, fin=fin or "(none)", tools=", ".join(sorted(tools)) or "(none)",
+    prompt = PROMPT.format(n=N_LESSONS, fin=f"calling the finish tool `{fin}`" if fin else "finishing the task", tools=", ".join(sorted(tools)) or "(none)",
                            evidence=evidence(pr, fl, excerpt))
     (ws / "lessons_prompt.txt").write_text(prompt, encoding="utf-8")
     d = {}

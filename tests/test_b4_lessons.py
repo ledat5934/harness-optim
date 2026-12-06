@@ -37,8 +37,9 @@ def test_gate_drops_task_specific_lessons_and_keeps_general_ones():
     assert "Skyhop" in whys and "task id" in whys and "empty" in whys
     assert len(dropped) == 5
     # a leading "When" is not doubled in the rendered text
-    txt = LS.render([{"when": "booking", "do": "Confirm the date.", "evidence": 1}])
-    assert "- When booking: Confirm the date." in txt
+    txt = LS.render([{"when": "booking", "do": "Confirm the date.", "evidence": 1},
+                     {"when": "before finishing", "do": "Check the state.", "evidence": 1}])
+    assert "- When booking: Confirm the date." in txt and "- Before finishing: Check the state." in txt
 
 
 def test_entity_words_are_mid_sentence_capitals_only():
