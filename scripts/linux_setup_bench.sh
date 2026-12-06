@@ -23,10 +23,11 @@ if [ "$WHAT" = bcp ] || [ "$WHAT" = all ]; then
 import sys
 from huggingface_hub import hf_hub_download, snapshot_download
 d = sys.argv[1]
-hf_hub_download("Tevatron/browsecomp-plus", "data/test-00000-of-00006.parquet", repo_type="dataset", local_dir=d + "/dl")
+for i in range(6):  # MEDIUM protocol reads every query of the 6 shards (prepare_subset --all)
+    hf_hub_download("Tevatron/browsecomp-plus", f"data/test-{i:05d}-of-00006.parquet", repo_type="dataset", local_dir=d + "/dl")
 snapshot_download("Tevatron/browsecomp-plus-indexes", repo_type="dataset", allow_patterns=["bm25/*"], local_dir=d + "/indexes")
 PY
-  mv -f "$D/dl/data/test-00000-of-00006.parquet" "$D/dataset/" 2>/dev/null || true
+  mv -f "$D"/dl/data/test-*.parquet "$D/dataset/" 2>/dev/null || true
   mkdir -p /root/bcp_index; ln -sfn "$D/indexes/bm25" /root/bcp_index/bm25
   for i in $(seq 1 8); do  # same as wsl_fix_bcp.sh: install what the Lucene import still misses (no freeze)
     err=$(/root/bcp-venv/bin/python -c "from pyserini.search.lucene import LuceneSearcher; print('LUCENE_OK')" 2>&1) || true
@@ -35,5 +36,6 @@ PY
     case $mod in sklearn) mod=scikit-learn;; yaml) mod=pyyaml;; esac
     /root/bcp-venv/bin/pip install -q "$mod"
   done
+  (cd "$ROOT" && /root/bcp-venv/bin/python -m benchmarks.browsecomp_plus.prepare_subset --all > /dev/null)  # local, git-ignored
   echo BCP_SETUP_DONE
 fi
