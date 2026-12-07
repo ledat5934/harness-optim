@@ -358,3 +358,78 @@ Traceback (most recent call last):
     [b4v8_appworld_c8_a2_k0_60d8c3ec] b0a8eae_2                                ok=False was=False branched=True at=7/17 tok=220849 err=
     [b4v8_appworld_c8_a2_k0_99e1dd58] b0a8eae_3                                ok=False was=False branched=True at=7/19 tok=218724 err=
     [b4v8_appworld_c8_a2_k0_4dee0e06] b0a8eae_3                                ok=False was=False branched=True at=7/18 tok=119922 err=
+== 00:15:28 restarted B4 AppWorld (resume) for lessons + workflows (9db9bb8)
+shared H0 appworld: train=150 val=90 test=99
+rounds: 3
+  [b4 appworld] finish tool: None; H0 runs ended by: done 150
+[budget] b4[appworld] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=549460
+  [b4 appworld] round 1 rehearsal agent_loop/error_restart_summary: -6 {'none': 4, 'harm': 4, 'help': 2}
+  [b4 appworld] round 1 rehearsal agent_loop/verify_phase_tools: +5 {'help': 5, 'none': 5}
+  [b4 appworld] round 1 rehearsal agent_loop/run_evidence_notes: +6 {'none': 4, 'help': 6}
+  [b4 appworld] round 1 rehearsal context_mgmt/compact_old_observations: +0 {'none': 10}
+  [b4 appworld] round 1 rehearsal verifier/gate_irreversible_action: -1 {'none': 8, 'harm': 1, 'help': 1}
+  [b4 appworld] round 1 rehearsal tool_policy/mark_truncation_and_tail: +3 {'help': 3, 'none': 7}
+  [b4 appworld] round 1 rehearsal tool_policy/repair_python_retries: +0 {'none': 10}
+  [b4 appworld] round 1 rehearsal agent_loop/retry_after_tool_error: +0 {'none': 10}
+  [b4 appworld] round 1 c1 agent_loop/run_evidence_notes: `mode:irreversible_action_without_completeness` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 6} when=`dup_result == 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Records every result without checking whether it duplicates an earlier resul
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Duplicate detection compares result text alone, so identical results from di
+  [b4 appworld] round 1 c1: cover=1.0 shift={'n': 64, 'before': 0.125, 'after': 0.094, 'as_predicted': 2, 'opposite': 0, 'p': 0.25, 'shifted': False} outcome={'W': 14, 'L': 9, 'n': 64, 'p': 0.2024} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c1] effects: tokens: 109273.938 -> 129561.188 (higher in 51, lower in 13 of 64 branches)
+    [c1] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The proposed success benefit is inconclusive, and the edit increased token use substantially (109274 to 129561 on average), with no measured benefit that offsets that cost. It also did not reduce the targeted behavior as predicted, so there is no clear benefit to carry forward for held-out evaluation.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 1 c2 agent_loop/verify_phase_tools: `mode:acted_without_verifying_source` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 18} when=`step_frac >= 0.2 and is_error == 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger adds conditions beyond step_frac >= 0.2 and is_error == 0, inclu
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Triggers after any executed non-finish call at the threshold, including erro
+  [b4 appworld] round 1 c2: cover=0.993 shift={'n': 64, 'before': 0.781, 'after': 0.797, 'as_predicted': 8, 'opposite': 9, 'p': 0.6855, 'shifted': False} outcome={'W': 20, 'L': 5, 'n': 64, 'p': 0.002} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c2] effects: steps: 14.844 -> 16.062 (higher in 37, lower in 15 of 64 branches); step_frac: 0.371 -> 0.402 (higher in 37, lower in 15 of 64 branches); loop_frac: 0.371 -> 0.402 (higher in 37, lower in 15 of 64 branches); llm_calls: 14.844 -> 16.078 (higher in 37, lower in 15 of 64 branches); n_actions: 14.844 -> 16.062 (higher in 37, lower in 15 of 64 branches); distinct_actions: 14.781 -> 15.922 (higher in 36, lower in 15 of 64 branches); obs_chars: 49997.328 -> 60016.422 (higher in 38, lower in 24 of 64 branches); tokens: 112949.203 -> 130516.016 (higher in 47, lower in 17 of 64 branches); distinct_results: 14.781 -> 15.906 (higher in 36, lower in 15 of 64 branches); max_tool_streak: 14.844 -> 16.062 (higher in 37, lower in 15 of 64 branches)
+    [c2] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'Training runs show a reliable success gain: 20 branches passed more hidden checks versus 5 that passed fewer, with a mean improvement of +0.08 and one-sided sign-test p = 0.002. The higher token and step costs are acceptable for this measured benefit; the unintended increase in the predicted behavior does not outweigh the success gain.', 'votes': {'adopt': 2, 'reject': 1}} -> admitted
+  [b4 appworld] round 1 c3 tool_policy/mark_truncation_and_tail: `mode:unverified_source` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 3} when=`result_chars > 6000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.914, 'in_success': 0.835}
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only above the configurable limit (default 8000 characters), rather tha
+  [b4 appworld] round 1 c3: cover=0.853 shift={'n': 64, 'before': 0.906, 'after': 0.875, 'as_predicted': 7, 'opposite': 5, 'p': 0.3872, 'shifted': False} outcome={'W': 13, 'L': 16, 'n': 64, 'p': 0.7709} -> HARMFUL: behaviour did NOT change as predicted, more losses than wins
+  [b4 appworld] round 1 c4 agent_loop/retry_after_tool_error: `steps` up obs={'mean_success': 13.774, 'mean_fail': 15.457, 'mixed_tasks': 18, 'agree': 11, 'disagree': 6, 'score': 0.294} when=`is_error == 1 and steps_left > 1` {'runs': 120, 'n_runs': 150, 'in_failed': 0.8, 'in_success': 0.8}
+    [c4] attempt 0: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c4] attempt 1: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c4] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c4] attempt 3: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 1 c4: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> DEAD CODE: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_p
+  [b4 appworld] round 1 c5 tool_policy/repair_python_retries: `n_errors` down obs={'mean_success': 0.948, 'mean_fail': 0.971, 'mixed_tasks': 18, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`is_error == 1` {'runs': 120, 'n_runs': 150, 'in_failed': 0.8, 'in_success': 0.8}
+    [c5] attempt 0: the component raised on 68 of 150 saved runs replayed under it, e.g.: AttributeError: 'RepairPythonRetries' object has no attribute '_remove_disallowed_import'
+    [c5] attempt 1: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c5] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c5] attempt 3: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 1 c5: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> DEAD CODE: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_p
+  [b4 appworld] round 1 c6 verifier/gate_irreversible_action: `mode:irreversible_action_without_completeness` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 6} when=`is_error == 1` {'runs': 120, 'n_runs': 150, 'in_failed': 0.8, 'in_success': 0.8}
+    [c6] attempt 0: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c6] attempt 1: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c6] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c6] attempt 3: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 1 c6: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> DEAD CODE: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_p
+  [b4 appworld] round 1 c7 agent_loop/error_restart_summary: `stale_streak` down obs={'mean_success': 0.07, 'mean_fail': 0.143, 'mixed_tasks': 18, 'agree': 4, 'disagree': 1, 'score': 0.6} when=`is_error or calls_since_new >= 2` {'runs': 120, 'n_runs': 150, 'in_failed': 0.8, 'in_success': 0.8}
+    [c7] attempt 0: generalisation gate: use of __import__() is not allowed
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The error test only recognizes a small set of markers in short results, and 
+    [c7] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- A single restart_used flag prevents acting on later qualifying errors or dup
+    [c7] attempt 3: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+    [c7] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart is limited to the first trigger in the run, so it does not act a
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart condition runs after every qualifying call, including repeated e
+    [c7] attempt 2: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+    [c7] attempt 3: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+  [b4 appworld] round 1 c7: cover=0.067 shift={'n': 20, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 6, 'L': 5, 'n': 20, 'p': 0.5} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c7] effects: steps: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); step_frac: 0.443 -> 0.426 (higher in 0, lower in 8 of 20 branches); loop_frac: 0.443 -> 0.426 (higher in 0, lower in 8 of 20 branches); llm_calls: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); n_actions: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); distinct_actions: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); obs_chars: 40225.6 -> 39609.7 (higher in 2, lower in 13 of 20 branches); tokens: 146996.7 -> 209504.8 (higher in 20, lower in 0 of 20 branches); distinct_results: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); max_tool_streak: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches)
+    [c7] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'The predicted stale-streak behavior did not change, and the small, statistically inconclusive success difference does not establish a benefit. Tokens increased on every branch (146,996.7 to 209,504.8 on average), with no measured success gain to justify the added cost and complexity.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 1 c8 context_mgmt/compact_old_observations: `tokens` down obs={'mean_success': 88406.687, 'mean_fail': 126498.429, 'mixed_tasks': 18, 'agree': 7, 'disagree': 11, 'score': -0.222} when=`history_chars >= 20000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.886, 'in_success': 0.843}
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts only tool-role messages, not all results of the run (including user-r
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold remains true after it is crossed, so every subsequent build re
