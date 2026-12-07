@@ -250,3 +250,53 @@ def test_rules_alone_and_rules_with_workflows_are_separate_finalists(tmp_path, m
     rate.update({"RULES": 0.7, "RULES WF": 0.4})  # the workflows hurt here: the rules alone are kept
     root, res = M.bakeoff("toy", "val", ids, [], inc, curv, None, tmp_path, None, {"workers": 1}, lessons=texts)
     assert res["chosen"] == "lessons" and res["lessons+wf"]["guard"]
+
+
+def test_distill_revises_the_current_text_and_marks_its_runs(tmp_path):
+    recs = [_run(tmp_path, f"{t}{i}", t, i == 0) for t in "abc" for i in range(2)]
+    reply = json.dumps({"lessons": [{"when": "a list is returned", "do": "Fetch every page.", "evidence": 3}]})
+    cl = _Client(reply)
+    LS.distill(cl, "toy", recs, "finish", {"execute"}, _linter(), INSTR, lambda path, **kw: "(run)",
+               tmp_path / "r", current="- When X: do Y.", marked=frozenset({recs[0]["trajectory_path"]}))
+    p = cl.prompts[0]
+    assert "## Instructions the agent already has" in p and "- When X: do Y." in p
+    assert p.count(LS.MARK) >= 2  # the header names the mark, and the marked solved run carries it
+    assert (tmp_path / "r" / "lessons.json").exists()
+
+
+def test_refine_replaces_the_winning_text_only_when_its_revision_does_better(tmp_path, monkeypatch):
+    monkeypatch.setattr(M.C, "static_gate", lambda root: (True, ""))
+    monkeypatch.setattr(X, "DENSE", False)
+    monkeypatch.setattr(X, "BAKE_GUARD", True)
+    inc = _h0_like(tmp_path)
+    win = M.lessons_root(inc, "RULES WF", tmp_path / "roots" / "win")
+    rate = {"RULES WF": 0.7, "RULES WF V2": 0.9}
+    seen = {}
+
+    def ev(bench, split, ids, root, *a, **k):
+        es = json.loads((Path(root) / "bundle.json").read_text())["context_mgmt"]["config"]["extra_system"]
+        r = max([v for t, v in rate.items() if es.endswith(t)] or [0.5])
+        seen.setdefault(split, []).append(es)
+        return [{"task_id": t, "success": i < round(r * len(ids)), "trajectory_path": f"{split}/{t}.json"}
+                for i, t in enumerate(ids)]
+    monkeypatch.setattr(M.B, "_evaluate", ev)
+    got = {}
+
+    def distill(recs, current, marked):
+        got.update(n=len(recs), current=current, marked=marked)
+        return {"text": "RULES WF V2", "text_rules": "RULES", "lessons": [1], "workflows": [1, 2]}
+    bk = {"rolls": 1, "lessons+wf": {"score": 0.7, "solve": 0.7}}
+    tr_ids, val_ids = [f"t{i}" for i in range(4)], [f"v{i}" for i in range(10)]
+    h0 = [{"task_id": "t0", "success": True, "trajectory_path": "h0/t0.json"}]
+    root, log = M.refine("toy", "train", tr_ids, "val", val_ids, win, inc, "lessons+wf", "RULES WF", bk, h0, distill,
+                         None, tmp_path, None, {"workers": 1})
+    assert root is not None and log["chosen"] and log["score"] == 0.9 and log["workflows"] == 2
+    assert got["n"] == 1 + 4 and got["current"] == "RULES WF" and got["marked"] == {f"train/{t}.json" for t in tr_ids}
+    assert seen["train"][0].endswith("RULES WF")  # the winning harness made the new training runs
+    rate["RULES WF V2"] = 0.6  # worse revision: the winner stays (and the guard names why)
+    root, log = M.refine("toy", "train", tr_ids, "val", val_ids, win, inc, "lessons+wf", "RULES WF", bk, h0, distill,
+                         None, tmp_path, None, {"workers": 1})
+    assert root is None and "guard" in log
+    root, log = M.refine("toy", "train", tr_ids, "val", val_ids, win, inc, "lessons+wf", "RULES WF", bk, h0,
+                         lambda *a: {"text": "RULES WF"}, None, tmp_path, None, {"workers": 1})
+    assert root is None and log["skipped"] == "no revised text"
