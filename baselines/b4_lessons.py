@@ -188,17 +188,22 @@ def entity_words(instructions: list[str], min_tasks: int | None = None) -> set[s
     """Capitalised words that task statements use mid-sentence (after a lower-case word): names of people,
     products, places. A lesson must not carry them, unless the word recurs across many different task statements
     (at least `min_tasks`, default max(ENV_MIN, 5% of them)): then it names part of the environment every task
-    shares (an application, a service), not an entity of one task."""
+    shares (an application, a service), not an entity of one task. A word that at least as many statements write
+    in lower case is an ordinary word ("Call" in a title), not a name."""
     texts = sorted(set(instructions))
     min_tasks = min_tasks or max(ENV_MIN, math.ceil(0.05 * len(texts)))
     seen: dict[str, int] = defaultdict(int)
+    common: dict[str, int] = defaultdict(int)  # task statements that use the word in lower case
     for ins in texts:
         found = set()
         for m in re.finditer(r"\b[a-z][a-z,]*\s+((?:[A-Z][\w'-]*\s*)+)", ins):  # a run of capitalised words
             found.update(w.strip("'-") for w in m.group(1).split() if len(w.strip("'-")) > 1)
         for w in found:
             seen[w] += 1
-    return {w for w, n in seen.items() if n < min_tasks}
+        for w in set(re.findall(r"\b[a-z][\w'-]+", ins)):
+            common[w] += 1
+    # a word many statements also write in lower case is an ordinary word capitalised in a title, not a name
+    return {w for w, n in seen.items() if n < min_tasks and common.get(w.lower(), 0) < min_tasks}
 
 
 def gate(lessons: list, linter, instructions: list[str], tools: set, max_do: int = 400,

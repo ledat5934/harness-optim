@@ -48,6 +48,13 @@ def test_entity_words_are_mid_sentence_capitals_only():
     assert "Send" not in ents and "Find" not in ents
 
 
+def test_entity_words_exempt_ordinary_words_capitalised_in_a_title():
+    ins = [f"find the year of the Call {i} event and call the office {i}" for i in range(6)] + \
+          ["who wrote the Moreno report"]
+    ents = LS.entity_words(ins, min_tasks=4)
+    assert "Moreno" in ents and "Call" not in ents
+
+
 def _run(tmp, name, task, ok):
     p = tmp / f"{name}.json"
     p.write_text(json.dumps({"events": [{"type": "task", "instruction": f"do {task}"}]}))
