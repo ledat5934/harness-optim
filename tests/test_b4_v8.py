@@ -169,3 +169,30 @@ def test_bakeoff_guard_keeps_the_incumbent_over_partial_credit_with_fewer_solves
     monkeypatch.setattr(X, "BAKE_GUARD", False)
     root, res = M.bakeoff("toy", "val", ids, rows, inc, curv, None, tmp_path, None, {"workers": 1})
     assert res["chosen"] == "c1"
+
+
+def test_replay_waits_out_a_provider_outage(tmp_path, monkeypatch):
+    from baselines import b4_repertoire as B
+    slept = []
+    monkeypatch.setattr(B.time, "sleep", lambda s: slept.append(s))
+
+    class Flaky:
+        n = 0
+
+        def chat(self, msgs, tag="", **kw):
+            self.n += 1
+            if self.n < 3:
+                raise RuntimeError("failed after 5 retries: HTTP 503")
+            return type("R", (), {"content": "ok"})()
+
+    r = B._Replay(Flaky(), tmp_path / "cache.jsonl")
+    assert r.chat([{"role": "user", "content": "x"}], tag="b4:t:impl").content == "ok"
+    assert slept == [60, 180]
+
+    class Bad:
+        def chat(self, msgs, tag="", **kw):
+            raise ValueError("bad request")
+
+    import pytest
+    with pytest.raises(ValueError):
+        B._Replay(Bad(), tmp_path / "c2.jsonl").chat([], tag="b4:t:impl")
