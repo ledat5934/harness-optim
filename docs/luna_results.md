@@ -1414,7 +1414,7 @@ Số lượt chạy của ba bên cùng cỡ. MH tốn token gấp khoảng 3 l�
 
 ### 33.3 Kết quả đã có (test, mức `low`, cùng H0 trong mỗi benchmark)
 
-Bảng do `python scripts/compare_methods.py <thư mục kết quả> <benchmark>` sinh ra. Cột cuối so từng bài với H0 (phương pháp thắng/thua, kiểm định dấu hai phía).
+Bảng do `python scripts/compare_methods.py <thư mục kết quả> <benchmark>` sinh ra. File kết quả B4 có thể chứa kết quả test của nhiều harness (chạy tiếp sau khi harness cuối đổi giữ lại bản ghi test cũ); script báo khi gặp trường hợp này, và `b4=b4v8:<tên thư mục harness>` chọn đúng harness cuối. Cột cuối so từng bài với H0 (phương pháp thắng/thua, kiểm định dấu hai phía).
 
 **BrowseComp-Plus** (100 bài test):
 
@@ -1424,7 +1424,8 @@ Bảng do `python scripts/compare_methods.py <thư mục kết quả> <benchmark
 | B1 | 24% | 5.9 | 27k | 7/8 (p=1.00) |
 | B2 | 24% | 5.8 | 28k | 5/6 (p=1.00) |
 | B3 | 17% | 6.0 | 43k | 2/10 (p=0.04) |
-| B4 | đang chạy | | | |
+| B4 v10c (harness cuối: c5 + c6 + luật `control_n13` qua bake-off) | **33%** | 18.1 | 325k | 13/5 (p=0.10) |
+| (B4 v10a: harness có bài học thắng bake-off lượt đó) | (35%) | 15.8 | 273k | 12/2 (p=0.01) |
 
 **AppWorld** (99 bài test):
 
@@ -1444,7 +1445,9 @@ H0 AppWorld lượt này cao hơn hẳn các lượt trước (47.5% ở §23), 
 |---|---|---|---|---|---|
 | H0 (chạy lại cùng ngày) | 36.4% (12/33) | 0.610 | 14.0 | 109k | – |
 | B4 v9 (`b4tb2v8`: c6 + luật `control_n28` qua bake-off) | **42.4% (14/33)** | 0.677 | 27.1 | 348k | 5/3 (p=0.73) |
-| B1, B2, B3 | chưa chạy | | | | |
+| B1 | 30.3% (10/33) | 0.616 | 12.3 | 87k | 2/4 (p=0.69) |
+| B2 | đang chạy | | | | |
+| B3 | chưa chạy | | | | |
 
 Ghi chú TB2: lượt B4 trước báo test = 0.394, thực chất là H0 test cũ chép sang, vì code bỏ qua bước chạy test khi bản ghi H0 test thiếu trace. Đã sửa (a922553): harness cuối luôn được chạy lại trên test; H0 test cũng được chạy lại cùng ngày.
 
@@ -1477,3 +1480,16 @@ Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeof
 **Chẩn đoán cùng điều kiện:** H0 + bài học + quy trình giải **24/30** bài val AppWorld (H0: 70%), ít bước hơn (9–10 so với 13–14). Một lượt còn nhiễu; bake-off của B4 sẽ chạy đủ 3 lượt val như H0.
 
 **Chạy:** AppWorld khởi động lại từ cache với v10b. BCP và TB2 chạy tiếp từ cache với v10b (chỉ bake-off đổi). BCP với v10a (chỉ bài học) đạt test 35% (bài học thắng bake-off: val 0.433 so với 0.333 của harness hiện tại).
+
+### 33.6 B4 v10c: "chỉ bài học" và "bài học + quy trình" là hai ứng viên riêng
+
+**Vì sao.** Bài học và quy trình có thể giúp ở benchmark này mà hại ở benchmark khác. Gộp thành một văn bản thì val chỉ chọn được cả hai hoặc không gì cả. v10c đưa hai văn bản vào bake-off như hai ứng viên riêng, và val chọn theo từng benchmark. Không có gì khác đổi.
+
+**Kết quả (chạy tiếp từ cache, test chỉ chạy lại nếu harness cuối đổi):**
+- BCP: ứng viên "chỉ bài học" (6 bài học, 1 lời gọi rút ra mới) được val 0.30, harness hiện tại 0.333: bị chặn vì giải trọn ít hơn. Không quy trình nào qua cổng (xem sửa cổng bên dưới). Bake-off chọn `control_n13` (val 0.367). Harness cuối giống v9, test **33%** (lượt v10a, bài học thắng val 0.433, test 35%). Hai văn bản bài học khác nhau chút ít mà val cách nhau 0.43 và 0.30: val 30 bài một lượt rất nhiễu với BCP.
+- TB2: "chỉ bài học" val 0.706 (giải trọn 0.60) và "bài học + quy trình" val 0.735 (0.60), đều dưới harness hiện tại (0.70 giải trọn) nên bị chặn. Harness cuối không đổi, test **42.4% (14/33)**.
+- AppWorld: đang chạy (vòng tiến hoá 2).
+
+**Sửa cổng tên riêng** (0060246). Cổng chặn nhầm các từ thường viết hoa ở đầu bước quy trình ("Call", "Fetch", "Create", "For") vì có vài đề dùng đúng chữ đó, viết hoa, giữa câu (trong tên một tác phẩm, một tiêu đề). Từ nay một chữ mà ít nhất cùng số đề viết ở dạng chữ thường được coi là từ thường, không phải tên riêng. Bản chạy hiện tại vẫn dùng cổng cũ (sửa sau khi chạy).
+
+**Chẩn đoán trên test (không dùng để chỉnh pipeline):** luật mù "H0, cấm kết thúc trước bước N" với N bằng số bước trung bình của B4 được 39% trên BCP (N=18) và 51.5% trên TB2 (N=27), cao hơn harness cuối của B4. Trên hai benchmark này, phần lớn lợi ích của B4 đến từ việc agent làm việc lâu hơn trước khi trả lời.
