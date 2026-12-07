@@ -208,3 +208,16 @@ def test_a_path_from_few_task_statements_is_dropped():
            {"when": "archiving", "do": "List the directory with /bin/ls first.", "evidence": 1}]
     kept, dropped = LS.gate(raw, B.Linter(ins, [], {"execute"}), ins, {"execute"})
     assert [d["why"][:24] for d in dropped] == ["names a path from a task"] and kept[0]["do"].startswith("List the")
+
+
+def test_each_lessons_text_gets_its_own_root(tmp_path, monkeypatch):
+    monkeypatch.setattr(M.C, "static_gate", lambda root: (True, ""))
+    monkeypatch.setattr(X, "DENSE", False)
+    inc = _h0_like(tmp_path)
+    monkeypatch.setattr(M.B, "_evaluate", lambda bench, split, ids, root, *a, **k:
+                        [{"task_id": t, "success": True} for t in ids])
+    ids = [f"v{i}" for i in range(4)]
+    curv = [{"task_id": t, "success": False} for t in ids]
+    r1, _ = M.bakeoff("toy", "val", ids, [], inc, curv, None, tmp_path, None, {"workers": 1}, lessons="TEXT ONE")
+    r2, _ = M.bakeoff("toy", "val", ids, [], inc, curv, None, tmp_path, None, {"workers": 1}, lessons="TEXT TWO")
+    assert r1 != r2 and json.loads((r2 / "bundle.json").read_text())["context_mgmt"]["config"]["extra_system"].endswith("TEXT TWO")
