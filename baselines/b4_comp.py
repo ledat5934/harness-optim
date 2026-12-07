@@ -51,6 +51,7 @@ answers, long literals and the benchmark's name may not.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import math
 import os
@@ -1912,8 +1913,10 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
                                 out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": cid})
         return X.mean_score(recs), X.solve_rate(recs), len(recs)
 
+    lid = hashlib.sha1(lessons.encode("utf-8")).hexdigest()[:6]  # a root per lessons text: resume never mixes texts
     for f in fins:
-        dest = ws / "roots" / f"bake_{f['id']}_on_{C.tree_hash(Path(inc_root))[:8]}"
+        dest = ws / "roots" / (f"bake_lessons{lid}_on_{C.tree_hash(Path(inc_root))[:8]}" if f["kind"] == "lessons" else
+                               f"bake_{f['id']}_on_{C.tree_hash(Path(inc_root))[:8]}")
         if f["kind"] == "lessons":
             root = lessons_root(inc_root, lessons, dest)
             if root is None:
@@ -1937,7 +1940,7 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
     ls = res.get("lessons") or {}
     if (lessons and res["chosen"] not in ("incumbent", "lessons") and ls.get("score", 0) > inc_score + X.BAKE_MIN
             and not ls.get("guard")):
-        root = lessons_root(best_root, lessons, ws / "roots" / f"bake_lessons_on_{C.tree_hash(best_root)[:8]}")
+        root = lessons_root(best_root, lessons, ws / "roots" / f"bake_lessons{lid}_on_{C.tree_hash(best_root)[:8]}")
         if root is not None:
             key = f"lessons+{res['chosen']}"
             sc, so, n = run_one(root, key)
