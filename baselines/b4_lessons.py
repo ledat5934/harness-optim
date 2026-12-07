@@ -17,6 +17,9 @@ writes them:
    harness is a bake-off finalist like the others: run in full on the held-out tasks, kept only if its held-out
    mean beats the incumbent (and, with the guard, it solves no fewer runs). Held-out runs are never shown to the
    writer, so they judge the lessons fairly.
+5. v11 (B4_LESSON_REFINE, default 1): when a lessons text wins the bake-off, the winning harness runs once on the
+   training tasks and the writer revises the text from all training runs, the new ones marked as made with it
+   (b4_comp.refine). The revision replaces the winner only if it does better on the held-out tasks.
 """
 from __future__ import annotations
 
@@ -45,6 +48,17 @@ N_WORKFLOWS = int(os.environ.get("B4_N_WORKFLOWS", "10"))
 N_SOLVED = int(os.environ.get("B4_WF_RUNS", "24"))       # solved runs shown (one per task)
 WF_CHARS = int(os.environ.get("B4_WF_CHARS", "130000"))
 ARGS_CHARS, OBS_CHARS = 300, 350  # per call shown
+REFINE = os.environ.get("B4_LESSON_REFINE", "1") == "1"  # v11: one revision round when a lessons finalist wins
+MARK = " [with current instructions]"
+
+REVISE = """## Instructions the agent already has
+Runs marked{mark} were made with the text below in the agent's system prompt; the other runs were made
+without it. Revise it: keep what the solved runs followed, correct what led runs astray, add what is missing, drop
+what never helped. Answer with the full revised set, in the format above.
+
+{current}
+
+"""
 
 PROMPT = """You are improving the standing instructions of an AI agent that solves a family of tasks by calling tools.
 Below are runs of the SAME agent. Each pair shows two runs of the SAME task: one solved it, the other did not
@@ -121,14 +135,14 @@ def pairs(recs: list[dict], rng: random.Random, n_pairs: int = N_PAIRS, n_fails:
     return pr[:n_pairs], fl[:n_fails]
 
 
-def evidence(pr: list[tuple], fl: list[dict], excerpt, max_chars: int = MAX_CHARS) -> str:
+def evidence(pr: list[tuple], fl: list[dict], excerpt, max_chars: int = MAX_CHARS, marked=frozenset()) -> str:
     def failed(x):
-        return f"FAILED run (passed {X.score_rec(x):.0%} of the hidden checks)"
+        return f"FAILED run (passed {X.score_rec(x):.0%} of the hidden checks)" + (MARK if _key(x) in marked else "")
 
     def ex(x):
         return excerpt(x["trajectory_path"], last=EX_STEPS, args_chars=ARGS_CHARS, obs_chars=OBS_CHARS)
-    ps = [f"Task: {_instruction(s['trajectory_path'])[:TASK_CHARS]}\n-- SOLVED run:\n{ex(s)}\n-- {failed(f)}:\n{ex(f)}"
-          for s, f in pr]
+    ps = [f"Task: {_instruction(s['trajectory_path'])[:TASK_CHARS]}\n-- SOLVED run{MARK if _key(s) in marked else ''}:"
+          f"\n{ex(s)}\n-- {failed(f)}:\n{ex(f)}" for s, f in pr]
     fs = [f"Task: {_instruction(f['trajectory_path'])[:TASK_CHARS]}\n-- {failed(f)}:\n{ex(f)}" for f in fl]
     while fs and sum(map(len, ps + fs)) > max_chars:  # over budget: drop never-solved runs, then pairs
         fs.pop()
@@ -149,8 +163,12 @@ def solved(recs: list[dict], rng: random.Random, n: int = N_SOLVED) -> list[dict
     return out[:n]
 
 
-def wf_evidence(runs: list[dict], excerpt, max_chars: int = WF_CHARS) -> str:
-    parts = [f"Task: {_instruction(x['trajectory_path'])[:TASK_CHARS]}\n-- SOLVED run:\n"
+def _key(x: dict) -> str:
+    return str(x.get("trajectory_path") or "")
+
+
+def wf_evidence(runs: list[dict], excerpt, max_chars: int = WF_CHARS, marked=frozenset()) -> str:
+    parts = [f"Task: {_instruction(x['trajectory_path'])[:TASK_CHARS]}\n-- SOLVED run{MARK if _key(x) in marked else ''}:\n"
              f"{excerpt(x['trajectory_path'], last=2 * EX_STEPS, args_chars=2 * ARGS_CHARS, obs_chars=OBS_CHARS // 2)}"
              for x in runs]
     while len(parts) > 1 and sum(map(len, parts)) > max_chars:
@@ -262,16 +280,19 @@ def render(kept: list[dict]) -> str:
 
 
 def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instructions: list[str], excerpt,
-            ws: Path, seed: int = 0) -> dict:
+            ws: Path, seed: int = 0, current: str = "", marked=frozenset()) -> dict:
     """Lessons from the training runs `recs` (never held-out runs). Returns {"text", "lessons", "dropped", ...};
-    "text" is empty when there is too little contrast or nothing passes the gate."""
+    "text" is empty when there is too little contrast or nothing passes the gate. With `current` (v11), the writer
+    revises that text instead of starting afresh; runs whose trajectory path is in `marked` were made with it."""
+    ws.mkdir(parents=True, exist_ok=True)
+    rev = REVISE.format(mark=MARK, current=current) if current else ""
     pr, fl = pairs(recs, random.Random(seed))
     res = {"pairs": len(pr), "fails": len(fl), "text": "", "lessons": [], "dropped": []}
     if len(pr) + len(fl) < 3:
         res["skipped"] = "too few contrasting training runs"
         return res
     prompt = PROMPT.format(n=N_LESSONS, fin=f"calling the finish tool `{fin}`" if fin else "finishing the task", tools=", ".join(sorted(tools)) or "(none)",
-                           evidence=evidence(pr, fl, excerpt))
+                           evidence=rev + evidence(pr, fl, excerpt, marked=marked))
     (ws / "lessons_prompt.txt").write_text(prompt, encoding="utf-8")
     d = {}
     for _ in range(2):
@@ -287,7 +308,7 @@ def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instr
         res["solved_runs"] = len(runs)
         if len(runs) >= 3:
             wp = WF_PROMPT.format(n=N_WORKFLOWS, fin=f"calling the finish tool `{fin}`" if fin else "finishing the task",
-                                  evidence=wf_evidence(runs, excerpt))
+                                  evidence=rev + wf_evidence(runs, excerpt, marked=marked))
             (ws / "workflows_prompt.txt").write_text(wp, encoding="utf-8")
             w = {}
             for _ in range(2):

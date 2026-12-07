@@ -1886,6 +1886,53 @@ def harness_state(recs: list[dict], fmap: dict, merged: list[dict]) -> str:
             "edits adopted so far: " + ("; ".join(f"{e['slot']}/{e['name']} ({e.get('basis')})" for e in merged) or "none"))
 
 
+def _lid(text: str) -> str:  # a root per text: a resumed run never mixes the runs of two texts
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:6]
+
+
+def held_out(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid: str) -> tuple[float, float, int]:
+    """`root` run in full on every held-out task, `rolls` times: (mean outcome, full-solve rate, runs)."""
+    recs = []
+    for k in range(rolls):
+        recs += B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}",
+                            out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": cid})
+    return X.mean_score(recs), X.solve_rate(recs), len(recs)
+
+
+def refine(bench, tr_split, tr_ids, val_split, val_ids, win: Path, base_root: Path, key: str, text: str, bk: dict,
+           train_recs, distill, client, ws: Path, out, cfg) -> tuple[Path | None, dict]:
+    """B4 v11: one revision round for a lessons text that won the bake-off. The winning harness runs once on the
+    training tasks; the writer then revises the text from all training runs (H0's and these, marked), and the revised
+    text, placed on the same base, runs in full on the held-out tasks. It replaces the winner only if its held-out
+    mean is higher (by more than BAKE_MIN) and, with the guard, it fully solves no fewer runs. Held-out runs are
+    never shown to the writer. `distill(recs, current, marked)` returns the distillation dict.
+    `win` is the winning harness (`text` on `base_root`). Returns (new root or None, log)."""
+    tr = [x for x in B._evaluate(bench, tr_split, list(tr_ids), win, client, f"{B.TAG}_{bench}_{win.name}_train", out,
+                                 workers=cfg["workers"], label={"method": "b4", "phase": "refine", "cand": key})
+          if x.get("trajectory_path") and not x.get("error")]
+    les = distill(train_recs + tr, text, frozenset(x["trajectory_path"] for x in tr))
+    new = les.get("text") if "wf" in key else (les.get("text_rules") or les.get("text"))
+    log = {"train_runs": len(tr), "train_solve": round(X.solve_rate(tr), 4) if tr else None,
+           "lessons": len(les.get("lessons") or []), "workflows": len(les.get("workflows") or [])}
+    if not new or new == text:
+        log["skipped"] = "no revised text"
+        return None, log
+    root = lessons_root(base_root, new, ws / "roots" / f"bake_lessons{_lid(new)}_on_{C.tree_hash(Path(base_root))[:8]}")
+    if root is None:
+        log["skipped"] = "the revised text fails the static gate"
+        return None, log
+    sc, so, n = held_out(bench, val_split, val_ids, root, client, out, cfg, bk.get("rolls", 1), f"{key}:r2")
+    log.update(score=round(sc, 4), solve=round(so, 4), n=n)
+    ref = bk.get(key) or {}
+    if X.BAKE_GUARD and so < ref.get("solve", 0):
+        log["guard"] = "fewer full solves than the text it revises"
+        return None, log
+    if sc > ref.get("score", 0) + X.BAKE_MIN:
+        log["chosen"] = True
+        return root, log
+    return None, log
+
+
 def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv: list[dict], client, ws: Path, out,
             cfg, lessons: str | dict = "") -> tuple[Path, dict]:
     """Finalists = the incumbent + X.runners_up(tested). Each runner-up is placed on the incumbent (its variant in its
@@ -1908,14 +1955,8 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
     fins = X.runners_up(tested) + [{"kind": "lessons", "id": k, "net": None, "text": v} for k, v in texts.items()]
 
     def run_one(root, cid):
-        recs = []
-        for k in range(rolls):
-            recs += B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}",
-                                out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": cid})
-        return X.mean_score(recs), X.solve_rate(recs), len(recs)
-
-    def lid(text):  # a root per text: a resumed run never mixes the runs of two texts
-        return hashlib.sha1(text.encode("utf-8")).hexdigest()[:6]
+        return held_out(bench, val_split, val_ids, root, client, out, cfg, rolls, cid)
+    lid = _lid
     for f in fins:
         if f["kind"] == "lessons":
             root = lessons_root(inc_root, f["text"], ws / "roots" /
@@ -2023,7 +2064,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2263,8 +2304,21 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         print(f"  [b4 {bench}] lessons: {len(les.get('lessons') or [])} kept, {len(les.get('dropped') or [])} dropped "
               f"({les.get('pairs')} pairs, {les.get('fails')} never-solved)", flush=True)
     if X.BAKEOFF:  # the incumbent against its strongest runners-up, each run in full on the held-out tasks
+        pre = inc_root
         inc_root, bk = bakeoff(bench, val_split, tasks["val"][1], tested, inc_root, curv, client, ws, out, cfg,
                                lessons=lessons)
+        if LS.LESSONS and LS.REFINE and bk.get("chosen") in lessons:  # B4 v11: revise the winning text once
+            k = bk["chosen"]
+            r2, rlog = refine(bench, tr_split, tasks["train"][1], val_split, tasks["val"][1], inc_root, pre, k, lessons[k], bk,
+                              usable(shared["h0_train"]),
+                              lambda recs, cur_text, marked: LS.distill(
+                                  client, bench, recs, fin, tools, linter, instructions, raw_excerpt, ws / "refine",
+                                  seed=B.SEED, current=cur_text, marked=marked),
+                              client, ws, out, cfg)
+            bk[f"{k}:r2"] = rlog
+            if r2 is not None:
+                inc_root, bk["chosen"] = r2, f"{k}:r2"
+            print(f"  [b4 {bench}] lessons revision: {rlog}", flush=True)
         log["bakeoff"] = bk
         if bk.get("chosen") not in (None, "incumbent"):
             merged_ids.append(f"{bk['chosen']}(bakeoff)")
