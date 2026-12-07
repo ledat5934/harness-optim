@@ -34,6 +34,7 @@ import os
 import random
 import re
 import shutil
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -482,7 +483,15 @@ class _Replay:
         if self.i < len(self.cache):  # the saved tail no longer matches this run: drop it from the file too
             self.cache = self.cache[:self.i]
             self.path.write_text("".join(json.dumps(e) + "\n" for e in self.cache), encoding="utf-8")
-        r = self.c.chat(msgs, tag=tag, **kw)
+        for wait in (60, 180, 420, 0):  # a provider outage outlasts the client's own retries: wait, then retry
+            try:
+                r = self.c.chat(msgs, tag=tag, **kw)
+                break
+            except Exception as e:  # noqa: BLE001 - re-raised once the waits are spent
+                if not wait or "retries" not in str(e):
+                    raise
+                print(f"    [{tag}] LLM call failed ({str(e)[:120]}); retrying in {wait}s", flush=True)
+                time.sleep(wait)
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps({"tag": tag, "content": r.content or ""}) + "\n")
         self.cache.append({"tag": tag, "content": r.content or ""})
