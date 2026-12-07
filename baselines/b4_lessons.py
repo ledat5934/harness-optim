@@ -49,6 +49,10 @@ N_SOLVED = int(os.environ.get("B4_WF_RUNS", "24"))       # solved runs shown (on
 WF_CHARS = int(os.environ.get("B4_WF_CHARS", "130000"))
 ARGS_CHARS, OBS_CHARS = 300, 350  # per call shown
 REFINE = os.environ.get("B4_LESSON_REFINE", "1") == "1"  # v11: one revision round when a lessons finalist wins
+# the revision reads every solved training task, in batches that each fit WF_CHARS, then merges their workflows
+REFINE_SOLVED = int(os.environ.get("B4_REFINE_WF_RUNS", "96"))
+REFINE_BATCHES = int(os.environ.get("B4_REFINE_WF_BATCHES", "3"))
+REFINE_WORKFLOWS = int(os.environ.get("B4_REFINE_WORKFLOWS", "16"))
 MARK = " [with current instructions]"
 
 REVISE = """## Instructions the agent already has
@@ -105,6 +109,16 @@ Rules:
 Answer ONLY with JSON: {{"workflows": [{{"when": "...", "steps": ["..."], "evidence": 0}}]}}
 
 {evidence}
+"""
+
+
+WF_MERGE = """Below are workflows for an AI agent, written from several batches of solved runs of the same family of
+tasks. Merge the ones that describe the same procedure (add up their evidence), and keep at most {n}, those with the
+most evidence first. Keep every rule they follow: no value from a task, placeholders for arguments.
+
+Answer ONLY with JSON in the same format: {{"workflows": [{{"when": "...", "steps": ["..."], "evidence": 0}}]}}
+
+{workflows}
 """
 
 
@@ -167,16 +181,36 @@ def _key(x: dict) -> str:
     return str(x.get("trajectory_path") or "")
 
 
+def wf_batches(runs: list[dict], excerpt, max_chars: int = WF_CHARS, n: int = 1, marked=frozenset()) -> list[str]:
+    """At most `n` evidence blocks, each within `max_chars`, covering the runs in order (what does not fit is left
+    out)."""
+    parts = [_wf_part(x, excerpt, marked) for x in runs]
+    out, cur = [], []
+    for t in parts:
+        if cur and sum(map(len, cur + [t])) > max_chars:
+            out.append(cur)
+            cur = []
+            if len(out) == n:
+                break
+        cur.append(t)
+    if cur and len(out) < n:
+        out.append(cur)
+    return ["\n\n".join(f"### Solved run {i}\n{t}" for i, t in enumerate(b, 1)) for b in out]
+
+
+def _wf_part(x: dict, excerpt, marked=frozenset()) -> str:
+    return (f"Task: {_instruction(x['trajectory_path'])[:TASK_CHARS]}\n-- SOLVED run{MARK if _key(x) in marked else ''}:\n"
+            f"{excerpt(x['trajectory_path'], last=2 * EX_STEPS, args_chars=2 * ARGS_CHARS, obs_chars=OBS_CHARS // 2)}")
+
+
 def wf_evidence(runs: list[dict], excerpt, max_chars: int = WF_CHARS, marked=frozenset()) -> str:
-    parts = [f"Task: {_instruction(x['trajectory_path'])[:TASK_CHARS]}\n-- SOLVED run{MARK if _key(x) in marked else ''}:\n"
-             f"{excerpt(x['trajectory_path'], last=2 * EX_STEPS, args_chars=2 * ARGS_CHARS, obs_chars=OBS_CHARS // 2)}"
-             for x in runs]
+    parts = [_wf_part(x, excerpt, marked) for x in runs]
     while len(parts) > 1 and sum(map(len, parts)) > max_chars:
         parts.pop()
     return "\n\n".join(f"### Solved run {i}\n{t}" for i, t in enumerate(parts, 1))
 
 
-def wf_gate(wfs: list, linter, instructions: list[str], tools: set) -> tuple[list[dict], list[dict]]:
+def wf_gate(wfs: list, linter, instructions: list[str], tools: set, keep: int = 0) -> tuple[list[dict], list[dict]]:
     """The lesson gate applied to a workflow's situation and steps together."""
     items, back = [], []
     for w in wfs if isinstance(wfs, list) else []:
@@ -186,7 +220,7 @@ def wf_gate(wfs: list, linter, instructions: list[str], tools: set) -> tuple[lis
         items.append({"when": str(w.get("when") or ""), "do": " ".join(steps) if steps else "",
                       "evidence": w.get("evidence")})
         back.append(steps)
-    kept, dropped = gate(items, linter, instructions, tools, max_do=1600, keep=N_WORKFLOWS)
+    kept, dropped = gate(items, linter, instructions, tools, max_do=1600, keep=keep or N_WORKFLOWS)
     by_do = {" ".join(st): st for st in back}
     return [{"when": k["when"], "steps": by_do.get(k["do"], [k["do"]]), "evidence": k["evidence"]} for k in kept], dropped
 
@@ -279,8 +313,20 @@ def render(kept: list[dict]) -> str:
             "situation arises:\n" + "\n".join(f"- {head(x['when'])}: {x['do']}" for x in kept))
 
 
+def _ask(client, prompt: str, tag: str, key: str, max_tokens: int) -> list:
+    """The `key` list of the model's JSON answer (two tries); [] when there is none."""
+    for _ in range(2):
+        resp = client.chat([{"role": "user", "content": prompt}], tag=tag, max_tokens=max_tokens,
+                           fallback_no_reasoning=True)
+        d = extract_json(resp.content or "", key=key)
+        if isinstance(d, dict) and isinstance(d.get(key), list) and d[key]:
+            return d[key]
+    return []
+
+
 def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instructions: list[str], excerpt,
-            ws: Path, seed: int = 0, current: str = "", marked=frozenset()) -> dict:
+            ws: Path, seed: int = 0, current: str = "", marked=frozenset(), n_solved: int = N_SOLVED,
+            wf_batches_n: int = 1, n_workflows: int = N_WORKFLOWS) -> dict:
     """Lessons from the training runs `recs` (never held-out runs). Returns {"text", "lessons", "dropped", ...};
     "text" is empty when there is too little contrast or nothing passes the gate. With `current` (v11), the writer
     revises that text instead of starting afresh; runs whose trajectory path is in `marked` were made with it."""
@@ -304,20 +350,23 @@ def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instr
     kept, dropped = gate((d or {}).get("lessons") if isinstance(d, dict) else [], linter, instructions, tools)
     res.update(lessons=kept, dropped=dropped, text=render(kept), text_rules=render(kept))
     if WORKFLOWS:
-        runs = solved(recs, random.Random(seed))
+        runs = solved(recs, random.Random(seed), n=n_solved)
         res["solved_runs"] = len(runs)
         if len(runs) >= 3:
-            wp = WF_PROMPT.format(n=N_WORKFLOWS, fin=f"calling the finish tool `{fin}`" if fin else "finishing the task",
-                                  evidence=rev + wf_evidence(runs, excerpt, marked=marked))
-            (ws / "workflows_prompt.txt").write_text(wp, encoding="utf-8")
-            w = {}
-            for _ in range(2):
-                resp = client.chat([{"role": "user", "content": wp}], tag=f"b4:{bench}:workflows", max_tokens=6000,
-                                   fallback_no_reasoning=True)
-                w = extract_json(resp.content or "", key="workflows")
-                if isinstance(w, dict) and isinstance(w.get("workflows"), list) and w["workflows"]:
-                    break
-            wk, wd = wf_gate((w or {}).get("workflows") if isinstance(w, dict) else [], linter, instructions, tools)
+            fin_s = f"calling the finish tool `{fin}`" if fin else "finishing the task"
+            evs = [wf_evidence(runs, excerpt, marked=marked)] if wf_batches_n <= 1 else \
+                wf_batches(runs, excerpt, max_chars=WF_CHARS, n=wf_batches_n, marked=marked)
+            raw: list = []
+            for i, ev in enumerate(evs):
+                wp = WF_PROMPT.format(n=n_workflows, fin=fin_s, evidence=rev + ev)
+                (ws / f"workflows_prompt{i or ''}.txt").write_text(wp, encoding="utf-8")
+                raw += _ask(client, wp, f"b4:{bench}:workflows", "workflows", 6000)
+            if len(evs) > 1 and raw:  # one list from the batches: merge the same procedures
+                mp = WF_MERGE.format(n=n_workflows, workflows=json.dumps(raw, indent=1))
+                (ws / "workflows_merge_prompt.txt").write_text(mp, encoding="utf-8")
+                raw = _ask(client, mp, f"b4:{bench}:workflows_merge", "workflows", 8000) or raw
+            res["wf_batches"] = len(evs)
+            wk, wd = wf_gate(raw, linter, instructions, tools, keep=n_workflows)
             res.update(workflows=wk, wf_dropped=wd)
             res["text"] = "\n\n".join(t for t in (res["text"], render_wf(wk)) if t)
     (ws / "lessons.json").write_text(json.dumps(res, indent=1), encoding="utf-8")

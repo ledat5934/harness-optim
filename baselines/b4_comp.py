@@ -2064,7 +2064,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2313,7 +2313,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                               usable(shared["h0_train"]),
                               lambda recs, cur_text, marked: LS.distill(
                                   client, bench, recs, fin, tools, linter, instructions, raw_excerpt, ws / "refine",
-                                  seed=B.SEED, current=cur_text, marked=marked),
+                                  seed=B.SEED, current=cur_text, marked=marked, n_solved=LS.REFINE_SOLVED,
+                                  wf_batches_n=LS.REFINE_BATCHES, n_workflows=LS.REFINE_WORKFLOWS),
                               client, ws, out, cfg)
             bk[f"{k}:r2"] = rlog
             if r2 is not None:
