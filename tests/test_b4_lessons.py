@@ -300,3 +300,18 @@ def test_refine_replaces_the_winning_text_only_when_its_revision_does_better(tmp
     root, log = M.refine("toy", "train", tr_ids, "val", val_ids, win, inc, "lessons+wf", "RULES WF", bk, h0,
                          lambda *a: {"text": "RULES WF"}, None, tmp_path, None, {"workers": 1})
     assert root is None and log["skipped"] == "no revised text"
+
+
+def test_workflows_in_batches_are_merged_into_one_list(tmp_path, monkeypatch):
+    monkeypatch.setattr(LS, "WORKFLOWS", True)
+    recs = [_run(tmp_path, f"{t}{i}", t, i == 0) for t in "abcdef" for i in range(2)]
+    lessons = json.dumps({"lessons": [{"when": "a list is returned", "do": "Fetch every page.", "evidence": 3}]})
+    wf = lambda w: json.dumps({"workflows": [{"when": w, "steps": ["List <items>", "Check them"], "evidence": 2}]})  # noqa: E731
+    cl = _Seq(lessons, wf("a listing task"), wf("a paying task"), wf("a merged task"))
+    ex = lambda p, **kw: "x" * 400  # noqa: E731  (each solved run ~0.45k chars: two per batch of 1k)
+    monkeypatch.setattr(LS, "WF_CHARS", 1000)
+    assert len(LS.wf_batches(LS.solved(recs, random.Random(0), n=6), ex, max_chars=1000, n=3)) == 3
+    res = LS.distill(cl, "toy", recs, None, {"execute"}, _linter(), INSTR, ex, tmp_path, n_solved=6, wf_batches_n=2,
+                     n_workflows=5)
+    assert res["wf_batches"] == 2 and [w["when"] for w in res["workflows"]] == ["a merged task"]
+    assert "a listing task" in cl.prompts[3] and "a paying task" in cl.prompts[3]  # the merge sees both batches
