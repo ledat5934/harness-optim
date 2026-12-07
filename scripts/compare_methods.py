@@ -6,7 +6,11 @@ success rate, the mean graded score (fraction of unit tests passed when the benc
 tokens per episode, and, against the reference, the per-task wins/losses with a two-sided sign test. Tasks run more
 than once on test are averaged first.
 
-Usage: python scripts/compare_methods.py <results_dir> <bench> [--ref b4v8] [name=prefix ...]
+A method file can hold test records of several harnesses (a B4 run resumed after its final harness changed keeps the
+earlier test records). Give `name=prefix:substr` to keep only records whose `root` contains `substr`; without it, a
+file with several test roots is reported and every record counts (the last per task and roll).
+
+Usage: python scripts/compare_methods.py <results_dir> <bench> [--ref b4v8] [name=prefix[:root_substr] ...]
 """
 from __future__ import annotations
 
@@ -32,15 +36,20 @@ def graded(rec: dict) -> float:
     return 1.0 if rec.get("success") else 0.0
 
 
-def load(path: Path) -> dict[str, list[dict]]:
+def load(path: Path, root: str = "") -> dict[str, list[dict]]:
     """Test records by task. A re-run of the same task and roll (an infra-error redo, a fresh pass) replaces the
-    earlier record: the last one in the file counts."""
+    earlier record: the last one in the file counts. `root` keeps only records whose harness root contains it."""
     last: dict[tuple, dict] = {}
+    roots: dict[str, int] = defaultdict(int)
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
             r = json.loads(line)
-            if r.get("phase") == "test":
+            if r.get("phase") == "test" and root in str(r.get("root") or ""):
                 last[(r["task_id"], r.get("roll", 1))] = r
+                roots[Path(str(r.get("root") or "")).name] += 1
+    if len(roots) > 1 and not root:
+        print(f"note: {path.name} holds test records of {len(roots)} harnesses {dict(roots)}; "
+              f"pick one with name=prefix:root_substr")
     out: dict[str, list[dict]] = defaultdict(list)
     for (t, _), r in last.items():
         if not r.get("error"):
@@ -73,9 +82,10 @@ def main() -> None:
         [[p.name[: -len(f"_{a.bench}.jsonl")]] * 2 for p in sorted(d.glob(f"b4*_{a.bench}.jsonl"))]
     runs = {}
     for name, prefix in pairs:
+        prefix, _, root = prefix.partition(":")
         f = d / f"{prefix}_{a.bench}.jsonl"
         if f.exists():
-            recs = load(f)
+            recs = load(f, root)
             if recs:
                 runs[name] = recs
     if not runs:
