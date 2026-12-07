@@ -1435,7 +1435,9 @@ Bảng do `python scripts/compare_methods.py <thư mục kết quả> <benchmark
 | B1 | 73.7% | 0.886 | 13.5 | 87k | 7/9 (p=0.80) |
 | B2 | 77.8% | 0.905 | 13.3 | 84k | 7/5 (p=0.77) |
 | B3 | **81.8%** | 0.935 | 14.9 | 144k | 8/2 (p=0.11) |
-| B4 | đang chạy (v10) | | | | |
+| B4 v10c (H0 + c2 + bài học và quy trình, chọn qua bake-off) | 80.8% | 0.926 | 11.2 | 101k | 8/3 (p=0.23) |
+
+AppWorld, B4 v10c so từng bài với từng baseline (B4 thắng/thua): H0 8/3, B1 10/3, B2 7/4, B3 4/5 (p=1.00). B4 kém B3 một bài (80/99 so với 81/99) dù điểm từng phần gần bằng (0.926 so với 0.935), ít bước hơn (11.2 so với 14.9) và ít token hơn (101k so với 144k). Hai lượt ước lượng trên nhánh rẽ (chạy lại từ bước 0, cùng harness) cho 79/99 và 73/99: chênh lệch giữa các lượt lớn hơn khoảng cách với B3.
 
 H0 AppWorld lượt này cao hơn hẳn các lượt trước (47.5% ở §23), cùng harness; chỉ so trong cùng lượt.
 
@@ -1491,8 +1493,24 @@ Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeof
 - BCP: ứng viên "chỉ bài học" (6 bài học, 1 lời gọi rút ra mới) được val 0.30, harness hiện tại 0.333: bị chặn vì giải trọn ít hơn. Không quy trình nào qua cổng (xem sửa cổng bên dưới). Bake-off chọn `control_n13` (val 0.367). Harness cuối giống v9, test **33%** (lượt v10a, bài học thắng val 0.433, test 35%). Hai văn bản bài học khác nhau chút ít mà val cách nhau 0.43 và 0.30: val 30 bài một lượt rất nhiễu với BCP.
 - TB2: "chỉ bài học" val 0.706 (giải trọn 0.60) và "bài học + quy trình" val 0.735 (0.60), đều dưới harness hiện tại (0.70 giải trọn) nên bị chặn. Harness cuối không đổi, test **42.4% (14/33)**.
 - TB2, đủ baseline: B4 42.4% > H0 36.4% > B1 = B2 30.3% > B3 24.2%.
-- AppWorld: đang chạy (vòng tiến hoá 2).
+- AppWorld: vòng 1 giữ c2; vòng 2 và 3 không giữ thêm gì. Bake-off (3 lượt val, 90 lượt chạy mỗi ứng viên): harness hiện tại giải trọn 0.733; c19 0.711, c9 0.689, c15 0.700 và "chỉ bài học" 0.689 bị chặn (giải trọn ít hơn); **"bài học + quy trình" 0.778 (điểm 0.878 so với 0.849) được chọn**. Test: **80.8% (80/99)**, dưới B3 (81.8%) một bài.
 
 **Sửa cổng tên riêng** (0060246). Cổng chặn nhầm các từ thường viết hoa ở đầu bước quy trình ("Call", "Fetch", "Create", "For") vì có vài đề dùng đúng chữ đó, viết hoa, giữa câu (trong tên một tác phẩm, một tiêu đề). Từ nay một chữ mà ít nhất cùng số đề viết ở dạng chữ thường được coi là từ thường, không phải tên riêng. Bản chạy hiện tại vẫn dùng cổng cũ (sửa sau khi chạy).
 
 **Chẩn đoán trên test (không dùng để chỉnh pipeline):** luật mù "H0, cấm kết thúc trước bước N" với N bằng số bước trung bình của B4 được 39% trên BCP (N=18) và 51.5% trên TB2 (N=27), cao hơn harness cuối của B4. Trên hai benchmark này, phần lớn lợi ích của B4 đến từ việc agent làm việc lâu hơn trước khi trả lời.
+
+### 33.7 B4 v11: một vòng sửa văn bản bài học thắng bake-off (`B4_LESSON_REFINE`, mặc định bật)
+
+**Vì sao.** Trên AppWorld, "bài học + quy trình" thắng bake-off (val 0.778 so với 0.733) nhưng test chỉ 80.8%, kém B3 một bài. Hai chỗ yếu đọc được từ train và val (không từ test):
+- Lần rút đầu tiên chỉ đọc được 16 trong 46 bài train đã giải (trần độ dài bằng chứng), nên quy trình chỉ phủ khoảng một phần ba các loại bài.
+- Văn bản được viết một lần, chưa bao giờ được xem agent làm gì khi có nó. B3 lặp nhiều vòng trên train (chạy, đọc kết quả, sửa bộ hướng dẫn); B4 chưa có vòng nào như vậy.
+
+**Thay đổi** (`baselines/b4_comp.py: refine`, `baselines/b4_lessons.py`):
+1. Khi một văn bản bài học thắng bake-off, harness thắng chạy một lượt trên các bài train.
+2. Người viết (một lời gọi model) sửa văn bản từ mọi lượt train: các lượt của H0 và các lượt mới (đánh dấu là có văn bản hiện tại). Văn bản hiện tại nằm trong prompt, kèm yêu cầu giữ cái đã giúp, sửa cái làm sai, thêm cái còn thiếu.
+3. Quy trình của bản sửa đọc mọi bài train đã giải, chia tối đa 3 phần theo cùng trần độ dài, rồi một lời gọi gộp các quy trình trùng nhau, giữ tối đa 16. Lần rút đầu không đổi (kết quả cache của các lượt trước vẫn đúng).
+4. Bản sửa, đặt trên cùng harness gốc, chạy trọn trên val (cùng số lượt). Chỉ thay bản thắng nếu điểm val cao hơn và không giải trọn ít hơn. Val không bao giờ được cho người viết xem.
+
+**Lưu ý giao thức.** Quyết định làm thêm vòng sửa này được đưa ra sau khi thấy kết quả test của v10c trên AppWorld (thua B3 một bài). Việc chọn harness vẫn chỉ dựa trên val; nhưng kết quả test của v11 là lần nhìn test thứ hai trên AppWorld, nên đọc nó với lưu ý đó. Bước sửa chỉ chạy khi văn bản bài học thắng bake-off: BCP và TB2 (bài học không thắng) không đổi.
+
+**Chạy:** AppWorld chạy tiếp từ cache (vòng tiến hoá và bake-off lấy lại từ cache), `B4_K_TEST=0` (bỏ ước lượng nhánh rẽ trên test, chỉ là chẩn đoán; lượt test đầy đủ vẫn quyết định).
