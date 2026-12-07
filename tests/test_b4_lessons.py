@@ -221,3 +221,25 @@ def test_each_lessons_text_gets_its_own_root(tmp_path, monkeypatch):
     r1, _ = M.bakeoff("toy", "val", ids, [], inc, curv, None, tmp_path, None, {"workers": 1}, lessons="TEXT ONE")
     r2, _ = M.bakeoff("toy", "val", ids, [], inc, curv, None, tmp_path, None, {"workers": 1}, lessons="TEXT TWO")
     assert r1 != r2 and json.loads((r2 / "bundle.json").read_text())["context_mgmt"]["config"]["extra_system"].endswith("TEXT TWO")
+
+
+def test_rules_alone_and_rules_with_workflows_are_separate_finalists(tmp_path, monkeypatch):
+    monkeypatch.setattr(M.C, "static_gate", lambda root: (True, ""))
+    monkeypatch.setattr(X, "DENSE", False)
+    monkeypatch.setattr(X, "BAKE_GUARD", True)
+    inc = _h0_like(tmp_path)
+    rate = {"RULES": 0.6, "RULES WF": 0.8}
+
+    def ev(bench, split, ids, root, *a, **k):
+        es = json.loads((Path(root) / "bundle.json").read_text())["context_mgmt"]["config"]["extra_system"]
+        r = max([v for t, v in rate.items() if es.endswith(t)] or [0.5])
+        return [{"task_id": t, "success": i < round(r * len(ids))} for i, t in enumerate(ids)]
+    monkeypatch.setattr(M.B, "_evaluate", ev)
+    ids = [f"v{i}" for i in range(10)]
+    curv = [{"task_id": t, "success": i < 5} for i, t in enumerate(ids)]
+    texts = {"lessons": "RULES", "lessons+wf": "RULES WF"}
+    root, res = M.bakeoff("toy", "val", ids, [], inc, curv, None, tmp_path, None, {"workers": 1}, lessons=texts)
+    assert res["chosen"] == "lessons+wf" and res["lessons"]["score"] == 0.6
+    rate.update({"RULES": 0.7, "RULES WF": 0.4})  # the workflows hurt here: the rules alone are kept
+    root, res = M.bakeoff("toy", "val", ids, [], inc, curv, None, tmp_path, None, {"workers": 1}, lessons=texts)
+    assert res["chosen"] == "lessons" and res["lessons+wf"]["guard"]
