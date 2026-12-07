@@ -1446,8 +1446,10 @@ H0 AppWorld lượt này cao hơn hẳn các lượt trước (47.5% ở §23), 
 | H0 (chạy lại cùng ngày) | 36.4% (12/33) | 0.610 | 14.0 | 109k | – |
 | B4 v9 (`b4tb2v8`: c6 + luật `control_n28` qua bake-off) | **42.4% (14/33)** | 0.677 | 27.1 | 348k | 5/3 (p=0.73) |
 | B1 | 30.3% (10/33) | 0.616 | 12.3 | 87k | 2/4 (p=0.69) |
-| B2 | đang chạy | | | | |
-| B3 | chưa chạy | | | | |
+| B2 | 30.3% (10/33) | 0.616 | 13.8 | 100k | 2/4 (p=0.69) |
+| B3 | 24.2% (8/33) | 0.547 | 15.3 | 158k | 2/6 (p=0.29) |
+
+TB2, B4 so từng bài với từng baseline (B4 thắng/thua): H0 5/3, B1 8/4, B2 5/1, B3 7/1 (p=0.07).
 
 Ghi chú TB2: lượt B4 trước báo test = 0.394, thực chất là H0 test cũ chép sang, vì code bỏ qua bước chạy test khi bản ghi H0 test thiếu trace. Đã sửa (a922553): harness cuối luôn được chạy lại trên test; H0 test cũng được chạy lại cùng ngày.
 
@@ -1488,6 +1490,7 @@ Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeof
 **Kết quả (chạy tiếp từ cache, test chỉ chạy lại nếu harness cuối đổi):**
 - BCP: ứng viên "chỉ bài học" (6 bài học, 1 lời gọi rút ra mới) được val 0.30, harness hiện tại 0.333: bị chặn vì giải trọn ít hơn. Không quy trình nào qua cổng (xem sửa cổng bên dưới). Bake-off chọn `control_n13` (val 0.367). Harness cuối giống v9, test **33%** (lượt v10a, bài học thắng val 0.433, test 35%). Hai văn bản bài học khác nhau chút ít mà val cách nhau 0.43 và 0.30: val 30 bài một lượt rất nhiễu với BCP.
 - TB2: "chỉ bài học" val 0.706 (giải trọn 0.60) và "bài học + quy trình" val 0.735 (0.60), đều dưới harness hiện tại (0.70 giải trọn) nên bị chặn. Harness cuối không đổi, test **42.4% (14/33)**.
+- TB2, đủ baseline: B4 42.4% > H0 36.4% > B1 = B2 30.3% > B3 24.2%.
 - AppWorld: đang chạy (vòng tiến hoá 2).
 
 **Sửa cổng tên riêng** (0060246). Cổng chặn nhầm các từ thường viết hoa ở đầu bước quy trình ("Call", "Fetch", "Create", "For") vì có vài đề dùng đúng chữ đó, viết hoa, giữa câu (trong tên một tác phẩm, một tiêu đề). Từ nay một chữ mà ít nhất cùng số đề viết ở dạng chữ thường được coi là từ thường, không phải tên riêng. Bản chạy hiện tại vẫn dùng cổng cũ (sửa sau khi chạy).
