@@ -1464,3 +1464,16 @@ Ghi chú TB2: lượt B4 trước báo test = 0.394, thực chất là H0 test c
 **Kế hoạch chạy:** AppWorld chạy B4 v10 từ đầu (`b4v8`). BCP và TB2 chạy tiếp từ cache (vòng tiến hoá không đổi, chỉ thêm ứng viên bài học vào bake-off; test chạy lại nếu harness cuối đổi).
 
 Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeoff`). Test: `tests/test_b4_lessons.py`.
+
+### 33.5 B4 v10b: thêm quy trình rút từ các lượt train đã giải (`B4_WORKFLOWS`, mặc định bật)
+
+**Vì sao.** Chẩn đoán trên val AppWorld (1 lượt, 30 bài, chỉ dùng train để rút bài học; không thuộc kết quả của B4): H0 + bài học giải 21/30, bằng H0 (63/90 qua 3 lượt). Bài học dạng quy tắc chung không đủ. Trên AppWorld các bài dùng chung một bộ app và API, nên cách một bài train đã giải được dùng lại được cho bài khác cùng app (ý của workflow memory).
+
+**Thay đổi** (`baselines/b4_lessons.py`):
+- Mỗi bài train đã giải được, lấy một lượt giải được (tối đa 24 bài, có trần độ dài), cho model viết tối đa 10 quy trình: loại bài (`when`) → 3–8 bước theo thứ tự, gọi tên tool/app/hàm mà các lượt đã giải thật sự dùng, đối số ghi theo vai trò (`<id>`, `<ngày>`), kèm cách kiểm tra trước khi kết thúc. Quy trình qua cùng cổng khái quát hoá với bài học, rồi được nối sau bài học trong văn bản của ứng viên bake-off.
+- Cổng: một tên riêng chỉ bị chặn nếu xuất hiện ở ít hơn max(4, 5%) đề khác nhau. Tên lặp lại ở nhiều đề là một phần của môi trường mà mọi bài dùng chung (một app), không phải thực thể của một bài. Đường dẫn được xử lý như tên riêng. Trên AppWorld, cổng giữ tên các app dùng nhiều và loại 3 quy trình nhắc tới app chỉ có ở dưới 4 đề.
+- Thư mục harness của ứng viên được đặt tên theo mã băm của văn bản, để chạy tiếp từ cache không bao giờ trộn kết quả của hai văn bản khác nhau.
+
+**Chẩn đoán cùng điều kiện:** H0 + bài học + quy trình giải **24/30** bài val AppWorld (H0: 70%), ít bước hơn (9–10 so với 13–14). Một lượt còn nhiễu; bake-off của B4 sẽ chạy đủ 3 lượt val như H0.
+
+**Chạy:** AppWorld khởi động lại từ cache với v10b. BCP và TB2 chạy tiếp từ cache với v10b (chỉ bake-off đổi). BCP với v10a (chỉ bài học) đạt test 35% (bài học thắng bake-off: val 0.433 so với 0.333 của harness hiện tại).
