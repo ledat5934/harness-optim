@@ -276,7 +276,7 @@ def distill(client, bench: str, recs: list[dict], fin, tools: set, linter, instr
         if isinstance(d, dict) and isinstance(d.get("lessons"), list) and d["lessons"]:
             break
     kept, dropped = gate((d or {}).get("lessons") if isinstance(d, dict) else [], linter, instructions, tools)
-    res.update(lessons=kept, dropped=dropped, text=render(kept))
+    res.update(lessons=kept, dropped=dropped, text=render(kept), text_rules=render(kept))
     if WORKFLOWS:
         runs = solved(recs, random.Random(seed))
         res["solved_runs"] = len(runs)
