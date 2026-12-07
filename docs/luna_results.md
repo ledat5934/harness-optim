@@ -1436,6 +1436,7 @@ Bảng do `python scripts/compare_methods.py <thư mục kết quả> <benchmark
 | B2 | 77.8% | 0.905 | 13.3 | 84k | 7/5 (p=0.77) |
 | B3 | **81.8%** | 0.935 | 14.9 | 144k | 8/2 (p=0.11) |
 | B4 v10c (H0 + c2 + bài học và quy trình, chọn qua bake-off) | 80.8% | 0.926 | 11.2 | 101k | 8/3 (p=0.23) |
+| B4 v11 (thêm vòng sửa bài học, §33.7) | 79.8% | 0.898 | 11.4 | 121k | 11/7 (p=0.48) |
 
 AppWorld, B4 v10c so từng bài với từng baseline (B4 thắng/thua): H0 8/3, B1 10/3, B2 7/4, B3 4/5 (p=1.00). B4 kém B3 một bài (80/99 so với 81/99) dù điểm từng phần gần bằng (0.926 so với 0.935), ít bước hơn (11.2 so với 14.9) và ít token hơn (101k so với 144k). Hai lượt ước lượng trên nhánh rẽ (chạy lại từ bước 0, cùng harness) cho 79/99 và 73/99: chênh lệch giữa các lượt lớn hơn khoảng cách với B3.
 
@@ -1514,3 +1515,18 @@ Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeof
 **Lưu ý giao thức.** Quyết định làm thêm vòng sửa này được đưa ra sau khi thấy kết quả test của v10c trên AppWorld (thua B3 một bài). Việc chọn harness vẫn chỉ dựa trên val; nhưng kết quả test của v11 là lần nhìn test thứ hai trên AppWorld, nên đọc nó với lưu ý đó. Bước sửa chỉ chạy khi văn bản bài học thắng bake-off: BCP và TB2 (bài học không thắng) không đổi.
 
 **Chạy:** AppWorld chạy tiếp từ cache (vòng tiến hoá và bake-off lấy lại từ cache), `B4_K_TEST=0` (bỏ ước lượng nhánh rẽ trên test, chỉ là chẩn đoán; lượt test đầy đủ vẫn quyết định).
+
+**Kết quả v11 trên AppWorld.** Lượt train của harness thắng giải 43/50 (86%; H0 77%). Bản sửa đọc 47 bài train đã giải (3 phần, gộp còn 16 quy trình, 8 bài học, 16k ký tự). Val: giải trọn **0.822** (điểm 0.897), so với 0.778 của bản v10c và 0.733 của harness gốc: được chọn. Test: **79.8% (79/99)**, điểm từng phần 0.898; v10c được 80.8% (0.926), B3 81.8% (0.935).
+
+| AppWorld test | Giải trọn | Điểm từng phần | Bước | Token/bài | So từng bài với B4 v11 (B4 v11 thắng/thua) |
+|---|---|---|---|---|---|
+| H0 | 75.8% | 0.895 | 13.8 | 92k | 7/11 |
+| B1 | 73.7% | 0.886 | 13.5 | 87k | 6/12 |
+| B2 | 77.8% | 0.905 | 13.3 | 84k | 6/8 |
+| B3 | **81.8%** | **0.935** | 14.9 | 144k | 7/5 |
+| B4 v10c | 80.8% | 0.926 | 11.2 | 101k | 7/6 |
+| B4 v11 | 79.8% | 0.898 | 11.4 | 121k | – |
+
+(Cột cuối: số bài B4 v11 thắng / số bài phương pháp kia thắng.)
+
+**Đọc kết quả.** Lợi ích của bản sửa trên val (+4.4 điểm) không chuyển sang test. Val chỉ có 30 bài và đã được dùng để chọn giữa nhiều ứng viên (6 trong bake-off, thêm bản sửa), nên điểm val của ứng viên thắng bị đẩy lên (chọn cái tốt nhất trong nhiều cái nhiễu). Các lượt test của cùng một harness B4 dao động 73–80/99, rộng hơn khoảng cách với B3 (1–2 bài). Trên AppWorld, B4 ngang B3 trong phạm vi nhiễu, không vượt. Đây là lần nhìn test thứ hai trên AppWorld; tôi dừng vòng cải tiến dựa trên test ở đây để không chỉnh pipeline theo test.
