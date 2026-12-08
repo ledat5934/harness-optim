@@ -1530,3 +1530,23 @@ Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeof
 (Cột cuối: số bài B4 v11 thắng / số bài phương pháp kia thắng.)
 
 **Đọc kết quả.** Lợi ích của bản sửa trên val (+4.4 điểm) không chuyển sang test. Val chỉ có 30 bài và đã được dùng để chọn giữa nhiều ứng viên (6 trong bake-off, thêm bản sửa), nên điểm val của ứng viên thắng bị đẩy lên (chọn cái tốt nhất trong nhiều cái nhiễu). Các lượt test của cùng một harness B4 dao động 73–80/99, rộng hơn khoảng cách với B3 (1–2 bài). Trên AppWorld, B4 ngang B3 trong phạm vi nhiễu, không vượt. Đây là lần nhìn test thứ hai trên AppWorld; tôi dừng vòng cải tiến dựa trên test ở đây để không chỉnh pipeline theo test.
+
+### 33.8 B4 v12: chặn lần kết thúc đầu tiên để kiểm tra, khi bài kết thúc qua môi trường (`B4_END_REVIEW`, mặc định bật)
+
+**Vì sao (đọc từ code và train/val, không từ test).**
+- Trên BCP và TB2, harness thắng đều có một luật chặn lần nộp bài (`control_n13`, `control_n28`). Luật này nằm trong verifier, và verifier chỉ được hỏi khi agent gọi công cụ nộp bài.
+- AppWorld không có công cụ nộp bài: bài kết thúc khi code trong `execute_python` gọi API kết thúc của môi trường. Verifier chỉ biết sau khi môi trường đã đóng bài. Vì vậy mọi luật "kiểm tra trước khi kết thúc" của pipeline không bao giờ tác động được trên AppWorld. Bước verify của c2 chỉ chạy một lần ở 20% ngân sách bước, không phải lúc kết thúc.
+- Val AppWorld gồm 30 bài nhưng chỉ có 10 kịch bản, mỗi kịch bản 3 bài gần giống nhau. Harness thắng bake-off là cái tốt nhất trong 7 lựa chọn, nên điểm val của nó bị đẩy lên. So một thay đổi mới với con số đó là không công bằng.
+
+**Thay đổi** (`baselines/b4_comp.py: end_signature, end_root`, `baselines/b4_variants/agent_loop/end_review.py`):
+1. `end_signature` đọc hành động kết thúc từ các lượt train đã lưu. Trong các lượt do môi trường kết thúc, nó lấy công cụ của bước cuối (phải có ở ≥80% số lượt) và một định danh có trong ≥80% lời gọi cuối nhưng ≤2% lời gọi trước đó của cùng công cụ. Trên AppWorld nó tìm ra `execute_python` + `complete_task`: có ở 100% bước cuối, 0.9% các bước khác. Không có gì viết tay theo benchmark.
+2. `end_review` bọc vòng lặp agent của harness cuối. Lần đầu agent gọi hành động kết thúc, lời gọi không được chạy, và agent nhận câu trả lời: "chưa chạy; đọc lại đề, kiểm tra từng yêu cầu với trạng thái hiện tại bằng lời gọi công cụ, rồi kết thúc lại". Chỉ một lần mỗi bài, và không chặn khi còn dưới 3 bước.
+3. Harness có `end_review` chạy trọn val (3 lượt). Nó được so với **lượt chạy mới** của chính harness nó bọc (cũng 3 lượt), không phải với các lượt đã dùng để chọn harness đó. Nó thay harness cuối chỉ khi điểm val cao hơn và không giải trọn ít hơn.
+4. Benchmark có công cụ nộp bài (BCP, TB2) không đổi: bước này không chạy ở đó, nên kết quả của chúng vẫn là kết quả của pipeline này.
+
+**Kiểm tra trước khi chạy.** Có 5 test đơn vị mới (`tests/test_b4_end.py`); cả bộ 146 test qua. Chạy thật 2 bài train AppWorld: cả hai bị chặn ở bước 7, agent kiểm tra một bước rồi kết thúc lại ở bước 9, và cả hai đều giải đúng.
+
+**Giao thức (ghi trước khi chạy).**
+- Quyết định làm v12 đến sau khi thấy test AppWorld của v10c và v11. Lượt test của v12, nếu có, là lần nhìn test thứ ba trên AppWorld.
+- Việc chọn harness vẫn chỉ dựa trên val. Nếu `end_review` không thắng trên val, harness cuối vẫn là v11 và không chạy test mới.
+- Kết quả test sẽ được báo nguyên như nó ra. Sau đó tôi không sửa pipeline theo test nữa.
