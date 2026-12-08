@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -23,8 +24,9 @@ import llm as llm_mod  # noqa: E402
 from scripts.rerun_test import done_runs  # noqa: E402
 
 
-def main(bench: str, phase: str, roll: int) -> None:
-    C.use_protocol(C.MEDIUM)
+def main(bench: str, phase: str, roll: int, protocol: str = "medium") -> None:
+    pcfg = C.PROTOCOLS[protocol]
+    C.use_protocol(pcfg)
     ws = C.RUNS / "b3" / bench
     fin = json.loads((ws / "final.json").read_text())
     cfg = fin["config"]
@@ -42,7 +44,7 @@ def main(bench: str, phase: str, roll: int) -> None:
     shutil.copytree(ws / "bundle_live", live)
     client = llm_mod.LLM()
     ctl = M.BundleController(bundle_root=live, client=client, bench=bench, workspace=scratch)
-    tasks = C.protocol_tasks(bench, C.MEDIUM)
+    tasks = C.protocol_tasks(bench, pcfg)
     split, ids = tasks[phase]
     out = C.OUT / f"b3eval_{bench}.jsonl"
     alog: list = []
@@ -51,7 +53,7 @@ def main(bench: str, phase: str, roll: int) -> None:
     recs = list(have.values()) + C.evaluate(
         bench, split, [t for t in ids if t not in have], C.H0_ROOT, client, tag, out,
         composer=M.adapt_composer(ctl, bank, root, cfg, bench, alog, M.TEST_TIME_CASE_ADAPTATION),
-        workers=C.MEDIUM["workers"], label={"method": "b3", "phase": phase, "roll": roll, "harness": fin["global"]})
+        workers=int(os.environ.get("WORKERS", pcfg["workers"])), label={"method": "b3", "phase": phase, "roll": roll, "harness": fin["global"]})
     assert bank.frozen and len(bank.entries) == n
     ok = [r for r in recs if not r.get("error")]
     print(f"DONE b3 {bench} {phase} r{roll}: {sum(bool(r['success']) for r in ok)}/{len(ok)} "
@@ -59,4 +61,4 @@ def main(bench: str, phase: str, roll: int) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], int(sys.argv[3]))
+    main(sys.argv[1], sys.argv[2], int(sys.argv[3]), *sys.argv[4:5])
