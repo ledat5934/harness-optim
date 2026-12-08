@@ -1550,3 +1550,17 @@ Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeof
 - Quyết định làm v12 đến sau khi thấy test AppWorld của v10c và v11. Lượt test của v12, nếu có, là lần nhìn test thứ ba trên AppWorld.
 - Việc chọn harness vẫn chỉ dựa trên val. Nếu `end_review` không thắng trên val, harness cuối vẫn là v11 và không chạy test mới.
 - Kết quả test sẽ được báo nguyên như nó ra. Sau đó tôi không sửa pipeline theo test nữa.
+
+**Kết quả v12 trên AppWorld (val, 3 lượt × 30 bài).**
+
+| Harness | Điểm từng phần | Giải trọn | Lượt hợp lệ |
+|---|---|---|---|
+| v11 (`lessons+wf:r2`), các lượt đã dùng để chọn nó | 0.897 | 0.822 | 90 |
+| v11, lượt chạy mới | 0.895 | 0.822 | 90 |
+| v11 + `end_review` | 0.891 | 0.828 | 87 (3 lượt lỗi 503 từ nhà cung cấp, không tính) |
+
+`end_review` cao hơn một chút về giải trọn nhưng thấp hơn một chút về điểm từng phần, nên không được chọn. Hai harness thực chất ngang nhau: bước kiểm tra trước khi kết thúc không thêm gì đo được, có lẽ vì bài học trong prompt đã yêu cầu kiểm tra lại trạng thái, và c2 đã có một pha kiểm tra. Harness cuối vẫn là v11; theo giao thức đã ghi, không chạy test mới (test của v11 vẫn là 79.8%).
+
+Hai điều rút ra từ lượt chạy mới:
+- Điểm val của v11 không bị đẩy lên như tôi lo: lượt chạy mới cho 0.822, bằng đúng lượt cũ. Vậy trên val, v11 thật sự tốt hơn v10c (0.778). Khoảng cách giữa val (82%) và test (80%) có lẽ do hai tập khác kịch bản, không phải do chọn quá khớp.
+- B3 chưa từng được đo trên val (nó chọn trên train). Để biết B3 có thật sự mạnh hơn B4 không, tôi chạy B3 (đúng harness cuối, bank đã đóng băng, có thích nghi theo từng bài như ở test) trên cùng val 3 lượt (`scripts/b3_eval_split.py`).
