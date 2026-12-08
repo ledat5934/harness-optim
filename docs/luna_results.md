@@ -1729,7 +1729,29 @@ Trên AppWorld, mỗi lượt test thêm chạy 2 worker, cùng lúc với lư�
 
 Trên BCP, harness đang giữ (`control_n13`) cho lần nộp bài đi qua verifier (mọi lượt held-out kết thúc bằng một lần nộp được chấp nhận), nên luật được đặt trong verifier của chính nó. Trên val, harness có luật chỉ hơn đúng 1 lượt-bài trên 60. Theo luật chọn đã ghi, nó được chọn. Nhưng khác biệt này nằm trong nhiễu, nên kết quả test của nó cần được đọc như một phép đo độc lập.
 
-**Kết quả BCP:** đang chạy (lượt của pipeline và 2 lượt `b4v13`, chạy cùng lúc; BCP không có giới hạn thời gian).
+**Kết quả test BCP (3 lượt, 100 bài, không có lượt lỗi hạ tầng).** Bảng do `python scripts/multi_run_compare.py results/medium_luna6low browsecomp_plus b4v8 b4v13 final_v12.json b4` sinh ra. Các dòng baseline là đúng các lượt ở §33.10. "B4 v10c" là harness cuối trước v13. BCP không có điểm từng phần.
+
+| Phương pháp | Giải đúng từng lượt | **Trung bình** | Bước | Token/bài | So từng bài với B4 v13 (B4 v13 thắng/thua) |
+|---|---|---|---|---|---|
+| H0 | 25%, 21%, 25% | 23.7% | 5.7 | 25k | 23/1 (p<0.01) |
+| B1 | 24%, 23%, 19% | 22.0% | 5.9 | 28k | 29/1 (p<0.01) |
+| B2 (harness = H0) | 24%, 21%, 25% | 23.3% | 5.7 | 27k | 22/0 (p<0.01) |
+| B3 | 17%, 19%, 19% | 18.3% | 5.9 | 42k | 32/1 (p<0.01) |
+| B4 v10c | 33%, 32%, 31% | 32.0% | 17.8 | 316k | 17/14 (p=0.72) |
+| **B4 v13** | 31%, 37%, 34% | **34.0%** | 17.9 | 314k | – |
+
+- Trên BCP, B4 v13 cao nhất: trung bình 34.0%, hơn H0 10.3 điểm. So từng bài, B4 v13 hơn mọi baseline với p<0.01; ví dụ so với H0 là 23 bài hơn, 1 bài kém.
+- So với B4 trước v13 (32.0%), mức tăng 2 điểm nằm trong nhiễu (17/14), đúng như val đã cho thấy (hơn 1 lượt-bài trên 60). Số bước và token gần như không đổi.
+
+**Tổng hợp sau v13 (trung bình 3 lượt test, cùng cài đặt, cùng các lượt baseline):**
+
+| Benchmark | B4 v13 | Baseline tốt nhất | So từng bài với baseline đó | B4 trước v13 |
+|---|---|---|---|---|
+| BrowseComp-Plus | **34.0%** | 23.7% (H0) | 23/1 (p<0.01) | 32.0% |
+| AppWorld | **81.8%** | 78.1% (B3) | 17/8 (p=0.11) | 79.5% |
+| Terminal-Bench 2 | **40.4%** | 38.4% (B1) | 8/6 (p=0.79) | 38.4% |
+
+B4 v13 có trung bình giải trọn cao nhất trên cả ba benchmark. Trên BCP, khoảng cách rõ và có ý nghĩa thống kê. Trên AppWorld, khoảng cách khá (3.7 điểm) nhưng chưa đạt p<0.05. Trên TB2, khoảng cách nhỏ (2 điểm) và không có ý nghĩa thống kê. Lượt 4–5 (§33.12) sẽ cho thêm số liệu cho AppWorld và TB2.
 
 ### 33.12 Thêm lượt test 4 và 5 cho AppWorld và TB2 (giao thức ghi trước khi chạy)
 
