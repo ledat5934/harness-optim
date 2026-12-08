@@ -1,0 +1,89 @@
+"""Compare methods over several test runs of their frozen final harnesses (docs/luna_results.md §33.9).
+
+Each method = a list of (jsonl file, record filter) sources, one per run. Per method: mean full-solve rate and mean
+partial score over runs, per-run solve rates, steps and tokens. Pairwise against a reference method: per task, the
+number of runs that fully solve it; tasks where one side solves more runs are wins/losses (two-sided sign test).
+Infrastructure errors are left out (a run's missing tasks are reported).
+  python scripts/multi_run_compare.py results/medium_luna6low appworld
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+
+def _load(path: Path) -> list[dict]:
+    out = []
+    if path.exists():
+        for l in path.read_text(encoding="utf-8").splitlines():
+            try:
+                out.append(json.loads(l))
+            except ValueError:
+                continue
+    return out
+
+
+def _partial(r: dict) -> float:
+    e = (r.get("extra") or {}).get("eval_info") or {}
+    return e["passes"] / e["num_tests"] if e.get("num_tests") else float(bool(r.get("success")))
+
+
+def sign_p(w: int, l: int) -> float:
+    n = w + l
+    if not n:
+        return 1.0
+    k = min(w, l)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n)
+
+
+def runs_of(d: Path, bench: str, final_b4_root: str) -> dict[str, list[list[dict]]]:
+    """method -> runs (lists of test records). The original single test run of each method first."""
+    f = lambda name: _load(d / name)  # noqa: E731
+    test = lambda recs, **kw: [r for r in recs if r.get("phase") == "test" and not r.get("error")  # noqa: E731
+                               and all(r.get(k) == v for k, v in kw.items())]
+    rr, b3e = f(f"rerun_{bench}.jsonl"), f(f"b3eval_{bench}.jsonl")
+    tag = lambda recs, t: [r for r in recs if r.get("run_tag") == t and not r.get("error")]  # noqa: E731
+    h0_new = [tag(rr, f"h0_{bench}_test_r{k}") for k in (2, 3)]
+    b4 = [r for r in test(f(f"b4v8_{bench}.jsonl")) if r.get("root") == final_b4_root]
+    return {
+        "H0": [test(f(f"h0_{bench}.jsonl"))] + h0_new,
+        "B1": [test(f(f"b1_{bench}.jsonl"))] + [tag(rr, f"b1_{bench}_test_r{k}") for k in (2, 3)],
+        "B2": [test(f(f"b2_{bench}.jsonl"))] + h0_new,  # B2's final harness is H0 (no edit kept, no composer)
+        "B3": [test(f(f"b3_{bench}.jsonl"))] + [tag(b3e, f"b3_{bench}_test_r{k}") for k in (2, 3)],
+        "B4": [b4] + [tag(rr, f"b4_{bench}_test_r{k}") for k in (2, 3)],
+    }
+
+
+def main(d: str, bench: str, ref: str = "B4") -> None:
+    d = Path(d)
+    fin = json.loads((d / "runs" / "b4v8" / bench / "final.json").read_text())["root"]
+    runs = runs_of(d, bench, fin)
+    ids = sorted({r["task_id"] for rs in runs[ref] for r in rs})
+    print(f"{bench}: {len(ids)} test tasks; B4 final harness {Path(fin).name}\n")
+    print("| Method | Runs | Solve per run | Mean solve | Mean partial score | Steps | Tokens/task | vs " + ref +
+          " (per task, " + ref + " wins/losses) |")
+    print("|---|---|---|---|---|---|---|---|")
+    cnt = {m: defaultdict(int) for m in runs}
+    for m, rs in runs.items():
+        for run in rs:
+            for r in run:
+                cnt[m][r["task_id"]] += bool(r.get("success"))
+    for m, rs in runs.items():
+        per = [sum(bool(r.get("success")) for r in run) / max(1, len(run)) for run in rs]
+        allr = [r for run in rs for r in run]
+        miss = [len(ids) - len({r["task_id"] for r in run}) for run in rs]
+        w = sum(1 for t in ids if cnt[ref][t] > cnt[m][t])
+        l_ = sum(1 for t in ids if cnt[ref][t] < cnt[m][t])
+        vs = "–" if m == ref else f"{w}/{l_} (p={sign_p(w, l_):.2f})"
+        print(f"| {m} | {len(rs)}" + (f" (missing {miss})" if any(miss) else "") +
+              f" | {', '.join(f'{p:.1%}' for p in per)} | {sum(per) / len(per):.1%} | "
+              f"{sum(map(_partial, allr)) / max(1, len(allr)):.3f} | "
+              f"{sum(r.get('steps') or 0 for r in allr) / max(1, len(allr)):.1f} | "
+              f"{sum(r.get('tokens') or 0 for r in allr) / max(1, len(allr)) / 1000:.0f}k | {vs} |")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:3])
