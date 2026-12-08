@@ -123,6 +123,7 @@ N_SENT = int(os.environ.get("B4_N_SENT", "8"))       # such runs branched right 
 SENT_Q0 = float(os.environ.get("B4_SENT_Q0", "0.1"))  # loss rate on them that two runs of one harness can show
 SENT_ALPHA, SENT_MIN_L = 0.05, 2                     # binomial test of their losses against SENT_Q0
 CONTROL = os.environ.get("B4_CONTROL", "1") == "1"   # blind equal-steps rule compared on the same forks before a merge
+TEST_CONTROL = os.environ.get("B4_TEST_CONTROL", "1") == "1"  # 0: skip the test-time blind-rule diagnostic
 CONTROL_RATIO = float(os.environ.get("B4_CONTROL_RATIO", "1.2"))  # longer than this x the forked runs -> control
 CONTROL_SRC = Path(__file__).resolve().parent / "controls" / "min_steps_finish.py"
 # B4 v12: where episodes end through an environment action (no finish tool), the final harness with that action held
@@ -2553,7 +2554,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     print(f"  [b4 {bench}] test_branch: {log['test_branch']}", flush=True)
     log["test"] = {"success": C.score(test), "n": len(test), "rerun": bool(merged_ids)}
     h0_test_all = [x for x in (shared.get("h0_test") or []) if not x.get("error")]
-    if CONTROL and merged_ids and h0_test_all and fin:  # the final harness against the blind rule at its own length
+    if CONTROL and TEST_CONTROL and merged_ids and h0_test_all and fin:  # the final harness against the blind rule at its own length
         tsteps = sum(x.get("steps") or 0 for x in test) / max(1, len(test))
         hsteps = sum(x.get("steps") or 0 for x in h0_test_all) / max(1, len(h0_test_all))
         log["test_control"] = {"b4_steps": round(tsteps, 1), "h0_steps": round(hsteps, 1)}
