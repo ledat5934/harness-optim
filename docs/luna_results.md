@@ -1657,3 +1657,37 @@ Trên AppWorld (§33.9), một lượt test đơn dao động khoảng 5 bài v�
 | BrowseComp-Plus | **32.0%** | 23.7% (H0) | B4 hơn mọi baseline, so từng bài p<0.01 |
 | AppWorld | **79.5%** | 78.1% (B3) | B4 nhỉnh hơn về trung bình, so từng bài hoà B3 (11/11) |
 | Terminal-Bench 2 | 38.4% | 38.4% (B1) | Hoà B1. B4 không có cải tiến thật trên TB2 |
+
+### 33.11 B4 v13: chặn lần kết thúc mà chính agent nói là chưa làm xong (`B4_GIVEUP_GATE`, `B4_END_GIVEUP`, mặc định bật)
+
+**Vì sao (đọc từ các lượt train/val, không từ test).**
+- Rất nhiều lượt trượt kết thúc bằng một câu tự nhận là chưa làm xong ("could not", "unable to", "was not able", "not created", "placeholder"…). Trên các lượt train của H0:
+  - TB2: 15 lượt kết thúc như vậy, 93% trượt. Các lượt còn lại trượt 44%.
+  - BCP: 120 lượt, trượt 100%. Các lượt còn lại trượt 13%.
+  - AppWorld không có công cụ nộp bài. Ở đây có 9 lượt kết thúc bằng lời gọi kết thúc mang chữ `fail`, và cả 9 đều trượt. Các lượt còn lại trượt 18%. Trên val, harness cuối của B4 (v11) trượt 32 lượt, trong đó 20 lượt là bỏ cuộc kiểu này.
+- Trên TB2, harness cuối của v9 có một lỗi trong vòng lặp `c6`: lần nộp bài không bao giờ tới được verifier, nên mọi lượt kết thúc vì hết tiến triển. Nó được chọn nhờ hơn đúng 1 lượt-bài trên val (0.75 so với 0.70). Chạy lại trên val thì nó chỉ được 17/40 (42.5%).
+
+**Thay đổi** (`baselines/b4_comp.py`, `baselines/b4_variants/verifier/giveup_gate.py`, `baselines/b4_variants/agent_loop/end_giveup.py`):
+1. **Điều kiện, đọc được từ chính lượt chạy.** Lời kết thúc, hoặc hai tin nhắn cuối của agent trước nó, nói rằng một phần việc chưa làm được, trong khi còn hơn 10 bước.
+2. **Hành động.** Lần kết thúc bị từ chối, tối đa 2 lần mỗi bài. Agent được yêu cầu tìm cách khác tới phần còn thiếu (nguồn khác, công cụ khác, hoặc tự suy ra từ những gì đã có), làm ra kết quả và kiểm tra nó.
+3. **Benchmark có công cụ nộp bài (BCP, TB2).** Luật nằm trong verifier. Nếu các lượt held-out của harness cuối cho thấy vòng lặp của nó không bao giờ cho lần nộp bài đi qua (như `c6` trên TB2), luật được đặt cùng vòng lặp gốc, giữ các phần khác của harness.
+4. **Benchmark kết thúc qua môi trường (AppWorld).** Luật nằm trong vòng lặp, trước hành động kết thúc mà v12 đã tìm ra từ các lượt train (`end_signature`); lời gọi bị chặn không được chạy. Ngoài các chữ bỏ cuộc, lời gọi kết thúc còn bị coi là bỏ cuộc khi nó chứa một chuỗi ngắn mà trong các lượt train chỉ xuất hiện ở lời gọi kết thúc của lượt trượt, của ít nhất 3 bài khác nhau, và không có ở lượt giải được nào (`fail_literals`). Trên AppWorld, chuỗi học được là `fail`. Không có gì viết tay theo benchmark.
+   - Lời nhắn ở đây có thêm một câu: kiểm tra lại xem trở ngại có thật không, bằng cách đọc lại dữ liệu mà nó dựa vào. Câu này được viết sau khi đọc một lượt val AppWorld bỏ cuộc vì đọc sai một giá trị trong dữ liệu. Vì vậy so sánh trên val của AppWorld có thể nghiêng nhẹ về phía luật. Test thì không bị ảnh hưởng.
+5. **Bật hay không.** `giveup_signal` đo trên các lượt train của H0: phải có ít nhất 5 lượt bị đánh dấu, ít nhất 70% trong số đó trượt, và tỉ lệ trượt cao hơn các lượt khác ít nhất 20 điểm.
+6. **So sánh.** Harness có luật chạy trọn val và được so với lượt chạy mới của harness nó bọc (như v12), với ít nhất 40 lượt mỗi bên: val của TB2 có 10 bài nên chạy 4 lượt. Nó thay harness cuối chỉ khi điểm val cao hơn và không giải trọn ít hơn.
+
+**Giao thức (ghi trước khi có kết quả test).**
+- Quyết định làm v13 đến sau khi thấy kết quả test nhiều lượt ở §33.9 và §33.10 (TB2 hoà B1, AppWorld hoà B3 khi so từng bài). Việc chọn harness vẫn chỉ dựa trên val.
+- Nếu luật được chọn, harness mới chạy 3 lượt test: lượt của pipeline và 2 lượt thêm (`scripts/rerun_test.py <bench> b4v13 <root> k`). Nó được so với đúng các lượt baseline đã có ở §33.9 và §33.10; không baseline nào chạy lại.
+- Không sửa gì dựa trên các lượt test này. Trên AppWorld, đây là lần nhìn test thứ tư.
+- TB2 chạy với 5 container cùng lúc (3 của lượt pipeline, mỗi lượt thêm 1), giống bố trí ở §33.10. Không chạy BCP cùng lúc. Không có lần chờ do giới hạn tốc độ nào trong lúc chạy.
+
+**Kết quả trên val.**
+
+| Benchmark | Harness có luật | Harness đang giữ, chạy mới | Chọn? |
+|---|---|---|---|
+| TB2 (4 lượt × 10 bài) | giải trọn 26/40 (65.0%), điểm 0.773 | 17/40 (42.5%), điểm 0.605 | Có |
+| AppWorld (3 lượt × 30 bài) | đang chạy | 0.822 (§33.8) | |
+| BCP | chưa chạy | | |
+
+**Kết quả test:** đang chạy.
