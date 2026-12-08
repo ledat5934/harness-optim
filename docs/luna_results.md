@@ -1619,3 +1619,17 @@ Trên AppWorld (§33.9), một lượt test đơn dao động khoảng 5 bài v�
 - Không sửa pipeline hay phương pháp nào dựa trên các lượt này. Báo cả kết quả một lượt lẫn kết quả 3 lượt, kể cả khi B4 không còn dẫn đầu.
 - Bảng: `python scripts/multi_run_compare.py results/medium_luna6low browsecomp_plus` và `python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8`. Trên TB2, điểm từng phần là tỉ lệ unit test qua; BCP không có điểm từng phần.
 - **Ghi chú hạ tầng (TB2).** Lần khởi động đầu, TB2 chạy cùng lúc với 8 tiến trình BCP. Tuyến LLM dùng chung bị giới hạn tốc độ (HTTP 429, mỗi lần chờ tới 5 phút), mà giới hạn thời gian của agent trong TB2 tính cả thời gian chờ này. Kết quả là một bài H0 mất 466 giây thay vì 42 giây như ở lượt gốc. BCP không có giới hạn thời gian nên không bị ảnh hưởng. Tôi dừng TB2 và để riêng toàn bộ 5 lượt bài đã chạy trong điều kiện đó (`*_ratelimited_discarded.jsonl`, bỏ hết, không xét kết quả). TB2 chạy lại từ đầu sau khi BCP xong.
+
+**Kết quả BCP (3 lượt test cho mỗi phương pháp, 100 bài, không có lượt lỗi hạ tầng).** Bảng do `python scripts/multi_run_compare.py results/medium_luna6low browsecomp_plus` sinh ra. BCP không có điểm từng phần.
+
+| Phương pháp | Giải đúng từng lượt | **Trung bình** | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|
+| H0 | 25%, 21%, 25% | 23.7% | 5.7 | 25k | 26/7 (p<0.01) |
+| B1 | 24%, 23%, 19% | 22.0% | 5.9 | 28k | 26/3 (p<0.01) |
+| B2 (harness = H0) | 24%, 21%, 25% | 23.3% | 5.7 | 27k | 25/5 (p<0.01) |
+| B3 | 17%, 19%, 19% | 18.3% | 5.9 | 42k | 29/3 (p<0.01) |
+| **B4** | 33%, 32%, 31% | **32.0%** | 17.8 | 316k | – |
+
+- B4 cao nhất ở cả 3 lượt. Trung bình 32.0%, hơn baseline tốt nhất (H0, 23.7%) 8.3 điểm. So từng bài, B4 hơn mọi baseline với p<0.01.
+- Kết quả một lượt ở §33.3 (B4 33%, baseline cao nhất 25%) vẫn giữ nguyên khi đo 3 lượt. B4 ổn định (31–33%), các baseline dao động 2–6 bài giữa các lượt.
+- Cái giá: B4 dùng khoảng 3 lần số bước và 13 lần số token của H0 trên mỗi bài. B3 thấp nhất ở cả 3 lượt.
