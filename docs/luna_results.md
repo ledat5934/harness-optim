@@ -1585,3 +1585,22 @@ Hai kết quả này mâu thuẫn. Một lượt test duy nhất cũng dao độ
 - So từng cặp: với mỗi bài, so số lượt giải trọn của hai phương pháp, rồi làm kiểm định dấu trên các bài khác nhau. Lượt lỗi hạ tầng (503) được chạy lại.
 - Không sửa pipeline hay phương pháp nào dựa trên các lượt này. Báo cả kết quả một lượt lẫn kết quả 3 lượt.
 - Lưu ý: tôi quyết định đo thêm sau khi thấy B4 kém B3 ở lượt test đơn. Để bù cho điều đó, mọi phương pháp được đo thêm như nhau, và cách gộp kết quả được ghi ở đây trước khi chạy.
+
+**Kết quả (3 lượt test cho mỗi phương pháp, 99 bài, không có lượt lỗi hạ tầng).** Bảng do `python scripts/multi_run_compare.py results/medium_luna6low appworld` sinh ra.
+
+| Phương pháp | Giải trọn từng lượt | **Trung bình giải trọn** | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|---|
+| H0 | 75.8%, 77.8%, 72.7% | 75.4% | 0.903 | 13.7 | 90k | 20/14 (p=0.39) |
+| B1 | 73.7%, 74.7%, 71.7% | 73.4% | 0.893 | 13.5 | 89k | 19/11 (p=0.20) |
+| B2 (harness = H0) | 77.8%, 77.8%, 72.7% | 76.1% | 0.907 | 13.5 | 88k | 17/13 (p=0.58) |
+| B3 | 81.8%, 76.8%, 75.8% | 78.1% | **0.914** | 14.8 | 144k | 11/11 (p=1.00) |
+| **B4 v11** | 79.8%, 81.8%, 76.8% | **79.5%** | 0.896 | **11.7** | 123k | – |
+
+(Lượt đầu tiên của mỗi hàng là lượt test gốc. "So từng bài": với mỗi bài, so số lượt giải trọn trong 3 lượt.)
+
+**Đọc kết quả.**
+- Theo thước đo chính đã ghi trước (trung bình giải trọn qua 3 lượt), B4 cao nhất trên AppWorld: 79.5%, so với 78.1% của B3, 76.1% của B2, 75.4% của H0 và 73.4% của B1.
+- Khoảng cách với B3 rất nhỏ (1.4 điểm, khoảng 1.4 bài mỗi lượt), và so từng bài thì hai bên hoà nhau (11/11). Nói đúng ra: trên AppWorld, B4 nhỉnh hơn B3 về trung bình nhưng không có ý nghĩa thống kê.
+- Về điểm từng phần, B4 thấp hơn B3, B2 và H0 (0.896 so với 0.914, 0.907, 0.903). B4 giải trọn nhiều bài hơn, nhưng khi trượt thì trượt nặng hơn (qua ít kiểm tra con hơn). B4 dùng ít bước nhất (11.7) và ít token hơn B3 (123k so với 144k).
+- Lượt test đơn dao động 5 bài với cùng một harness: B4 76–81, B3 75–81, H0 72–77. Lượt test gốc của B3 (81) là lượt cao nhất trong ba lượt của nó. Kết quả "B3 hơn B4" ở lượt đơn nằm trong dao động đó.
+- Không phương pháp nào được sửa dựa trên các lượt này.
