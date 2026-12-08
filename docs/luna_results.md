@@ -1707,7 +1707,7 @@ Trên AppWorld, mỗi lượt test thêm chạy 2 worker, cùng lúc với lư�
 
 - Với luật mới, B4 cao nhất trên AppWorld: trung bình 81.8%, hơn B3 3.7 điểm (78.1%) và hơn bản B4 trước 2.3 điểm. Lượt thấp nhất của B4 v13 (79.8%) vẫn cao hơn hai trong ba lượt của B3.
 - So từng bài: B4 v13 hơn B3 ở 17 bài, kém ở 8 bài (p=0.11, chưa đạt mức 0.05). Trước v13 thì hai bên hoà 11/11. B4 v13 hơn H0, B1 và B2 với p≤0.02.
-- Điểm từng phần gần như bằng B3 (0.911 so với 0.914); trước v13 là 0.896. Chặn lần bỏ cuộc giúp cả những bài vẫn trượt qua được nhiều kiểm tra con hơn.
+- Điểm từng phần gần như bằng B3 (0.911 so với 0.914); trước v13 là 0.896.
 - Cái giá: số token mỗi bài tăng từ 123k lên 145k, ngang B3 (144k). Số bước vẫn ít nhất trong các phương pháp (12.9).
 - Đây là lần nhìn test thứ tư trên AppWorld. Harness được chọn chỉ trên val, và không sửa gì sau khi xem các lượt này.
 
