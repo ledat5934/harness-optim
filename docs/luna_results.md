@@ -1711,4 +1711,20 @@ Trên AppWorld, mỗi lượt test thêm chạy 2 worker, cùng lúc với lư�
 - Cái giá: số token mỗi bài tăng từ 123k lên 145k, ngang B3 (144k). Số bước vẫn ít nhất trong các phương pháp (12.9).
 - Đây là lần nhìn test thứ tư trên AppWorld. Harness được chọn chỉ trên val, và không sửa gì sau khi xem các lượt này.
 
-**Kết quả test TB2 và BCP:** đang chạy.
+**Kết quả test TB2 (3 lượt, 33 bài, không có lượt lỗi hạ tầng).** Bảng do `python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8 b4v13 final_v9.json b4` sinh ra. Các dòng baseline là đúng các lượt ở §33.10. "B4 v9" là harness cuối trước v13.
+
+| Phương pháp | Giải trọn từng lượt | **Trung bình giải trọn** | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 v13 (B4 v13 thắng/thua) |
+|---|---|---|---|---|---|---|
+| H0 | 36.4%, 39.4%, 33.3% | 36.4% | 0.642 | 12.9 | 98k | 10/6 (p=0.45) |
+| B1 | 30.3%, 33.3%, 51.5% | 38.4% | **0.659** | 13.8 | 110k | 8/6 (p=0.79) |
+| B2 (harness = H0) | 30.3%, 39.4%, 33.3% | 34.3% | 0.644 | 12.8 | 95k | 10/7 (p=0.63) |
+| B3 | 24.2%, 33.3%, 33.3% | 30.3% | 0.575 | 14.2 | 161k | 9/4 (p=0.27) |
+| B4 v9 | 42.4%, 36.4%, 36.4% | 38.4% | 0.669 | 24.7 | 311k | 8/6 (p=0.79) |
+| **B4 v13** | 45.5%, 39.4%, 36.4% | **40.4%** | 0.654 | 30.3 | 378k | – |
+
+- B4 v13 có trung bình giải trọn cao nhất trên TB2 (40.4%), hơn B1 2 điểm (38.4%). Khoảng cách chỉ khoảng 2 lượt-bài trên 99, và so từng bài với B1 là 8/6 (p=0.79). Đây không phải khác biệt có ý nghĩa thống kê.
+- Mức tăng lớn trên val (65% so với 42.5%) chỉ chuyển sang test một phần nhỏ (40.4% so với 38.4% của B4 v9). Val TB2 chỉ có 10 bài, nên 40 lượt trên val vẫn chỉ là 10 bài chạy lặp lại.
+- Điểm từng phần của B4 v13 (0.654) thấp hơn B1 (0.659) và thấp hơn B4 v9 (0.669).
+- Cái giá: số bước gấp 2.3 lần và số token gấp khoảng 4 lần H0.
+
+**Kết quả BCP:** đang chạy.
