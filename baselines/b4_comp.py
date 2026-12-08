@@ -53,6 +53,16 @@ then end again"; b4_variants/agent_loop/end_review.py) is run in full on the hel
 harness it wraps (that harness won a selection on those tasks, so its earlier runs there overstate it), and replaces
 it only when its mean is higher and, with the guard, it fully solves no fewer runs. Benchmarks with a finish tool
 are unchanged.
+B4 v13 (B4_GIVEUP_GATE, 1): where a finish tool ends the runs, the agent often stops at the first obstacle and says
+so in its final answer ("could not", "unable", "was not able", "not created", "placeholder"). giveup_signal measures
+on the training runs how strongly those words mark failed runs; when they do (enough flagged runs, nearly all failed,
+far more often than unflagged runs), the final harness gets a verifier rule (b4_variants/verifier/giveup_gate.py)
+that refuses such a finish, at most twice and only while steps remain, asking for another way to the missing part.
+The rule acts where a finish reaches the verifier: when the final harness's held-out runs show that its agent loop
+never lets a finish through (no run ended by an accepted finish), the rule is placed with the root's agent loop and
+the harness's other slots. As in v12, the result is run in full on the held-out tasks against fresh runs of the
+final harness, with at least GIVEUP_MIN_RUNS runs per side (a small held-out set is run more times), and replaces it
+only when its mean is higher and, with the guard, it fully solves no fewer runs.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
 answers, long literals and the benchmark's name may not.
 """
@@ -119,6 +129,9 @@ CONTROL_SRC = Path(__file__).resolve().parent / "controls" / "min_steps_finish.p
 # back once for a check of the result is one more held-out comparison after the bake-off
 END_REVIEW = os.environ.get("B4_END_REVIEW", "1") == "1"
 END_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "end_review.py"
+GIVEUP_GATE = os.environ.get("B4_GIVEUP_GATE", "1") == "1"
+GIVEUP_SRC = Path(__file__).resolve().parent / "b4_variants" / "verifier" / "giveup_gate.py"
+GIVEUP_MIN_RUNS = int(os.environ.get("B4_GIVEUP_MIN_RUNS", "40"))  # held-out runs per side, at least
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -1816,6 +1829,80 @@ def end_root(inc_root: Path, sig: dict, dest: Path) -> Path | None:
     return dest if C.static_gate(dest)[0] else None
 
 
+def _giveup_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("b4_giveup_gate", GIVEUP_SRC)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def giveup_signal(recs, fin: str | None, min_flagged: int = 5, min_fail: float = 0.7, min_lift: float = 0.2) -> dict:
+    """How strongly a final answer that says the task was not done marks a failed run, on saved runs ending with
+    the finish tool `fin`. Reads the same words as the rule (its finish arguments and the agent's last two messages).
+    `enabled` when at least `min_flagged` runs are flagged, at least `min_fail` of them failed, and that share is at
+    least `min_lift` above the failure share of unflagged runs."""
+    G_ = _giveup_module()
+    n = Counter()
+    for r in recs:
+        try:
+            d = json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        ev = d.get("events") or []
+        steps = [e for e in ev if e.get("type") == "step"]
+        if not fin or not steps or steps[-1].get("tool") != fin:
+            continue
+        hist = [{"role": "assistant", "content": e.get("content") or ""} for e in ev if e.get("type") == "llm"]
+
+        class _A:  # the finish call as the rule sees it
+            args = steps[-1].get("args") if isinstance(steps[-1].get("args"), dict) else {"text": str(steps[-1].get("args"))}
+        flag = bool(G_.GIVEUP.search(G_.end_text(_A, hist)))
+        n[("flag" if flag else "plain", bool(r.get("success")))] += 1
+    nf, npl = n[("flag", True)] + n[("flag", False)], n[("plain", True)] + n[("plain", False)]
+    ff = n[("flag", False)] / nf if nf else 0.0
+    fp = n[("plain", False)] / npl if npl else 0.0
+    return {"flagged": nf, "plain": npl, "fail_flagged": round(ff, 3), "fail_plain": round(fp, 3),
+            "enabled": bool(fin) and nf >= min_flagged and ff >= min_fail and ff - fp >= min_lift}
+
+
+def finish_share(out: Path, root: Path) -> float | None:
+    """Share of `root`'s saved non-test runs (in `out`) that ended with an accepted finish; None when none saved."""
+    ends = []
+    if Path(out).exists():
+        for line in Path(out).read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if (r.get("root") != str(root) or r.get("error") or not r.get("trajectory_path")
+                    or str(r.get("phase") or "").startswith("test")):  # never read test runs
+                continue
+            try:
+                d = json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            ends.append((d.get("outcome") or {}).get("stopped") == "finish")
+    return sum(ends) / len(ends) if ends else None
+
+
+def giveup_root(inc_root: Path, dest: Path, root_loop: bool) -> Path | None:
+    """The harness with its verifier wrapped by giveup_gate; with `root_loop`, the agent loop is the root's (for a
+    loop that never lets a finish reach the verifier). None when the result fails the static gate."""
+    if not (dest / "bundle.json").exists():
+        C.new_candidate(dest, inc_root, {"method": "b4", "cand": "giveup_gate", "root_loop": root_loop})
+        (dest / "variants" / "verifier").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(GIVEUP_SRC, dest / "variants" / "verifier" / GIVEUP_SRC.name)
+        bundle = root_bundle_raw(inc_root)
+        base = bundle.get("verifier") or {"name": "default", "config": {}}
+        bundle["verifier"] = {"name": "giveup_gate", "config": {"base": base["name"],
+                                                                "base_config": base.get("config") or {}}}
+        if root_loop:
+            bundle.pop("agent_loop", None)
+        (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    return dest if C.static_gate(dest)[0] else None
+
+
 def vs_control(bench, split, row: dict, cur: list[dict], inc_root: Path, client, ws: Path, out, cfg, feats,
                fin) -> dict:
     """The edit against the blind equal-steps rule on the SAME forks. Only for an edit that makes runs clearly longer
@@ -2128,7 +2215,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS], "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2407,6 +2494,33 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     inc_root, bk["chosen"] = eroot, f"{bk.get('chosen')}+end_review"
             bk["end_review"] = elog
             print(f"  [b4 {bench}] end review: {elog}", flush=True)
+        if GIVEUP_GATE and fin:  # B4 v13: refuse a finish whose own words say the task was not done
+            gsig = giveup_signal(usable(shared["h0_train"]), fin)
+            glog: dict = {"signal": gsig}
+            if gsig["enabled"]:
+                share = finish_share(out, inc_root)
+                root_loop = share is not None and share == 0.0
+                glog.update(finish_share=share, root_loop=root_loop)
+                groot = giveup_root(inc_root, ws / "roots" / f"giveup_on_{C.tree_hash(Path(inc_root))[:8]}"
+                                    f"{'_rootloop' if root_loop else ''}", root_loop)
+                if groot is None:
+                    glog["skipped"] = "fails the static gate"
+                else:
+                    nv = max(1, len(tasks["val"][1]))
+                    rolls = max(bk.get("rolls", 1), -(-GIVEUP_MIN_RUNS // nv))
+                    rs, ro, rn = held_out(bench, val_split, tasks["val"][1], inc_root, client, out, cfg, rolls,
+                                          f"{bk.get('chosen')}:fresh", fresh="_fresh")
+                    sc, so, n = held_out(bench, val_split, tasks["val"][1], groot, client, out, cfg, rolls,
+                                         "giveup_gate")
+                    glog.update(score=round(sc, 4), solve=round(so, 4), n=n, rolls=rolls, vs=bk.get("chosen"),
+                                vs_fresh={"score": round(rs, 4), "solve": round(ro, 4), "n": rn})
+                    if X.BAKE_GUARD and so < ro:
+                        glog["guard"] = "fewer full solves than the harness it wraps"
+                    elif sc > rs + X.BAKE_MIN:
+                        glog["chosen"] = True
+                        inc_root, bk["chosen"] = groot, f"{bk.get('chosen')}+giveup_gate"
+            bk["giveup_gate"] = glog
+            print(f"  [b4 {bench}] give-up gate: {glog}", flush=True)
         log["bakeoff"] = bk
         if bk.get("chosen") not in (None, "incumbent"):
             merged_ids.append(f"{bk['chosen']}(bakeoff)")
