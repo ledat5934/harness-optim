@@ -1633,3 +1633,27 @@ Trên AppWorld (§33.9), một lượt test đơn dao động khoảng 5 bài v�
 - B4 cao nhất ở cả 3 lượt. Trung bình 32.0%, hơn baseline tốt nhất (H0, 23.7%) 8.3 điểm. So từng bài, B4 hơn mọi baseline với p<0.01.
 - Kết quả một lượt ở §33.3 (B4 33%, baseline cao nhất 25%) vẫn giữ nguyên khi đo 3 lượt. B4 ổn định (31–33%), các baseline dao động 2–6 bài giữa các lượt.
 - Cái giá: B4 dùng khoảng 3 lần số bước và 13 lần số token của H0 trên mỗi bài. B3 thấp nhất ở cả 3 lượt.
+
+**Kết quả TB2 (3 lượt test cho mỗi phương pháp, 33 bài, không có lượt lỗi hạ tầng).** Bảng do `python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8` sinh ra. Điểm từng phần là tỉ lệ unit test qua.
+
+| Phương pháp | Giải trọn từng lượt | **Trung bình giải trọn** | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|---|
+| H0 | 36.4%, 39.4%, 33.3% | 36.4% | 0.642 | 12.9 | 98k | 7/8 (p=1.00) |
+| B1 | 30.3%, 33.3%, 51.5% | **38.4%** | 0.659 | 13.8 | 110k | 5/5 (p=1.00) |
+| B2 (harness = H0) | 30.3%, 39.4%, 33.3% | 34.3% | 0.644 | 12.8 | 95k | 7/6 (p=1.00) |
+| B3 | 24.2%, 33.3%, 33.3% | 30.3% | 0.575 | 14.2 | 161k | 7/3 (p=0.34) |
+| B4 | 42.4%, 36.4%, 36.4% | **38.4%** | **0.669** | 24.7 | 311k | – |
+
+- Trên TB2, B4 **không** dẫn đầu sau 3 lượt: B4 và B1 hoà nhau về trung bình giải trọn (38.4%, tức 38/99 lượt-bài mỗi bên). B4 chỉ hơn H0 2 lượt-bài trên 99 (38.4% so với 36.4%), và so từng bài với H0 thì B4 thắng 7, thua 8.
+- B4 có điểm từng phần cao nhất (0.669), nhưng khoảng cách với B1 (0.659) và H0 (0.642) rất nhỏ.
+- Mức hơn 2 bài của B4 ở lượt test đơn (§33.3) không giữ được khi đo lặp. Lượt đơn dao động mạnh: B1 được 10, 11 rồi 17 bài với cùng một harness.
+- Trên train/val (không dùng test), harness B4 cũng không hơn H0 rõ ràng. Trên train, nhánh c6 giải 43% so với 46% của H0. Val chỉ có 10 bài, và bake-off chọn `control_n28` vì nó hơn harness đang giữ đúng 1 lượt-bài (0.75 so với 0.70 trên 20 lượt-bài). Như vậy B4 trên TB2 chưa có cải tiến thật; việc chọn harness bị nhiễu của val quá nhỏ chi phối.
+- B4 dùng gần gấp đôi số bước và khoảng 3 lần số token của H0.
+
+**Tổng hợp cả ba benchmark (trung bình 3 lượt test, cùng cài đặt).**
+
+| Benchmark | B4 | Baseline tốt nhất | Kết luận |
+|---|---|---|---|
+| BrowseComp-Plus | **32.0%** | 23.7% (H0) | B4 hơn mọi baseline, so từng bài p<0.01 |
+| AppWorld | **79.5%** | 78.1% (B3) | B4 nhỉnh hơn về trung bình, so từng bài hoà B3 (11/11) |
+| Terminal-Bench 2 | 38.4% | 38.4% (B1) | Hoà B1. B4 không có cải tiến thật trên TB2 |
