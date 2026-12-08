@@ -1694,4 +1694,21 @@ Trên AppWorld, chuỗi kết thúc học được từ train là `fail`. Bướ
 
 Trên AppWorld, mỗi lượt test thêm chạy 2 worker, cùng lúc với lượt test của pipeline (4 worker).
 
-**Kết quả test:** đang chạy.
+**Kết quả test AppWorld (3 lượt, 99 bài, không có lượt lỗi hạ tầng).** Bảng do `python scripts/multi_run_compare.py results/medium_luna6low appworld b4v8 b4v13 final_v12.json b4` sinh ra. Các dòng baseline là đúng các lượt ở §33.9. "B4 v11" là harness cuối trước v13.
+
+| Phương pháp | Giải trọn từng lượt | **Trung bình giải trọn** | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 v13 (B4 v13 thắng/thua) |
+|---|---|---|---|---|---|---|
+| H0 | 75.8%, 77.8%, 72.7% | 75.4% | 0.903 | 13.7 | 90k | 22/7 (p=0.01) |
+| B1 | 73.7%, 74.7%, 71.7% | 73.4% | 0.893 | 13.5 | 89k | 24/8 (p=0.01) |
+| B2 (harness = H0) | 77.8%, 77.8%, 72.7% | 76.1% | 0.907 | 13.5 | 88k | 20/7 (p=0.02) |
+| B3 | 81.8%, 76.8%, 75.8% | 78.1% | **0.914** | 14.8 | 144k | 17/8 (p=0.11) |
+| B4 v11 | 79.8%, 81.8%, 76.8% | 79.5% | 0.896 | 11.7 | 123k | 16/9 (p=0.23) |
+| **B4 v13** | 80.8%, 84.8%, 79.8% | **81.8%** | 0.911 | 12.9 | 145k | – |
+
+- Với luật mới, B4 cao nhất trên AppWorld: trung bình 81.8%, hơn B3 3.7 điểm (78.1%) và hơn bản B4 trước 2.3 điểm. Lượt thấp nhất của B4 v13 (79.8%) vẫn cao hơn hai trong ba lượt của B3.
+- So từng bài: B4 v13 hơn B3 ở 17 bài, kém ở 8 bài (p=0.11, chưa đạt mức 0.05). Trước v13 thì hai bên hoà 11/11. B4 v13 hơn H0, B1 và B2 với p≤0.02.
+- Điểm từng phần gần như bằng B3 (0.911 so với 0.914); trước v13 là 0.896. Chặn lần bỏ cuộc giúp cả những bài vẫn trượt qua được nhiều kiểm tra con hơn.
+- Cái giá: số token mỗi bài tăng từ 123k lên 145k, ngang B3 (144k). Số bước vẫn ít nhất trong các phương pháp (12.9).
+- Đây là lần nhìn test thứ tư trên AppWorld. Harness được chọn chỉ trên val, và không sửa gì sau khi xem các lượt này.
+
+**Kết quả test TB2 và BCP:** đang chạy.
