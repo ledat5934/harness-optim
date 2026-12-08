@@ -63,6 +63,11 @@ never lets a finish through (no run ended by an accepted finish), the rule is pl
 the harness's other slots. As in v12, the result is run in full on the held-out tasks against fresh runs of the
 final harness, with at least GIVEUP_MIN_RUNS runs per side (a small held-out set is run more times), and replaces it
 only when its mean is higher and, with the guard, it fully solves no fewer runs.
+B4 v13, ending action (B4_END_GIVEUP, 1): where no finish tool ends the runs, the same rule sits in front of the
+environment's ending action (end_signature, as in v12), in the agent loop (b4_variants/agent_loop/end_giveup.py):
+an ending call whose words say the task was not done is not run. Besides the give-up words, the ending call may carry
+a short string literal that, in the saved training runs, appeared only in ending calls of failed runs, of at least
+three tasks (fail_literals); such literals count as giving up too. Same signal test, same held-out comparison.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
 answers, long literals and the benchmark's name may not.
 """
@@ -133,6 +138,8 @@ END_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "end_
 GIVEUP_GATE = os.environ.get("B4_GIVEUP_GATE", "1") == "1"
 GIVEUP_SRC = Path(__file__).resolve().parent / "b4_variants" / "verifier" / "giveup_gate.py"
 GIVEUP_MIN_RUNS = int(os.environ.get("B4_GIVEUP_MIN_RUNS", "40"))  # held-out runs per side, at least
+END_GIVEUP = os.environ.get("B4_END_GIVEUP", "1") == "1"  # v13 on an ending action, where there is no finish tool
+END_GIVEUP_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "end_giveup.py"
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -1838,12 +1845,56 @@ def _giveup_module():
     return mod
 
 
-def giveup_signal(recs, fin: str | None, min_flagged: int = 5, min_fail: float = 0.7, min_lift: float = 0.2) -> dict:
+def _end_giveup_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("b4_end_giveup", END_GIVEUP_SRC)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _ends_with(step: dict, fin: str | None, sig: dict | None) -> bool:
+    """The step is the run's ending: a call of the finish tool `fin`, or else the ending call `sig`."""
+    if fin:
+        return step.get("tool") == fin
+    return bool(sig) and step.get("tool") == sig.get("tool") and \
+        str(sig.get("token") or "") in json.dumps(step.get("args"), ensure_ascii=False)
+
+
+def fail_literals(recs, sig: dict | None, min_tasks: int = 3) -> list[str]:
+    """Short string literals that, in saved runs ending with the ending call `sig`, are in the ending call of failed
+    runs of at least `min_tasks` distinct tasks and in the ending call of no successful run."""
+    if not sig:
+        return []
+    E_ = _end_giveup_module()
+    bad: dict[str, set] = defaultdict(set)
+    good: set[str] = set()
+    for r in recs:
+        try:
+            d = json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        steps = [e for e in d.get("events") or [] if e.get("type") == "step"]
+        if not steps or not _ends_with(steps[-1], None, sig):
+            continue
+        lits = E_.literals_in(steps[-1].get("args"))
+        if r.get("success"):
+            good |= lits
+        else:
+            for x in lits:
+                bad[x].add(r.get("task_id"))
+    return sorted(x for x, t in bad.items() if len(t) >= min_tasks and x not in good)
+
+
+def giveup_signal(recs, fin: str | None, min_flagged: int = 5, min_fail: float = 0.7, min_lift: float = 0.2,
+                  sig: dict | None = None, lits=()) -> dict:
     """How strongly a final answer that says the task was not done marks a failed run, on saved runs ending with
-    the finish tool `fin`. Reads the same words as the rule (its finish arguments and the agent's last two messages).
+    the finish tool `fin` (or, without one, with the ending call `sig`). Reads the same words as the rule (its finish
+    arguments and the agent's last two messages; for an ending call, also the literals `lits`).
     `enabled` when at least `min_flagged` runs are flagged, at least `min_fail` of them failed, and that share is at
     least `min_lift` above the failure share of unflagged runs."""
     G_ = _giveup_module()
+    E_ = _end_giveup_module() if not fin and sig else None
     n = Counter()
     for r in recs:
         try:
@@ -1852,9 +1903,14 @@ def giveup_signal(recs, fin: str | None, min_flagged: int = 5, min_fail: float =
             continue
         ev = d.get("events") or []
         steps = [e for e in ev if e.get("type") == "step"]
-        if not fin or not steps or steps[-1].get("tool") != fin:
+        if not steps or not _ends_with(steps[-1], fin, sig):
             continue
         hist = [{"role": "assistant", "content": e.get("content") or ""} for e in ev if e.get("type") == "llm"]
+        if E_ is not None:
+            said = [h_["content"] for h_ in hist][-2:]
+            n[("flag" if E_.giveup_hit(steps[-1].get("args"), said, lits) is not None else "plain",
+               bool(r.get("success")))] += 1
+            continue
 
         class _A:  # the finish call as the rule sees it
             args = steps[-1].get("args") if isinstance(steps[-1].get("args"), dict) else {"text": str(steps[-1].get("args"))}
@@ -1864,7 +1920,7 @@ def giveup_signal(recs, fin: str | None, min_flagged: int = 5, min_fail: float =
     ff = n[("flag", False)] / nf if nf else 0.0
     fp = n[("plain", False)] / npl if npl else 0.0
     return {"flagged": nf, "plain": npl, "fail_flagged": round(ff, 3), "fail_plain": round(fp, 3),
-            "enabled": bool(fin) and nf >= min_flagged and ff >= min_fail and ff - fp >= min_lift}
+            "enabled": bool(fin or sig) and nf >= min_flagged and ff >= min_fail and ff - fp >= min_lift}
 
 
 def finish_share(out: Path, root: Path) -> float | None:
@@ -1900,6 +1956,22 @@ def giveup_root(inc_root: Path, dest: Path, root_loop: bool) -> Path | None:
                                                                 "base_config": base.get("config") or {}}}
         if root_loop:
             bundle.pop("agent_loop", None)
+        (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    return dest if C.static_gate(dest)[0] else None
+
+
+def giveup_end_root(inc_root: Path, dest: Path, sig: dict, lits) -> Path | None:
+    """The harness with its agent loop wrapped by end_giveup: an ending call (`sig`) that gives up is not run. None
+    when the result fails the static gate."""
+    if not (dest / "bundle.json").exists():
+        C.new_candidate(dest, inc_root, {"method": "b4", "cand": "end_giveup"})
+        (dest / "variants" / "agent_loop").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(END_GIVEUP_SRC, dest / "variants" / "agent_loop" / END_GIVEUP_SRC.name)
+        bundle = root_bundle_raw(inc_root)
+        base = bundle.get("agent_loop") or {"name": "default", "config": {}}
+        bundle["agent_loop"] = {"name": "end_giveup", "config": {
+            "base": base["name"], "base_config": base.get("config") or {},
+            "signature": {"tool": sig["tool"], "token": sig["token"]}, "literals": list(lits)}}
         (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
     return dest if C.static_gate(dest)[0] else None
 
@@ -2216,7 +2288,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS], "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2495,15 +2567,23 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     inc_root, bk["chosen"] = eroot, f"{bk.get('chosen')}+end_review"
             bk["end_review"] = elog
             print(f"  [b4 {bench}] end review: {elog}", flush=True)
-        if GIVEUP_GATE and fin:  # B4 v13: refuse a finish whose own words say the task was not done
-            gsig = giveup_signal(usable(shared["h0_train"]), fin)
-            glog: dict = {"signal": gsig}
-            if gsig["enabled"]:
+        if GIVEUP_GATE and (fin or END_GIVEUP):  # B4 v13: refuse an ending whose own words say the task was not done
+            h0tr = usable(shared["h0_train"])
+            esig = None if fin else end_signature(h0tr)
+            lits = fail_literals(h0tr, esig) if esig else []
+            gsig = giveup_signal(h0tr, fin, sig=esig, lits=lits)
+            glog: dict = {"signal": gsig} if fin else {"signal": gsig, "ending": esig, "literals": lits}
+            groot = None
+            if gsig["enabled"] and not fin:  # no finish tool: the rule sits in front of the ending call
+                groot = giveup_end_root(inc_root, ws / "roots" / f"end_giveup_on_{C.tree_hash(Path(inc_root))[:8]}",
+                                        esig, lits)
+            elif gsig["enabled"]:
                 share = finish_share(out, inc_root)
                 root_loop = share is not None and share == 0.0
                 glog.update(finish_share=share, root_loop=root_loop)
                 groot = giveup_root(inc_root, ws / "roots" / f"giveup_on_{C.tree_hash(Path(inc_root))[:8]}"
                                     f"{'_rootloop' if root_loop else ''}", root_loop)
+            if gsig["enabled"]:
                 if groot is None:
                     glog["skipped"] = "fails the static gate"
                 else:
