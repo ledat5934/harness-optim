@@ -107,6 +107,10 @@ SENT_ALPHA, SENT_MIN_L = 0.05, 2                     # binomial test of their lo
 CONTROL = os.environ.get("B4_CONTROL", "1") == "1"   # blind equal-steps rule compared on the same forks before a merge
 CONTROL_RATIO = float(os.environ.get("B4_CONTROL_RATIO", "1.2"))  # longer than this x the forked runs -> control
 CONTROL_SRC = Path(__file__).resolve().parent / "controls" / "min_steps_finish.py"
+# B4 v12: where episodes end through an environment action (no finish tool), the final harness with that action held
+# back once for a check of the result is one more held-out comparison after the bake-off
+END_REVIEW = os.environ.get("B4_END_REVIEW", "1") == "1"
+END_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "end_review.py"
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -1755,6 +1759,55 @@ def control_root(inc_root: Path, n: int, dest: Path) -> Path:
     return dest
 
 
+def end_signature(recs, min_share: float = 0.8, max_elsewhere: float = 0.02) -> dict | None:
+    """How saved runs end when no finish tool ends them. Among runs the environment ended ("done"): the tool of
+    the last step (in at least `min_share` of them), and an identifier in the arguments of at least `min_share` of
+    those last calls but of at most `max_elsewhere` of the same tool's earlier calls. None when the runs show no such
+    action. Read from the trajectories only; nothing benchmark-specific is assumed."""
+    last, other = [], []
+    for r in recs:
+        try:
+            d = json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if (d.get("outcome") or {}).get("stopped") != "done":
+            continue
+        steps = [e for e in d.get("events") or [] if e.get("type") == "step"]
+        if steps:
+            last.append(steps[-1])
+            other += steps[:-1]
+    if len(last) < 5:
+        return None
+    tool, n = Counter(s.get("tool") for s in last).most_common(1)[0]
+    if not tool or n < min_share * len(last):
+        return None
+    toks = lambda s: set(re.findall(r"[A-Za-z_]\w{3,}", json.dumps(s.get("args"), ensure_ascii=False)))  # noqa: E731
+    fin = [toks(s) for s in last if s.get("tool") == tool]
+    oth = [toks(s) for s in other if s.get("tool") == tool]
+    cf, co = Counter(t for ts in fin for t in ts), Counter(t for ts in oth for t in ts)
+    cands = [(cf[t] / len(fin), -co[t] / max(1, len(oth)), len(t), t) for t in cf
+             if cf[t] >= min_share * len(fin) and co[t] <= max_elsewhere * max(1, len(oth))]
+    if not cands:
+        return None
+    share, rest, _, token = max(cands)
+    return {"tool": tool, "token": token, "share": round(share, 3), "elsewhere": round(-rest, 3), "runs": len(last)}
+
+
+def end_root(inc_root: Path, sig: dict, dest: Path) -> Path | None:
+    """The harness with its agent loop wrapped by end_review: the first ending call (`sig`) is held back once and the
+    agent asked to check its result. None when the result fails the static gate."""
+    if not (dest / "bundle.json").exists():
+        C.new_candidate(dest, inc_root, {"method": "b4", "cand": "end_review"})
+        shutil.copy2(END_SRC, dest / "variants" / "agent_loop" / END_SRC.name)
+        bundle = root_bundle_raw(inc_root)
+        base = bundle.get("agent_loop") or {"name": "default", "config": {}}
+        bundle["agent_loop"] = {"name": "end_review", "config": {
+            "base": base["name"], "base_config": base.get("config") or {},
+            "signature": {"tool": sig["tool"], "token": sig["token"]}}}
+        (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    return dest if C.static_gate(dest)[0] else None
+
+
 def vs_control(bench, split, row: dict, cur: list[dict], inc_root: Path, client, ws: Path, out, cfg, feats,
                fin) -> dict:
     """The edit against the blind equal-steps rule on the SAME forks. Only for an edit that makes runs clearly longer
@@ -1890,12 +1943,15 @@ def _lid(text: str) -> str:  # a root per text: a resumed run never mixes the ru
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:6]
 
 
-def held_out(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid: str) -> tuple[float, float, int]:
-    """`root` run in full on every held-out task, `rolls` times: (mean outcome, full-solve rate, runs)."""
+def held_out(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid: str,
+             fresh: str = "") -> tuple[float, float, int]:
+    """`root` run in full on every held-out task, `rolls` times: (mean outcome, full-solve rate, runs). `fresh`
+    names a new set of runs (other run tags), for a harness whose earlier runs were the reason it was selected."""
     recs = []
     for k in range(rolls):
-        recs += B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}",
-                            out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": cid})
+        recs += B._evaluate(bench, val_split, list(val_ids), root, client,
+                            f"{B.TAG}_{bench}_{Path(root).name}_bake{k}{fresh}", out, workers=cfg["workers"],
+                            label={"method": "b4", "phase": "bakeoff", "cand": cid})
     return X.mean_score(recs), X.solve_rate(recs), len(recs)
 
 
@@ -2064,7 +2120,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2320,6 +2376,29 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
             if r2 is not None:
                 inc_root, bk["chosen"] = r2, f"{k}:r2"
             print(f"  [b4 {bench}] lessons revision: {rlog}", flush=True)
+        if END_REVIEW and not fin:  # B4 v12: episodes end through the environment; hold the ending back once
+            sig = end_signature(usable(shared["h0_train"]))
+            elog: dict = {"signature": sig}
+            eroot = end_root(inc_root, sig, ws / "roots" / f"end_review_on_{C.tree_hash(Path(inc_root))[:8]}") if sig else None
+            if sig and eroot is None:
+                elog["skipped"] = "fails the static gate"
+            elif eroot is not None:
+                # the harness it wraps won a selection on these tasks, so its runs there overstate it: it is run
+                # again (fresh runs) and the two are compared on those
+                rs, ro, rn = held_out(bench, val_split, tasks["val"][1], inc_root, client, out, cfg, bk.get("rolls", 1),
+                                      f"{bk.get('chosen')}:fresh", fresh="_fresh")
+                ref = {"score": rs, "solve": ro}
+                sc, so, n = held_out(bench, val_split, tasks["val"][1], eroot, client, out, cfg, bk.get("rolls", 1),
+                                     "end_review")
+                elog.update(score=round(sc, 4), solve=round(so, 4), n=n, vs=bk.get("chosen"),
+                            vs_fresh={"score": round(rs, 4), "solve": round(ro, 4), "n": rn})
+                if X.BAKE_GUARD and so < ref.get("solve", 0):
+                    elog["guard"] = "fewer full solves than the harness it wraps"
+                elif sc > ref.get("score", 0) + X.BAKE_MIN:
+                    elog["chosen"] = True
+                    inc_root, bk["chosen"] = eroot, f"{bk.get('chosen')}+end_review"
+            bk["end_review"] = elog
+            print(f"  [b4 {bench}] end review: {elog}", flush=True)
         log["bakeoff"] = bk
         if bk.get("chosen") not in (None, "incumbent"):
             merged_ids.append(f"{bk['chosen']}(bakeoff)")
