@@ -8,7 +8,7 @@ Infrastructure errors are left out (a run's missing tasks are reported).
   python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8   (B4 result prefix, default b4v8)
   python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8 b4v13 final_v9.json b4
       (B4 reruns tagged b4v13_*; adds a "B4-prev" row for the earlier final harness saved in final_v9.json, whose
-       reruns are tagged b4_*)
+       reruns are tagged b4_*; a 7th argument caps the runs per method, e.g. 3 for the 3-run table)
 """
 from __future__ import annotations
 
@@ -55,31 +55,39 @@ def runs_of(d: Path, bench: str, final_b4_root: str, b4: str = "b4v8", b4_rerun:
                                and all(r.get(k) == v for k, v in kw.items())]
     rr, b3e = f(f"rerun_{bench}.jsonl"), f(f"b3eval_{bench}.jsonl")
     tag = lambda recs, t: [r for r in recs if r.get("run_tag") == t and not r.get("error")]  # noqa: E731
-    h0_new = [tag(rr, f"h0_{bench}_test_r{k}") for k in (2, 3)]
+
+    def rolls(recs, method):  # the extra rolls (2, 3, ...) of `method` present in `recs`, in roll order
+        out_ = []
+        for k in range(2, 10):
+            run = tag(recs, f"{method}_{bench}_test_r{k}")
+            if not run:
+                break
+            out_.append(run)
+        return out_
+    h0_new = rolls(rr, "h0")
     b4_recs = test(f(f"{b4}_{bench}.jsonl"))
     b4_first = [r for r in b4_recs if r.get("root") == final_b4_root]
     out = {
         "H0": [test(f(f"h0_{bench}.jsonl"))] + h0_new,
-        "B1": [test(f(f"b1_{bench}.jsonl"))] + [tag(rr, f"b1_{bench}_test_r{k}") for k in (2, 3)],
+        "B1": [test(f(f"b1_{bench}.jsonl"))] + rolls(rr, "b1"),
         "B2": [test(f(f"b2_{bench}.jsonl"))] + h0_new,  # B2's final harness is H0 (no edit kept, no composer)
-        "B3": [test(f(f"b3_{bench}.jsonl"))] + [tag(b3e, f"b3_{bench}_test_r{k}") for k in (2, 3)],
-        "B4": [b4_first] + [tag(rr, f"{b4_rerun}_{bench}_test_r{k}") for k in (2, 3)],
+        "B3": [test(f(f"b3_{bench}.jsonl"))] + rolls(b3e, "b3"),
+        "B4": [b4_first] + rolls(rr, b4_rerun),
     }
     if prev:  # an earlier B4 final harness (its own first test run + reruns), shown for reference only
         root, method = prev
-        out["B4-prev"] = [[r for r in b4_recs if r.get("root") == root]] + \
-            [tag(rr, f"{method}_{bench}_test_r{k}") for k in (2, 3)]
+        out["B4-prev"] = [[r for r in b4_recs if r.get("root") == root]] + rolls(rr, method)
     return out
 
 
 def main(d: str, bench: str, b4: str = "b4v8", b4_rerun: str = "b4", prev_final: str = "",
-         prev_rerun: str = "b4", ref: str = "B4") -> None:
+         prev_rerun: str = "b4", max_runs: str = "9", ref: str = "B4") -> None:
     d = Path(d)
     fin = json.loads((d / "runs" / b4 / bench / "final.json").read_text())["root"]
     prev = None
     if prev_final:
         prev = (json.loads((d / "runs" / b4 / bench / prev_final).read_text())["root"], prev_rerun)
-    runs = runs_of(d, bench, fin, b4, b4_rerun, prev)
+    runs = {m: rs[:int(max_runs)] for m, rs in runs_of(d, bench, fin, b4, b4_rerun, prev).items()}
     ids = sorted({r["task_id"] for rs in runs[ref] for r in rs})
     print(f"{bench}: {len(ids)} test tasks; B4 final harness {Path(fin).name}\n")
     print("| Method | Runs | Solve per run | Mean solve | Mean partial score | Steps | Tokens/task | vs " + ref +
@@ -105,4 +113,4 @@ def main(d: str, bench: str, b4: str = "b4v8", b4_rerun: str = "b4", prev_final:
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:7])
+    main(*sys.argv[1:8])

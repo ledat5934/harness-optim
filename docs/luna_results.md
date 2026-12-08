@@ -1728,3 +1728,17 @@ Trên AppWorld, mỗi lượt test thêm chạy 2 worker, cùng lúc với lư�
 - Cái giá: số bước gấp 2.3 lần và số token gấp khoảng 4 lần H0.
 
 **Kết quả BCP:** đang chạy.
+
+### 33.12 Thêm lượt test 4 và 5 cho AppWorld và TB2 (giao thức ghi trước khi chạy)
+
+**Vì sao.** Sau v13, B4 có trung bình giải trọn cao nhất trên cả ba benchmark. Nhưng trên AppWorld (so từng bài với B3: 17/8, p=0.11) và TB2 (với B1: 8/6, p=0.79), khoảng cách nhỏ so với dao động giữa các lượt. Ví dụ: một lượt AppWorld dao động khoảng 5 bài với cùng một harness, còn B1 trên TB2 được 10, 11 rồi 17 bài. Thêm lượt sẽ giảm nhiễu. BCP đã có p<0.01 với mọi baseline nên không chạy thêm.
+
+**Giao thức.**
+- Mỗi harness cuối chạy thêm lượt 4 và lượt 5 trên đúng các bài test cũ, cùng cài đặt: H0 (cũng là harness của B2), B1, B3 (bank đóng băng, có thích nghi theo bài) và B4 v13. Mỗi phương pháp có tổng cộng 5 lượt. B2 dùng lượt gốc của nó cộng các lượt 2–5 của H0.
+- Kết quả chính: trung bình giải trọn qua 5 lượt, và kiểm định dấu trên số lượt giải trọn của từng bài qua 5 lượt. Bảng 3 lượt đã báo ở §33.11 giữ nguyên.
+- Số lượt (5) được chốt từ bây giờ: không chạy thêm nữa, dù kết quả thế nào. Không sửa phương pháp nào dựa trên các lượt này. Harness B4 v13 đã đóng băng.
+- Bố trí:
+  - AppWorld chạy ngay, cùng lúc với bước v13 trên BCP. Cả hai không có giới hạn thời gian nên giới hạn tốc độ chỉ làm chậm, không làm sai kết quả. Mỗi lượt dùng 2 worker.
+  - TB2 chạy sau khi mọi việc của BCP xong, cùng bố trí 5 container như §33.10: B4 2 container, các phương pháp khác mỗi phương pháp 1.
+- Lưu ý: quyết định này đến sau khi đã thấy kết quả 3 lượt. Để bù lại, mọi phương pháp được đo thêm như nhau, số lượt được chốt trước, và cả hai bảng (3 lượt và 5 lượt) đều được báo.
+- Bảng: `python scripts/multi_run_compare.py results/medium_luna6low appworld b4v8 b4v13 final_v12.json b4` và `python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8 b4v13 final_v9.json b4`. Thêm đối số thứ 7 là `3` thì ra bảng 3 lượt.
