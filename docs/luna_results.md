@@ -1688,7 +1688,7 @@ Trên AppWorld (§33.9), một lượt test đơn dao động khoảng 5 bài v�
 |---|---|---|---|
 | TB2 (4 lượt × 10 bài) | giải trọn 26/40 (65.0%), điểm 0.773 | 17/40 (42.5%), điểm 0.605 | Có |
 | AppWorld (3 lượt × 30 bài) | giải trọn 79/90 (87.8%), điểm 0.911 | 74/90 (82.2%), điểm 0.895 | Có |
-| BCP | chưa chạy | | |
+| BCP (2 lượt × 30 bài) | giải đúng 22/60 (36.7%) | 21/60 (35.0%) | Có (hơn đúng 1 lượt-bài) |
 
 Trên AppWorld, chuỗi kết thúc học được từ train là `fail`. Bước v12 (`end_review`) được chạy bù 3 lượt từng lỗi hạ tầng và vẫn không được chọn (điểm 0.894 so với 0.895).
 
@@ -1727,7 +1727,9 @@ Trên AppWorld, mỗi lượt test thêm chạy 2 worker, cùng lúc với lư�
 - Điểm từng phần của B4 v13 (0.654) thấp hơn B1 (0.659) và thấp hơn B4 v9 (0.669).
 - Cái giá: số bước gấp 2.3 lần và số token gấp khoảng 4 lần H0.
 
-**Kết quả BCP:** đang chạy.
+Trên BCP, harness đang giữ (`control_n13`) cho lần nộp bài đi qua verifier (mọi lượt held-out kết thúc bằng một lần nộp được chấp nhận), nên luật được đặt trong verifier của chính nó. Trên val, harness có luật chỉ hơn đúng 1 lượt-bài trên 60. Theo luật chọn đã ghi, nó được chọn. Nhưng khác biệt này nằm trong nhiễu, nên kết quả test của nó cần được đọc như một phép đo độc lập.
+
+**Kết quả BCP:** đang chạy (lượt của pipeline và 2 lượt `b4v13`, chạy cùng lúc; BCP không có giới hạn thời gian).
 
 ### 33.12 Thêm lượt test 4 và 5 cho AppWorld và TB2 (giao thức ghi trước khi chạy)
 
