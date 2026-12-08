@@ -1604,3 +1604,17 @@ Hai kết quả này mâu thuẫn. Một lượt test duy nhất cũng dao độ
 - Về điểm từng phần, B4 thấp hơn B3, B2 và H0 (0.896 so với 0.914, 0.907, 0.903). B4 giải trọn nhiều bài hơn, nhưng khi trượt thì trượt nặng hơn (qua ít kiểm tra con hơn). B4 dùng ít bước nhất (11.7) và ít token hơn B3 (123k so với 144k).
 - Lượt test đơn dao động 5 bài với cùng một harness: B4 76–81, B3 75–81, H0 72–77. Lượt test gốc của B3 (81) là lượt cao nhất trong ba lượt của nó. Kết quả "B3 hơn B4" ở lượt đơn nằm trong dao động đó.
 - Không phương pháp nào được sửa dựa trên các lượt này.
+
+### 33.10 BrowseComp-Plus và Terminal-Bench 2: so sánh test nhiều lượt (giao thức ghi trước khi có kết quả)
+
+Trên AppWorld (§33.9), một lượt test đơn dao động khoảng 5 bài với cùng một harness. Kết quả BCP và TB2 ở §33.3 cũng chỉ là một lượt cho mỗi phương pháp. Để cả ba benchmark được so cùng một cách, tôi áp dụng đúng giao thức §33.9 cho BCP và TB2. Quyết định này được đưa ra sau khi có kết quả một lượt (B4 dẫn đầu ở cả hai) và trước khi có bất kỳ lượt mới nào.
+
+**Giao thức.**
+- Mỗi harness cuối được chạy thêm 2 lượt (lượt 2 và 3) trên đúng các bài test đó, cùng cài đặt (cùng mô hình, mức `low`, cùng H0):
+  - **BCP** (100 bài, `results/medium_luna6low`): H0 (cũng là harness của B2), B1 (`candidates/r2`), B3 (vòng 4, bank đóng băng, có thích nghi theo bài) và B4 (`bake_control_n13_on_4c408e79`, harness cuối ở §33.3).
+  - **TB2** (`tb2mid`, 33 bài, `results/tb2mid`): H0 (cũng là harness của B2), B1 (`candidates/r1`), B3 (vòng 2, bank đóng băng, có thích nghi theo bài) và B4 (`bake_control_n28_on_5dd4d1b4`).
+- Script: `scripts/rerun_test.py <bench> <method> <root> <k> [protocol]` và `scripts/b3_eval_split.py <bench> test <k> [protocol]`. Kết quả nằm ở `rerun_<bench>.jsonl` và `b3eval_<bench>.jsonl`.
+- Trên TB2, bốn phương pháp chạy song song, mỗi phương pháp một container tại một thời điểm, để mọi phương pháp chịu cùng tải máy. Trên BCP, lượt 2 và lượt 3 của cả bốn phương pháp chạy cùng lúc.
+- Gộp kết quả y như §33.9: kết quả mỗi phương pháp là trung bình 3 lượt (lượt test gốc cộng 2 lượt mới). B2 dùng lượt gốc của nó cộng 2 lượt mới của H0. So từng bài: số lượt giải trọn của mỗi bên, rồi kiểm định dấu trên các bài khác nhau. Lượt lỗi hạ tầng (503) được chạy lại.
+- Không sửa pipeline hay phương pháp nào dựa trên các lượt này. Báo cả kết quả một lượt lẫn kết quả 3 lượt, kể cả khi B4 không còn dẫn đầu.
+- Bảng: `python scripts/multi_run_compare.py results/medium_luna6low browsecomp_plus` và `python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8`. Trên TB2, điểm từng phần là tỉ lệ unit test qua; BCP không có điểm từng phần.
