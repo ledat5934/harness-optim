@@ -45,6 +45,14 @@ Evaluation power (v7t):
     the behaviour, it is revised once as before.
   - B4_RAW (1): the proposer also reads raw excerpts of saved runs, paired where a task has both outcomes (the end
     of a successful and of a failed run of the same task), not only aggregated features.
+B4 v12 (B4_END_REVIEW, 1): where the saved runs end through an environment action instead of a finish tool, no
+verifier rule can act on the ending (it hears of it only after the environment is done). end_signature reads that
+action from the training runs (the last call's tool, and an identifier found in nearly every last call but almost
+never earlier); the final harness with that call held back once ("check each requirement against the current state,
+then end again"; b4_variants/agent_loop/end_review.py) is run in full on the held-out tasks against fresh runs of the
+harness it wraps (that harness won a selection on those tasks, so its earlier runs there overstate it), and replaces
+it only when its mean is higher and, with the guard, it fully solves no fewer runs. Benchmarks with a finish tool
+are unchanged.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
 answers, long literals and the benchmark's name may not.
 """
