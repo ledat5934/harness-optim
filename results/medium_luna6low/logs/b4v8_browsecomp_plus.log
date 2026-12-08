@@ -2950,3 +2950,29 @@ Traceback (most recent call last):
 - Requires the entire raw result text to exactly match an earlier observation,
     [c17] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
 - It treats any previously seen document as a duplicate, rather than requiring
+    [c17] attempt 1: the component raised on 17 of 150 saved runs replayed under it, e.g.: TypeError: list indices must be integers or slices, not str
+    [c17] attempt 2: the component raised on 146 of 150 saved runs replayed under it, e.g.: TypeError: object of type 'int' has no len()
+  [b4 browsecomp_plus] round 3 c17: cover=0.96 shift={'n': 64, 'before': 10375.46, 'after': 10253.801, 'as_predicted': 31, 'opposite': 32, 'p': 0.5993, 'shifted': False} outcome={'W': 5, 'L': 2, 'n': 64, 'p': 0.2266} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c17] effects: answer_len: 380.031 -> 386.438 (higher in 38, lower in 26 of 64 branches); tokens: 279425.188 -> 209791.453 (higher in 18, lower in 46 of 64 branches)
+    [c17] review: {'decision': 'adopt', 'benefit': 'efficiency', 'reason': 'The edit reduced mean tokens from 279425 to 209791 across the branches, a substantial measured cost reduction, while no net loss of success was measured. The predicted observation-per-action behavior was inconclusive, but token use is a separate benefit that can be checked on held-out tasks.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'adopt': 3}} -> admitted
+  [b4 browsecomp_plus] round 3 c18 agent_loop/change_course_on_stale: `stale_streak` down obs={'mean_success': 0.026, 'mean_fail': 0.17, 'mixed_tasks': 7, 'agree': 1, 'disagree': 0, 'score': 1.0} when=`dup_result == 1` {'runs': 18, 'n_runs': 150, 'in_failed': 0.152, 'in_success': 0.026}
+    [c18] attempt 0: generalisation gate: use of __import__() is not allowed
+    [c18] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code pauses search after any exact repeated observation, even if the dup
+    [c18] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Restricts duplicate detection to search results and pauses only when the dup
+    [c18] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Compares raw result.observation strings rather than checking whether the cur
+    [c18] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Compares formatted observations rather than the raw tool result, so it can m
+  [b4 browsecomp_plus] round 3 c18: cover=0.313 shift={'n': 16, 'before': 0.375, 'after': 0.188, 'as_predicted': 3, 'opposite': 0, 'p': 0.125, 'shifted': False} outcome={'W': 0, 'L': 1, 'n': 16, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 3 c17 vs blind equal-steps rule: {'needed': False, 'cand_steps': 15.3, 'src_steps': 15.8}
+  [b4 browsecomp_plus] round 3: [('c14', 'agent_loop', 'INEFFECTIVE'), ('c15', 'agent_loop', 'INEFFECTIVE'), ('c16', 'context_mgmt', 'INEFFECTIVE'), ('c17', 'tool_policy', 'INCONCLUSIVE'), ('c18', 'agent_loop', 'INEFFECTIVE')] -> no merge
+  [b4 browsecomp_plus] lessons: 6 kept, 0 dropped (4 pairs, 6 never-solved)
+    [b4v8_browsecomp_plus_bake_control_n13_on_4c408e79_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_c1_on_4c408e79_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_c4_a3_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_lessonse6ff23_on_4c408e79_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_control_n13_on_4c408e79_bake0_fresh] 838                                                          ok=True steps=12 tok=127381 $0.00000 err=
+    [b4v8_browsecomp_plus_bake_control_n13_on_4c408e79_bake0_fresh] 840                                                          ok=True steps=12 tok=134859 $0.00000 err=
+    [b4v8_browsecomp_plus_bake_control_n13_on_4c408e79_bake0_fresh] 843                                                          ok=False steps=23 tok=392844 $0.00000 err=
