@@ -1687,7 +1687,11 @@ Trên AppWorld (§33.9), một lượt test đơn dao động khoảng 5 bài v�
 | Benchmark | Harness có luật | Harness đang giữ, chạy mới | Chọn? |
 |---|---|---|---|
 | TB2 (4 lượt × 10 bài) | giải trọn 26/40 (65.0%), điểm 0.773 | 17/40 (42.5%), điểm 0.605 | Có |
-| AppWorld (3 lượt × 30 bài) | đang chạy | 0.822 (§33.8) | |
+| AppWorld (3 lượt × 30 bài) | giải trọn 79/90 (87.8%), điểm 0.911 | 74/90 (82.2%), điểm 0.895 | Có |
 | BCP | chưa chạy | | |
+
+Trên AppWorld, chuỗi kết thúc học được từ train là `fail`. Bước v12 (`end_review`) được chạy bù 3 lượt từng lỗi hạ tầng và vẫn không được chọn (điểm 0.894 so với 0.895).
+
+Trên AppWorld, mỗi lượt test thêm chạy 2 worker, cùng lúc với lượt test của pipeline (4 worker).
 
 **Kết quả test:** đang chạy.
