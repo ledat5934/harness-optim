@@ -20,6 +20,7 @@ from baselines import b3_memo as M  # noqa: E402
 from baselines import common as C  # noqa: E402
 from baselines.vendor.memoharness.core.models import HarnessConfig  # noqa: E402
 import llm as llm_mod  # noqa: E402
+from scripts.rerun_test import done_runs  # noqa: E402
 
 
 def main(bench: str, phase: str, roll: int) -> None:
@@ -45,10 +46,12 @@ def main(bench: str, phase: str, roll: int) -> None:
     split, ids = tasks[phase]
     out = C.OUT / f"b3eval_{bench}.jsonl"
     alog: list = []
-    recs = C.evaluate(bench, split, ids, C.H0_ROOT, client, f"b3_{bench}_{phase}_r{roll}", out,
-                      composer=M.adapt_composer(ctl, bank, root, cfg, bench, alog, M.TEST_TIME_CASE_ADAPTATION),
-                      workers=C.MEDIUM["workers"], label={"method": "b3", "phase": phase, "roll": roll,
-                                                          "harness": fin["global"]})
+    tag = f"b3_{bench}_{phase}_r{roll}"
+    have = done_runs(out, tag)
+    recs = list(have.values()) + C.evaluate(
+        bench, split, [t for t in ids if t not in have], C.H0_ROOT, client, tag, out,
+        composer=M.adapt_composer(ctl, bank, root, cfg, bench, alog, M.TEST_TIME_CASE_ADAPTATION),
+        workers=C.MEDIUM["workers"], label={"method": "b3", "phase": phase, "roll": roll, "harness": fin["global"]})
     assert bank.frozen and len(bank.entries) == n
     ok = [r for r in recs if not r.get("error")]
     print(f"DONE b3 {bench} {phase} r{roll}: {sum(bool(r['success']) for r in ok)}/{len(ok)} "

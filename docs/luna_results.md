@@ -1564,3 +1564,24 @@ Code: `baselines/b4_lessons.py`, `baselines/b4_comp.py` (`lessons_root`, `bakeof
 Hai điều rút ra từ lượt chạy mới:
 - Điểm val của v11 không bị đẩy lên như tôi lo: lượt chạy mới cho 0.822, bằng đúng lượt cũ. Vậy trên val, v11 thật sự tốt hơn v10c (0.778). Khoảng cách giữa val (82%) và test (80%) có lẽ do hai tập khác kịch bản, không phải do chọn quá khớp.
 - B3 chưa từng được đo trên val (nó chọn trên train). Để biết B3 có thật sự mạnh hơn B4 không, tôi chạy B3 (đúng harness cuối, bank đã đóng băng, có thích nghi theo từng bài như ở test) trên cùng val 3 lượt (`scripts/b3_eval_split.py`).
+
+### 33.9 AppWorld: B3 trên val, và so sánh test nhiều lượt (giao thức ghi trước khi chạy)
+
+**B3 trên val.** B3 chọn harness trên train và chưa từng chạy trên val. Tôi chạy đúng harness cuối của nó trên cùng 30 bài val, 3 lượt (`scripts/b3_eval_split.py`): bundle của vòng được chọn, bank kinh nghiệm đã đóng băng, có thích nghi theo từng bài như lúc test.
+
+| AppWorld val (30 bài) | Lượt | Giải trọn | Điểm từng phần | Bước | Token/bài |
+|---|---|---|---|---|---|
+| H0 | 90 | 70.0% | 0.841 | 13.5 | 80k |
+| B3 | 90 | 71.1% | 0.835 | 14.4 | 129k |
+| B4 v11 (harness cuối) | 180 | **82.2%** | **0.896** | 11.4 | 105k |
+
+So từng bài trên val, B4 v11 hơn B3 ở 8 bài, kém ở 4 bài. Trên val, B3 ngang H0. Trên test một lượt thì B3 lại cao nhất (81.8%, so với 79.8% của B4 và 75.8% của H0).
+
+Hai kết quả này mâu thuẫn. Một lượt test duy nhất cũng dao động nhiều ngay với cùng một harness: harness cuối của B2 chính là H0 (B2 không giữ được sửa đổi nào), vậy mà lượt test của B2 được 77.8%, còn lượt test của H0 được 75.8%.
+
+**Giao thức (ghi trước khi chạy).**
+- Mỗi harness cuối được chạy thêm 2 lượt trên đúng 99 bài test, cùng cài đặt: H0 (cũng là harness của B2), B1 (`candidates/r3`), B3 (bank đóng băng, có thích nghi theo bài) và B4 v11 (`bake_lessonseefcd9_on_a2164e8a`). Script: `scripts/rerun_test.py` và `scripts/b3_eval_split.py <bench> test <k>`. Kết quả nằm ở `rerun_appworld.jsonl` và `b3eval_appworld.jsonl`.
+- Kết quả của mỗi phương pháp là trung bình 3 lượt: lượt test gốc cộng 2 lượt mới. B2 cũng dùng lượt gốc của nó cộng 2 lượt mới của harness H0, vì đó là cùng một harness.
+- So từng cặp: với mỗi bài, so số lượt giải trọn của hai phương pháp, rồi làm kiểm định dấu trên các bài khác nhau. Lượt lỗi hạ tầng (503) được chạy lại.
+- Không sửa pipeline hay phương pháp nào dựa trên các lượt này. Báo cả kết quả một lượt lẫn kết quả 3 lượt.
+- Lưu ý: tôi quyết định đo thêm sau khi thấy B4 kém B3 ở lượt test đơn. Để bù cho điều đó, mọi phương pháp được đo thêm như nhau, và cách gộp kết quả được ghi ở đây trước khi chạy.
