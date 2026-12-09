@@ -2,7 +2,8 @@
 
 Each method = a list of (jsonl file, record filter) sources, one per run. Per method: mean full-solve rate and mean
 partial score over runs, per-run solve rates, steps and tokens. Pairwise against a reference method: per task, the
-number of runs that fully solve it; tasks where one side solves more runs are wins/losses (two-sided sign test).
+share of its runs that fully solve it (a share, so methods with different numbers of runs compare fairly);
+tasks where one side's share is higher are wins/losses (two-sided sign test).
 Infrastructure errors are left out (a run's missing tasks are reported).
   python scripts/multi_run_compare.py results/medium_luna6low appworld
   python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8   (B4 result prefix, default b4v8)
@@ -102,8 +103,9 @@ def main(d: str, bench: str, b4: str = "b4v8", b4_rerun: str = "b4", prev_final:
         per = [sum(bool(r.get("success")) for r in run) / max(1, len(run)) for run in rs]
         allr = [r for run in rs for r in run]
         miss = [len(ids) - len({r["task_id"] for r in run}) for run in rs]
-        w = sum(1 for t in ids if cnt[ref][t] > cnt[m][t])
-        l_ = sum(1 for t in ids if cnt[ref][t] < cnt[m][t])
+        nr, nm = len(runs[ref]), len(rs)                # compare shares of runs: cnt_ref/nr vs cnt_m/nm
+        w = sum(1 for t in ids if cnt[ref][t] * nm > cnt[m][t] * nr)
+        l_ = sum(1 for t in ids if cnt[ref][t] * nm < cnt[m][t] * nr)
         vs = "–" if m == ref else f"{w}/{l_} (p={sign_p(w, l_):.2f})"
         print(f"| {m} | {len(rs)}" + (f" (missing {miss})" if any(miss) else "") +
               f" | {', '.join(f'{p:.1%}' for p in per)} | {sum(per) / len(per):.1%} | "
