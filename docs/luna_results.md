@@ -1765,4 +1765,8 @@ B4 v13 có trung bình giải trọn cao nhất trên cả ba benchmark. Trên B
   - AppWorld chạy ngay, cùng lúc với bước v13 trên BCP. Cả hai không có giới hạn thời gian nên giới hạn tốc độ chỉ làm chậm, không làm sai kết quả. Mỗi lượt dùng 2 worker.
   - TB2 chạy sau khi mọi việc của BCP xong, cùng bố trí 5 container như §33.10: B4 2 container, các phương pháp khác mỗi phương pháp 1.
 - Lưu ý: quyết định này đến sau khi đã thấy kết quả 3 lượt. Để bù lại, mọi phương pháp được đo thêm như nhau, số lượt được chốt trước, và cả hai bảng (3 lượt và 5 lượt) đều được báo.
+- **Ghi chú hạ tầng.**
+  - Container bị khởi động lại hai lần trong lúc chạy. Các bài đang chạy dở bị bỏ và chạy lại từ đầu; mọi bài đã xong được giữ nguyên. Lượt AppWorld 4 của H0 có 1 bài lỗi hạ tầng, bài này được chạy lại.
+  - Sau lần khởi động lại thứ hai, TB2 lượt 4–5 bắt đầu sớm, cùng lúc với AppWorld lượt 5. Lệnh chờ kiểm tra trước khi các tiến trình AppWorld kịp chạy lại.
+  - Lượt test v13 của TB2 (§33.11) cũng chạy cùng lúc với AppWorld. Bốn phương pháp trên TB2 chạy song song nên chịu cùng điều kiện, và tôi theo dõi số lần phải chờ do giới hạn tốc độ.
 - Bảng: `python scripts/multi_run_compare.py results/medium_luna6low appworld b4v8 b4v13 final_v12.json b4` và `python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8 b4v13 final_v9.json b4`. Thêm đối số thứ 7 là `3` thì ra bảng 3 lượt.
