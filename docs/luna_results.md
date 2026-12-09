@@ -1770,3 +1770,21 @@ B4 v13 có trung bình giải trọn cao nhất trên cả ba benchmark. Trên B
   - Sau lần khởi động lại thứ hai, TB2 lượt 4–5 bắt đầu sớm, cùng lúc với AppWorld lượt 5. Lệnh chờ kiểm tra trước khi các tiến trình AppWorld kịp chạy lại.
   - Lượt test v13 của TB2 (§33.11) cũng chạy cùng lúc với AppWorld. Bốn phương pháp trên TB2 chạy song song nên chịu cùng điều kiện, và tôi theo dõi số lần phải chờ do giới hạn tốc độ.
 - Bảng: `python scripts/multi_run_compare.py results/medium_luna6low appworld b4v8 b4v13 final_v12.json b4` và `python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8 b4v13 final_v9.json b4`. Thêm đối số thứ 7 là `3` thì ra bảng 3 lượt.
+  - Cột so từng bài tính theo tỉ lệ số lượt giải trọn của mỗi bài (số lượt giải / số lượt chạy), nên dòng B4-prev (3 lượt) so được với B4 v13 (5 lượt). Khi hai bên cùng số lượt, kết quả giống hệt cách đếm cũ.
+- Lỗi 503 tạm thời của nhà cung cấp mô hình làm hỏng 1 bài ở lượt 5 của B3 trên AppWorld và 1 bài ở lượt 4 của B4 v13 trên TB2. Các bài này được chạy lại một lần như mọi lỗi hạ tầng khác.
+
+**Kết quả AppWorld, 5 lượt (99 bài test).**
+
+| Phương pháp | Lượt | Giải trọn từng lượt | TB giải trọn | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|---|---|
+| H0 | 5 | 75.8, 77.8, 72.7, 71.7, 74.7% | 74.5% | 0.899 | 13.6 | 89k | 29/7 (p<0.01) |
+| B1 | 5 | 73.7, 74.7, 71.7, 73.7, 77.8% | 74.3% | 0.901 | 13.6 | 90k | 32/10 (p<0.01) |
+| B2 | 5 | 77.8, 77.8, 72.7, 71.7, 74.7% | 74.9% | 0.901 | 13.5 | 87k | 26/6 (p<0.01) |
+| B3 | 5 | 81.8, 76.8, 75.8, 79.8, 76.8% | 78.2% | 0.912 | 14.9 | 144k | 22/12 (p=0.12) |
+| **B4 v13** | 5 | 80.8, 84.8, 79.8, 79.8, 85.9% | **82.2%** | **0.913** | 12.8 | 143k | – |
+| B4 trước v13 | 3 | 79.8, 81.8, 76.8% | 79.5% | 0.896 | 11.7 | 123k | 18/12 (p=0.36) |
+
+- B4 v13 có trung bình giải trọn cao nhất (82.2% so với B3 78.2%, hơn 4 điểm) và giờ cũng có điểm từng phần cao nhất (0.913 so với 0.912; ở 3 lượt B3 còn nhỉnh hơn).
+- Lượt thấp nhất của B4 v13 (79.8%) cao hơn trung bình của B3. B3 chỉ có 1/5 lượt (81.8%) vượt lượt thấp nhất của B4 v13.
+- So từng bài với B3 qua 5 lượt: 22/12, p=0.12. Hướng nghiêng về B4 nhưng chưa đạt mức ý nghĩa 0.05. Với H0, B1, B2: p<0.01.
+- Chi phí: số bước ít nhất (12.8 so với B3 14.9), token mỗi bài ngang B3.
