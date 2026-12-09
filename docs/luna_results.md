@@ -1771,7 +1771,8 @@ B4 v13 có trung bình giải trọn cao nhất trên cả ba benchmark. Trên B
   - Lượt test v13 của TB2 (§33.11) cũng chạy cùng lúc với AppWorld. Bốn phương pháp trên TB2 chạy song song nên chịu cùng điều kiện, và tôi theo dõi số lần phải chờ do giới hạn tốc độ.
 - Bảng: `python scripts/multi_run_compare.py results/medium_luna6low appworld b4v8 b4v13 final_v12.json b4` và `python scripts/multi_run_compare.py results/tb2mid terminal_bench2 b4tb2v8 b4v13 final_v9.json b4`. Thêm đối số thứ 7 là `3` thì ra bảng 3 lượt.
   - Cột so từng bài tính theo tỉ lệ số lượt giải trọn của mỗi bài (số lượt giải / số lượt chạy), nên dòng B4-prev (3 lượt) so được với B4 v13 (5 lượt). Khi hai bên cùng số lượt, kết quả giống hệt cách đếm cũ.
-- Lỗi 503 tạm thời của nhà cung cấp mô hình làm hỏng 1 bài ở lượt 5 của B3 trên AppWorld và 1 bài ở lượt 4 của B4 v13 trên TB2. Các bài này được chạy lại một lần như mọi lỗi hạ tầng khác.
+- Lỗi 503 tạm thời của nhà cung cấp mô hình làm hỏng 1 bài ở lượt 5 của B3 trên AppWorld, 1 bài ở lượt 4 và 1 bài ở lượt 5 của B4 v13 trên TB2. Các bài này được chạy lại một lần như mọi lỗi hạ tầng khác. Cuối cùng mọi lượt 4–5 đều không còn lỗi.
+- Container khởi động lại lần thứ ba giữa TB2 lượt 4–5. Bài đang chạy dở bị bỏ và chạy lại từ đầu; bài đã xong được giữ nguyên. Lần này AppWorld đã xong, nên TB2 chạy một mình.
 
 **Kết quả AppWorld, 5 lượt (99 bài test).**
 
@@ -1788,3 +1789,31 @@ B4 v13 có trung bình giải trọn cao nhất trên cả ba benchmark. Trên B
 - Lượt thấp nhất của B4 v13 (79.8%) cao hơn trung bình của B3. B3 chỉ có 1/5 lượt (81.8%) vượt lượt thấp nhất của B4 v13.
 - So từng bài với B3 qua 5 lượt: 22/12, p=0.12. Hướng nghiêng về B4 nhưng chưa đạt mức ý nghĩa 0.05. Với H0, B1, B2: p<0.01.
 - Chi phí: số bước ít nhất (12.8 so với B3 14.9), token mỗi bài ngang B3.
+
+**Kết quả TB2, 5 lượt (`tb2mid`, 33 bài test).**
+
+| Phương pháp | Lượt | Giải trọn từng lượt | TB giải trọn | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|---|---|
+| H0 | 5 | 36.4, 39.4, 33.3, 30.3, 36.4% | 35.2% | 0.638 | 12.8 | 99k | 12/7 (p=0.36) |
+| B1 | 5 | 30.3, 33.3, 51.5, 42.4, 33.3% | 38.2% | 0.645 | 14.4 | 116k | 9/6 (p=0.61) |
+| B2 | 5 | 30.3, 39.4, 33.3, 30.3, 36.4% | 33.9% | 0.640 | 12.8 | 97k | 11/7 (p=0.48) |
+| B3 | 5 | 24.2, 33.3, 33.3, 24.2, 30.3% | 29.1% | 0.550 | 15.2 | 183k | 13/4 (p=0.05) |
+| **B4 v13** | 5 | 45.5, 39.4, 36.4, 51.5, 42.4% | **43.0%** | **0.658** | 29.9 | 370k | – |
+| B4 trước v13 | 3 | 42.4, 36.4, 36.4% | 38.4% | 0.669 | 24.7 | 311k | 8/6 (p=0.79) |
+
+- B4 v13 có trung bình giải trọn cao nhất (43.0% so với B1 38.2%, hơn khoảng 1.6 bài mỗi lượt). Ở 5 lượt, điểm từng phần của nó cũng cao nhất trong các phương pháp được so (0.658 so với B1 0.645; ở 3 lượt B1 còn nhỉnh hơn).
+- Lượt 4–5 (chạy sau khi đã chốt harness): B4 v13 được 17 và 14 bài. Baseline tốt nhất ở mỗi lượt lần lượt là 14 (B1) và 12 (H0).
+- So từng bài với B1: 9/6, p=0.61. Với 33 bài và độ dao động lớn của B1 (10 đến 17 bài một lượt), khác biệt này chưa có ý nghĩa thống kê. Với B3: 13/4, p=0.05.
+- Chi phí: B4 v13 dùng khoảng gấp đôi số bước và gấp ba số token của B1. Phần lớn đến từ vòng lặp gốc của harness B4 (đã có từ trước v13: B4 trước v13 dùng 24.7 bước, 311k token).
+
+**Tổng hợp sau 5 lượt (AppWorld, TB2) và 3 lượt (BCP).**
+
+| Benchmark | B4 v13 | Baseline tốt nhất | So từng bài với baseline đó (B4 thắng/thua) | Điểm từng phần: B4 v13 / baseline đó |
+|---|---|---|---|---|
+| BrowseComp-Plus (3 lượt) | **34.0%** | H0 23.7% | 23/1 (p<0.01) | 0.340 / 0.237 |
+| AppWorld (5 lượt) | **82.2%** | B3 78.2% | 22/12 (p=0.12) | 0.913 / 0.912 |
+| Terminal-Bench 2 (5 lượt) | **43.0%** | B1 38.2% | 9/6 (p=0.61) | 0.658 / 0.645 |
+
+- B4 v13 có trung bình giải trọn cao nhất và điểm từng phần cao nhất trên cả ba benchmark. Khoảng cách chắc chắn trên BCP. Trên AppWorld và TB2, hướng khác biệt nghiêng về B4 nhưng chưa đạt p<0.05 so với baseline mạnh nhất.
+- Hai lượt thêm cho cả hai benchmark đều giữ nguyên thứ hạng: B4 v13 đứng đầu ở trung bình 3 lượt, và cũng đứng đầu ở trung bình 5 lượt.
+- Không sửa phương pháp nào sau khi xem các lượt này, đúng như giao thức.
