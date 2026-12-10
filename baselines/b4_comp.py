@@ -262,6 +262,7 @@ SCREEN_Z = float(os.environ.get("B4_SCREEN_Z", "0"))
 # runs was raced for 2 rolls and moved the margin by -0.042, all of it race noise.
 FP_GATE = os.environ.get("B4_FP_GATE", "1") == "1"
 FP_COVER = float(os.environ.get("B4_FP_COVER", "0.9"))
+FP_PRUNE = os.environ.get("B4_FP_PRUNE", "1") == "1"  # the gate in the backfit too (inert pieces kept, not raced)
 # Balanced control (B4_CTRL_BOTH). A saved run of the current harness is itself a draw of that harness's continuation
 # from every state it passed through, so its outcome is an unbiased control for a fork at any divergence point, not
 # only at a terminal one (the strata weights above remove the selection on the saved outcome). The resampled control
@@ -2314,7 +2315,8 @@ def backfit(bench, val_split, val_ids, inc_root: Path, client, ws: Path, out, cf
     fewer runs (a piece that does not help is dropped: simpler harness on a tie). Repeated on what is left until no
     removal qualifies. Pieces merged by a selection on these tasks can have won it by chance; this undoes that.
     v17: the removals race (`race`): a removal that falls behind is cut after a roll, and the removals of one roll
-    run side by side."""
+    run side by side. v19c (B4_FP_GATE): a removal that changes none of the harness's saved held-out runs is not raced
+    and the piece is kept (marked inert): no evidence there, no change; its race would measure noise only."""
     blog: dict = {"passes": []}
     while True:
         bundle = root_bundle_raw(inc_root)
@@ -2334,6 +2336,18 @@ def backfit(bench, val_split, val_ids, inc_root: Path, client, ws: Path, out, cf
                 p["without"].append({"piece": layer_name(bundle, slot, depth), "skipped": "fails the static gate"})
                 continue
             cont.append((layer_name(bundle, slot, depth), dest))
+        if cont and FP_GATE and FP_PRUNE:  # v19c: a piece whose removal changes no saved held-out run is inert there: kept, not raced
+            kept, fp = fp_gate(bench, val_split, val_ids, [({"id": n}, {"root": d}, 0) for n, d in cont], inc_root,
+                               client, out, cfg, srcs=val_saved(out, inc_root, val_split, val_ids))
+            p["footprint"] = fp
+            for n, d in cont:
+                if not (fp.get(n) or {}).get("raced", True):
+                    p["without"].append({"piece": n, "inert": True})
+            cont = [(b[0]["id"], b[1]["root"]) for b in kept]
+            if not cont:
+                blog["passes"].append(p)
+                print(f"  [b4 {bench}] backfit: {json.dumps(p, default=str)[:1200]}", flush=True)
+                break
         # v17: the removals race (successive halving, run side by side); one whose removal is cut early is a piece
         # that clearly helps. Without B4_RACE every removal runs every roll, as in v15.
         rr = race(bench, val_split, val_ids, [(f"prune:{n}", d) for n, d in cont], client, out, cfg, rolls,
@@ -2530,7 +2544,8 @@ def fp_gate(bench, val_split, val_ids, built: list, inc_root: Path, client, out,
         cover = len(ok) / len(dry) if dry else 0.0
         drop = hit == 0 and cover >= FP_COVER
         log[b[0]["id"]] = {"touched": hit, "faithful": len(ok), "coverage": round(cover, 3),
-                           "share": round(hit / len(ok), 3) if ok else 0.0, "raced": not drop}
+                           "share": round(hit / len(ok), 3) if ok else 0.0, "raced": not drop,
+                           **({"rate_bound": round(3 / len(ok), 3)} if drop else {})}  # rule of three, 95%
         if not drop:
             keep.append(b)
     return keep, log
@@ -3469,7 +3484,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)

@@ -401,8 +401,41 @@ def test_footprint_gate_drops_only_designs_that_change_no_saved_held_out_run(tmp
     keep, log = M.fp_gate("bench", "val", ["v"], built, inc, None, tmp_path / "out.jsonl", {"workers": 2})
     assert [b[0]["id"] for b in keep] == ["narrow", "blind"]
     assert log["saved_runs"] == 10
-    assert log["null"] == {"touched": 0, "faithful": 10, "coverage": 1.0, "share": 0.0, "raced": False}
+    assert log["null"] == {"touched": 0, "faithful": 10, "coverage": 1.0, "share": 0.0, "raced": False,
+                           "rate_bound": 0.3}  # rule of three: it fires on at most ~3/n of such runs
     assert log["narrow"]["touched"] == 2 and log["narrow"]["share"] == 0.2 and log["narrow"]["raced"]
     assert log["blind"]["coverage"] == 0.7 and log["blind"]["raced"]  # below FP_COVER: effect unknown, raced
     monkeypatch.setattr(M.NC, "saved_runs", lambda out, root, split, ids: [])
     assert M.fp_gate("bench", "val", ["v"], built, inc, None, None, {"workers": 2}) == (built, {"saved_runs": 0})
+
+
+def test_backfit_keeps_an_inert_piece_without_racing_its_removal(tmp_path, monkeypatch):
+    """v19c in the backfit: the removal of a piece that changes no saved held-out run is not raced; the piece stays."""
+    inc = tmp_path / "inc"
+    inc.mkdir()
+    monkeypatch.setattr(M, "FP_GATE", True)
+    monkeypatch.setattr(M, "FP_PRUNE", True)
+    monkeypatch.setattr(M, "root_bundle_raw", lambda root: {"a": {"name": "x"}, "b": {"name": "y"}})
+    monkeypatch.setattr(M, "harness_layers", lambda b: [("a", 0), ("b", 0)])
+    monkeypatch.setattr(M, "without_layer", lambda b, slot, d: {k: v for k, v in b.items() if k != slot})
+    monkeypatch.setattr(M, "layer_name", lambda b, slot, d: f"{slot}:piece")
+    monkeypatch.setattr(M.C, "new_candidate", lambda dest, base, meta=None: Path(dest).mkdir(parents=True, exist_ok=True))
+    monkeypatch.setattr(M.C, "static_gate", lambda root: (True, ""))
+    monkeypatch.setattr(M, "val_saved", lambda out, root, split, ids, extra=(): [{"trajectory_path": "p"}])
+
+    def gate(bench, split, ids, built, inc_root, client, out, cfg, srcs=None, drys=None):
+        log = {b[0]["id"]: {"touched": 0 if b[0]["id"] == "a:piece" else 3, "raced": b[0]["id"] != "a:piece"}
+               for b in built}
+        return [b for b in built if b[0]["id"] != "a:piece"], {"saved_runs": 1, **log}
+    monkeypatch.setattr(M, "fp_gate", gate)
+    raced = []
+
+    def race(bench, split, ids, contenders, client, out, cfg, rolls, ref=None, keep=None):
+        raced.append([c for c, _ in contenders])
+        return {"ref": {rolls: (0.5, 0.5, 10)},
+                "rows": {c: {"score": 0.4, "solve": 0.4, "n": 10, "out_at": None} for c, _ in contenders}}
+    monkeypatch.setattr(M, "race", race)
+    root, blog = M.backfit("bench", "val", ["v"], inc, None, tmp_path, None, {"workers": 1}, 1, "h")
+    assert raced == [["prune:b:piece"]] and root == inc
+    rows = blog["passes"][0]["without"]
+    assert {"piece": "a:piece", "inert": True} in rows and blog["passes"][0]["footprint"]["a:piece"]["touched"] == 0
