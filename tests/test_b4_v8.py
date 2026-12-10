@@ -96,7 +96,8 @@ def test_score_info_unit_test_counts():
     assert X._score_info({}, True) == 1.0
 
 
-def test_runners_up_keep_leaning_positive_edits_and_a_winning_rule():
+def test_runners_up_keep_leaning_positive_edits_and_a_winning_rule(monkeypatch):
+    monkeypatch.setattr(X, "BAKE_CONTROLS", True)
     rows = [{"id": "c1", "status": "rejected", "_root": "r1", "outcome": {"W": 3, "L": 1}, "verdict": "INCONCLUSIVE"},
             {"id": "c2", "status": "merged", "_root": "r2", "outcome": {"W": 9, "L": 0}, "verdict": "SUPPORTED"},
             {"id": "c3", "status": "rejected", "_root": "r3", "outcome": {"W": 4, "L": 0}, "verdict": "HARMFUL x"},
@@ -107,6 +108,14 @@ def test_runners_up_keep_leaning_positive_edits_and_a_winning_rule():
     got = X.runners_up(rows, n=5)
     assert [f["id"] for f in got] == ["control_n20", "c1"]  # merged, harmful, tied and sentinel-flagged ones are out
     assert X.runners_up(rows, n=1)[0]["kind"] == "control"
+
+
+def test_runners_up_never_offer_a_hand_written_control_by_default():
+    rows = [{"id": "c1", "status": "rejected", "_root": "r1", "outcome": {"W": 3, "L": 1}, "verdict": "INCONCLUSIVE"},
+            {"id": "c4", "status": "not_confirmed", "_root": "r4", "outcome": {"W": 2, "L": 2}, "verdict": "x",
+             "vs_control": {"needed": True, "min_step": 20, "ctrl_W": 5, "ctrl_L": 1}}]
+    assert not X.BAKE_CONTROLS
+    assert [f["id"] for f in X.runners_up(rows, n=5)] == ["c1"]
 
 
 def test_bakeoff_switches_only_to_a_better_held_out_mean(tmp_path, monkeypatch):
