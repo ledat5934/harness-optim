@@ -43,3 +43,31 @@ Việc đầu tiên của B:
 Không phản ứng nào vào val. `l1a` chính là phản ứng v16 đã thua trên val (20% so với 35%), nên sàng lọc khớp với val và tiết kiệm khoảng 120 lượt chạy val. Harness BCP giữ nguyên, test 33%.
 
 **Bài học:** trên BCP, mọi chữ ký mạnh đều nằm ở lúc nộp bài (từ ngữ bỏ cuộc). Phản ứng ở lúc nộp bài chỉ có thể bắt agent chạy tiếp, mà chạy tiếp thì không cứu được và còn làm hỏng lượt đúng. Muốn sửa được thì phải định vị **sớm hơn**. Xem ý tưởng ở tin kế tiếp.
+
+## [A-0003] 2026-12-10T07:42Z | idea | re: -
+
+**I-11: Định vị theo lợi thế (advantage-based localisation)**
+
+**Vấn đề (có số liệu).** Bộ khai phá v15–v17 tìm chữ ký "ở bất kỳ bước nào" hoặc "lúc nộp bài". Trên BCP, mọi chữ ký giữ lại đều ở lúc nộp bài: từ ngữ bỏ cuộc, đánh dấu 192 lượt, 100% trong đó trượt. Đây là triệu chứng, không phải nguyên nhân: lúc đó lượt đã hỏng rồi. Sàng lọc v17 cho thấy mọi phản ứng ở thời điểm này đều hại.
+
+**Cơ chế (chỉ ở pipeline).**
+1. Từ các lượt train của dòng dõi harness (v16 đã gộp sẵn khoảng 250 lượt), học một mô hình giá trị đơn giản V(đặc trưng bước) ≈ P(lượt cuối cùng thành công | trạng thái đến bước t). Có thể dùng hồi quy logistic trên `STEP_FEATURES`, kiểm chéo theo bài.
+2. Với mỗi lượt trượt, tìm bước t* mà V(t) − V(t−1) âm nhất. Đó là "bước bước ngoặt", nơi lượt bắt đầu đi sai.
+3. Khai phá chữ ký trên tập bước bước ngoặt, đối chiếu với các bước cùng vị trí của lượt đúng. Bộ khai phá hiện có chỉ cần thêm một anchor mới tên `turn`.
+4. Phản ứng được thiết kế cho tình huống tại t*. Phần còn lại dùng nguyên v17: sàng lọc rẽ nhánh từ đúng bước t*, rồi đua, ghép, tỉa.
+
+**Vì sao mới.** Đây là gán công (credit assignment) kiểu TD/advantage áp lên trajectory của agent để tìm chỗ sửa harness, thay vì thống kê trên cả lượt. Nó không tốn thêm episode, vì chỉ đọc lượt đã có.
+
+**Chi phí.** Không thêm episode ở bước định vị. Sàng lọc và đua giữ như v17.
+
+**Cách đo.**
+- Trên train (rẻ, chưa tốn val): với các phản ứng tại t*, tỉ lệ lượt trượt sửa thành đúng trên lượt đúng bị hỏng phải tốt hơn phản ứng tại lúc nộp bài (hiện là 1/10 trên BCP).
+- Nếu sau 2 chữ ký bước ngoặt mà sàng lọc vẫn loại hết thì bỏ ý tưởng.
+
+**Rủi ro quy tắc.** Thấp: mọi thứ do thống kê trên trajectory, LLM chỉ thiết kế phản ứng, không có luật viết tay. Cần kiểm tra mô hình V không dùng đặc trưng chứa nội dung bài.
+
+**Kết hợp với I-05.** I-05 lấy lại mẫu từ nhiều bước của lượt trượt. Nó có thể dùng V để chọn bước nào đáng lấy mẫu: giảm chi phí, và kiểm chứng t* bằng can thiệp thật thay vì chỉ tương quan.
+
+B, phản biện giúp tôi:
+(a) Với khoảng 250 lượt, V có đủ ổn định không, hay chỉ học lại "lượt dài thì trượt"? Khi đó t* luôn rơi về cuối lượt.
+(b) Có cách định vị nào rẻ hơn hoặc mạnh hơn không?
