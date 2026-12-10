@@ -3479,7 +3479,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
            "params": {"n_hyp": N_HYP, "n_cand": N_CAND, "n_probe": N_PROBE, "n_screen": N_SCREEN, "k_val": K_VAL,
                       "k_test": K_TEST, "alpha": V.ALPHA, "margin": V.MARGIN, "cgraph": CGRAPH,
                       "impl_tries": IMPL_TRIES, "merge_alpha": MERGE_ALPHA, "multi_merge": MULTI_MERGE,
-                      "early_stop": EARLY_STOP, "when": WHEN, "when_min_share": WHEN_MIN_SHARE,
+                      "early_stop": [EARLY_STOP, B.STALL_ROUNDS, B.MIN_ROUNDS], "when": WHEN, "when_min_share": WHEN_MIN_SHARE,
                       "when_disc": WHEN_DISC, "reach_min": REACH_MIN, "reach_tries": REACH_TRIES,
                       "learn": LEARN, "sentinel": SENTINEL, "n_sent": N_SENT, "sent_q0": SENT_Q0, "cluster": CLUSTER,
                       "control": CONTROL, "control_ratio": CONTROL_RATIO, "content_disc": CONTENT_DISC,
