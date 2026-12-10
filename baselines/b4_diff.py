@@ -102,8 +102,9 @@ class DiffLLM:
     request that differs. `ref=None` records the reference hashes instead (and never calls the model)."""
 
     def __init__(self, real, events: list[dict], ref: list[str] | None = None, dry: bool = False,
-                 judge: bool = False, limit: int | None = None):
+                 judge: bool = False, limit: int | None = None, force_at: int | None = None):
         self.real, self.ref, self.dry, self.judge, self.limit = real, ref, dry, judge, limit
+        self.force_at = force_at  # v18: go live at this agent call even when the request matches (a resample)
         self.saved = [e for e in events if e.get("type") == "llm" and "check" not in e]
         self.hashes: list[str] = []
         self.i, self.live, self.fork_call, self.beyond = 0, False, None, False
@@ -128,7 +129,10 @@ class DiffLLM:
             self.i += 1
             return _saved(self.saved[self.i - 1])
         if agent and not self.live:
-            if self.i < len(self.saved) and self.i < len(self.ref) and req_hash(msgs, tools, kw) == self.ref[self.i]:
+            if self.force_at is not None and self.i >= self.force_at:  # the state of the saved run at this call
+                self.view = request_view(msgs, tools, self.i)
+                self._go_live()
+            elif self.i < len(self.saved) and self.i < len(self.ref) and req_hash(msgs, tools, kw) == self.ref[self.i]:
                 self.i += 1
                 return _saved(self.saved[self.i - 1])
             self.view = request_view(msgs, tools, self.i)
@@ -265,7 +269,9 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
 def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, tag: str, out: Path | None,
              cache: Path, k: int = 0, workers: int = 4, label: dict | None = None, dry: bool = False) -> list[dict]:
     """One branch (index k) of every saved run in `srcs` under the harness at `root`. `dry=True` stops at the
-    divergence point: no model call, records only carry `branched` / `fork_call` / `terminal`."""
+    divergence point: no model call, records only carry `branched` / `fork_call` / `terminal`. A source with
+    `fork_at` (v18) is forked at that agent call even where the harness would send the same request: with
+    `root` = `src_root` this resamples the run from the state it was in at that call."""
     ad = C.adapter(bench)
     done = {}
     if out is not None and V.B.RESUME and out.exists() and not dry:
@@ -289,7 +295,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         if lim == 0:
             return unforkable
         ev = V.load_events(src["trajectory_path"])
-        bl = DiffLLM(client, ev, ref["hashes"], dry=dry, limit=lim)
+        bl = DiffLLM(client, ev, ref["hashes"], dry=dry, limit=lim, force_at=src.get("fork_at"))
         t0 = time.time()
         spec = task_spec(bench, split, src["task_id"], cache) if dry and REPLAY_ENV else None
         renv = None

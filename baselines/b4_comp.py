@@ -115,6 +115,15 @@ rolls, contenders side by side) -> STACK the winners of different signatures (`s
 failures, so their gains can add; the stack is kept only if it beats the best single winner) -> PRUNE (backfitting,
 its removals raced too). The low-fidelity screen decides what is worth held-out runs, the race spends the held-out
 runs on the contenders still in contention, and the stack lets one round fix several failures at once.
+B4 v18 (B4_MCV): Monte-Carlo decisive-step localisation, a second localisation source of the signature stage. The
+mined signatures only see what a feature shows, and on tasks that fail at the commit they all sit at the commit,
+too late to act on. Here the value of a state is measured instead of modelled: failed training runs of the current
+harness are resampled from their own states at a few points of the run (`mc_decisive`: the same harness, saved
+responses up to the agent call, the model live from it; `b4_diff` `fork_at`). The share of successful resamples
+estimates the state's value; the last point from which the agent still succeeds is where the run went wrong, and a
+successful resample from it is a contrast with the SAME history: one state, two futures. The design LLM reads such
+pairs (`DECISIVE`; each portfolio design reads other pairs) and proposes the edit; screen, race, stack and prune
+follow unchanged.
 v12-v14 (END_REVIEW, GIVEUP_GATE, END_GIVEUP, METACOG) put rules written by hand into the harness; they are run
 off (B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0) whenever B4 is compared with the other methods.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
@@ -216,6 +225,19 @@ RACE_ROLLS = int(os.environ.get("B4_RACE_ROLLS", "3"))
 RACE_MAX = int(os.environ.get("B4_RACE_MAX", "6"))  # contenders entering a race, best screened first
 SIG_STACK = os.environ.get("B4_SIG_STACK", "1") == "1"
 PAR = int(os.environ.get("B4_PAR", "3"))
+# v18: Monte-Carlo decisive-step localisation (B4_MCV). Failed training runs of the current harness are resampled
+# from the state they were in at a few points of the run (the same harness: saved responses up to that agent call,
+# the model live from it). The share of resamples that succeed estimates the value V(p) of the state at p. The last
+# point from which the agent can still succeed (V > 0) starts the decisive segment, and a successful resample from
+# it is a contrast with the SAME prefix as the failed run: one state, two futures. Such pairs are a localisation
+# source of the signature stage next to the mined signatures: one response is designed per portfolio slot from
+# them, then screened, raced and stacked like any other.
+MCV = os.environ.get("B4_MCV", "0") == "1"
+MCV_RUNS = int(os.environ.get("B4_MCV_RUNS", "16"))  # failed runs resampled per round
+MCV_K = int(os.environ.get("B4_MCV_K", "2"))         # resamples per point
+MCV_POINTS = tuple(float(x) for x in os.environ.get("B4_MCV_POINTS", "0.25,0.5,0.75").split(","))
+MCV_MIN_CASES = int(os.environ.get("B4_MCV_MIN_CASES", "3"))  # decisive cases needed for a design
+MCV_PAIRS = 3                                         # contrast pairs shown per design
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -2252,14 +2274,21 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     src = pool or recs
     source = ("of the current harness and of the harnesses it was built from, back to the starting one"
               if pool else "all of the CURRENT harness")
-    prompt = S.design_prompt(sg, len(src), sum(not x["success"] for x in src), sig_excerpts(sg, src),
-                             C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")),
-                             source=source)
+    if sg.get("family") == "decisive":  # v18: contrast pairs from resampling; each design reads other pairs
+        cs = sg["cases"]
+        off = (len(prior) * MCV_PAIRS) % max(1, len(cs))
+        prompt = decisive_prompt(sg, C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS,
+                                 decisive_pairs(cs[off:] + cs[:off]))
+    else:
+        prompt = S.design_prompt(sg, len(src), sum(not x["success"] for x in src), sig_excerpts(sg, src),
+                                 C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")),
+                                 source=source)
     if prior:
         prompt += PORTFOLIO.format(prior="\n".join(
             f"- slot {c['slot']}, {c['edit_type']}: {c['mechanism'][:400]}" for c in prior))
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
-    resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:sigdesign{'_alt' if prior else ''}",
+    tg = "mcvdesign" if sg.get("family") == "decisive" else "sigdesign"
+    resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:{tg}{'_alt' if prior else ''}",
                        max_tokens=4000, fallback_no_reasoning=True)
     (ws / f"{cid}_design_reply.txt").write_text(resp.content or "", encoding="utf-8")
     d = extract_json(resp.content or "", key="mechanism")
@@ -2279,7 +2308,10 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
             "hypothesis": str(d["hypothesis"]).strip()[:600], "mechanism": str(d["mechanism"]).strip()[:900],
             "behaviour": "the share of runs where the failure signature holds that end in failure",
             "direction": "down", "when": sg.get("when") or "", "failure_mode": sg["text"][:80],
-            "sig_block": S.sig_block(sg)}
+            "sig_block": S.sig_block(sg) if sg.get("family") != "decisive" else
+            ("the edit responds to decisive states the pipeline measured by resampling failed training runs: from "
+             "such a state a resample of the agent succeeded while the run as it went failed. The component acts at "
+             "the moment the mechanism describes.\n")}
     if cand["when"]:
         cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
     return cand
@@ -2306,6 +2338,180 @@ def sig_screen(bench, split, cand: dict, got: dict, inc_root: Path, rtr: list[di
     t = otally(recs)
     return {"forks": len(srcs), "failed": n_fail, "solved": n_ok, "W": t["W"], "L": t["L"], "net": t["W"] - t["L"],
             "pass": t["W"] > t["L"]}
+
+
+def agent_calls(ev: list[dict]) -> int:
+    """Agent model calls of a saved run (the responses a fork can serve back)."""
+    return sum(1 for e in ev if e.get("type") == "llm" and "check" not in e)
+
+
+def fork_points(n: int, points=None) -> list[int]:
+    """Agent calls at the relative positions `points` (default MCV_POINTS) of a run with `n` of them: at least 1
+    (call 0 would be a fresh run), less than n (a resample of the last call only), no duplicates, in order."""
+    return sorted({min(n - 1, max(1, round(q * n))) for q in (points or MCV_POINTS)} if n >= 2 else set())
+
+
+def split_at_call(ev: list[dict], p: int) -> tuple[list[dict], list[dict]]:
+    """A run's events before its p-th agent call (0-based) and from it on."""
+    i = 0
+    for j, e in enumerate(ev):
+        if e.get("type") == "llm" and "check" not in e:
+            if i == p:
+                return ev[:j], ev[j:]
+            i += 1
+    return ev, []
+
+
+def render_events(ev: list[dict], first: int | None = None, last: int | None = None, args_chars: int = 400,
+                  obs_chars: int = 500) -> str:
+    """Executed calls of an event list as raw_excerpt shows them (the model's text, the call, the result), the
+    `first` and/or `last` of them; the omitted middle is counted."""
+    steps = [e for e in ev if e.get("type") == "step"]
+    keep = set(range(len(steps)))
+    if first is not None or last is not None:
+        keep = set(range(min(len(steps), first or 0))) | set(range(max(0, len(steps) - (last or 0)), len(steps)))
+    out, said, k, gap = [], "", -1, False
+    for e in ev:
+        if e.get("type") == "llm" and "check" not in e:
+            said = str(e.get("content") or "").strip()
+        elif e.get("type") == "verifier_reject" and k in keep:
+            out.append(f"    harness refused the final answer: {_cut(str(e.get('feedback') or ''), 200)}")
+        elif e.get("type") == "step":
+            k += 1
+            if k not in keep:
+                if not gap:
+                    out.append(f"  ... ({len(steps) - len(keep)} calls omitted) ...")
+                gap, said = True, ""
+                continue
+            if said:
+                out.append(f"    model: {_cut(said, 300)}")
+                said = ""
+            args = json.dumps(e.get("args"), ensure_ascii=False, default=str)
+            out.append(f"  [{e.get('n')}] {e.get('tool')}({_cut(args, args_chars)})\n"
+                       f"      -> {_cut(str(e.get('observation') or ''), obs_chars)}")
+    if said:
+        out.append(f"    model (no call): {_cut(said, 300)}")
+    return "\n".join(out) if out else "  (no executed call)"
+
+
+def mc_decisive(bench: str, split: str, rtr: list[dict], inc_root: Path, client, out, cfg, rnd: str) -> dict:
+    """B4 v18: resample failed runs of the current harness at fork_points (MCV_K each, the same harness) and find,
+    per run, the last point from which a resample succeeds. {"cases": [...], "stats": {...}}; a case holds the failed
+    run, the agent call p of that point, V(p) and V at the next point (0 at the run's end), and the trajectory of a
+    successful resample from p. Cases are ordered by the drop V(p) - V(next): where the run lost the most."""
+    fails = [x for x in rtr if not x["success"]]
+    random.Random(f"mcv{rnd}").shuffle(fails)
+    seen, pick = set(), []
+    for x in fails:  # one run per task first: more tasks, more kinds of failure
+        if x["task_id"] not in seen:
+            pick.append(x)
+            seen.add(x["task_id"])
+    pick += [x for x in fails if x not in pick]
+    pick = pick[:MCV_RUNS]
+    pts = {x["trajectory_path"]: fork_points(agent_calls(V.load_events(x["trajectory_path"]))) for x in pick}
+    jobs = [(j, k) for j in range(len(MCV_POINTS)) for k in range(MCV_K)]
+    tag = f"{B.TAG}_{bench}_{Path(inc_root).name}_mcv"
+
+    def one(job):
+        j, k = job
+        srcs = [{**x, "fork_at": pts[x["trajectory_path"]][j]} for x in pick if len(pts[x["trajectory_path"]]) > j]
+        return D.run_diff(bench, split, srcs, inc_root, inc_root, client, f"{tag}{j}", out, ref_cache(bench, inc_root),
+                          k=k, workers=cfg["workers"],
+                          label={"method": "b4", "phase": "mcv", "round": rnd, "point": j}) if srcs else []
+
+    res = _pmap(one, jobs, 1 if bench == "appworld" else PAR)
+    forks: dict = defaultdict(lambda: defaultdict(list))  # source path -> point -> live resamples
+    for recs in res:
+        for r in recs:
+            if r.get("live") and not r.get("error") and r.get("fork_call") is not None:
+                forks[r["fork_of"]][r["fork_call"]].append(r)
+    cases, vals = [], defaultdict(list)
+    for x in pick:
+        ps = [p for p in pts[x["trajectory_path"]] if forks[x["trajectory_path"]].get(p)]
+        v = {p: sum(bool(r["success"]) for r in forks[x["trajectory_path"]][p]) / len(forks[x["trajectory_path"]][p])
+             for p in ps}
+        for j, p in enumerate(pts[x["trajectory_path"]]):
+            if p in v:
+                vals[j].append(v[p])
+        good = [p for p in ps if v[p] > 0]
+        if not good:
+            continue
+        p = good[-1]
+        later = [q for q in ps if q > p]
+        ok = next(r for r in forks[x["trajectory_path"]][p] if r["success"])
+        cases.append({"src": x, "at": p, "v": round(v[p], 3), "v_next": round(v[later[0]], 3) if later else 0.0,
+                      "ok": ok["trajectory_path"], "n_calls": agent_calls(V.load_events(x["trajectory_path"]))})
+    cases.sort(key=lambda c: (-(c["v"] - c["v_next"]), c["src"]["trajectory_path"]))
+    stats = {"runs": len(pick), "forks": sum(len(r) for r in res),
+             "live": sum(len(v) for d in forks.values() for v in d.values()), "cases": len(cases),
+             "v_by_point": {f"{MCV_POINTS[j]:.2f}": round(sum(v) / len(v), 3) for j, v in sorted(vals.items()) if v},
+             "at_frac": [round(c["at"] / max(1, c["n_calls"]), 2) for c in cases]}
+    return {"cases": cases, "stats": stats}
+
+
+def decisive_sig(dec: dict) -> dict:
+    """The decisive cases as a localisation source of the signature stage (family "decisive"): no condition code;
+    the flagged runs are the failed runs with a decisive case (the screen forks them first)."""
+    st = dec["stats"]
+    text = (f"decisive states: in {st['cases']} of {st['runs']} resampled failed training runs, the agent resampled "
+            f"from a state of the run itself succeeded at least once, though the run as it went failed")
+    return {"family": "decisive", "text": text, "runs": [c["src"]["trajectory_path"] for c in dec["cases"]],
+            "cases": dec["cases"], "stats": st, "score": st["cases"], "code": None, "when": None}
+
+
+DECISIVE = """You improve the harness of an LLM agent (the code around the model: its loop, tools, context, checks). The
+agent model is fixed. The pipeline resampled failed training runs of the CURRENT harness from states they passed
+through (the same harness and model; the run's own history up to that point, then the model called again). From
+the states below the agent CAN still succeed: a resample from exactly that state succeeded, while the run as it
+went on from there failed. Same state, two futures. What the harness lets the model see, do or check from there
+on decides which future happens more often.
+
+Measured on {runs} failed runs resampled at {points} of each run ({k} resamples per point): {cases} runs had such a
+state. Share of resamples that succeeded, by position in the run: {v_by_point}.
+
+{pairs}
+
+## The current harness
+{tree}
+Tools the model is offered: {tools}
+
+## Kinds of edit
+{edit_types}
+
+## Your task
+Compare the two continuations of each state. Find what the successful ones did that the failed ones did not (or the
+reverse), as a pattern that recurs across states, and design ONE edit of ONE slot ({slots}) that makes runs in such a
+state more likely to go the successful way. The edit must act at a moment the component can recognise on the running
+trajectory (say exactly how it recognises it), it is general (no task text, entities or answers), and it adds no
+standing advice to the prompt.
+Answer with one JSON object:
+{{"name": "<short_snake_case>", "slot": "<one of {slots}>", "edit_type": "<one kind of edit above>",
+  "hypothesis": "<what differs between the two futures and why the edit makes the successful one more likely>",
+  "mechanism": "<exactly what the component does: when it acts (how it recognises the moment), what it changes, what the model sees>"}}"""
+
+
+def decisive_pairs(cases: list[dict], n: int = MCV_PAIRS, max_chars: int = 15000) -> str:
+    """Contrast pairs for the design prompt: the shared history (its last calls), the failed continuation, and a
+    successful resample from the same state (its first calls and its end)."""
+    out = []
+    for i, c in enumerate(cases[:n]):
+        ev = V.load_events(c["src"]["trajectory_path"])
+        pre, bad = split_at_call(ev, c["at"])
+        _, good = split_at_call(V.load_events(c["ok"]), c["at"])
+        out.append(f"### State {i + 1}: after {sum(e.get('type') == 'step' for e in pre)} executed calls "
+                   f"(resamples from here succeeded {c['v']:.0%}; from the next resampled point {c['v_next']:.0%})\n"
+                   f"History up to the state (its last calls):\n{render_events(pre, last=3)}\n"
+                   f"Continuation A, as the run went on (FAILED):\n{render_events(bad, first=6, last=3)}\n"
+                   f"Continuation B, a resample from the same state (SUCCEEDED):\n{render_events(good, first=6, last=3)}")
+    return _cut("\n\n".join(out), max_chars)
+
+
+def decisive_prompt(sg: dict, tree: str, tools, edit_types: str, slots, pairs: str) -> str:
+    st = sg["stats"]
+    return DECISIVE.format(runs=st["runs"], points=", ".join(f"{q:.0%}" for q in MCV_POINTS), k=MCV_K,
+                           cases=st["cases"], v_by_point=st["v_by_point"], pairs=pairs, tree=tree,
+                           tools=", ".join(sorted(t for t in tools if t)), edit_types=edit_types,
+                           slots=", ".join(slots))
 
 
 def stack_root(ws: Path, wins: list[tuple[dict, Path]], inc_root: Path) -> tuple[Path, list[str]]:
@@ -2746,7 +2952,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3126,9 +3332,16 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                 rlog["signatures"] = [S.public(x) for x in mined["kept"]]
                 print(f"  [b4 {bench}] signature round {sr}: {rlog['train']} {rlog['mined']}; kept "
                       f"{[(x['family'], x['score']) for x in mined['kept']]}", flush=True)
-                built, designs = [], {j: [] for j in range(len(mined["kept"]))}
+                sigs = list(mined["kept"])
+                if MCV:  # v18: decisive states measured by resampling, a localisation source next to the signatures
+                    dec = mc_decisive(bench, tr_split, rtr, inc_root, client, out, cfg, f"s{sr}")
+                    rlog["mcv"] = dec["stats"]
+                    print(f"  [b4 {bench}] signature round {sr} decisive states: {dec['stats']}", flush=True)
+                    if len(dec["cases"]) >= MCV_MIN_CASES:
+                        sigs.append(decisive_sig(dec))
+                built, designs = [], {j: [] for j in range(len(sigs))}
                 for d in range(max(1, SIG_DESIGNS)):  # one design per signature first: v16's saved calls replay
-                    for j, sg in enumerate(mined["kept"]):
+                    for j, sg in enumerate(sigs):
                         cid = f"{'l' if SIG_POOL else 's'}{sr}{chr(97 + j)}" + (str(d + 1) if d else "")
                         try:
                             cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows, pool=pool,
@@ -3142,7 +3355,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         except (ValueError, Reject) as e:
                             rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
                 if built and SIG_SCREEN > 0:  # v17: counterfactual screen on training forks, before held-out runs
-                    scr = _pmap(lambda b: sig_screen(bench, tr_split, b[0], b[1], inc_root, rtr, mined["kept"][b[2]],
+                    scr = _pmap(lambda b: sig_screen(bench, tr_split, b[0], b[1], inc_root, rtr, sigs[b[2]],
                                                      client, out, cfg), built, 1 if bench == "appworld" else PAR)
                     rlog["screen"] = {b[0]["id"]: x for b, x in zip(built, scr)}
                     print(f"  [b4 {bench}] signature round {sr} screen: {rlog['screen']}", flush=True)
