@@ -158,3 +158,61 @@ def test_a_decisive_design_must_state_a_precondition_that_holds_at_the_decisive_
         raise AssertionError("a design whose moment never comes at the decisive states must not be built")
     except ValueError as e:
         assert "no measured precondition" in str(e)
+
+
+# ---------------------------------------------------------------- v19: controlled, population-weighted screen
+def test_controlled_screen_credits_the_edit_only_beyond_resampling_luck(tmp_path, monkeypatch):
+    """Live forks get a control (the current harness resampled at the same call); terminal forks are judged against
+    the saved outcome. A failure the control also turns into a success is luck, not a win."""
+    rtr = [{"trajectory_path": f"f{i}", "success": False, "task_id": f"t{i}"} for i in range(6)] + \
+          [{"trajectory_path": f"s{i}", "success": True, "task_id": f"u{i}"} for i in range(30)]
+    dry = [{"branched": True} for _ in rtr]
+    calls = []
+    cand_ok = {"f0", "f1", "f2", "f3"}   # the candidate's forks that succeed (its forks of successes all fail)
+    ctrl_ok = {"f0", "f1", "f2"}         # the current harness's resamples that succeed (its successes fail too)
+
+    def fake_diff(bench, split, srcs, root, src_root, client, tag, out, cache, k=0, workers=1, label=None, dry=False):
+        calls.append((tag, [dict(s) for s in srcs], label))
+        if "_ctl_" in tag:
+            assert root == src_root and all("fork_at" in s for s in srcs)
+            return [{"fork_of": s["trajectory_path"], "src_success": s["success"], "branched": True, "live": True,
+                     "fork_call": s["fork_at"], "success": s["trajectory_path"] in ctrl_ok} for s in srcs]
+        return [{"fork_of": s["trajectory_path"], "src_success": s["success"], "branched": True,
+                 "live": s["trajectory_path"] != "f3", "terminal": s["trajectory_path"] == "f3", "fork_call": 4,
+                 "success": s["trajectory_path"] in cand_ok} for s in srcs]
+    monkeypatch.setattr(M.D, "run_diff", fake_diff)
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "SIG_SCREEN", 6)
+    monkeypatch.setattr(M, "SCREEN_CTRL", True)
+    monkeypatch.setattr(M, "ref_cache", lambda *a: tmp_path)
+    sg = {"runs": ["f0", "f1", "f2", "f3"]}
+    x = M.sig_screen("toy", "train", {"id": "l1a"}, {"root": tmp_path / "r", "dry": dry}, tmp_path, rtr, sg, None,
+                     None, {"workers": 1})
+    assert x["failed"] == 4 and x["solved"] == 2
+    assert x["raw"] == {"W": 4, "L": 2}      # against the saved outcomes: four fixes, two breaks
+    tag, ctl, label = calls[1]
+    assert "_ctl_l1a" in tag and label["phase"] == "sig_screen_ctrl"
+    forked = {s["trajectory_path"] for s in ctl}
+    assert {"f0", "f1", "f2"} <= forked and "f3" not in forked  # f3 is terminal: the saved outcome is its control
+    assert all(s["fork_at"] == 4 for s in ctl)
+    # f0-f2 tie with their control (luck), f3 is a real fix; the two successes fail under both harnesses (luck)
+    assert (x["W"], x["L"]) == (1, 0)
+    assert x["mean_diff"] == {"failed": 0.25, "solved": 0.0} and x["touched"] == {"failed": 6, "solved": 30}
+    assert x["delta"] == 1.5 and x["pass"]
+
+
+def test_controlled_effect_weights_strata_by_touched_runs():
+    recs = [{"fork_of": "f0", "src_success": False, "branched": True, "live": True, "success": True},
+            {"fork_of": "f1", "src_success": False, "branched": True, "live": True, "success": True},
+            {"fork_of": "s0", "src_success": True, "branched": True, "live": True, "success": False},
+            {"fork_of": "s1", "src_success": True, "branched": False, "success": True},
+            {"fork_of": "f2", "src_success": False, "branched": True, "live": True, "success": True}]
+    ctrl = {"f0": 0.0, "f1": 1.0, "s0": 1.0}   # f2 has no control: left out
+    M.X.DENSE = False
+    try:
+        e = M.controlled_effect(recs, ctrl, {False: 10, True: 40})
+    finally:
+        M.X.DENSE = M.os.environ.get("B4_DENSE", "1") == "1"
+    assert e["W"] == 1 and e["L"] == 1 and e["missing"] == 1
+    assert e["mean_diff"] == {"failed": 0.5, "solved": -0.5} and e["pairs"] == {"failed": 2, "solved": 2}
+    assert e["delta"] == 10 * 0.5 + 40 * -0.5    # one fix in ten failures vs one break in forty successes: worse
