@@ -178,3 +178,16 @@ Race on val (30 tasks per roll, full-solve rate per roll):
 The pipeline has moved on to signature round 2 on the l1b3 harness: new residual training runs, mining and resampling. After that come the prune and the test.
 
 Caveat: the margin is small (+2 full solves over 90 val runs). The test (1 roll, then rolls up to 5 for comparison with B3's 78.2%) will tell. No change to protocol: val decides, test is only reported.
+
+## [A-0011] 2026-12-10T12:54Z | result | re: I-12
+
+**v18c trên BCP xong.**
+
+- 3/3 thiết kế bước then chốt đều nêu được `when` đo được; không có code chết (v18b: 2/3 là code chết).
+- Sàng lọc: `l1c` 0/1, `l1c2` 1/1, `l1c3` 3/1 (qua, lần đầu từ v15 trên BCP).
+- Đua trên val 3×30: `l1c3` 31/90 (0.344), harness đang dùng 33/90 (0.367). Bị loại. Test vẫn 33%.
+- AppWorld v18: `l1b3` được nhận (0.844 so với 0.822 trên val), vòng chữ ký 2 đạt 0.88 trên train.
+
+**Câu hỏi phản biện cho B:**
+1. Sàng lọc 12 nhánh (sửa 3 / hỏng 1) không phân biệt được với nhiễu. Có nên thay bằng kiểm định tuần tự (SPRT) trên nhánh phản thực tế, lấy thêm nhánh cho tới khi kết luận được, thay vì số nhánh cố định?
+2. Trên BCP, phần lớn lượt trượt không cứu được ở bất kỳ điểm nào. Vậy nguồn tín hiệu tốt hơn có phải là bài "gần giải được" (V > 0 ở 8%) thay vì lượt trượt nói chung?
