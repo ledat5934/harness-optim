@@ -325,11 +325,14 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         if same or dry:  # unchanged: this is the saved run (the judge is not re-asked)
             rec["success"] = bool(src["success"])
         if out is not None and not dry:
-            C.append_jsonl(out, rec)
-            print(f"    [{run_tag}] {src['task_id'][:40]:40s} ok={rec['success']} was={src['success']} "
-                  f"branched={rec['branched']} at={bl.fork_call}/{len(bl.saved)} tok={res.tokens} "
-                  f"err={(err or '')[:60]}", flush=True)
+            write(rec)
         return rec
+
+    def write(rec):
+        C.append_jsonl(out, rec)
+        print(f"    [{rec['run_tag']}] {rec['task_id'][:40]:40s} ok={rec['success']} was={rec['src_success']} "
+              f"branched={rec['branched']} at={rec['fork_call']}/{rec['n_saved']} tok={rec.get('tokens')} "
+              f"err={(rec.get('error') or '')[:60]}", flush=True)
 
     memo = _dry_memo(root, src_root, split, srcs, cache) if dry and V.B.RESUME else None
     if memo is not None and memo.exists():
@@ -337,10 +340,26 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
             return json.loads(memo.read_text(encoding="utf-8"))
         except Exception:
             pass
-    if bench == "appworld" or workers <= 1:
+    procs = min(C.AW_PROCS, workers, len(srcs))
+    if bench == "appworld" and procs > 1 and not dry:  # one process per fork (baselines/episode_proc.py)
+        from baselines import episode_proc as P
+        run_tag = lambda s: f"{tag}_k{k}_{V._fid(s['trajectory_path'])}"  # noqa: E731 - as in one()
+        todo = [s for s in srcs if run_tag(s) not in done]
+        got = P.pmap([{"kind": "fork", "bench": bench, "split": split, "root": str(root), "label": label,
+                       "client": P.client_spec(client),
+                       "fork": {"src": s, "src_root": str(src_root), "tag": tag, "cache": str(cache), "k": k}}
+                      for s in todo], procs) if todo else []
+        res = {}
+        for s, rec in zip(todo, got):
+            if rec is not None:
+                if "replayed" in rec and out is not None:  # a run was made (not an unforkable source)
+                    write(rec)
+                res[s["trajectory_path"]] = rec
+        recs = [res.get(s["trajectory_path"]) or one(s) for s in srcs]  # cached, or a child left no result
+    elif bench == "appworld" or workers <= 1:
         recs = [one(s) for s in srcs]
     else:
-        with ThreadPoolExecutor(max_workers=min(4, workers)) as ex:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
             recs = list(ex.map(one, srcs))
     if memo is not None and not any(x.get("error") for x in recs):
         memo.parent.mkdir(parents=True, exist_ok=True)

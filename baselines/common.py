@@ -33,6 +33,8 @@ from benchmarks.common import append_jsonl  # noqa: E402
 from h0.compose import LazyHarness, get_registry  # noqa: E402
 from h0.registry import H0_ROOT  # noqa: E402
 
+# AppWorld episodes in parallel processes (baselines/episode_proc.py): at most this many at once, 0 or 1 = in turn
+AW_PROCS = int(os.environ.get("AW_PROCS", "0"))
 OUT = ROOT / "results"          # per-method result jsonl files; redirected by run_baselines.py --debug
 RUNS = OUT / "runs"
 
@@ -207,25 +209,40 @@ def evaluate(bench: str, split: str, task_ids: list[str], root: Path | str, clie
              harness_factory: Callable[[], Any] | None = None) -> list[dict]:
     ad = adapter(bench)
 
+    def record(tid, rd: dict, wall: float) -> dict:
+        rec = {**rd, "split": split, "run_tag": run_tag, "root": str(root), "wall_s": round(wall, 1),
+               "model": getattr(client, "model", None), **(label or {})}
+        append_jsonl(out_jsonl, rec)
+        print(f"    [{run_tag}] {tid[:60]:60s} ok={rec['success']} steps={rec['steps']} tok={rec['tokens']} "
+              f"${rec['cost']:.5f} err={(rec.get('error') or '')[:80]}", flush=True)
+        return rec
+
     def one(tid):
         h = harness_factory() if harness_factory else LazyHarness(root, composer=composer, memory=memory)
         t0 = time.time()
         r = ad.run_episode(tid, h, client, split=split, run_tag=run_tag)
-        rec = {**dataclasses.asdict(r), "split": split, "run_tag": run_tag, "root": str(root),
-               "wall_s": round(time.time() - t0, 1), "model": getattr(client, "model", None), **(label or {})}
+        rd = dataclasses.asdict(r)
         if getattr(h, "last", None) is not None:
-            rec["bundle"] = h.last.bundle
-            rec["composer_meta"] = h.last.meta
-        append_jsonl(out_jsonl, rec)
-        print(f"    [{run_tag}] {tid[:60]:60s} ok={r.success} steps={r.steps} tok={r.tokens} "
-              f"${r.cost:.5f} err={(r.error or '')[:80]}", flush=True)
-        return rec
+            rd["bundle"] = h.last.bundle
+            rd["composer_meta"] = h.last.meta
+        return record(tid, rd, time.time() - t0)
 
+    procs = min(AW_PROCS, workers, len(task_ids))
+    if bench == "appworld" and procs > 1 and harness_factory is None and composer is None and memory is None:
+        # AppWorld: one process per episode (its main thread), `procs` at a time (baselines/episode_proc.py)
+        from baselines import episode_proc as P
+        got = P.pmap([{"kind": "episode", "bench": bench, "split": split, "task_id": t, "root": str(root),
+                       "run_tag": run_tag, "client": P.client_spec(client)} for t in task_ids], procs)
+        res = {}
+        for t, rd in zip(task_ids, got):
+            if rd is not None:
+                res[t] = record(t, rd, rd.pop("wall_s", 0.0))
+        return [res[t] if t in res else one(t) for t in task_ids]  # a child that left no result: here, in turn
     if bench == "appworld" or workers <= 1:
         # AppWorld: signal-based timeouts need the main thread, and its safety guard / frozen clock are
-        # process-global, so its episodes run sequentially.
+        # process-global, so in one process its episodes run sequentially.
         return [one(t) for t in task_ids]
-    with ThreadPoolExecutor(max_workers=min(4, workers)) as ex:
+    with ThreadPoolExecutor(max_workers=workers) as ex:
         return list(ex.map(one, task_ids))
 
 

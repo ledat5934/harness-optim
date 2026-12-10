@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 from baselines import b4_comp as M
@@ -205,24 +206,139 @@ def test_backfit_drops_a_piece_that_does_not_help(tmp_path, monkeypatch):
                                                               "config": {"min_step": 5, "base": "default",
                                                                          "base_config": {}}}}))
     monkeypatch.setattr(M.C, "static_gate", lambda root: (True, ""))
-    scores = {}
+    monkeypatch.setattr(M.X, "DENSE", False)
 
-    def fake_held_out(bench, split, ids, root, client, out, cfg, rolls, cid, fresh=""):
-        b = json.loads((root / "bundle.json").read_text())
-        scores.setdefault(cid, 0)
-        return (0.6, 0.6, 40) if not b else (0.5, 0.5, 40)  # without the rule it does better
+    def runs(rate):
+        return [{"task_id": f"t{i}", "success": i < rate * 20} for i in range(20)]
 
-    monkeypatch.setattr(M, "held_out", fake_held_out)
+    def fake_roll(bench, split, ids, root, client, out, cfg, k, cid, fresh=""):
+        b = json.loads((Path(root) / "bundle.json").read_text())
+        return runs(0.6 if not b else 0.5)  # without the rule it does better
+
+    monkeypatch.setattr(M, "_roll", fake_roll)
     root, log = M.backfit("b", "val", ["t"], inc, None, tmp_path, None, {"workers": 1}, 2, "inc")
     assert json.loads((root / "bundle.json").read_text()) == {}
     assert log["passes"][0]["dropped"] == "verifier:control_min_steps_finish"
+    assert log["passes"][0]["fresh"] == {"score": 0.5, "solve": 0.5, "n": 40}
     # a piece that helps stays
-    def helps(bench, split, ids, root, client, out, cfg, rolls, cid, fresh=""):
-        b = json.loads((root / "bundle.json").read_text())
-        return (0.4, 0.4, 40) if not b else (0.5, 0.5, 40)
-    monkeypatch.setattr(M, "held_out", helps)
+    def helps(bench, split, ids, root, client, out, cfg, k, cid, fresh=""):
+        b = json.loads((Path(root) / "bundle.json").read_text())
+        return runs(0.4 if not b else 0.5)
+    monkeypatch.setattr(M, "_roll", helps)
     root2, log2 = M.backfit("b", "val", ["t"], inc, None, tmp_path, None, {"workers": 1}, 2, "inc")
     assert root2 == inc and "dropped" not in log2["passes"][0]
+
+
+# ---------------------------------------------------------------- v17: portfolio, screen, race, stack
+def _rate_roll(rates, calls):
+    def roll(bench, split, ids, root, client, out, cfg, k, cid, fresh=""):
+        calls.append((cid, k, fresh))
+        r = rates[cid] if not fresh else rates["ref"]
+        r = r[k] if isinstance(r, list) else r
+        return [{"task_id": t, "success": i < round(r * len(ids))} for i, t in enumerate(ids)]
+    return roll
+
+
+def test_race_halves_the_field_each_roll_and_runs_the_survivor_to_full_strength(monkeypatch):
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "RACE", True)
+    calls = []
+    rates = {"a": 0.5, "b": 0.3, "c": 0.6, "d": 0.2, "ref": 0.4}
+    monkeypatch.setattr(M, "_roll", _rate_roll(rates, calls))
+    ids = [f"v{i}" for i in range(10)]
+    rr = M.race("toy", "val", ids, [(c, Path(c)) for c in "abcd"], None, None, {"workers": 1}, 3,
+                ref=("inc", Path("inc")), keep=0.5)
+    rows = rr["rows"]
+    assert rows["b"]["out_at"] == 1 and rows["d"]["out_at"] == 1 and rows["b"]["rolls"] == 1
+    assert rows["c"]["rolls"] == 3 and rows["c"]["out_at"] is None  # the leader runs every roll
+    assert rows["a"]["out_at"] == 2  # cut after roll 2 (0.5 against 0.6: more than one run behind)
+    assert rr["order"][0] == "c" and set(rr["ref"]) == {1, 2, 3} and rr["ref"][3][2] == 30
+    assert sum(1 for c, k, f in calls if f) == 3  # the reference runs every roll
+    assert len([1 for c, k, f in calls if not f]) == 4 + 2 + 1  # 7 contender rolls instead of 12
+
+
+def test_race_keeps_a_contender_within_one_run_of_the_leader(monkeypatch):
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "RACE", True)
+    rates = {"a": 0.5, "b": 0.4, "c": 0.0, "ref": 0.4}
+    monkeypatch.setattr(M, "_roll", _rate_roll(rates, []))
+    rr = M.race("toy", "val", [f"v{i}" for i in range(10)], [(c, Path(c)) for c in "abc"], None, None,
+                {"workers": 1}, 2, keep=0.3)
+    assert rr["rows"]["b"]["out_at"] is None and rr["rows"]["c"]["out_at"] == 1 and rr["ref"] == {}
+
+
+def test_without_racing_every_contender_runs_every_roll(monkeypatch):
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "RACE", False)
+    rates = {"a": 0.9, "b": 0.0, "ref": 0.4}
+    monkeypatch.setattr(M, "_roll", _rate_roll(rates, []))
+    rr = M.race("toy", "val", ["v0", "v1"], [("a", Path("a")), ("b", Path("b"))], None, None, {"workers": 1}, 3)
+    assert all(x["rolls"] == 3 and x["out_at"] is None for x in rr["rows"].values())
+
+
+def test_a_later_design_is_shown_the_earlier_ones_and_asked_to_differ(tmp_path, monkeypatch):
+    sent = []
+
+    class Client:
+        def chat(self, msgs, tag="", **kw):
+            sent.append((tag, msgs[0]["content"]))
+            return type("R", (), {"content": json.dumps({
+                "name": "alt", "slot": "context_mgmt", "edit_type": "control",
+                "hypothesis": "the agent stops before it has checked anything at all",
+                "mechanism": "when the condition holds, the next request carries a short note on what is left"})})()
+    monkeypatch.setattr(M.S, "design_prompt", lambda *a, **k: "BASE PROMPT")
+    monkeypatch.setattr(M, "sig_excerpts", lambda *a, **k: "")
+    monkeypatch.setattr(M.C, "tree_text", lambda *a, **k: "")
+    sg = {"text": "a signature", "when": "", "runs": [], "code": "", "stats": {}}
+    recs = [{"trajectory_path": "p", "success": False, "task_id": "t"}]
+    first = M.sig_design(Client(), "toy", sg, "l1a", tmp_path, recs, tmp_path, None)
+    assert sent[-1] == ("b4:toy:sigdesign", "BASE PROMPT")
+    second = M.sig_design(Client(), "toy", sg, "l1a2", tmp_path, recs, tmp_path, None, prior=[first])
+    tag, text = sent[-1]
+    assert tag == "b4:toy:sigdesign_alt" and text.startswith("BASE PROMPT") and "works differently" in text
+    assert "slot context_mgmt, control: when the condition holds" in text and second["id"] == "l1a2"
+
+
+def test_screen_forks_flagged_failures_first_and_passes_on_net_wins(tmp_path, monkeypatch):
+    rtr = [{"trajectory_path": f"f{i}", "success": False, "task_id": f"t{i}"} for i in range(10)] + \
+          [{"trajectory_path": f"s{i}", "success": True, "task_id": f"u{i}"} for i in range(10)]
+    dry = [{"branched": True} for _ in rtr]
+    seen = []
+
+    def fake_diff(bench, split, srcs, root, src_root, client, tag, out, cache, k=0, workers=1, label=None, dry=False):
+        seen.extend(srcs)
+        return [{"fork_of": x["trajectory_path"], "src_success": x["success"], "branched": True,
+                 "success": x["trajectory_path"] in ("f7", "f8", "s0")} for x in srcs]
+    monkeypatch.setattr(M.D, "run_diff", fake_diff)
+    monkeypatch.setattr(M, "otally", lambda recs: {"W": sum(r["success"] and not r["src_success"] for r in recs),
+                                                   "L": sum(r["src_success"] and not r["success"] for r in recs)})
+    monkeypatch.setattr(M, "SIG_SCREEN", 6)
+    monkeypatch.setattr(M, "ref_cache", lambda *a: tmp_path)
+    sg = {"runs": ["f7", "f8", "f9"]}
+    x = M.sig_screen("toy", "train", {"id": "l1a"}, {"root": tmp_path / "r", "dry": dry}, tmp_path, rtr, sg, None,
+                     None, {"workers": 1})
+    fails = [s["trajectory_path"] for s in seen if not s["success"]]
+    assert x["forks"] == 6 and x["failed"] == 4 and x["solved"] == 2
+    assert set(fails[:3]) == {"f7", "f8", "f9"}  # the runs the signature flags are forked first
+    assert x["W"] == 2 and x["pass"] == (x["W"] > x["L"])
+
+
+def test_stack_puts_winners_of_different_slots_together_and_skips_a_taken_slot(tmp_path, monkeypatch):
+    inc = tmp_path / "inc"
+    M.C.new_candidate(inc, M.C.H0_ROOT)
+    monkeypatch.setattr(M.C, "static_gate", lambda root: (True, ""))
+    roots = {}
+    for cid, slot in (("l1a", "agent_loop"), ("l1b", "verifier"), ("l1c", "agent_loop")):
+        r = tmp_path / cid
+        M.C.new_candidate(r, inc)
+        (r / "variants" / slot).mkdir(parents=True, exist_ok=True)
+        (r / "variants" / slot / f"{cid}_x.py").write_text("X = 1\n")
+        (r / "bundle.json").write_text(json.dumps({slot: {"name": f"{cid}_x", "config": {}}}))
+        roots[cid] = ({"id": cid, "slot": slot, "vname": f"{cid}_x"}, r)
+    root, ids = M.stack_root(tmp_path, [roots["l1a"], roots["l1b"], roots["l1c"]], inc)
+    assert ids == ["l1a", "l1b"]
+    b = json.loads((root / "bundle.json").read_text())
+    assert b["agent_loop"]["name"] == "l1a_x" and b["verifier"]["name"] == "l1b_x"
 
 
 # ---------------------------------------------------------------- v16: length proxies and lineage-pooled residuals

@@ -104,6 +104,17 @@ current harness as before. The step-state family also drops thresholds that only
 length_signs: the length features and any feature whose rank correlation with the step number is at least
 B4_SIG_PROXY_RHO): a component can keep a run that ended early going, but cannot give a run that ended late more steps.
 Hand-written control rules are measuring devices, never bake-off finalists (b4_v8.BAKE_CONTROLS, 0).
+B4 v17: multi-fidelity search per signature, in place of one guess tested once. Localise (the v16 miner) ->
+propose a PORTFOLIO (B4_SIG_DESIGNS designs per signature; each later design is shown the earlier ones and must work
+differently: another slot, kind of edit or moment of the run) -> SCREEN each built response counterfactually on
+forks of the current harness's training runs it changes (B4_SIG_SCREEN forks, failed runs the signature flags first,
+a third successful runs; it passes when it turns more failures into successes than the reverse): cheap, and on
+training tasks, so the held-out tasks are not spent on responses that do nothing -> RACE the survivors on the
+held-out tasks by successive halving (`race`: each roll the better B4_RACE_KEEP share goes on, up to B4_RACE_ROLLS
+rolls, contenders side by side) -> STACK the winners of different signatures (`stack_root`: they act on different
+failures, so their gains can add; the stack is kept only if it beats the best single winner) -> PRUNE (backfitting,
+its removals raced too). The low-fidelity screen decides what is worth held-out runs, the race spends the held-out
+runs on the contenders still in contention, and the stack lets one round fix several failures at once.
 v12-v14 (END_REVIEW, GIVEUP_GATE, END_GIVEUP, METACOG) put rules written by hand into the harness; they are run
 off (B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0) whenever B4 is compared with the other methods.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
@@ -192,6 +203,19 @@ SIG_POOL = os.environ.get("B4_SIG_POOL", "1") == "1"
 SIG_ROUNDS = int(os.environ.get("B4_SIG_ROUNDS", "2"))  # boosting rounds (each: residual runs, mine, design, test)
 SIG_K = int(os.environ.get("B4_SIG_K", "3"))  # signatures given an edit per round
 SIG_TRAIN_ROLLS = int(os.environ.get("B4_SIG_TRAIN_ROLLS", "2"))  # runs per training task of the current harness
+# v17: search, not a single guess, per signature. A portfolio of differently built responses (B4_SIG_DESIGNS), a cheap
+# counterfactual screen of each on forks of the current harness's training runs (B4_SIG_SCREEN forks: the failed runs
+# the signature flags first, some successful ones to catch harm), a successive-halving race of the survivors on
+# held-out runs (B4_RACE: each roll the better B4_RACE_KEEP share goes on, up to B4_RACE_ROLLS rolls, contenders run
+# B4_PAR at a time), and the winners of different signatures stacked (B4_SIG_STACK) before backfitting prunes.
+SIG_DESIGNS = int(os.environ.get("B4_SIG_DESIGNS", "3"))
+SIG_SCREEN = int(os.environ.get("B4_SIG_SCREEN", "12"))
+RACE = os.environ.get("B4_RACE", "1") == "1"
+RACE_KEEP = float(os.environ.get("B4_RACE_KEEP", "0.5"))
+RACE_ROLLS = int(os.environ.get("B4_RACE_ROLLS", "3"))
+RACE_MAX = int(os.environ.get("B4_RACE_MAX", "6"))  # contenders entering a race, best screened first
+SIG_STACK = os.environ.get("B4_SIG_STACK", "1") == "1"
+PAR = int(os.environ.get("B4_PAR", "3"))
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -2131,18 +2155,17 @@ def backfit(bench, val_split, val_ids, inc_root: Path, client, ws: Path, out, cf
     is taken out in turn (the rest kept) and run in full on the held-out tasks, against fresh runs of the harness.
     The removal that scores best is applied when it scores at least as well and, with the guard, fully solves no
     fewer runs (a piece that does not help is dropped: simpler harness on a tie). Repeated on what is left until no
-    removal qualifies. Pieces merged by a selection on these tasks can have won it by chance; this undoes that."""
+    removal qualifies. Pieces merged by a selection on these tasks can have won it by chance; this undoes that.
+    v17: the removals race (`race`): a removal that falls behind is cut after a roll, and the removals of one roll
+    run side by side."""
     blog: dict = {"passes": []}
     while True:
         bundle = root_bundle_raw(inc_root)
         layers = harness_layers(bundle)
         if not layers:
             break
-        rs, ro, rn = held_out(bench, val_split, val_ids, inc_root, client, out, cfg, rolls, f"{label}:fresh",
-                              fresh="_fresh")
-        p = {"harness": Path(inc_root).name, "fresh": {"score": round(rs, 4), "solve": round(ro, 4), "n": rn},
-             "without": []}
-        best = None
+        p = {"harness": Path(inc_root).name, "without": []}
+        cont = []  # (piece name, root without it)
         for slot, depth in layers:
             nb = without_layer(bundle, slot, depth)
             tag = f"{slot}{depth if depth >= 0 else 's'}"
@@ -2153,12 +2176,23 @@ def backfit(bench, val_split, val_ids, inc_root: Path, client, ws: Path, out, cf
             if not C.static_gate(dest)[0]:
                 p["without"].append({"piece": layer_name(bundle, slot, depth), "skipped": "fails the static gate"})
                 continue
-            sc, so, n = held_out(bench, val_split, val_ids, dest, client, out, cfg, rolls,
-                                 f"prune:{layer_name(bundle, slot, depth)}")
-            row = {"piece": layer_name(bundle, slot, depth), "score": round(sc, 4), "solve": round(so, 4), "n": n}
+            cont.append((layer_name(bundle, slot, depth), dest))
+        # v17: the removals race (successive halving, run side by side); one whose removal is cut early is a piece
+        # that clearly helps. Without B4_RACE every removal runs every roll, as in v15.
+        rr = race(bench, val_split, val_ids, [(f"prune:{n}", d) for n, d in cont], client, out, cfg, rolls,
+                  ref=(f"{label}:fresh", inc_root))
+        rs, ro, rn = rr["ref"][rolls]
+        p["fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn}
+        best = None
+        for name, dest in cont:
+            x = rr["rows"][f"prune:{name}"]
+            row = {"piece": name, "score": x["score"], "solve": x["solve"], "n": x["n"]}
+            if x["out_at"]:
+                row["raced_out"] = x["out_at"]
             p["without"].append(row)
-            if sc >= rs and not (X.BAKE_GUARD and so < ro) and (best is None or sc > best[0]):
-                best = (sc, dest, row["piece"])
+            if not x["out_at"] and x["score"] >= rs and not (X.BAKE_GUARD and x["solve"] < ro) and (
+                    best is None or x["score"] > best[0]):
+                best = (x["score"], dest, name)
         blog["passes"].append(p)
         print(f"  [b4 {bench}] backfit: {json.dumps(p, default=str)[:1200]}", flush=True)
         if best is None:
@@ -2200,20 +2234,33 @@ def sig_excerpts(sg: dict, recs: list[dict], n: int = 3, max_chars: int = 9000) 
     return _cut("\n\n".join(out), max_chars)
 
 
+PORTFOLIO = """
+
+A portfolio of responses to this signature is being built; the responses are compared on held-out runs, so one
+more that works like an earlier one adds nothing. Responses designed so far:
+{prior}
+Design a response that works differently from each of them: in another slot or with another kind of edit, or acting
+at another moment of the run (for example earlier, while the situation that leads to the signature builds up)."""
+
+
 def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: list[dict], ws: Path,
-               srows, pool: list[dict] | None = None) -> dict:
+               srows, pool: list[dict] | None = None, prior: list[dict] = ()) -> dict:
     """One LLM call: the response to a verified failure signature, as a candidate the core loop can build.
     `recs`: the current harness's training runs; `pool`: the runs the signature was mined on, when they span the
-    lineage (excerpts come from them). Raises ValueError when the answer is unusable."""
+    lineage (excerpts come from them); `prior` (v17): responses already designed for this signature, which this
+    one must differ from. Raises ValueError when the answer is unusable."""
     src = pool or recs
     source = ("of the current harness and of the harnesses it was built from, back to the starting one"
               if pool else "all of the CURRENT harness")
     prompt = S.design_prompt(sg, len(src), sum(not x["success"] for x in src), sig_excerpts(sg, src),
                              C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")),
                              source=source)
+    if prior:
+        prompt += PORTFOLIO.format(prior="\n".join(
+            f"- slot {c['slot']}, {c['edit_type']}: {c['mechanism'][:400]}" for c in prior))
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
-    resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:sigdesign", max_tokens=4000,
-                       fallback_no_reasoning=True)
+    resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:sigdesign{'_alt' if prior else ''}",
+                       max_tokens=4000, fallback_no_reasoning=True)
     (ws / f"{cid}_design_reply.txt").write_text(resp.content or "", encoding="utf-8")
     d = extract_json(resp.content or "", key="mechanism")
     if not isinstance(d, dict):
@@ -2236,6 +2283,42 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     if cand["when"]:
         cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
     return cand
+
+
+def sig_screen(bench, split, cand: dict, got: dict, inc_root: Path, rtr: list[dict], sg: dict, client, out,
+               cfg) -> dict:
+    """Counterfactual screen of a response (B4 v17), before any held-out run: forks of the current harness's
+    training runs the response changes (from the build's dry replay), up to B4_SIG_SCREEN of them: two thirds failed
+    runs (those the signature flags first), one third successful runs (where it can only do harm). It passes when
+    the forks turn more failures into successes than successes into failures."""
+    touched = [x for x, d in zip(rtr, got["dry"]) if d.get("branched")]
+    flagged = set(sg.get("runs") or [])
+    rng = random.Random(cand["id"])
+    fails, goods = [x for x in touched if not x["success"]], [x for x in touched if x["success"]]
+    rng.shuffle(fails), rng.shuffle(goods)
+    fails.sort(key=lambda x: x["trajectory_path"] not in flagged)  # stable: the shuffle breaks ties
+    n_fail = min(len(fails), SIG_SCREEN - min(len(goods), SIG_SCREEN // 3))
+    n_ok = min(len(goods), SIG_SCREEN - n_fail)
+    srcs = fails[:n_fail] + goods[:n_ok]
+    recs = D.run_diff(bench, split, srcs, got["root"], inc_root, client, f"{B.TAG}_{bench}_{Path(got['root']).name}",
+                      out, ref_cache(bench, inc_root), k=0, workers=cfg["workers"],
+                      label={"method": "b4", "phase": "sig_screen", "cand": cand["id"]}) if srcs else []
+    t = otally(recs)
+    return {"forks": len(srcs), "failed": n_fail, "solved": n_ok, "W": t["W"], "L": t["L"], "net": t["W"] - t["L"],
+            "pass": t["W"] > t["L"]}
+
+
+def stack_root(ws: Path, wins: list[tuple[dict, Path]], inc_root: Path) -> tuple[Path, list[str]]:
+    """The winners of different signatures on one harness (B4 v17): each next winner's component placed on the
+    stack so far (`compose`); one whose slot the stack already changed is left out. (root, ids stacked)."""
+    root, ids = wins[0][1], [wins[0][0]["id"]]
+    for cand, r in wins[1:]:
+        row = {"slot": cand["slot"], "variant": cand["vname"], "_parent": inc_root, "id": cand["id"]}
+        got = compose(r, row, root, ws / "roots" / f"stack_{'_'.join(ids + [cand['id']])}_on_"
+                                                   f"{C.tree_hash(Path(inc_root))[:8]}")
+        if got is not None:
+            root, ids = got, ids + [cand["id"]]
+    return root, ids
 
 
 def finish_share(out: Path, root: Path) -> float | None:
@@ -2426,6 +2509,65 @@ def _lid(text: str) -> str:  # a root per text: a resumed run never mixes the ru
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:6]
 
 
+def _roll(bench, val_split, val_ids, root, client, out, cfg, k: int, cid: str, fresh: str = "") -> list[dict]:
+    """Roll `k` of `root` on every held-out task (the run tags `held_out` uses: its saved runs are these)."""
+    return B._evaluate(bench, val_split, list(val_ids), root, client, f"{B.TAG}_{bench}_{Path(root).name}_bake{k}{fresh}",
+                       out, workers=cfg["workers"], label={"method": "b4", "phase": "bakeoff", "cand": cid})
+
+
+def _pmap(fn, items: list, n: int) -> list:
+    """`fn` over `items`, `n` at a time in threads (in turn when n <= 1)."""
+    if n <= 1 or len(items) <= 1:
+        return [fn(x) for x in items]
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=min(n, len(items))) as ex:
+        return list(ex.map(fn, items))
+
+
+def race(bench, val_split, val_ids, contenders: list[tuple[str, Path]], client, out, cfg, rolls: int,
+         ref: tuple[str, Path] | None = None, keep: float | None = None) -> dict:
+    """Successive halving on held-out runs (B4 v17). Every contender runs roll 1 on every held-out task; after each
+    roll the better `keep` share (and any contender within one held-out run of the best) goes on to the next roll, up
+    to `rolls` rolls. A contender that is left alone still runs every roll, for a comparison at full strength. `ref`
+    (fresh runs of the current harness) runs every roll. Contenders of one roll run B4_PAR at a time (AppWorld: in
+    turn, its episodes already spread over processes).
+    Returns {"rows": {cid: {"score", "solve", "n", "rolls", "out_at": roll it was cut after or None}},
+             "ref": {k: (score, solve, n) over the first k rolls}, "order": cids by final standing}."""
+    keep = RACE_KEEP if keep is None else keep
+    recs: dict[str, list] = {c: [] for c, _ in contenders}
+    roots = dict(contenders)
+    rrecs: list[dict] = []
+    res = {"rows": {}, "ref": {}}
+    alive = [c for c, _ in contenders]
+    par = 1 if bench == "appworld" else PAR
+    nv = max(1, len(val_ids))
+    for k in range(rolls):
+        jobs = [(c, roots[c], "") for c in alive] + ([(ref[0], ref[1], "_fresh")] if ref else [])
+        got = _pmap(lambda j: _roll(bench, val_split, val_ids, j[1], client, out, cfg, k, j[0], j[2]), jobs, par)
+        for (c, _, fresh), g in zip(jobs, got):
+            if fresh:
+                rrecs += g
+            else:
+                recs[c] += g
+        if ref:
+            res["ref"][k + 1] = (X.mean_score(rrecs), X.solve_rate(rrecs), len(rrecs))
+        for c in alive:
+            res["rows"][c] = {"score": round(X.mean_score(recs[c]), 4), "solve": round(X.solve_rate(recs[c]), 4),
+                              "n": len(recs[c]), "rolls": k + 1, "out_at": None}
+        if k + 1 < rolls and len(alive) > 1 and RACE:
+            alive.sort(key=lambda c: -res["rows"][c]["score"])
+            n_keep = max(1, math.ceil(len(alive) * keep))
+            top = res["rows"][alive[0]]["score"]
+            eps = 1.0 / (nv * (k + 1)) + 1e-9  # one held-out run, over the rolls so far
+            nxt = [c for i, c in enumerate(alive) if i < n_keep or res["rows"][c]["score"] >= top - eps]
+            for c in alive:
+                if c not in nxt:
+                    res["rows"][c]["out_at"] = k + 1
+            alive = nxt
+    res["order"] = sorted(res["rows"], key=lambda c: (-res["rows"][c]["rolls"], -res["rows"][c]["score"]))
+    return res
+
+
 def held_out(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid: str,
              fresh: str = "") -> tuple[float, float, int]:
     """`root` run in full on every held-out task, `rolls` times: (mean outcome, full-solve rate, runs). `fresh`
@@ -2603,7 +2745,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2983,36 +3125,60 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                 rlog["signatures"] = [S.public(x) for x in mined["kept"]]
                 print(f"  [b4 {bench}] signature round {sr}: {rlog['train']} {rlog['mined']}; kept "
                       f"{[(x['family'], x['score']) for x in mined['kept']]}", flush=True)
-                built = []
-                for j, sg in enumerate(mined["kept"]):
-                    cid = f"{'l' if SIG_POOL else 's'}{sr}{chr(97 + j)}"  # v16 ids never meet v15's saved roots
-                    try:
-                        cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows, pool=pool)
-                        got = build(client, bench, tr_split, cand, inc_root, rtr, ws, linter, cfg)
-                        built.append((cand, got["root"]))
-                        rlog.setdefault("built", []).append(
-                            {"id": cid, "slot": cand["slot"], "kind": cand["edit_type"], "name": cand["name"],
-                             "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"]})
-                    except (ValueError, Reject) as e:
-                        rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
+                built, designs = [], {j: [] for j in range(len(mined["kept"]))}
+                for d in range(max(1, SIG_DESIGNS)):  # one design per signature first: v16's saved calls replay
+                    for j, sg in enumerate(mined["kept"]):
+                        cid = f"{'l' if SIG_POOL else 's'}{sr}{chr(97 + j)}" + (str(d + 1) if d else "")
+                        try:
+                            cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows, pool=pool,
+                                              prior=designs[j])
+                            designs[j].append(cand)
+                            got = build(client, bench, tr_split, cand, inc_root, rtr, ws, linter, cfg)
+                            built.append((cand, got, j))
+                            rlog.setdefault("built", []).append(
+                                {"id": cid, "slot": cand["slot"], "kind": cand["edit_type"], "name": cand["name"],
+                                 "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"]})
+                        except (ValueError, Reject) as e:
+                            rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
+                if built and SIG_SCREEN > 0:  # v17: counterfactual screen on training forks, before held-out runs
+                    scr = _pmap(lambda b: sig_screen(bench, tr_split, b[0], b[1], inc_root, rtr, mined["kept"][b[2]],
+                                                     client, out, cfg), built, 1 if bench == "appworld" else PAR)
+                    rlog["screen"] = {b[0]["id"]: x for b, x in zip(built, scr)}
+                    print(f"  [b4 {bench}] signature round {sr} screen: {rlog['screen']}", flush=True)
+                    built = [b for b, x in sorted(zip(built, scr), key=lambda p: -p[1]["net"]) if x["pass"]]
+                built = built[:RACE_MAX]
                 if built:
                     # the current harness won a selection on these tasks: fresh runs of it are the reference
-                    rs, ro, rn = held_out(bench, val_split, tasks["val"][1], inc_root, client, out, cfg, srolls,
-                                          f"{bk.get('chosen')}:fresh", fresh="_fresh")
-                    rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": srolls}
-                    best = None
-                    for cand, root in built:
-                        sc, so, n = held_out(bench, val_split, tasks["val"][1], root, client, out, cfg, srolls,
-                                             cand["id"])
-                        row = {"id": cand["id"], "score": round(sc, 4), "solve": round(so, 4), "n": n}
-                        if X.BAKE_GUARD and so < ro:
+                    rolls = max(srolls, RACE_ROLLS) if RACE else srolls
+                    rr = race(bench, val_split, tasks["val"][1], [(b[0]["id"], b[1]["root"]) for b in built], client,
+                              out, cfg, rolls, ref=(f"{bk.get('chosen')}:fresh", inc_root))
+                    rs, ro, rn = rr["ref"][rolls]
+                    rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": rolls}
+                    wins = {}  # signature -> (score, cand, root) of its best response that beat the reference
+                    for cand, got, j in built:
+                        row = {"id": cand["id"], **rr["rows"][cand["id"]]}
+                        rs_k, ro_k, _ = rr["ref"][row["rolls"]]  # the reference over as many rolls
+                        if row["out_at"]:
+                            row["raced_out"] = row["out_at"]
+                        elif X.BAKE_GUARD and row["solve"] < ro_k:
                             row["guard"] = "fewer full solves than the current harness"
-                        elif sc > rs + X.BAKE_MIN and (best is None or sc > best[0]):
-                            best = (sc, root, cand)
+                        elif row["score"] > rs_k + X.BAKE_MIN and (j not in wins or row["score"] > wins[j][0]):
+                            wins[j] = (row["score"], cand, got["root"])
                         rlog.setdefault("val", []).append(row)
-                    if best is not None:
-                        rlog["chosen"] = best[2]["id"]
-                        inc_root, bk["chosen"] = best[1], f"{bk.get('chosen')}+{best[2]['id']}"
+                    if wins:
+                        top = sorted(wins.values(), key=lambda w: -w[0])
+                        pick = (top[0][2], [top[0][1]["id"]], top[0][0])
+                        if SIG_STACK and len(top) > 1:  # v17: winners of different signatures, stacked
+                            sroot, ids = stack_root(ws, [(w[1], w[2]) for w in top], inc_root)
+                            if len(ids) > 1:
+                                key = "stack:" + "+".join(ids)
+                                st = race(bench, val_split, tasks["val"][1], [(key, sroot)], client, out, cfg, rolls)
+                                srow = st["rows"][key]
+                                rlog["stack"] = {"ids": ids, **srow}
+                                if srow["score"] > pick[2] and not (X.BAKE_GUARD and srow["solve"] < ro):
+                                    pick = (sroot, ids, srow["score"])
+                        rlog["chosen"] = "+".join(pick[1])
+                        inc_root, bk["chosen"] = pick[0], f"{bk.get('chosen')}+{rlog['chosen']}"
                 slog["rounds"].append(rlog)
                 print(f"  [b4 {bench}] signature round {sr}: {json.dumps(rlog, default=str)[:1500]}", flush=True)
                 if not rlog.get("chosen"):
