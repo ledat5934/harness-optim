@@ -243,6 +243,13 @@ SCREEN_CTRL = os.environ.get("B4_SCREEN_CTRL", "1") == "1"
 # when delta + B4_SCREEN_Z * SE > 0 (Z = 0: a positive estimate; Z = 1: not clearly harmful).
 SCREEN_STRATA = os.environ.get("B4_SCREEN_STRATA", "1") == "1"
 SCREEN_Z = float(os.environ.get("B4_SCREEN_Z", "0"))
+# Balanced control (B4_CTRL_BOTH). A saved run of the current harness is itself a draw of that harness's continuation
+# from every state it passed through, so its outcome is an unbiased control for a fork at any divergence point, not
+# only at a terminal one (the strata weights above remove the selection on the saved outcome). The resampled control
+# is a second, independent draw of the same quantity. With B4_CTRL_BOTH=1 each fork is judged against the mean of the
+# two (same model calls as v19, lower variance), and a fork whose resample is missing against the saved outcome alone
+# instead of being left out.
+CTRL_BOTH = os.environ.get("B4_CTRL_BOTH", "0") == "1"
 RACE = os.environ.get("B4_RACE", "1") == "1"
 RACE_KEEP = float(os.environ.get("B4_RACE_KEEP", "0.5"))
 RACE_ROLLS = int(os.environ.get("B4_RACE_ROLLS", "3"))
@@ -2494,7 +2501,8 @@ def screen_controls(bench, split, cand: dict, recs: list[dict], srcs: list[dict]
 def controlled_effect(recs: list[dict], ctrl: dict, touched: dict, label: dict | None = None) -> dict:
     """B4 v19: paired fork-minus-control differences, per stratum (`label`: saved run -> stratum; by default the saved
     run failed / succeeded). A fork that did not branch changed nothing (difference 0); a fork with no control is left
-    out. `delta` weights each stratum's mean difference by its count of touched runs (`touched`): the estimated change
+    out (with B4_CTRL_BOTH the control is the mean of the resample and the saved outcome, or the saved outcome alone
+    when the resample is missing). `delta` weights each stratum's mean difference by its count of touched runs (`touched`): the estimated change
     in solved training runs; `se` is its standard error (finite-population corrected; a stratum with one pair borrows
     the pooled variance)."""
     lab = (lambda x: label.get(x["fork_of"], "solved" if x["src_success"] else "failed")) if label else \
@@ -2511,6 +2519,9 @@ def controlled_effect(recs: list[dict], ctrl: dict, touched: dict, label: dict |
         if id(x) not in usable:
             continue
         c = ctrl.get(x["fork_of"])
+        if CTRL_BOTH:  # the saved outcome is a second draw of the control (see CTRL_BOTH)
+            s = _saved_score(x["fork_of"], bool(x["src_success"]))
+            c = s if c is None else (c + s) / 2
         if c is None:
             missing += 1
             continue
