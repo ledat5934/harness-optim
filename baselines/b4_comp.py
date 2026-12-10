@@ -154,6 +154,7 @@ from pathlib import Path
 from baselines import b4_branch as V
 from baselines import b4_cluster as K
 from baselines import b4_diff as D
+from baselines import b4_fec as F
 from baselines import b4_graph as GR
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
@@ -184,6 +185,10 @@ WHEN_MIN_SHARE = float(os.environ.get("B4_WHEN_MIN", "0.05"))  # least share of 
 WHEN_DISC = float(os.environ.get("B4_WHEN_DISC", "0.2"))  # in_failed - in_success that moves a hypothesis up (or, negated, down)
 REACH_MIN = float(os.environ.get("B4_REACH_MIN", "0.5"))  # share of the runs where `when` holds that the code must change
 REACH_TRIES = int(os.environ.get("B4_REACH_TRIES", "2"))  # rewrites asked for an edit that reaches fewer (0: off)
+CONFINE = os.environ.get("B4_CONFINE", "0") == "1"  # I-14: a signature response acts only where its trigger holds
+CONFINE_PREC = float(os.environ.get("B4_CONFINE_PREC", "0.5"))  # least share of the runs it changes that are inside
+CONFINE_TRIES = int(os.environ.get("B4_CONFINE_TRIES", "2"))  # rewrites asked for an edit that acts beyond it
+END_FAMILIES = ("self-report", "wording")  # signatures tested on the call that ends the run (b4_signatures)
 OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
 SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
 MAX_LITERAL = 400                                   # longest string constant in a component (no prompt edits)
@@ -1680,17 +1685,82 @@ def trace_report(src: str, hit: set, n_runs: int, base: set = frozenset(), max_r
     return "\n".join(out)
 
 
-def reach_gap(cand: dict, dmap: dict) -> str:
+def reach_gap(cand: dict, dmap: dict, reach: int | None = None) -> str:
     """An edit that changes far fewer saved runs than its own precondition holds in tests a narrower idea than the
-    hypothesis. Returns what to tell the implementer ('' when the reach is fine or there is no measured precondition)."""
+    hypothesis. Returns what to tell the implementer ('' when the reach is fine or there is no measured precondition).
+    `reach`: the changed runs where the precondition holds (B4_CONFINE measures it), else every changed run."""
     w = cand.get("when_obs")
-    if not REACH_TRIES or not w or not w.get("runs") or dmap["touched"] >= REACH_MIN * w["runs"]:
+    if not REACH_TRIES or not w or not w.get("runs") or \
+            (dmap["touched"] if reach is None else reach) >= REACH_MIN * w["runs"]:
         return ""
     return (f"the edit works but is too narrow: it changed {dmap['touched']} of {dmap['n']} saved runs, while its "
             f"precondition {when_view(cand['when'], w)}. The hypothesis is about ALL of those runs. Make the condition "
             "in the code test the precondition as the pipeline measures it, and act at EVERY call where it holds (not "
             "only the first time, unless the mechanism says so). How the pipeline measures it:\n"
             + when_defs(cand.get("when")))
+
+
+def trigger_steps(cand: dict, sg: dict, recs: list[dict], srows) -> dict | None:
+    """B4_CONFINE: on each saved run of `recs`, the first step where the trigger of a signature response holds,
+    {trajectory path: step}; runs where it never holds are absent. The trigger is the design's measured precondition
+    (`when`), else, for a signature tested on the call that ends the run, that call. None when nothing the
+    component receives can test it while the run goes on (decisive states without `when`)."""
+    if cand.get("when"):
+        code, out = compile_when(cand["when"]), {}
+        for x in recs:
+            for f in srows(x["trajectory_path"]):
+                try:
+                    if eval(code, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs}):  # noqa: S307 - whitelisted AST
+                        out[x["trajectory_path"]] = f["step"]
+                        break
+                except Exception:
+                    pass
+        return out
+    if sg.get("code") and sg.get("family") in END_FAMILIES:
+        flagged, out = set(sg.get("runs") or ()), {}
+        for x in recs:
+            if x["trajectory_path"] in flagged:
+                rows = srows(x["trajectory_path"])
+                out[x["trajectory_path"]] = next((f["step"] for f in rows if f.get("is_finish")),
+                                                 rows[-1]["step"] if rows else 0)
+        return out
+    return None
+
+
+def confine_gap(cand: dict, cf: dict | None) -> str:
+    """B4_CONFINE: an edit that changes runs where its trigger never holds, or changes them before it holds, acts
+    beyond the situation it responds to: there it cannot fix what the signature describes, it only moves runs that
+    may have gone right (noise and harm for every later measurement). Returns what to tell the implementer ('' when
+    the edit is confined enough, or there is no trigger to measure)."""
+    if not CONFINE or not cf or not cf["touched"] or cf["precision"] >= CONFINE_PREC:
+        return ""
+    how = (f"`{cand['when']}` ({when_view(cand['when'], cand['when_obs'])}), measured at each executed call as:\n"
+           + when_defs(cand["when"]) if cand.get("when") and cand.get("when_obs") else
+           "the condition of the signature on the call that ends the run (the reference code above)")
+    ex = []
+    for r in cf.get("examples") or ():
+        where = (f"the trigger first holds at step {r['first']}" if r.get("first") is not None else
+                 "the trigger never holds")
+        ex.append(f"- a saved run where {where}: your code first changed it after {r['at']} executed actions; the "
+                  f"request there ends with:\n{r['view'][:900]}")
+    return (f"the edit acts beyond the situation it responds to: it changed {cf['touched']} of {cf['n']} saved runs, "
+            f"while its trigger holds in {cf['target']} of them; in {cf['outside']} of the changed runs the trigger "
+            f"never holds" + (f", and in {cf['early']} more the first change comes before the trigger first holds"
+                              if cf["early"] else "")
+            + ". There the edit cannot fix what the signature describes; it only changes runs that may have gone "
+            "right. Until the trigger holds, leave every model request and every executed action exactly as the "
+            "current harness makes them, and change nothing on runs where it never holds. The trigger: " + how
+            + ("\nWhere your code acted instead:\n" + "\n".join(ex) if ex else ""))
+
+
+def build_rank(got: dict) -> tuple:
+    """Which of a candidate's builds to keep: the one that reaches the most saved runs; with B4_CONFINE one confined
+    to its trigger first, then the most runs changed inside it (none confined: the most precise)."""
+    cf = got.get("confine")
+    if not (CONFINE and cf):
+        return (got["map"]["touched"],)
+    ok = cf["precision"] >= CONFINE_PREC
+    return (ok, cf["inside"] if ok else cf["precision"], cf["inside"] - cf["touched"])
 
 
 def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path, linter, cfg, tries: int = 0,
@@ -1702,7 +1772,7 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
     why = ""
     shapes = obs_shapes(cur)
     best, asked = None, 0  # widest-reaching build that passed every gate; rewrites asked for reach
-    criticised = 0  # rewrites asked by the fidelity critic (B4_CRITIC)
+    criticised = confined = 0  # rewrites asked by the fidelity critic (B4_CRITIC); by B4_CONFINE
     for attempt in range(tries or IMPL_TRIES):
         root = ws / "roots" / f"{cand['id']}{suffix}_a{attempt}"
         ok, why = implement(client, bench, cand, inc_root, root, feedback, shapes, history)
@@ -1737,7 +1807,11 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                        + (" The saved runs look like this:\n" + facts if facts else ""))
             else:
                 got = {"root": root, "dry": dry, "map": dmap, "attempts": attempt + 1}
-                short = reach_gap(cand, dmap)
+                cf = None
+                if CONFINE and cand.get("trigger") is not None:  # where it acts against where its trigger holds
+                    cf = got["confine"] = F.confine(dry, cur, cand["trigger"], V.load_events)
+                short = reach_gap(cand, dmap, cf["hit"] if cf else None)
+                wide = confine_gap(cand, cf)
                 cv = None
                 if X.CRITIC and criticised < X.CRITIC_TRIES and attempt + 1 < (tries or IMPL_TRIES):
                     vfile = root / "variants" / cand["slot"] / f"{cand['vname']}.py"
@@ -1745,12 +1819,15 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                                   when_defs(cand.get("when")), B._ask_json)
                     got["critic"] = cv
                 if best is None or (cv is None or cv["ok"]) and (not (best.get("critic") or {}).get("ok", True)
-                                                                 or dmap["touched"] > best["map"]["touched"]):
+                                                                 or build_rank(got) > build_rank(best)):
                     best = got  # a build the critic passed is preferred to a wider one it found defects in
                 if cv is not None and not cv["ok"]:
                     criticised += 1
                     why = ("a reviewer who read your code and what it did on the replayed runs found defects:\n- "
-                           + "\n- ".join(cv["defects"]) + ("\nAlso: " + short if short else ""))
+                           + "\n- ".join(cv["defects"]) + ("\nAlso: " + wide if wide else "")
+                           + ("\nAlso: " + short if short else ""))
+                elif wide and confined < CONFINE_TRIES:
+                    confined, why = confined + 1, wide + ("\nAlso: " + short if short else "")
                 elif not short or asked >= REACH_TRIES:
                     return best
                 else:
@@ -2300,6 +2377,13 @@ def sig_excerpts(sg: dict, recs: list[dict], n: int = 3, max_chars: int = 9000) 
     return _cut("\n\n".join(out), max_chars)
 
 
+CONFINE_NOTE = """
+
+The pipeline measures where the built code acts: it replays the saved runs under it and finds on each the first
+model request or executed action that changes. The response must change nothing on runs where the situation it
+responds to never holds, and nothing on any run before that situation first holds; code that acts elsewhere is
+sent back. Choose a slot and a mechanism that can act from that moment on and stay idle before it."""
+
 PORTFOLIO = """
 
 A portfolio of responses to this signature is being built; the responses are compared on held-out runs, so one
@@ -2333,6 +2417,8 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     if prior:
         prompt += PORTFOLIO.format(prior="\n".join(
             f"- slot {c['slot']}, {c['edit_type']}: {c['mechanism'][:400]}" for c in prior))
+    if CONFINE and (not dec or need_when):  # B4_CONFINE: how the build of the design will be measured
+        prompt += CONFINE_NOTE
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
     tg = "mcvdesign" if dec else "sigdesign"
     msgs = [{"role": "user", "content": prompt}]
@@ -3063,10 +3149,8 @@ def held_out(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid:
     """`root` run in full on every held-out task, `rolls` times: (mean outcome, full-solve rate, runs). `fresh`
     names a new set of runs (other run tags), for a harness whose earlier runs were the reason it was selected."""
     recs = []
-    for k in range(rolls):
-        recs += B._evaluate(bench, val_split, list(val_ids), root, client,
-                            f"{B.TAG}_{bench}_{Path(root).name}_bake{k}{fresh}", out, workers=cfg["workers"],
-                            label={"method": "b4", "phase": "bakeoff", "cand": cid})
+    for k in range(rolls):  # one code path with the bake-off's own rolls (B4_NULLCAL_PERM reads those)
+        recs += _roll(bench, val_split, val_ids, root, client, out, cfg, k, cid, fresh)
     return X.mean_score(recs), X.solve_rate(recs), len(recs)
 
 
@@ -3250,7 +3334,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3645,11 +3729,16 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                             cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows, pool=pool,
                                               prior=designs[j])
                             designs[j].append(cand)
+                            if CONFINE:  # I-14: where the trigger of the response first holds on each training run
+                                cand["trigger"] = trigger_steps(cand, sg, rtr, srows)
                             got = build(client, bench, tr_split, cand, inc_root, rtr, ws, linter, cfg)
                             built.append((cand, got, j))
                             rlog.setdefault("built", []).append(
                                 {"id": cid, "slot": cand["slot"], "kind": cand["edit_type"], "name": cand["name"],
-                                 "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"]})
+                                 "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"],
+                                 **({"confine": {k: got["confine"][k] for k in (
+                                     "target", "inside", "early", "outside", "precision", "recall")}}
+                                    if got.get("confine") else {})})
                         except (ValueError, Reject) as e:
                             rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
                 if built and SIG_SCREEN > 0:  # v17: counterfactual screen on training forks, before held-out runs
