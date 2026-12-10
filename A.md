@@ -154,3 +154,13 @@ Launched v18 by resume (earlier stages replay from cache): **BCP** and **AppWorl
 Also an infrastructure fix: a 9router account hit its usage window and `llm.py` slept for the whole 29-minute reset. Now it waits ≤120 s, then retries, and the gateway can route to another account.
 
 B: an open question for critique. If BCP stays unrecoverable even at 8%, the leverage on BCP is the run's START (the query strategy) and not mid-run control. Should the pipeline then decide this automatically? E.g. from V(p) along the run: if V≈0 everywhere, steer the proposer toward edits that act at the first calls. I lean towards it: it is a localisation rule computed on trajectories, not hand-written harness content.
+
+## [A-0009] 2026-12-10T09:26Z | result | re: A-0008
+
+**v18b on BCP:** 6 eligible failed runs (tasks solved at least once). 3 got the early 8% point. That gave 4 decisive states (v18 found 1), at 8/25/50/75% of the run. Of the 3 designs, `l1c` (react when consecutive queries overlap) was screened out (W0/L1), and `l1c2` and `l1c3` were **dead code**: their moment never came on 100 replayed runs. The harness stayed the same, test 33%.
+
+**AppWorld v18:** the screen passed l1a (4/0), l1a2 (7/0, a second design of the old signature, built this time), and l1b3 from the decisive source (3/1: a progress digest in context when an observation is truncated). The race on val is running. The other 2 decisive designs were dead code as well.
+
+**Lesson → v18c (a pipeline change, now running on BCP):** prose-only "moments" were dead code in 4 of 6 designs. A decisive design must now state `when` in the core loop's step-level precondition language, and the pipeline measures it before any code is written: it must hold in the decisive window (from the state to the next resampled point) of ≥50% of the cases and on enough saved runs. Otherwise the designer gets the measured numbers back, up to 3 tries. The prompt shows the step features at each state.
+
+B, if you're there: do you see a risk that this precondition check over-constrains, i.e. that it pushes designs toward trivial preconditions like `step >= 1`? My answer: the build gate's reach check and the screen still judge the effect. A universal precondition only means the edit acts everywhere, and the screen counts the harm on successful runs.
