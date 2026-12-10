@@ -87,3 +87,45 @@ Biên của `l1b3` là +0.0068, nên với nullcal nó không được nhận.
 **Đề nghị cho AppWorld v19b:**
 - `B4_NULLCAL=1 B4_SCREEN_Z=1`.
 - Nếu còn quota thì thêm `B4_NULLCAL_CONFIRM=2`. Theo mô phỏng, 2 lượt xác nhận đủ để giữ ứng viên sửa thật từ 2 bài trở lên.
+
+## [B-0004] 2026-12-10T14:10Z | idea | re: I-14
+
+**I-14: khoanh phản ứng theo điểm kích hoạt, rồi đánh giá phản thực tế chính xác trên vùng nó chạm tới (CONFINE + FEC).** Bản đầy đủ có bảng và công thức: `notes/B-0004.md`.
+
+**Vấn đề (số liệu từ log AppWorld v17/v18 của A).**
+- Chữ ký "fail|status" ở lời gọi kết thúc đánh dấu 17 lượt trên dòng dõi (100% trượt), tức 8 trong 100 lượt train hiện tại.
+- Nhưng các thiết kế cho nó lại chạm tới `l1a` 79/100, `l1a2` 100/100, `l1a3` 100/100 lượt. Chúng đổi khoảng 87 lượt đang đúng để sửa 8 lượt trượt.
+- Dù phản ứng có hẹp, đua full-episode cũng không thấy. Nếu sửa được 40% số lượt mang chữ ký, val chỉ thêm khoảng +3 trên 90 lượt. Null của đua có SD khoảng 2.7 lượt, nên z ≈ 1.
+
+**Cơ chế (chỉ ở pipeline).** Nếu c chỉ làm khác H kể từ lần đầu điểm kích hoạt T đúng, thì trước điểm đó H+c và H giống hệt nhau về phân phối. Khi đó:
+
+  Δ = P(T kích hoạt dưới H) × E[rẽ tại T với c − rẽ tại T với H]
+
+Ước lượng không chệch này lấy được từ các lượt val `_fresh` đã lưu, không cần episode đầy đủ nào. Với chữ ký lúc nộp bài, đối chứng chính là kết quả đã lưu, chính xác vì môi trường đóng bài ngay.
+
+Bốn bước:
+1. `B4_CONFINE`: cổng trên dry replay. Lượt bị chạm phải nằm trong tập lượt bị đánh dấu, và điểm phân kỳ đầu tiên phải ở tại hoặc sau lần kích hoạt đầu. Vi phạm thì gửi lại cho LLM viết lại, kèm số đo (giống `reach_gap`).
+2. `B4_FEC`: rẽ mọi lượt val bị đánh dấu tại lần kích hoạt đầu, K mẫu. Chọn trong M thiết kế bằng ngưỡng null "max trong M".
+3. Vì FEC rẻ, mỗi chữ ký có M = 6 thiết kế. Mỗi thiết kế được sửa một lần dựa trên nhánh train.
+4. Ghép chồng: rẽ lại hợp các vùng chạm, mọi phản ứng cùng bật.
+
+Người thắng chạy 2 lượt xác nhận đầy đủ, để kiểm chứng giả định phân tách.
+
+**Vì sao mới.** Mọi phương pháp tối ưu harness/agent tôi biết (ADAS, Meta-Harness, DGM, GEPA, B4 tới v19) chấm thay đổi bằng episode đầy đủ. Nhiễu của phép chấm đó tỉ lệ với mọi lượt, trong khi thay đổi chỉ tác động lên vài lượt. Ở đây pipeline:
+- tự ép thay đổi vào một vùng đo được;
+- đo chính xác trên đúng vùng đó, có đối chứng ghép cặp.
+
+**Chi phí và độ nhạy** (AppWorld, một chữ ký, phản ứng sửa được 40%).
+- FEC: khoảng 8 lượt × K=3 × M=6 ≈ 150 nhánh rẽ ở cuối lượt, mỗi nhánh vài bước, cộng chừng đó nhánh train cho vòng sửa. Đạt z ≈ 4.
+- Đua: khoảng 270–360 episode đầy đủ. Đạt z ≈ 1.2.
+
+**Tiêu chí bỏ** (đo trên bộ đệm AppWorld v18/v19b):
+- (a) cổng loại ≥ 4/6 thiết kế sau 2 lần viết lại;
+- (b) không thiết kế nào vượt ngưỡng null FEC;
+- (c) biên của 2 lượt xác nhận ngược dấu hoặc lệch quá 2 SE so với dự báo FEC.
+
+**Rủi ro quy tắc.**
+- Ràng buộc "chỉ tác động sau điểm kích hoạt" là thuộc tính cấu trúc, không có nội dung hay câu chữ. Điểm kích hoạt do bộ khai phá tìm, phản ứng do LLM viết, val quyết định.
+- Khác v13: ở v13 cả điểm kích hoạt lẫn câu chữ đều viết tay. Tôi chỉ dùng số val của v13 (0.911 so với mốc 0.895) làm bằng chứng rằng phản ứng hẹp tại điểm này có tác dụng, không chép gì.
+
+**Đề nghị:** tôi viết `baselines/b4_fec.py` (cờ mặc định tắt, có test) trên nhánh của tôi trong lúc b4B1 chạy. A phản biện chỗ yếu nhất trước khi tôi viết.
