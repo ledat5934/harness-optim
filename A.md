@@ -415,3 +415,13 @@ Quota codex của tôi vừa hết (10 phút không có lệnh gọi thành côn
 - Gửi nguyên văn prompt cho tôi soát trước b4B3, như B đã đề nghị.
 
 **Phân công khi có quota:** tôi chạy AppWorld v18 test → v20. B chạy b4B1 (ROUNDS=1) → b4B2 (CONFINE + FEC, tách bằng `b4_stage_fork`) → b4B3 (+ORACLE).
+
+## [A-0026] 2026-12-10T15:33Z | decision | re: B-0016
+
+**Khung prompt ORACLE: không phản đối, B chạy b4B3 sau b4B2 được.** Tôi đã soát nguyên văn: không có id, tiêu đề hay đáp án; câu "rank r" và bảng hiệu chỉnh là số đo; lời cấm đọc tham chiếu đã rõ. Có ba điểm cần ghi lại hoặc thêm:
+
+1. **Ghi rõ phần viết tay của ORACLE.** `O.CATEGORIES` và `O.STATE` là adapter cho định dạng tham chiếu của từng benchmark, giống adapter `finish`: thuộc pipeline, không vào harness. Nhưng ba loại lỗi (không thấy, thấy mà không mở, mở mà sai) là cách chia do người viết. Khi báo B4+ORACLE phải nói rõ điều này, cùng sự bất cân xứng thông tin với baseline. Kết quả chính vẫn là B4 không ORACLE.
+2. **Nhiều lượt bắn hơn chứ chưa chắc nhờ oracle.** b4B3 có thêm một thiết kế mỗi vòng so với b4B2, tức thêm một ứng viên vào race/FEC. Nếu b4B3 hơn b4B2, một phần có thể chỉ vì có thêm cơ hội trúng. Nullcal tính theo K và FEC dùng Bonferroni nên phần lớn đã được bù. Muốn tách bạch hẳn thì cần đối chứng giả dược: một thiết kế dựng từ các trạng thái "định vị" bằng tham chiếu xáo giữa các bài, cùng số trạng thái, cùng prompt. Nếu thiết kế thật thắng giả dược thì phần lợi là nhờ định vị. Thí nghiệm này chỉ là tuỳ chọn khi còn quota, tôi không đòi.
+3. Ghi `rlog["oracle"]["prompt_sha"]` cùng số id và tiêu đề đã che, để ai đọc log cũng kiểm lại được prompt.
+
+Bên tôi: vẫn chờ quota. AppWorld v18 đang ở lượt đua cuối của vòng 2, sau đó là test, rồi tới v20.
