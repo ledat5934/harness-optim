@@ -36,6 +36,7 @@ HALF_FLAGGED, HALF_FAIL, HALF_LIFT = 2, 0.6, 0.1              # ... and on each 
 MIN_LEFT = int(os.environ.get("B4_SIG_MIN_LEFT", "3"))  # steps left where a signature first holds: actionable
 ACTIONABLE = 0.5      # share of the flagged failed runs that must be actionable
 MAX_OVERLAP = 0.6     # Jaccard of the flagged failed runs above which two signatures are the same failure
+PROXY_RHO = float(os.environ.get("B4_SIG_PROXY_RHO", "0.9"))  # |rank corr.| with the step number: a length proxy
 LEX_SPREAD = 0.15     # least share of the training tasks whose commits use a lexicon n-gram
 LEX_MAX = 12          # n-grams in a lexicon
 LENGTH_FEATURES = ("step", "step_frac", "steps_left", "history_chars")  # the run's length: only read at the commit
@@ -118,19 +119,68 @@ def _num(t):
     return int(t) if float(t).is_integer() else round(float(t), 3)
 
 
+def _ranks(xs: list[float]) -> list[float]:
+    order = sorted(range(len(xs)), key=lambda i: xs[i])
+    r = [0.0] * len(xs)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and xs[order[j + 1]] == xs[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            r[order[k]] = (i + j) / 2
+        i = j + 1
+    return r
+
+
+def spearman(a: list[float], b: list[float]) -> float:
+    if len(a) < 3:
+        return 0.0
+    ra, rb = _ranks(a), _ranks(b)
+    ma, mb = sum(ra) / len(ra), sum(rb) / len(rb)
+    va, vb = sum((x - ma) ** 2 for x in ra), sum((y - mb) ** 2 for y in rb)
+    if va <= 0 or vb <= 0:
+        return 0.0
+    return sum((x - ma) * (y - mb) for x, y in zip(ra, rb)) / (va * vb) ** 0.5
+
+
+def length_signs(infos: list[dict], features: dict) -> dict[str, int]:
+    """+1 or -1 for every feature that tracks how far the run has gone: the length features, and any feature whose
+    rank correlation with the step number over every executed call is at least PROXY_RHO in size (a count that
+    rarely resets, say). The sign is the direction of a long run."""
+    rows = [r for x in infos for r in x["rows"]]
+    steps = [r.get("step", 0) for r in rows]
+    out = {}
+    for f in features:
+        if f in SKIP:
+            continue
+        vals = [r[f] for r in rows if f in r]
+        if len(vals) != len(rows):
+            continue
+        if f not in LENGTH_FEATURES and set(vals) <= {0, 1}:
+            continue
+        rho = spearman(vals, steps)
+        if f in LENGTH_FEATURES or abs(rho) >= PROXY_RHO:
+            out[f] = 1 if rho >= 0 else -1
+    return out
+
+
 def step_state(infos: list[dict], features: dict, finish: bool) -> list[dict]:
     """Step-level features against thresholds (quantiles of their values), anywhere in the run or at the commit."""
     out = []
     commits = [x for x in infos if x["commit"]]
+    lengthy = length_signs(infos, features)
     for feat in features:
         if feat in SKIP:
             continue
         for anchor in ("any", "commit"):
-            if anchor == "any" and feat in LENGTH_FEATURES:
+            if anchor == "any" and feat in lengthy:  # "the run has gone on for a while" holds in every long run
                 continue
             sub = infos if anchor == "any" else commits
             vals = [r[feat] for x in sub for r in (x["rows"] if anchor == "any" else x["rows"][-1:])]
             for op, t in _thresholds(vals):
+                if feat in lengthy and (op == ">=") == (lengthy[feat] > 0):
+                    continue  # a run that ended late cannot be given more steps; one that ended early can go on
                 first = [next((r for r in (x["rows"] if anchor == "any" else x["rows"][-1:]) if _holds(r[feat], op, t)),
                               None) for x in sub]
                 flags = [r is not None for r in first]
@@ -260,10 +310,20 @@ def wording(infos: list[dict]) -> list[dict]:
              "stats": st, "runs": sorted(x["path"] for x, f in zip(commits, flags) if f)}]
 
 
-def mine(infos: list[dict], features: dict, finish: bool, k: int = 3) -> dict:
+def mine(infos: list[dict], features: dict, finish: bool, k: int = 3, current: set | None = None) -> dict:
     """All admitted signatures of the three families, merged when they flag the same failures, ranked by the failed
-    runs they localise times their lift. Returns {"kept": top k, "admitted": how many, "runs": ...}."""
+    runs they localise times their lift. Returns {"kept": top k, "admitted": how many, "runs": ...}.
+    `current`: when the runs pool several harnesses, the failed runs of the current one; a signature that flags none
+    of them describes a failure the current harness no longer has, and is dropped (counted in "gone")."""
     cands = step_state(infos, features, finish) + self_report(infos) + wording(infos)
+    gone = 0
+    if current is not None:
+        live = []
+        for c in cands:
+            c["stats"]["current_failed_flagged"] = len(current & set(c["runs"]))
+            if c["stats"]["current_failed_flagged"]:
+                live.append(c)
+        gone, cands = len(cands) - len(live), live
     ok = {x["path"]: x["ok"] for x in infos}
     for c in cands:
         st = c["stats"]
@@ -277,8 +337,11 @@ def mine(infos: list[dict], features: dict, finish: bool, k: int = 3) -> dict:
         kept.append(c)
     for c in cands:
         c.pop("failed", None)
-    return {"runs": len(infos), "failed": sum(not x["ok"] for x in infos), "commits": sum(x["commit"] for x in infos),
-            "admitted": len(cands), "kept": kept[:k], "families": dict(Counter(c["family"] for c in cands))}
+    res = {"runs": len(infos), "failed": sum(not x["ok"] for x in infos), "commits": sum(x["commit"] for x in infos),
+           "admitted": len(cands), "kept": kept[:k], "families": dict(Counter(c["family"] for c in cands))}
+    if current is not None:
+        res["current_failed"], res["gone"] = len(current), gone
+    return res
 
 
 def public(sig: dict) -> dict:
@@ -287,15 +350,15 @@ def public(sig: dict) -> dict:
 
 
 DESIGN = """You improve the harness of an LLM agent (the code around the model: its loop, tools, context, checks). The
-agent model is fixed. The pipeline has measured, on the training runs of the CURRENT harness, a FAILURE SIGNATURE: a
+agent model is fixed. The pipeline has measured, on training runs ({source}), a FAILURE SIGNATURE: a
 condition a harness component can check while the agent runs, which holds in failed runs far more often than in
 successful ones. It was found by statistics alone and verified on two disjoint halves of the training tasks.
 
 ## The signature
 {text}
-Measured on {n_runs} training runs of the current harness ({n_failed} failed): it holds in {flagged} runs of {tasks}
+Measured on {n_runs} training runs ({n_failed} failed): it holds in {flagged} runs of {tasks}
 tasks; {fail_flagged:.0%} of those failed, against {fail_plain:.0%} of the other runs. In {actionable:.0%} of the
-flagged failed runs it first holds while at least {min_left} steps are left.
+flagged failed runs it first holds while at least {min_left} steps are left.{current}
 {how}
 ## Runs where it holds (training runs; the end of each run as it happened)
 {excerpts}
@@ -320,8 +383,10 @@ Answer with one JSON object:
 
 
 def design_prompt(sig: dict, n_runs: int, n_failed: int, excerpts: str, tree: str, tools, edit_types: str,
-                  slots, when_defs: str = "") -> str:
+                  slots, when_defs: str = "", source: str = "all of the CURRENT harness") -> str:
     st = sig["stats"]
+    cur = (f" It holds in {st['current_failed_flagged']} failed runs of the current harness."
+           if "current_failed_flagged" in st else "")
     how = ("How to check it, as the pipeline measured it (the component must test the same thing on what it "
            "receives; copy this code or reimplement it exactly):\n```python\n" + sig["code"] + "```\n"
            if sig.get("code") else
@@ -330,15 +395,15 @@ def design_prompt(sig: dict, n_runs: int, n_failed: int, excerpts: str, tree: st
                          fail_flagged=st["fail_flagged"], fail_plain=st["fail_plain"],
                          actionable=st.get("actionable", 0.0), min_left=MIN_LEFT, how=how, excerpts=excerpts,
                          tree=tree, tools=", ".join(sorted(t for t in tools if t)), edit_types=edit_types,
-                         slots=", ".join(slots))
+                         slots=", ".join(slots), source=source, current=cur)
 
 
 def sig_block(sig: dict, when_defs: str = "") -> str:
     """The signature as the implementer sees it: the component must act where it holds."""
     if sig.get("code"):
-        return ("failure signature the edit responds to (measured on the current harness's training runs): "
+        return ("failure signature the edit responds to (measured on training runs): "
                 + sig["text"] + ". The component must act where it holds, tested on what the component receives "
                 "(the arguments of the call that ends the run). Reference code of the condition, as the "
                 "pipeline measured it (copy it into your file):\n```python\n" + sig["code"] + "```\n")
-    return ("failure signature the edit responds to (measured on the current harness's training runs): "
+    return ("failure signature the edit responds to (measured on training runs): "
             + sig["text"] + ".\n")

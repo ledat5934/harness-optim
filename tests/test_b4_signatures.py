@@ -223,3 +223,62 @@ def test_backfit_drops_a_piece_that_does_not_help(tmp_path, monkeypatch):
     monkeypatch.setattr(M, "held_out", helps)
     root2, log2 = M.backfit("b", "val", ["t"], inc, None, tmp_path, None, {"workers": 1}, 2, "inc")
     assert root2 == inc and "dropped" not in log2["passes"][0]
+
+
+# ---------------------------------------------------------------- v16: length proxies and lineage-pooled residuals
+def test_a_count_that_never_resets_is_a_length_proxy():
+    infos = []
+    for i in range(20):
+        n = 4 + i % 9
+        rows = [_row(s, since_error=s, dup_result=int(s == 2), result_chars=(37 * s + 11 * i) % 50) for s in
+                range(1, n + 1)]
+        infos.append(_info(i, i % 2 == 0, rows=rows))
+    signs = S.length_signs(infos, M.STEP_FEATURES)
+    assert signs["step"] == 1 and signs["steps_left"] == -1 and signs["since_error"] == 1
+    assert "dup_result" not in signs and "result_chars" not in signs  # binary / unrelated to the step number
+
+
+def test_long_runs_are_not_a_signature_but_an_early_finish_is():
+    ts = _tasks_in_both_halves()
+    infos = []
+    for i in range(12):  # long runs that fail: "the run went on" flags them all, and no component can help
+        rows = [_row(s, since_error=s) for s in range(1, 19)]
+        infos.append(_info(i, False, task=ts[i], rows=rows))
+    for i in range(12):  # early finishes that fail: a component can keep them going
+        rows = [_row(s, since_error=s) for s in range(1, 4)]
+        infos.append(_info(20 + i, False, task=ts[12 + i], rows=rows))
+    for i in range(24):
+        rows = [_row(s, since_error=s) for s in range(1, 10)]
+        infos.append(_info(50 + i, i % 4 != 0, task=ts[(24 + i) % 40], rows=rows))
+    whens = {x["when"] for x in S.step_state(infos, M.STEP_FEATURES, finish=True)}
+    assert not any(w.startswith(("since_error", "step ", "step_frac")) for w in whens)  # no "any step" length rule
+    late = ("step >=", "step_frac >=", "since_error >=", "history_chars >=", "steps_left <=")
+    assert not any(x in w for w in whens for x in late)  # nor "it ended late"
+    assert {"is_finish == 1 and step <= 3", "is_finish == 1 and steps_left >= 17"} <= whens  # "it ended early" is kept
+
+
+def test_mine_keeps_only_signatures_the_current_harness_still_has():
+    ts = _tasks_in_both_halves()
+    old = [_info(i, False, task=ts[i], commit_text="I could not determine it") for i in range(12)]  # an ancestor
+    old += [_info(20 + i, i % 3 != 0, task=ts[(12 + i) % 40], commit_text="the answer is x") for i in range(24)]
+    res = S.mine(old, M.STEP_FEATURES, True, k=5)
+    assert res["kept"] and res["kept"][0]["family"] == "wording"
+    cur = {f"p{i}" for i in range(20, 44) if (i - 20) % 3 == 0}  # the current harness's failures: never give-up words
+    res2 = S.mine(old, M.STEP_FEATURES, True, k=5, current=cur)
+    assert all(x["family"] != "wording" for x in res2["kept"]) and res2["gone"] >= 1
+    still = cur | {"p0"}
+    res3 = S.mine(old, M.STEP_FEATURES, True, k=5, current=still)
+    w = next(x for x in res3["kept"] if x["family"] == "wording")
+    assert w["stats"]["current_failed_flagged"] == 1
+
+
+def test_design_prompt_says_where_the_runs_come_from():
+    sig = {"text": "t", "when": "dup_result == 1", "code": "",
+           "stats": {"flagged": 9, "tasks": 5, "fail_flagged": 0.9, "fail_plain": 0.2, "actionable": 1.0,
+                     "current_failed_flagged": 3}}
+    p = S.design_prompt(sig, 250, 48, "x", "tree", ["finish"], "kinds", ["agent_loop"], "defs",
+                        source="of the current harness and of the harnesses it was built from")
+    assert "built from" in p and "3 failed runs of the current harness" in p
+    p2 = S.design_prompt({**sig, "stats": {k: v for k, v in sig["stats"].items() if k != "current_failed_flagged"}},
+                         100, 20, "x", "tree", ["finish"], "kinds", ["agent_loop"], "defs")
+    assert "CURRENT harness" in p2 and "failed runs of the current harness" not in p2

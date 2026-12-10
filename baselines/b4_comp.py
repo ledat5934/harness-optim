@@ -95,6 +95,15 @@ the final harness (a slot's variant, each variant it wraps, a system-prompt text
 run in full on the held-out tasks against fresh runs of the harness; the best removal that scores at least as well
 (and fully solves no fewer runs) is applied, and the pass repeats on what is left. Pieces that won their merge by
 chance, or that a later piece made redundant, are dropped (backward elimination, as in backfitting).
+B4 v16 (B4_SIG_POOL, 1): lineage-pooled residuals. Once the harness fits the training tasks well, its own residual
+is too small for any signature to pass the tests (AppWorld: 13 failed runs in 100), although the same failure may
+still be there. The miner therefore reads the training runs of the whole lineage (H0, each harness the boosting
+adopted, the current one): a failure that persists across the lineage shows up in many more runs. A signature is kept
+only if it still flags failed runs of the current harness; the response is built on, replayed on and tested with the
+current harness as before. The step-state family also drops thresholds that only say a run was long (b4_signatures
+length_signs: the length features and any feature whose rank correlation with the step number is at least
+B4_SIG_PROXY_RHO): a component can keep a run that ended early going, but cannot give a run that ended late more steps.
+Hand-written control rules are measuring devices, never bake-off finalists (b4_v8.BAKE_CONTROLS, 0).
 v12-v14 (END_REVIEW, GIVEUP_GATE, END_GIVEUP, METACOG) put rules written by hand into the harness; they are run
 off (B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0) whenever B4 is compared with the other methods.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
@@ -176,6 +185,10 @@ METACOG_RESTARTS = int(os.environ.get("B4_METACOG_RESTARTS", "1"))  # fresh-cont
 CONF_MIN_FAIL = float(os.environ.get("B4_CONF_MIN_FAIL", "0.9"))  # failure share under a learned confidence threshold
 PRUNE = os.environ.get("B4_PRUNE", "1") == "1"  # v15: leave-one-out backfitting of the final harness on fresh runs
 SIGBOOST = os.environ.get("B4_SIGBOOST", "1") == "1"  # v15: residual signature boosting (b4_signatures.py)
+# v16: mine the signatures on the training runs of the whole lineage (H0, every harness adopted since, the current
+# one), not only on the current harness's: a failure that persists across the lineage shows up in many more runs than
+# the current residual alone holds. Only signatures that still flag failed runs of the current harness are kept.
+SIG_POOL = os.environ.get("B4_SIG_POOL", "1") == "1"
 SIG_ROUNDS = int(os.environ.get("B4_SIG_ROUNDS", "2"))  # boosting rounds (each: residual runs, mine, design, test)
 SIG_K = int(os.environ.get("B4_SIG_K", "3"))  # signatures given an edit per round
 SIG_TRAIN_ROLLS = int(os.environ.get("B4_SIG_TRAIN_ROLLS", "2"))  # runs per training task of the current harness
@@ -2188,11 +2201,16 @@ def sig_excerpts(sg: dict, recs: list[dict], n: int = 3, max_chars: int = 9000) 
 
 
 def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: list[dict], ws: Path,
-               srows) -> dict:
+               srows, pool: list[dict] | None = None) -> dict:
     """One LLM call: the response to a verified failure signature, as a candidate the core loop can build.
-    Raises ValueError when the answer is unusable."""
-    prompt = S.design_prompt(sg, len(recs), sum(not x["success"] for x in recs), sig_excerpts(sg, recs),
-                             C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")))
+    `recs`: the current harness's training runs; `pool`: the runs the signature was mined on, when they span the
+    lineage (excerpts come from them). Raises ValueError when the answer is unusable."""
+    src = pool or recs
+    source = ("of the current harness and of the harnesses it was built from, back to the starting one"
+              if pool else "all of the CURRENT harness")
+    prompt = S.design_prompt(sg, len(src), sum(not x["success"] for x in src), sig_excerpts(sg, src),
+                             C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")),
+                             source=source)
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
     resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:sigdesign", max_tokens=4000,
                        fallback_no_reasoning=True)
@@ -2585,7 +2603,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2940,6 +2958,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
             esig = None if fin else end_signature(usable(shared["h0_train"]))
             nv = max(1, len(tasks["val"][1]))
             srolls = max(bk.get("rolls", 1), -(-GIVEUP_MIN_RUNS // nv))
+            lineage = usable(shared["h0_train"]) if SIG_POOL else []  # training runs of the harnesses so far
             for sr in range(1, SIG_ROUNDS + 1):
                 C.budget_check(f"b4[{bench}] signature round {sr}")
                 rlog: dict = {"round": sr, "harness": Path(inc_root).name}
@@ -2951,16 +2970,24 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                        label={"method": "b4", "phase": "sig_train", "round": f"s{sr}"})
                 rtr = usable(rtr)
                 rlog["train"] = {"runs": len(rtr), "score": round(C.score(rtr), 4)}
-                mined = S.mine(sig_infos(rtr, fin, esig, srows), STEP_FEATURES, bool(fin), k=SIG_K)
+                if SIG_POOL:
+                    seen = {x["trajectory_path"] for x in rtr}
+                    pool = [x for x in lineage if x["trajectory_path"] not in seen] + rtr
+                    lineage = pool
+                    mined = S.mine(sig_infos(pool, fin, esig, srows), STEP_FEATURES, bool(fin), k=SIG_K,
+                                   current={x["trajectory_path"] for x in rtr if not x["success"]})
+                else:
+                    pool = None
+                    mined = S.mine(sig_infos(rtr, fin, esig, srows), STEP_FEATURES, bool(fin), k=SIG_K)
                 rlog["mined"] = {k: v for k, v in mined.items() if k != "kept"}
                 rlog["signatures"] = [S.public(x) for x in mined["kept"]]
                 print(f"  [b4 {bench}] signature round {sr}: {rlog['train']} {rlog['mined']}; kept "
                       f"{[(x['family'], x['score']) for x in mined['kept']]}", flush=True)
                 built = []
                 for j, sg in enumerate(mined["kept"]):
-                    cid = f"s{sr}{chr(97 + j)}"
+                    cid = f"{'l' if SIG_POOL else 's'}{sr}{chr(97 + j)}"  # v16 ids never meet v15's saved roots
                     try:
-                        cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows)
+                        cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows, pool=pool)
                         got = build(client, bench, tr_split, cand, inc_root, rtr, ws, linter, cfg)
                         built.append((cand, got["root"]))
                         rlog.setdefault("built", []).append(
