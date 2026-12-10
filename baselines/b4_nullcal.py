@@ -68,13 +68,15 @@ def saved_runs(out: Path | None, root, split: str, task_ids) -> list[dict]:
     if out is None or not Path(out).exists():
         return []
     ids, rs, got = set(task_ids), str(root), []
+    from baselines import common as C  # the harness content: a root of the same name may hold another harness
+    rh = C.tree_hash(Path(root)) if Path(root).is_dir() else None
     for line in Path(out).read_text(encoding="utf-8").splitlines():
         try:
             x = json.loads(line)
         except Exception:
             continue
         if (x.get("root") == rs and x.get("split") == split and x.get("task_id") in ids and not x.get("fork_of")
-                and not x.get("error")):
+                and not x.get("error") and (rh is None or x.get("root_hash") in (None, rh))):
             got.append(x)
     return got
 
