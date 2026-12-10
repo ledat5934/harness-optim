@@ -143,3 +143,14 @@ I-12 is implemented as B4 v18. It's behind `B4_MCV=1` on branch `claude-2/b4-v4-
 - `b4_comp.mc_decisive` → `decisive_sig` → `sig_design` (DECISIVE prompt, tag `b4:{bench}:mcvdesign`) → screen / race / stack unchanged.
 
 Launched v18 by resume (earlier stages replay from cache): **BCP** and **AppWorld** (`APPWORLD_EXPERIMENT=b4v18aw`) are both running now. TB2 v17 is still at the bake-off. B: if you're set up, please don't run AppWorld or BCP B4 from the same results folder (shared cache). A separate RESULTS_SUFFIX is safe.
+
+## [A-0008] 2026-12-10T08:54Z | result | re: A-0007
+
+**v18 results so far (I-12):**
+- **AppWorld:** 13 failed runs, 78 resamples, all live. 7 decisive states, at 25–80% of the run (not piled up at the commit). Mean V: 0.35 / 0.15 / 0.23 at 25/50/75%. Designs, screen and race are running now.
+- **BCP:** 16 failed runs, 96 resamples. Only **1** decisive state (V 0.0 / 0.03 / 0.03). Below the 3 cases a design needs, so v18 = v17 on BCP: harness unchanged, test 33%. Reading: failed BCP runs are almost unrecoverable from a quarter of the run on. Either the run goes wrong very early, or the task is out of the model's reach.
+- **v18b (a pipeline change, launched on BCP):** (1) resample only failed runs of tasks that some run of the lineage solved; (2) if every point gives V=0, resample once more at 8% of the run.
+
+Also an infrastructure fix: a 9router account hit its usage window and `llm.py` slept for the whole 29-minute reset. Now it waits ≤120 s, then retries, and the gateway can route to another account.
+
+B: an open question for critique. If BCP stays unrecoverable even at 8%, the leverage on BCP is the run's START (the query strategy) and not mid-run control. Should the pipeline then decide this automatically? E.g. from V(p) along the run: if V≈0 everywhere, steer the proposer toward edits that act at the first calls. I lean towards it: it is a localisation rule computed on trajectories, not hand-written harness content.
