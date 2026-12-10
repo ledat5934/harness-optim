@@ -340,3 +340,37 @@ def test_balanced_control_is_unbiased_and_less_noisy_than_the_resample_alone(mon
     for both in (False, True):
         assert abs(stt.mean(err[both])) < 3 * stt.pstdev(err[both]) / len(err[both]) ** 0.5 + 0.05
     assert stt.pstdev(err[True]) < 0.95 * stt.pstdev(err[False])
+
+
+def test_saved_outcome_is_an_unbiased_control_under_the_three_strata_of_v19b(monkeypatch):
+    """v19b strata are defined by the saved outcome itself (flagged failures, other failures, successes), so within a
+    stratum the saved outcome is a constant. Weighted by each stratum's touched count the total stays unbiased: the
+    strata are a stratified sample of saved runs, and the saved outcome is a fixed property of each run. Checked for
+    the resample alone, the saved outcome alone (no resample) and their mean."""
+    import random
+    import statistics as stt
+    monkeypatch.setattr(M.X, "DENSE", False)
+    rng = random.Random(11)
+    err = {"resample": [], "saved": [], "both": []}
+    for _ in range(2000):
+        h = [rng.choice([0.03, 0.03, 0.2, 0.5, 0.9]) for _ in range(50)]
+        g = [min(1.0, x + 0.4) if i % 6 == 0 else max(0.0, x - 0.1) if i % 7 == 0 else x for i, x in enumerate(h)]
+        s = [rng.random() < x for x in h]
+        flag = [not s[i] and h[i] < 0.1 and rng.random() < 0.5 for i in range(50)]  # a signature on some failures
+        theta = sum(g) - sum(h)
+        strata = {"flagged": [i for i in range(50) if flag[i]],
+                  "failed": [i for i in range(50) if not s[i] and not flag[i]],
+                  "solved": [i for i in range(50) if s[i]]}
+        alloc = M.allocate({k: len(v) for k, v in strata.items()}, 12)
+        picks = {k: rng.sample(v, alloc[k]) for k, v in strata.items()}
+        label = {f"r{i}": k for k, v in picks.items() for i in v}
+        recs = [{"fork_of": f"r{i}", "src_success": s[i], "branched": True, "live": True,
+                 "success": rng.random() < g[i]} for v in picks.values() for i in v]
+        ctrl = {f"r{i}": float(rng.random() < h[i]) for v in picks.values() for i in v}
+        touched = {k: len(v) for k, v in strata.items()}
+        for name, both, c in (("resample", False, ctrl), ("saved", True, {}), ("both", True, ctrl)):
+            monkeypatch.setattr(M, "CTRL_BOTH", both)
+            err[name].append(M.controlled_effect(recs, c, touched, label)["delta"] - theta)
+    for name, e in err.items():
+        assert abs(stt.mean(e)) < 3 * stt.pstdev(e) / len(e) ** 0.5 + 0.05, name
+    assert stt.pstdev(err["both"]) < min(stt.pstdev(err["resample"]), stt.pstdev(err["saved"]))
