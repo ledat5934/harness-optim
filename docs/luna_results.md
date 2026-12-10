@@ -2002,3 +2002,19 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
   2. Nhưng 3 sửa / 1 hỏng trên 12 nhánh là quá ít để phân biệt với nhiễu. Ở quy mô cả lượt chạy, thay đổi đó không giúp.
   3. Trên BCP, 4 trạng thái then chốt từ 6 lượt trượt có thể là giới hạn của nguồn tín hiệu này: phần lớn lượt trượt là bài model không giải được ở bất kỳ điểm nào.
 
+
+## 37. B4 v19: sàng lọc phản thực tế có đối chứng, cân theo tỉ lệ thật (`B4_SCREEN_CTRL`, mặc định bật)
+
+- **Vấn đề của khâu sàng lọc v17 (lỗi của pipeline, không phải của harness).**
+  - Sàng lọc rẽ nhánh lượt train tại chỗ thiết kế bắt đầu thay đổi request: khoảng hai phần ba là lượt trượt, một phần ba là lượt thành công. Nó so kết quả nhánh với kết quả đã lưu: lượt trượt thành ra thành công là "sửa", ngược lại là "hỏng". Qua nếu sửa > hỏng.
+  - v18 cho thấy lấy mẫu lại chính harness hiện tại từ trạng thái của lượt trượt đã thành công 10–35% số lần trên AppWorld. Nên một thay đổi vô tác dụng vẫn "sửa" được vài lượt nhờ may rủi và dễ qua sàng lọc.
+  - Số liệu khớp với điều đó. Trên AppWorld vòng 1, `l1a2` qua sàng lọc với 7 sửa / 0 hỏng nhưng là thiết kế tệ nhất trong vòng đua (0.700, bị loại sớm). Trên BCP v18c, `l1c3` qua với 3 / 1 rồi thua vòng đua.
+  - Thêm một lệch nữa: sàng lọc lấy mẫu dư lượt trượt (2/3), trong khi phần lớn lượt mà thiết kế chạm tới có thể là lượt thành công. Khi train đạt 0.87, một lần hỏng trên lượt thành công nặng hơn nhiều so với một lần sửa trên lượt trượt.
+- **v19.**
+  1. **Đối chứng cùng trạng thái.** Mỗi nhánh còn sống của thiết kế được ghép với harness hiện tại, lấy mẫu lại tại đúng lời gọi model đó (`screen_controls`, dùng cơ chế `fork_at` của v18).
+     - Nhánh kết thúc mà không gửi request mới, hoặc rẽ sau phản hồi cuối của lượt đã lưu, có đối chứng chắc chắn: kết quả đã lưu.
+     - Nhánh không có đối chứng dùng được thì bị bỏ ra.
+  2. **Ước lượng theo tầng, cân theo tổng thể.** Hiệu số nhánh trừ đối chứng được lấy trung bình trong từng tầng (lượt đã lưu trượt / thành công). Rồi nhân với số lượt train mà thiết kế chạm tới trong tầng đó (`controlled_effect`). Kết quả là ước lượng số lượt train được giải thêm (hoặc mất đi) nếu nhận thiết kế. Qua nếu ước lượng dương.
+  3. Thứ tự vào vòng đua xếp theo ước lượng này.
+- **Đây là thay đổi của pipeline.** Không có luật, component hay câu chữ nào cho harness được viết tay. Pipeline chỉ đo tốt hơn xem một thiết kế do nó tự đề xuất có thật sự giúp hay không.
+- **Chi phí.** Mỗi nhánh còn sống thêm một lượt lấy mẫu lại. Đổi lại, thiết kế vô tác dụng không vào vòng đua (3 lượt × 30 bài val mỗi thiết kế).
