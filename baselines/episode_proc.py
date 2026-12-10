@@ -48,7 +48,8 @@ def main(path: str) -> None:
         from baselines import b4_diff as D
         f = req["fork"]
         rec = D.run_diff(req["bench"], req["split"], [f["src"]], req["root"], f["src_root"], client, f["tag"], None,
-                         Path(f["cache"]), k=f["k"], workers=1, label=req.get("label"))[0]
+                         Path(f["cache"]), k=f["k"], workers=1, label=req.get("label"),
+                         lookahead=int(f.get("lookahead") or 0))[0]
     else:
         ad = C.adapter(req["bench"])
         h = C.LazyHarness(req["root"])
