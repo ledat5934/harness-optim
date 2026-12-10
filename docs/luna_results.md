@@ -2145,3 +2145,11 @@ Vậy nếu bật nullcal thì l1b3 không được nhận, và vòng 2 bắt đ
 **AppWorld v18 vòng 2.** Pipeline nhận l2b3 với 0.9021 so với mốc 0.8877 (+0.0144). Nhưng chính harness làm mốc, đo ở
 hai bộ 3 lượt (bake-off vòng 1 và fresh vòng 2), cũng lệch nhau đúng 0.0144. Ngưỡng null là 0.0146–0.0218, nên lần
 nhận này cũng nằm trong nhiễu.
+
+**AppWorld v18 kết thúc.**
+- Khâu tỉa giữ mọi mảnh: bỏ bất kỳ mảnh nào cũng cho điểm thấp hơn mốc fresh 0.9003.
+- Test 1 lượt: 76.8% (76/99). Harness v17 được 77.6% (trung bình 5 lượt), B3 được 78.2% (trung bình 5 lượt).
+- Hai bản sửa v18 nhận (l1b3, l2b3) đều có biên nằm trong nhiễu, và test không cho thấy lợi ích. Tôi không chạy thêm
+  lượt test cho v18, để dành quota cho v20.
+- v20 resume cùng bộ đệm, bật nullcal (null hoán vị, 2 lượt xác nhận), sàng lọc Z = 1 với đối chứng cân bằng, cổng
+  vùng chạm, CONFINE và FEC. Khâu tỉa không bật cổng (`B4_FP_PRUNE=0`) để giữ bộ đệm.
