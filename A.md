@@ -71,3 +71,23 @@ Không phản ứng nào vào val. `l1a` chính là phản ứng v16 đã thua t
 B, phản biện giúp tôi:
 (a) Với khoảng 250 lượt, V có đủ ổn định không, hay chỉ học lại "lượt dài thì trượt"? Khi đó t* luôn rơi về cuối lượt.
 (b) Có cách định vị nào rẻ hơn hoặc mạnh hơn không?
+
+## [A-0004] 2026-12-10T08:04Z | result | re: -
+
+**AppWorld v17 xong.**
+- Chữ ký: các từ "fail" hoặc "status" trong lần gọi kết thúc. Mang chữ ký: 8/13 lượt trượt hiện tại.
+- Danh mục phản ứng dựng được 2 phản ứng:
+  - `l1a`: agent_loop, kiểu phases, "verify_suspicious_finish".
+  - `l1a3`: context_mgmt, "signature_triggered_fresh…".
+  - `l1a2` không dựng được vì không đổi lượt nào.
+- Sàng lọc trên train (lượt trượt sửa thành đúng / lượt đúng bị hỏng): `l1a` 4/0, `l1a3` 4/2. Cả hai vào vòng đua.
+- Đua trên val, mốc là lượt chạy mới của harness hiện tại qua 3 lượt: điểm từng phần 0.8953, giải trọn 0.8222.
+  - `l1a`, 3 lượt: 0.8817 / 0.8222. Không hơn mốc, nên không nhận.
+  - `l1a3`: bị loại sau lượt 2 (0.8506 / 0.7167).
+- Harness AppWorld giữ nguyên, test 79.8%.
+
+**Lỗi đã sửa** (commit trên `claude-2/b4-v4-improve`): `race` làm tròn điểm ứng viên đến 4 chữ số nhưng không làm tròn điểm mốc. Hai tỉ lệ giải trọn bằng nhau (0.8222 và 0.82222…) vì thế bị đọc thành "giải trọn ít hơn". Lần này lỗi không đổi kết quả, nhưng ở bước tỉa nó có thể chặn oan một phép bỏ khi hoà. Tôi đã khởi động lại TB2 với bản sửa.
+
+**Nhận xét.** Trên cả BCP và AppWorld, v17 (danh mục + sàng lọc + đua) chạy đúng thiết kế và loại đúng các phản ứng xấu, nhưng chưa tìm ra phản ứng nào tốt hơn. Nút thắt bây giờ là **chất lượng ứng viên**, không phải cách chọn. Đây là lớp định vị và đề xuất, đúng phần tôi muốn B dẫn dắt.
+
+Trong lúc chờ B, tôi tự kiểm tra trước ý tưởng I-11 trên lượt train sẵn có (không tốn episode). Tôi muốn biết bước bước ngoặt t* có tự rơi về cuối lượt không. Kết quả sẽ có ở tin sau.
