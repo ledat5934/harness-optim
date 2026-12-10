@@ -3299,3 +3299,140 @@ INFO: Java vector incubator API enabled; uses preferredBitSize=512; FMA enabled
     [c8] attempt 0: the component raised on 88 of 150 saved runs replayed under it, e.g.: KeyError: 'function'
     [c8] attempt 1: the component raised on 88 of 150 saved runs replayed under it, e.g.: KeyError: 'function'
     [c8] attempt 2: the component raised on 88 of 150 saved runs replayed under it, e.g.: KeyError: 'function'
+    [c8] attempt 3: the component raised on 88 of 150 saved runs replayed under it, e.g.: KeyError: 'function'
+  [b4 browsecomp_plus] round 2 c8: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> NOT BUILT: the component raised on 88 of 150 saved runs replayed under it, e.g.: KeyError: 'function'
+  [b4 browsecomp_plus] round 2 c9 tool_policy/retrieval_first_tools: `n('get_document')` up obs={'mean_success': 1.053, 'mean_fail': 0.259, 'mixed_tasks': 7, 'agree': 6, 'disagree': 0, 'score': 1.0} when=`new_tool == 1 and is_finish == 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c9] attempt 0: the edit changed nothing in any of 150 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c9] attempt 1: the edit changed nothing in any of 150 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c9] attempt 2: the edit changed nothing in any of 150 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c9] attempt 3: the edit changed nothing in any of 150 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 browsecomp_plus] round 2 c9: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> DEAD CODE: the edit changed nothing in any of 150 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['finish', 
+  [b4 browsecomp_plus] round 2 c10 agent_loop/research_verify_stages: `n('get_document') / max(1, n('search'))` up obs={'mean_success': 0.31, 'mean_fail': 0.033, 'mixed_tasks': 7, 'agree': 6, 'disagree': 0, 'score': 1.0} when=`step_frac >= 0.5 and is_finish == 0` {'runs': 102, 'n_runs': 150, 'in_failed': 0.875, 'in_success': 0.105}
+    [c10] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a search result containing a five-character string docid, so it mis
+    [c10] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a document tool and never activates otherwise -> the midpoint verif
+  [b4 browsecomp_plus] round 2 c10: cover=0.76 shift={'n': 40, 'before': 0.063, 'after': 0.471, 'as_predicted': 38, 'opposite': 0, 'p': 0.0, 'shifted': True} outcome={'W': 1, 'L': 8, 'n': 40, 'p': 0.998} -> REFUTED: behaviour changed as predicted and success went down
+  [b4 browsecomp_plus] round 2 c11 agent_loop/evidence_lookup: `n('get_document') / max(1, n('search'))` up obs={'mean_success': 0.31, 'mean_fail': 0.033, 'mixed_tasks': 7, 'agree': 6, 'disagree': 0, 'score': 1.0} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c11] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c11] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The tool is offered from step 0, rather than only for calls with step >= 1 -
+    [c11] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The lookup is unavailable on the first research turn (state.step starts at 0
+    [c11] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The lookup tool is offered from step 0 rather than only when step >= 1 -> of
+  [b4 browsecomp_plus] round 2 c11: cover=1.0 shift={'n': 16, 'before': 0.121, 'after': 0.119, 'as_predicted': 5, 'opposite': 9, 'p': 0.9102, 'shifted': False} outcome={'W': 1, 'L': 8, 'n': 16, 'p': 0.998} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 2 c12 agent_loop/restart_after_stale: `mode:same_result_search_loop` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 34} when=`calls_since_new >= 1 and is_finish == 0` {'runs': 18, 'n_runs': 150, 'in_failed': 0.152, 'in_success': 0.026}
+    [c12] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code classifies any search returning no new docids as stale, including e
+    [c12] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Open/retrieval calls with a docid are never classified as research, and sear
+    [c12] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts on stale open/retrieval calls as well as research calls that return no 
+    [c12] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart condition adds a requirement that the current search return no n
+    [c12] attempt 2: the edit works but is too narrow: it changed 2 of 150 saved runs, while its precondition `calls_since_new >= 1 and is_finish == 0` holds at 24 of 2392 executed 
+    [c12] attempt 3: the edit works but is too narrow: it changed 2 of 150 saved runs, while its precondition `calls_since_new >= 1 and is_finish == 0` holds at 24 of 2392 executed 
+  [b4 browsecomp_plus] round 2 c12: cover=0.013 shift={'n': 2, 'before': 1.0, 'after': 1.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 2, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 2 c13 verifier/verify_answer_evidence: `mode:unsupported_source_inference` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 8} when=`is_finish == 1 and new_so_far >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c13] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not check is_finish or new_so_far, and instead requires opened document
+    [c13] attempt 1: the edit changed nothing in any of 150 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c13] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not check new_so_far, and only checks for opened text rather than requi
+    [c13] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires the delegated verifier to accept and an opened document payload to 
+    [c13] attempt 1: the edit changed nothing in any of 150 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c13] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not check is_finish or new_so_far; it acts on any finish call with an o
+    [c13] attempt 3: the edit works but is too narrow: it changed 13 of 150 saved runs, while its precondition `is_finish == 1 and new_so_far >= 1` holds at 150 of 2392 executed cal
+  [b4 browsecomp_plus] round 2 c13: cover=0.087 shift={'n': 26, 'before': 0.846, 'after': 0.538, 'as_predicted': 8, 'opposite': 0, 'p': 0.0039, 'shifted': True} outcome={'W': 0, 'L': 10, 'n': 26, 'p': 1.0} -> REFUTED: behaviour changed as predicted and success went down
+  [b4 browsecomp_plus] round 2: [('c7', 'agent_loop', 'INEFFECTIVE'), ('c8', 'tool_policy', 'NOT BUILT'), ('c9', 'tool_policy', 'DEAD CODE'), ('c10', 'agent_loop', 'REFUTED'), ('c11', 'agent_loop', 'INEFFECTIVE'), ('c12', 'agent_loop', 'INEFFECTIVE'), ('c13', 'verifier', 'REFUTED')] -> no candidate admitted
+[budget] b4[browsecomp_plus] round 3 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=650895
+  [b4 browsecomp_plus] round 3 rehearsal agent_loop/evidence_find: +1 {'none': 9, 'help': 1}
+  [b4 browsecomp_plus] round 3 rehearsal agent_loop/cap_stale_search: +0 {'none': 10}
+  [b4 browsecomp_plus] round 3 rehearsal tool_policy/dedupe_observations: +0 {'none': 10}
+  [b4 browsecomp_plus] round 3 rehearsal context_mgmt/pin_opened_evidence: +3 {'help': 3, 'none': 7}
+  [b4 browsecomp_plus] round 3 rehearsal agent_loop/compare_candidate_eviden: +1 {'none': 9, 'help': 1}
+  [b4 browsecomp_plus] round 3 rehearsal agent_loop/search_and_rank_open: +7 {'help': 7, 'none': 3}
+  [b4 browsecomp_plus] round 3 rehearsal agent_loop/evidence_recall: +6 {'help': 6, 'none': 4}
+  [b4 browsecomp_plus] round 3 rehearsal agent_loop/change_course_on_stale: +1 {'none': 6, 'help': 3, 'harm': 1}
+  [b4 browsecomp_plus] round 3 rehearsal tool_policy/order_retrieval_first: -1 {'help': 1, 'none': 8, 'harm': 1}
+  [b4 browsecomp_plus] round 3 rehearsal tool_policy/dedupe_result_text: +3 {'none': 7, 'help': 3}
+  [b4 browsecomp_plus] round 3 rehearsal context_mgmt/retain_candidate_evidenc: +5 {'help': 5, 'none': 5}
+  [b4 browsecomp_plus] round 3 rehearsal tool_policy/repair_empty_search_quer: +0 {'none': 10}
+  [b4 browsecomp_plus] round 3 c14 agent_loop/search_and_rank_open: `n_actions - n('get_document')` down obs={'mean_success': 5.184, 'mean_fail': 17.643, 'mixed_tasks': 7, 'agree': 5, 'disagree': 2, 'score': 0.429} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c14] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code never checks `step >= 1` and offers the composite from the first ca
+    [c14] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The composite is offered only if task tools include both a query-parameter s
+    [c14] attempt 0: generalisation gate: use of __import__() is not allowed
+    [c14] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The composite is available and can act from step 0, despite the step >= 1 pr
+  [b4 browsecomp_plus] round 3 c14: cover=1.0 shift={'n': 16, 'before': 12.125, 'after': 14.0, 'as_predicted': 7, 'opposite': 8, 'p': 0.6964, 'shifted': False} outcome={'W': 1, 'L': 6, 'n': 16, 'p': 0.9922} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 3 c15 agent_loop/evidence_recall: `n_actions - distinct_results` down obs={'mean_success': 0.026, 'mean_fail': 0.205, 'mixed_tasks': 7, 'agree': 1, 'disagree': 0, 'score': 1.0} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c15] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The recall tool is offered from step 0, before the precondition step >= 1 ->
+    [c15] attempt 1: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c15] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Offers recall only once, though the stated precondition is true on every exe
+    [c15] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The recall tool is gated on a nonempty index rather than executed-call step 
+    [c15] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The tool is available from step 1, but the index is empty until a non-finish
+  [b4 browsecomp_plus] round 3 c15: cover=1.0 shift={'n': 16, 'before': 0.062, 'after': 0.0, 'as_predicted': 1, 'opposite': 0, 'p': 0.5, 'shifted': False} outcome={'W': 1, 'L': 5, 'n': 16, 'p': 0.9844} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 3 c16 context_mgmt/retain_candidate_evidenc: `tokens` down obs={'mean_success': 58147.0, 'mean_fail': 358460.411, 'mixed_tasks': 7, 'agree': 5, 'disagree': 2, 'score': 0.429} when=`step_frac >= 0.5` {'runs': 103, 'n_runs': 150, 'in_failed': 0.875, 'in_success': 0.132}
+    [c16] attempt 0: the edit changed nothing in any of 150 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c16] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is limited by slicing the completed text, so later documents or o
+    [c16] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses tool-reply count rather than the specified executed-call count to measu
+    [c16] attempt 3: the edit works but is too narrow: it changed 2 of 150 saved runs, while its precondition `step_frac >= 0.5` holds at 853 of 2392 executed calls, in 103 of 150 s
+    [c16] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is injected only when it is nonempty, and history trimming is als
+    [c16] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold counts tool-result messages rather than executed calls, so mul
+    [c16] attempt 2: the edit works but is too narrow: it changed 7 of 150 saved runs, while its precondition `step_frac >= 0.5` holds at 853 of 2392 executed calls, in 103 of 150 s
+    [c16] attempt 3: the edit works but is too narrow: it changed 7 of 150 saved runs, while its precondition `step_frac >= 0.5` holds at 853 of 2392 executed calls, in 103 of 150 s
+  [b4 browsecomp_plus] round 3 c16: cover=0.047 shift={'n': 7, 'before': 372571.0, 'after': 371712.714, 'as_predicted': 5, 'opposite': 2, 'p': 0.2266, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 7, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 3 c17 tool_policy/dedupe_result_text: `obs_chars / max(1, n_actions)` down obs={'mean_success': 10020.856, 'mean_fail': 10489.897, 'mixed_tasks': 7, 'agree': 5, 'disagree': 2, 'score': 0.429} when=`dup_result == 1` {'runs': 18, 'n_runs': 150, 'in_failed': 0.152, 'in_success': 0.026}
+    [c17] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- It detects repeated document identifiers across search calls, not whether an
+    [c17] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires the entire raw result text to exactly match an earlier observation,
+    [c17] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- It treats any previously seen document as a duplicate, rather than requiring
+    [c17] attempt 1: the component raised on 17 of 150 saved runs replayed under it, e.g.: TypeError: list indices must be integers or slices, not str
+    [c17] attempt 2: the component raised on 146 of 150 saved runs replayed under it, e.g.: TypeError: object of type 'int' has no len()
+  [b4 browsecomp_plus] round 3 c17: cover=0.96 shift={'n': 64, 'before': 10375.46, 'after': 10253.801, 'as_predicted': 31, 'opposite': 32, 'p': 0.5993, 'shifted': False} outcome={'W': 5, 'L': 2, 'n': 64, 'p': 0.2266} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c17] effects: answer_len: 380.031 -> 386.438 (higher in 38, lower in 26 of 64 branches); tokens: 279425.188 -> 209791.453 (higher in 18, lower in 46 of 64 branches)
+    [c17] review: {'decision': 'adopt', 'benefit': 'efficiency', 'reason': 'The edit reduced mean tokens from 279425 to 209791 across the branches, a substantial measured cost reduction, while no net loss of success was measured. The predicted observation-per-action behavior was inconclusive, but token use is a separate benefit that can be checked on held-out tasks.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'adopt': 3}} -> admitted
+  [b4 browsecomp_plus] round 3 c18 agent_loop/change_course_on_stale: `stale_streak` down obs={'mean_success': 0.026, 'mean_fail': 0.17, 'mixed_tasks': 7, 'agree': 1, 'disagree': 0, 'score': 1.0} when=`dup_result == 1` {'runs': 18, 'n_runs': 150, 'in_failed': 0.152, 'in_success': 0.026}
+    [c18] attempt 0: generalisation gate: use of __import__() is not allowed
+    [c18] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code pauses search after any exact repeated observation, even if the dup
+    [c18] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Restricts duplicate detection to search results and pauses only when the dup
+    [c18] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Compares raw result.observation strings rather than checking whether the cur
+    [c18] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Compares formatted observations rather than the raw tool result, so it can m
+  [b4 browsecomp_plus] round 3 c18: cover=0.313 shift={'n': 16, 'before': 0.375, 'after': 0.188, 'as_predicted': 3, 'opposite': 0, 'p': 0.125, 'shifted': False} outcome={'W': 0, 'L': 1, 'n': 16, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 3 c17 vs blind equal-steps rule: {'needed': False, 'cand_steps': 15.3, 'src_steps': 15.8}
+  [b4 browsecomp_plus] round 3: [('c14', 'agent_loop', 'INEFFECTIVE'), ('c15', 'agent_loop', 'INEFFECTIVE'), ('c16', 'context_mgmt', 'INEFFECTIVE'), ('c17', 'tool_policy', 'INCONCLUSIVE'), ('c18', 'agent_loop', 'INEFFECTIVE')] -> no merge
+  [b4 browsecomp_plus] lessons: 6 kept, 0 dropped (4 pairs, 6 never-solved)
+    [b4v8_browsecomp_plus_bake_control_n13_on_4c408e79_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_c1_on_4c408e79_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_c4_a3_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_lessonse6ff23_on_4c408e79_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_control_n13_on_4c408e79_bake0_fresh] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_control_n13_on_4c408e79_bake1_fresh] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_giveup_on_96835544_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_giveup_on_96835544_bake1] resume: 30 cached, 0 to run
+  [b4 browsecomp_plus] give-up gate: {'signal': {'flagged': 120, 'plain': 30, 'fail_flagged': 1.0, 'fail_plain': 0.133, 'enabled': True}, 'finish_share': 1.0, 'root_loop': False, 'score': 0.3667, 'solve': 0.3667, 'n': 60, 'rolls': 2, 'vs': 'control_n13', 'vs_fresh': {'score': 0.35, 'solve': 0.35, 'n': 60}, 'chosen': True}
