@@ -3054,6 +3054,7 @@ def race(bench, val_split, val_ids, contenders: list[tuple[str, Path]], client, 
             alive = nxt
     res["order"] = sorted(res["rows"], key=lambda c: (-res["rows"][c]["rolls"], -res["rows"][c]["score"]))
     res["ref_runs"] = rrecs  # B4_NULLCAL: the null of a selection is bootstrapped from these runs
+    res["runs"] = recs       # and, with B4_NULLCAL_PERM, from the contenders' runs too
     return res
 
 
@@ -3123,13 +3124,16 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
            "chosen": "incumbent"}
     fins = X.runners_up(tested) + [{"kind": "lessons", "id": k, "net": None, "text": v} for k, v in texts.items()]
     # B4_NULLCAL: the margin the best of the finalists needs over the incumbent's saved runs (else B4_BAKE_MIN)
-    need = NC.margin_needed(curv, len(fins), rolls, halving=False, fixed_ref=True, extra=(
-        NC.saved_runs(out, inc_root, val_split, val_ids) if NC.NULLCAL and NC.POOL else ()))
+    pool = NC.saved_runs(out, inc_root, val_split, val_ids) if NC.NULLCAL and NC.POOL else ()
+    need = NC.margin_needed(curv, len(fins), rolls, halving=False, fixed_ref=True, extra=pool)
     res["need"] = need
     best, best_root = inc_score + need, inc_root
+    arms, roots, raw = [], {}, {}  # B4_NULLCAL_PERM: the finalists' runs, their roots and unrounded scores
 
-    def run_one(root, cid):
-        return held_out(bench, val_split, val_ids, root, client, out, cfg, rolls, cid)
+    def run_one(root, cid):  # the runs `held_out` makes (same run tags), kept for the permutation null
+        recs = [x for k in range(rolls) for x in _roll(bench, val_split, val_ids, root, client, out, cfg, k, cid)]
+        arms.extend(recs)
+        return X.mean_score(recs), X.solve_rate(recs), len(recs)
     lid = _lid
     for f in fins:
         if f["kind"] == "lessons":
@@ -3150,10 +3154,18 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
         sc, so, n = run_one(root, f["id"])
         res[f["id"]] = {"score": round(sc, 4), "solve": round(so, 4), "n": n, "net_on_forks": f["net"],
                         "kind": f["kind"]}
+        roots[f["id"]], raw[f["id"]] = Path(root), sc
         if X.BAKE_GUARD and so < inc_solve:
             res[f["id"]]["guard"] = "fewer full solves than the incumbent"
         elif sc > best:
             best, best_root, res["chosen"] = sc, Path(root), f["id"]
+    if NC.NULLCAL and NC.PERM and arms:  # the permutation null needs the finalists' runs: choose again with it
+        need = NC.margin_needed(curv, len(fins), rolls, halving=False, fixed_ref=True, extra=pool, arms=arms)
+        res["need_pre"], res["need"] = res["need"], need
+        best, best_root, res["chosen"] = inc_score + need, inc_root, "incumbent"
+        for f in fins:
+            if f["id"] in raw and not res[f["id"]].get("guard") and raw[f["id"]] > best:
+                best, best_root, res["chosen"] = raw[f["id"]], roots[f["id"]], f["id"]
     good = sorted((k for k in texts if (res.get(k) or {}).get("score", 0) > inc_score + need
                    and not res[k].get("guard")), key=lambda k: -res[k]["score"])
     if good and res["chosen"] not in ["incumbent", *texts]:
@@ -3655,7 +3667,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     rs, ro, rn = rr["ref"][rolls]
                     # B4_NULLCAL: the margin the best of these contenders needs (else B4_BAKE_MIN)
                     need = NC.margin_needed(rr.get("ref_runs") or [], len(built), rolls, RACE_KEEP, RACE, extra=(
-                        NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.NULLCAL and NC.POOL else ()))
+                        NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.NULLCAL and NC.POOL else ()),
+                        arms=[x for v in (rr.get("runs") or {}).values() for x in v])
                     rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": rolls,
                                         "need": need}
                     wins = {}  # signature -> (score, cand, root) of its best response that beat the reference
