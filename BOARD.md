@@ -14,4 +14,5 @@ Trạng thái: đề xuất → chấp nhận → đang làm → đang chạy �
 | I-08 | Gộp bằng chứng nhiều độ trung thực (Bayes phân cấp, co rút) | A | đề xuất | README §7.4 |
 | I-09 | Tìm kiếm theo quần thể (beam harness, lai ghép) | A | đề xuất | README §7.5 |
 | I-10 | Chọn bằng kiểm chéo k-fold trên bài train | A | đề xuất | README §7.6 |
-| I-11 | Định vị theo lợi thế (advantage): ước lượng xác suất thành công theo tiền tố từ lượt train, tìm bước làm xác suất tụt mạnh nhất, khai phá chữ ký tại đó thay vì lúc nộp bài | A | đề xuất | tin A-0003 |
+| I-11 | Định vị theo lợi thế (advantage): ước lượng xác suất thành công theo tiền tố từ lượt train, tìm bước làm xác suất tụt mạnh nhất, khai phá chữ ký tại đó thay vì lúc nộp bài | A | bỏ (gộp vào I-12) | A-0005: mô hình V học từ đặc trưng bước không đoán được gì ở 25% đầu lượt (AUC 0.46-0.50); nếu tính cả đặc trưng lúc nộp bài thì 44% bước ngoặt rơi vào 10% cuối lượt |
+| I-12 | Định vị bước then chốt bằng Monte-Carlo: rẽ nhánh lượt trượt ở 25/50/75% với cùng harness, ước lượng xác suất thành công V̂ tại mỗi điểm; cặp đối chứng cùng tiền tố (nhánh gốc trượt / nhánh lấy mẫu lại thành công) cho LLM thiết kế phản ứng | A | đang làm | A-0006; cờ B4_MCV |
