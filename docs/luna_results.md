@@ -2074,3 +2074,30 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
     Bản cũ dễ dãi cả khi có 3 lượt, vì với bài lẫn lộn, 3 lượt trùng kết quả khoảng 30% số lần. Vì vậy ngưỡng +0.0445 của BCP v19b là quá thấp.
   - Độ mạnh bị giới hạn bởi số lượt. Với bake-off 1 lượt, ứng viên sửa 4 bài chỉ được nhận 51% số lần. `c1` trên BCP (+1 bài) phải xem là chưa được kiểm định. Muốn thấy sửa 1–2 bài cần nhiều lượt hơn, hoặc dùng ước lượng nhánh trên vùng bị chạm (I-14).
 - **Đối chứng cân bằng (`B4_CTRL_BOTH`, B viết).** Hiệu f − (s + c)/2, trong đó s là kết quả đã lưu và c là mẫu lấy lại. Cách này không chệch kể cả khi chia tầng theo chính s, vì mỗi tầng cân theo đúng số lượt bị chạm; có test mô phỏng. SD giảm khoảng 16% với cùng chi phí. Nhánh không có c thì dùng s.
+
+### 37.3 Vùng chạm trên val và cổng vùng chạm (v19c, `B4_FP_GATE`, mặc định bật)
+
+Claude B viết `scripts/fec_offline.py` (I-14 bước 1). Script dry replay từng thiết kế của một vòng SIGBOOST trên các
+lượt val đã lưu của harness hiện tại, không gọi model, và cho biết thiết kế đổi bao nhiêu lượt.
+Kết quả trên AppWorld v18, vòng 1: harness hiện tại có 180 lượt val đã lưu (60 bài × 3 lượt).
+
+| thiết kế | độ phủ | lượt bị chạm | tỉ lệ | đổi ngay request đầu | vị trí phân kỳ (trung vị) | biên race (số lượt) |
+|---|---|---|---|---|---|---|
+| l1a | 1.0 | 148 | 0.82 | 0 | 0.67 | −0.0136 (3) |
+| l1a2 | 1.0 | 180 | 1.00 | 180 | 0.00 | −0.0444 (1) |
+| l1a3 | 1.0 | 0 | 0.00 | 0 | – | −0.0420 (2) |
+| l1b3 | 1.0 | 180 | 1.00 | 0 | 0.09 | +0.0068 (3), được nhận |
+
+Đọc bảng:
+- **Thiết kế SIGBOOST trên AppWorld rất rộng.** Ba thiết kế có tác dụng đổi 82–100% lượt val. Vì vậy đánh giá chỉ
+  trên vùng chạm (FEC) ở đây không rẻ hơn race, trừ khi khâu dựng được phản hồi để khoanh hẹp (CONFINE, B đang viết).
+- **Race đã tốn 2 lượt val cho một thiết kế không có tác dụng nào trên val.** l1a3 không đổi request hay action nào
+  trong 180 lượt. Theo lập luận ghép cặp (cùng đường đi cho tới một điểm phân kỳ không bao giờ tới), hiệu ứng thật
+  của nó trên val bằng 0. Race vẫn đo được −0.042. Đó là nhiễu của race trên một sửa đổi rỗng, gấp 6 lần biên +0.0068
+  mà l1b3 được nhận ở vòng này. Đây cũng là bằng chứng trực tiếp rằng AppWorld cần ngưỡng null (§37.2).
+
+**v19c, cổng vùng chạm.** Sau sàng lọc và trước race, `fp_gate()` dry replay từng thiết kế trên các lượt val đã lưu
+của harness hiện tại, mỗi lượt một lần. Thiết kế bị bỏ khỏi race nếu không đổi lượt nào và ít nhất `B4_FP_COVER`
+(0.9) số lượt được replay trung thực. Khi độ phủ thấp hơn thì chưa biết hiệu ứng, nên thiết kế vẫn được đua.
+Cổng không gọi model, và ghi vùng chạm của mọi thiết kế vào `rlog["fp_gate"]`.
+Bước 2 của FEC (nhánh có gọi model, `--ids l1a --kf 2`) đang chạy để kiểm tra Δ̂ có khớp biên race của l1a hay không.
