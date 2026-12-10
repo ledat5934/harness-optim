@@ -58,3 +58,23 @@ def test_a_confirmation_run_is_design_dependent():
                                                                                           "cand": "stack:l1a+l1b"})
     assert not SF.design_dependent({"phase": "bakeoff", "cand": "c2"})
     assert not SF.design_dependent({"phase": "bakeoff", "cand": "prune:c1"})
+
+
+def test_a_source_still_running_is_forked_only_once_it_reached_its_designs(tmp_path):
+    ws = tmp_path / "runs" / "b4B1" / "bench"
+    (ws / "roots" / "c1_a0").mkdir(parents=True)
+    cache = ws / "llm_cache.jsonl"
+    cache.write_text(json.dumps({"tag": "b4:bench:hyp"}) + "\n" + json.dumps({"tag": "b4:bench:impl"}) + "\n")
+    out = tmp_path / "b4B1_bench.jsonl"
+    out.write_text(json.dumps(_rec("b4B1_bench_c1_a0_k0_aa", "screen", "c1")) + "\n" + '{"run_tag": "b4B1_ben')
+    try:
+        SF.fork(tmp_path, "bench", "b4B1", "b4B2")
+        raise AssertionError("forked a run still in its core loop")
+    except SystemExit:
+        pass
+    assert not (tmp_path / "runs" / "b4B2").exists() and not (tmp_path / "b4B2_bench.jsonl").exists()
+    with cache.open("a") as f:
+        f.write(json.dumps({"tag": "b4:bench:mcvdesign"}) + "\n" + '{"tag": "b4:be')
+    got = SF.fork(tmp_path, "bench", "b4B1", "b4B2")
+    assert (got["kept"], got["cache_kept"]) == (1, 2)  # the half-written record is left out
+    assert len((tmp_path / "runs" / "b4B2" / "bench" / "llm_cache.jsonl").read_text().splitlines()) == 2

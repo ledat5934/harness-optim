@@ -26,6 +26,14 @@ LATE = {"sig_screen", "sig_screen_ctrl", "fec", "fec_ctrl"}  # phases that exist
 FIRST_DESIGN = re.compile(r"^b4:[^:]+:(sigdesign|mcvdesign)(_alt)?$")
 
 
+def _parse(line: str) -> dict | None:
+    try:
+        rec = json.loads(line)
+    except Exception:  # the line a running source is still writing
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
 def design_dependent(rec: dict) -> bool:
     """A record that depends on a signature-stage design: its screen, its FEC forks and controls, its race runs."""
     ph, cand = rec.get("phase"), str(rec.get("cand") or "")
@@ -73,16 +81,17 @@ def fork(out_dir: Path, bench: str, src: str, new: str) -> dict:
         raise SystemExit(f"{new_out} or {new_ws} exists: pick another TAG (nothing was changed)")
     if not src_out.exists() or not src_ws.exists():
         raise SystemExit(f"no run {src} on {bench} in {out_dir}")
+    c_src = src_ws / "llm_cache.jsonl"
+    c_lines = c_src.read_text(encoding="utf-8").splitlines() if c_src.exists() else []
+    c = cut_cache(c_lines)
+    if c == len(c_lines):  # forking earlier would replay only part of the core loop, the rest made anew
+        raise SystemExit(f"{src} has not reached its signature designs yet (nothing was changed)")
     lines = src_out.read_text(encoding="utf-8").splitlines()
     k = cut_records(lines)
-    kept = [json.dumps(rename(json.loads(l), src, new)) for l in lines[:k] if l.strip()]
+    kept = [json.dumps(rename(r, src, new)) for r in map(_parse, lines[:k]) if r is not None]  # the source may still run
     shutil.copytree(src_ws, new_ws, ignore=lambda d, names: [
         n for n in names if Path(d).name == "roots" and DESIGN_ROOT.match(n)])
-    cache = new_ws / "llm_cache.jsonl"
-    c_lines = cache.read_text(encoding="utf-8").splitlines() if cache.exists() else []
-    c = cut_cache(c_lines)
-    if cache.exists():
-        cache.write_text("".join(l + "\n" for l in c_lines[:c]), encoding="utf-8")
+    (new_ws / "llm_cache.jsonl").write_text("".join(l + "\n" for l in c_lines[:c]), encoding="utf-8")
     for f in new_ws.glob("*"):  # the source's own signature-stage reports
         if f.is_file() and (f.name == "sigboost.json" or DESIGN_ROOT.match(f.name)):
             f.unlink()
