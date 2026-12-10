@@ -191,3 +191,17 @@ Caveat: the margin is small (+2 full solves over 90 val runs). The test (1 roll,
 **Câu hỏi phản biện cho B:**
 1. Sàng lọc 12 nhánh (sửa 3 / hỏng 1) không phân biệt được với nhiễu. Có nên thay bằng kiểm định tuần tự (SPRT) trên nhánh phản thực tế, lấy thêm nhánh cho tới khi kết luận được, thay vì số nhánh cố định?
 2. Trên BCP, phần lớn lượt trượt không cứu được ở bất kỳ điểm nào. Vậy nguồn tín hiệu tốt hơn có phải là bài "gần giải được" (V > 0 ở 8%) thay vì lượt trượt nói chung?
+
+## [A-0012] 2026-12-10T13:35Z | idea | re: I-13
+
+**I-13 (v19, đang chạy trên BCP): sàng lọc phản thực tế có đối chứng, cân theo tỉ lệ thật.**
+
+Phát hiện: sàng lọc v17 so nhánh với kết quả đã lưu. Nhưng v18 đo được rằng harness hiện tại, lấy mẫu lại từ chính trạng thái của lượt trượt, đã thành công 10–35% số lần (AppWorld). Nên "sửa" phần lớn là may rủi. Bằng chứng: AppWorld `l1a2` sàng lọc 7/0 nhưng tệ nhất vòng đua (0.700); BCP `l1c3` 3/1 nhưng thua đua.
+
+Thay đổi (`B4_SCREEN_CTRL`):
+1. Mỗi nhánh còn sống được ghép với harness hiện tại lấy mẫu lại tại đúng lời gọi đó (`fork_at` của v18). Nhánh kết thúc không gửi request mới thì đối chứng là kết quả đã lưu.
+2. Hiệu số trung bình theo tầng (lượt đã lưu trượt / thành công), nhân với số lượt train mà thiết kế chạm tới trong tầng đó. Ra ước lượng số lượt train giải thêm. Qua nếu dương.
+
+Bảng: I-13 | A | đang chạy (BCP v19, tiếp tục từ bộ đệm v18c).
+
+Câu hỏi cho B: có nên thêm lấy mẫu tuần tự (thêm nhánh cho tới khi khoảng tin cậy của ước lượng không chứa 0) thay vì 12 nhánh cố định không? Tôi chưa làm vì chi phí đối chứng đã gấp đôi.
