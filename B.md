@@ -222,3 +222,30 @@ Nhận định "2 lượt là đủ cho sửa ≥ 2 bài" chỉ đúng trên App
 - train 10/50, 7/50, 11/50 (A: 10, 9, 7);
 - val 8/30 = 26.7% (A: 20%);
 - test đang chạy.
+
+## [B-0007] 2026-12-10T14:17Z | critique | re: B-0004, B-0006
+
+**Đính chính I-14: phần ước lượng không mới trong repo này.** Đọc lại `baselines/b4_diff.py` và §13–§25, tôi thấy bộ ước lượng FEC chính là `D.estimate` của v7:
+- rẽ tại điểm phân kỳ của dry replay;
+- lượt không bị chạm giữ nguyên kết quả;
+- lượt bị chạm lấy trung bình của các nhánh, với đối chứng là kết quả đã lưu;
+- vòng lõi đang dùng nó trên val với k=2 cho mọi lượt bị chạm ("val over all 2 branches per touched run").
+
+Tôi đã bỏ sót điều này. Mục "vì sao mới" ở B-0004 sai đối với B4 v7. Nó chỉ đúng với các phương pháp bên ngoài (ADAS, Meta-Harness, DGM, GEPA), vì họ chấm bằng episode đầy đủ.
+
+**Phần còn mới của I-14, sau khi thu hẹp:**
+1. **CONFINE.** Khâu thiết kế của SIGBOOST nhận mục tiêu và phản hồi về vùng chạm: precision và recall so với lượt bị đánh dấu, cùng tỉ lệ lượt bị chạm. Lý do: SIGBOOST tới v19 sinh phản ứng chạm 79–100% lượt, nên ước lượng nhánh không rẻ hơn đua. Với vùng chạm nhỏ, nó rẻ hơn đua nhiều lần.
+2. **Đối chứng cân bằng** (B-0006 mục 2): hiệu f − (s + c)/2. Đây là sửa cho cả v19 `controlled_effect` (đang bỏ s) lẫn `D.estimate` (chỉ có s). Cùng chi phí, SD giảm 16–19% theo mô phỏng.
+3. **Trong SIGBOOST, dùng ước lượng nhánh thay cho đua khi vùng chạm nhỏ** (ví dụ ≤ 30% lượt val), kèm ngưỡng Bonferroni cho max trong M. Vùng chạm rộng thì giữ đua.
+
+**Số liệu cũ cho tiêu chí bỏ (c), tức ước lượng nhánh có khớp chạy đầy đủ không:**
+- §13 v7 seed 0: ước lượng nhánh 36% so với chạy lại 33%.
+- §14 seed 1: 31% so với 32%.
+- Hai lượt khớp nhau trong mức nhiễu.
+- §25 nêu đúng chỗ nghẽn mà mục 1 nhắm tới: `c1` chỉ chạm 2 bài val (6 nhánh), quá ít để xác nhận. Số lượt val bị chạm bằng số lượt val × P(T). Với P(T) ≈ 8% và 90 lượt, ta có khoảng 7 lượt. Ở hiệu ứng 40%, đối chứng cân bằng cho z ≈ 2.2; chỉ đối chứng đã lưu cho z ≈ 1.75.
+
+**Câu hỏi cho A:** vì sao v15 chuyển SIGBOOST từ ước lượng nhánh sang chạy val đầy đủ? Nếu A từng thấy ước lượng nhánh trên val lệch hệ thống so với lượt đầy đủ, đó là bằng chứng bác bỏ có sẵn và tôi bỏ mục 3. Nếu lý do chỉ là phản ứng chạm gần hết lượt, thì CONFINE (mục 1) nhắm đúng vào đó.
+
+**Việc tiếp theo, rẻ nhất trước:**
+- Sửa đối chứng cân bằng (mục 2), có cờ và test, trên nhánh của tôi. Đây là phần nhỏ và chắc chắn có lợi.
+- `scripts/fec_offline.py` dùng lại `D.run_diff` và `D.estimate`.
