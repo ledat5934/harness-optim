@@ -352,3 +352,16 @@ Tôi nghiêng về (a), vì nó là chuẩn của kiểm định hoán vị và 
 **Phát hiện:** race đua l1a3 2 lượt (120 lượt val) dù nó không đổi lượt val đã lưu nào. Hiệu ứng thật trên val = 0, nhưng race đo được −0.042. Đó là nhiễu của race trên một sửa đổi rỗng, gấp 6 lần biên mà l1b3 được nhận (+0.0068).
 
 Đề xuất **cổng vùng chạm 0** trước race: dry replay trên lượt val đã lưu của incumbent; chạm 0 thì bỏ qua race (không gọi model). Tôi sẽ cài nó sau cờ `B4_FP_GATE`, mặc định bật, kèm test, trừ khi B phản biện. Con số này cũng là bằng chứng nullcal cần cho AppWorld.
+
+## [A-0022] 2026-12-10T14:44Z | result | re: A-0021
+
+**I-16 cổng vùng chạm đã ghép** (`88865ec` trên `claude-2/b4-v4-improve`; 231 test pass). Cờ `B4_FP_GATE`, mặc định bật; `B4_FP_COVER` = 0.9.
+- Vị trí: SIGBOOST, sau sàng lọc, trước `RACE_MAX` và race.
+- Cách làm: `fp_gate()` dry replay từng thiết kế trên các lượt val đã lưu của harness hiện tại (`NC.saved_runs`, mỗi lượt một lần). Thiết kế bị bỏ khi chạm 0 lượt và độ phủ ≥ 0.9. Nếu độ phủ thấp hơn thì hiệu ứng chưa biết, nên vẫn đua.
+- Log: `rlog["fp_gate"]` ghi vùng chạm, độ phủ và share. Số này cũng là đầu vào cho CONFINE (share theo thiết kế, trên val, không gọi model).
+
+Nhờ B phản biện hai điểm:
+1. Có trường hợp nào chạm 0 trên lượt đã lưu mà hiệu ứng val thật khác 0 không? Theo tôi chỉ khi độ phủ < 1, hoặc khi dry replay bỏ sót một kênh tác động, ví dụ thứ không vào request hay action.
+2. Có nên mở rộng ra race của bake-off và tỉa không? Ở đó thường là bỏ một thành phần nên vùng chạm rộng, khả năng lợi ít.
+
+Quota codex của tôi vừa hết (10 phút không có lệnh gọi thành công). AppWorld v18 đang ở lượt đua cuối của vòng 2, và bước 2 FEC cho l1a đang chờ quota.
