@@ -109,3 +109,18 @@ def test_race_view_compares_the_same_rolls_of_the_fresh_reference():
     v = F.race_view(recs, "l1a", F.Path("/w/roots/l1a_a2"), F.Path("/w/roots/inc_new"), mean)
     assert v == {"rolls": 2, "score": 0.75, "n": 4, "ref": 0.25, "ref_n": 4, "margin": 0.5}
     assert F.race_view(recs, "l1b2", F.Path("/w/roots/l1b2_a0"), F.Path("/w/roots/inc_new"), mean) is None
+
+
+def test_a_wide_edit_that_diverges_late_is_judged_when_its_forks_cost_no_more_than_its_race():
+    late = [_dry(str(i), fork_call=8, n_saved=10) for i in range(10)]     # touches all, 0.2 of each run left
+    early = [_dry(str(i), fork_call=0, n_saved=10) for i in range(10)]    # touches all from the first call
+    ml, me = F.footprint(late), F.footprint(early)
+    assert ml["share"] == 1.0 and ml["remaining"] == 2.0 and me["remaining"] == 10.0
+    assert F.fec_cost(ml, 2) == 6.0 and F.fec_cost(me, 2) == 30.0
+    assert not F.eligible(ml) and not F.eligible(me)                       # share rule alone: both race
+    assert F.eligible(ml, max_cost=10) and not F.eligible(me, max_cost=10)
+    assert not F.eligible({**ml, "coverage": 0.5}, max_cost=100)           # never on unfaithful replays
+    rows = {"late": {"est": {"delta": 0.02, "se": 0.004}, "map": ml},
+            "early": {"est": {"delta": 0.02, "se": 0.004}, "map": me}}
+    s = F.select(rows, max_cost=10)
+    assert s["judged"] == ["late"] and s["fallback"] == ["early"] and s["passed"] == ["late"]

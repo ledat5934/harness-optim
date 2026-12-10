@@ -197,6 +197,11 @@ FEC_K = int(os.environ.get("B4_FEC_K", "2"))  # forks of a response per held-out
 FEC_ALPHA = float(os.environ.get("B4_FEC_ALPHA", "0.1"))  # family-wise level of the selection over judged responses
 FEC_COV = float(os.environ.get("B4_FEC_COV", "0.7"))  # least share of the held-out runs replayed faithfully
 FEC_SHARE = float(os.environ.get("B4_FEC_SHARE", "0.3"))  # most share of them a judged response may touch
+# I-14b: or, when > 0, FEC judges a design whose forks cost at most this multiple of its race (RACE_ROLLS held-out rolls)
+FEC_BUDGET = float(os.environ.get("B4_FEC_BUDGET", "0"))
+# I-14b: 0 = a winner FEC judged (its forks are fresh and its bound is family-wise) is not re-run in the fresh
+# confirmation rolls of B4_NULLCAL_CONFIRM, which are there for the race's winner's curse
+FEC_CONFIRM = os.environ.get("B4_FEC_CONFIRM", "1") == "1"
 OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
 SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
 MAX_LITERAL = 400                                   # longest string constant in a component (no prompt edits)
@@ -3343,7 +3348,8 @@ def val_saved(out, inc_root, val_split, val_ids, extra=()) -> list[dict]:
 def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Path]], inc_root: Path, client, out,
               cfg, drys: dict | None = None) -> dict:
     """B4_FEC (I-14), on the current harness's saved held-out runs `srcs` (no full run). A design replayed faithfully
-    on at least FEC_COV of them and touching at most FEC_SHARE of them is judged footprint-exactly: FEC_K forks where
+    on at least FEC_COV of them and touching at most FEC_SHARE of them (I-14b: or, with B4_FEC_BUDGET, whose forks cost
+    at most that multiple of its race) is judged footprint-exactly: FEC_K forks where
     it diverges, against the current harness's own continuation there (the saved outcome and a resample at that
     call: b4_fec.estimate), an untouched run adding exactly zero. Judged designs are selected at family-wise level
     FEC_ALPHA (b4_fec.select); the others race, as before. `drys`: dry replays already made (fp_gate).
@@ -3364,7 +3370,12 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
         found[cid] = {"map": F.footprint(dry), "dry": dry}
         log[cid] = {"map": found[cid]["map"]}
     blank = {"delta": 0.0, "se": 0.0}  # who is judged depends on the footprint only
-    sel = F.select({c: {"map": v["map"], "est": blank} for c, v in found.items()}, FEC_ALPHA, FEC_COV, FEC_SHARE)
+    nv = len({x.get("task_id") for x in srcs}) or 1
+    cap = FEC_BUDGET * RACE_ROLLS * nv if FEC_BUDGET > 0 else None  # I-14b: a design's race, in full runs
+    for c in found:
+        log[c]["cost"] = {"fec": F.fec_cost(found[c]["map"], FEC_K), "cap": cap}
+    sel = F.select({c: {"map": v["map"], "est": blank} for c, v in found.items()}, FEC_ALPHA, FEC_COV, FEC_SHARE,
+                   cap, FEC_K)
     for cid, root in contenders:
         if cid not in sel["judged"]:
             continue
@@ -3389,7 +3400,7 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
                                          kind="both"))
     if sel["judged"]:
         sel = F.select({c: {"map": found[c]["map"], "est": found[c]["est"]} for c in sel["judged"]},
-                       FEC_ALPHA, FEC_COV, FEC_SHARE)
+                       FEC_ALPHA, FEC_COV, FEC_SHARE, cap, FEC_K)
     rows = {}
     for cid in sel["judged"]:
         est, sol = log[cid]["est"], log[cid]["solve"]
@@ -3636,7 +3647,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -4106,6 +4117,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     if wins:
                         top = sorted(wins.values(), key=lambda w: -w[0])
                         pick = (top[0][2], [top[0][1]["id"]], top[0][0])
+                        fec_pick = bool(fe) and top[0][1]["id"] in fe["rows"]  # I-14b: judged on its footprint
                         if SIG_STACK and len(top) > 1:  # v17: winners of different signatures, stacked
                             sroot, ids = stack_root(ws, [(w[1], w[2]) for w in top], inc_root)
                             if len(ids) > 1:
@@ -4121,8 +4133,10 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                     sgain, sbase = srow["score"] - rs, ro
                                 rlog["stack"] = {"ids": ids, **srow}
                                 if sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase):
-                                    pick = (sroot, ids, sgain)
-                        if NC.CONFIRM > 0:  # B4_NULLCAL_CONFIRM: only fresh rolls of the winner and the reference decide
+                                    pick, fec_pick = (sroot, ids, sgain), bool(srow.get("fec"))
+                        if fec_pick and not FEC_CONFIRM:
+                            rlog["confirm"] = {"pass": True, "skipped": "judged footprint-exactly at a family-wise bound"}
+                        elif NC.CONFIRM > 0:  # B4_NULLCAL_CONFIRM: only fresh rolls of the winner and the reference decide
                             wid = "+".join(pick[1])
                             cf = NC.confirm(lambda side, k: _roll(
                                 bench, val_split, tasks["val"][1], pick[0] if side == "winner" else inc_root, client,
@@ -4131,7 +4145,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                 NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.POOL else ()))
                             rlog["confirm"] = cf
                             print(f"  [b4 {bench}] signature round {sr} confirmation of {wid}: {cf}", flush=True)
-                    if wins and (NC.CONFIRM <= 0 or rlog["confirm"]["pass"]):
+                    if wins and ((NC.CONFIRM <= 0 and "confirm" not in rlog) or rlog["confirm"]["pass"]):
                         rlog["chosen"] = "+".join(pick[1])
                         inc_root, bk["chosen"] = pick[0], f"{bk.get('chosen')}+{rlog['chosen']}"
                 slog["rounds"].append(rlog)

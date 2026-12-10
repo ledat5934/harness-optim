@@ -225,3 +225,22 @@ def test_val_saved_keeps_one_record_per_existing_trajectory(tmp_path, monkeypatc
     monkeypatch.setattr(M.NC, "saved_runs", lambda *a, **k: srcs[:3] + [gone])
     got = M.val_saved(None, tmp_path, "val", ["0", "1"], extra=srcs[2:] + [{**srcs[0], "error": "x"}])
     assert [x["trajectory_path"] for x in got] == [x["trajectory_path"] for x in srcs]
+
+
+def test_fec_budget_judges_a_wide_response_whose_forks_cost_no_more_than_its_race(tmp_path, monkeypatch):
+    srcs = _val_runs(tmp_path)  # 10 saved runs of 5 held-out tasks
+    plan = {"wide": (list(range(8)), True)}  # touches 8 of 10 at call 1 of 3: 8 * 2/3 of a run left
+    monkeypatch.setattr(M.D, "run_diff", _fake_diff(srcs, plan))
+    monkeypatch.setattr(M, "ref_cache", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "RACE_ROLLS", 3)  # its race: 3 rolls of 5 tasks = 15 runs
+    args = ("bench", "val", srcs, [("wide", tmp_path / "wide")], tmp_path / "inc", None, None, {"workers": 1})
+    monkeypatch.setattr(M, "FEC_BUDGET", 1.0)
+    fe = M.fec_judge(*args)
+    assert fe["log"]["wide"]["cost"] == {"fec": 15.99, "cap": 15.0} and fe["sel"]["judged"] == []
+    monkeypatch.setattr(M, "FEC_BUDGET", 1.2)
+    fe = M.fec_judge(*args)
+    assert fe["sel"]["judged"] == ["wide"] and fe["rows"]["wide"]["fec"]
+    assert fe["log"]["wide"]["est"]["delta_runs"] == 4.0  # the four failed runs it touches now succeed
+    monkeypatch.setattr(M, "FEC_BUDGET", 0.0)
+    assert M.fec_judge(*args)["sel"]["judged"] == []  # off: the share rule alone, as before

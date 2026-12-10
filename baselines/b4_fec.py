@@ -44,7 +44,15 @@ def footprint(dry: list[dict]) -> dict:
             "touched": len(hit), "share": round(len(hit) / len(ok), 3) if ok else 0.0,
             "terminal": sum(1 for x in hit if x.get("terminal")),
             "at_first_call": sum(1 for x in hit if x.get("fork_call") == 0),
-            "median_position": round(pos[len(pos) // 2], 2) if pos else None}
+            "median_position": round(pos[len(pos) // 2], 2) if pos else None,
+            # I-14b: the touched runs' share left after the divergence point, summed (full-run equivalents)
+            "remaining": round(sum(max(0.0, 1.0 - q) for q in pos), 2)}
+
+
+def fec_cost(m: dict, k: int) -> float:
+    """Full-run equivalents FEC spends on an edit with footprint `m`: `k` forks and one resample (the control) of
+    each touched run, each from its divergence point to the end."""
+    return round(m.get("remaining", m.get("touched", 0)) * (k + 1), 2)
 
 
 def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str = "both") -> dict:
@@ -88,16 +96,27 @@ def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str =
             "se": round(math.sqrt(var / n), 4) if n else 0.0, "W": wins, "L": losses}
 
 
-def select(rows: dict, alpha: float = 0.1, min_coverage: float = 0.7, max_share: float = 0.3) -> dict:
+def eligible(m: dict, min_coverage: float = 0.7, max_share: float = 0.3, max_cost: float | None = None,
+             k: int = 2) -> bool:
+    """Whether FEC judges an edit with footprint `m`: replayed faithfully on at least `min_coverage` of the saved
+    runs, and touching at most `max_share` of them, or (I-14b, `max_cost` set) costing at most `max_cost` full-run
+    equivalents (fec_cost): a wide edit that diverges late is cheap to judge on its footprint."""
+    if m["coverage"] < min_coverage:
+        return False
+    return m["share"] <= max_share or (max_cost is not None and fec_cost(m, k) <= max_cost)
+
+
+def select(rows: dict, alpha: float = 0.1, min_coverage: float = 0.7, max_share: float = 0.3,
+           max_cost: float | None = None, k: int = 2) -> dict:
     """The edits whose estimate clears the family-wise bound, best first. `rows`: id -> {"est": estimate(...),
-    "map": footprint(...)}. An edit replayed faithfully on too few runs, or touching too many, is not judged here
-    (`fallback`: the race decides it)."""
-    judged = {k: r for k, r in rows.items() if r["map"]["coverage"] >= min_coverage and r["map"]["share"] <= max_share}
+    "map": footprint(...)}. An edit replayed faithfully on too few runs, or touching too many (and, with `max_cost`,
+    too costly to judge: `eligible`), is not judged here (`fallback`: the race decides it)."""
+    judged = {i: r for i, r in rows.items() if eligible(r["map"], min_coverage, max_share, max_cost, k)}
     z = bonferroni_z(len(judged), alpha) if judged else None
-    passed = sorted((k for k, r in judged.items() if r["est"]["delta"] - z * r["est"]["se"] > 1e-9),
-                    key=lambda k: -(judged[k]["est"]["delta"] - z * judged[k]["est"]["se"]))
+    passed = sorted((i for i, r in judged.items() if r["est"]["delta"] - z * r["est"]["se"] > 1e-9),
+                    key=lambda i: -(judged[i]["est"]["delta"] - z * judged[i]["est"]["se"]))
     return {"z": round(z, 3) if z is not None else None, "judged": sorted(judged), "passed": passed,
-            "fallback": sorted(k for k in rows if k not in judged)}
+            "fallback": sorted(i for i in rows if i not in judged)}
 
 
 # ---------------------------------------------------------------- B4_CONFINE: where an edit acts vs its trigger
