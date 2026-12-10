@@ -157,3 +157,25 @@ def test_a_reference_replay_that_ends_in_an_error_is_not_cached():
     C.adapter = lambda bench: Adapter
     again = D.reference("toy", None, src, C.H0_ROOT, tmp / "ref_bad")
     assert again["faithful"]
+
+
+def test_a_dry_replay_over_an_errored_reference_is_not_memoised(monkeypatch):
+    """The dry memo (resume) must not keep a verdict that rests on a reference replay that ended in an error."""
+    tmp, src = _setup()
+    monkeypatch.setattr(D.V.B, "RESUME", True)
+
+    class Broken:
+        @staticmethod
+        def run_episode(task_id, harness, llm, split=None, run_tag="adhoc", max_steps=None):
+            res = Adapter.run_episode(task_id, harness, llm, split=split, run_tag=run_tag)
+            res.error = "ModuleNotFoundError: a service the environment needs"
+            return res
+    C.adapter = lambda bench: Broken
+    cache = tmp / "ref"
+    rec = D.run_diff("toy", None, [src], C.H0_ROOT, C.H0_ROOT, Script([]), "t", None, cache, dry=True)[0]
+    assert rec["unfaithful"] and rec["ref_error"]
+    assert not D._dry_memo(C.H0_ROOT, C.H0_ROOT, None, [src], cache).exists()
+    C.adapter = lambda bench: Adapter
+    rec = D.run_diff("toy", None, [src], C.H0_ROOT, C.H0_ROOT, Script([]), "t", None, cache, dry=True)[0]
+    assert not rec.get("unfaithful") and not rec.get("ref_error")
+    assert D._dry_memo(C.H0_ROOT, C.H0_ROOT, None, [src], cache).exists()

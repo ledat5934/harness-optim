@@ -292,7 +292,8 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         base = {"task_id": src["task_id"], "split": split, "run_tag": run_tag, "root": str(root), **(label or {}),
                 "fork_of": src["trajectory_path"], "src_success": bool(src["success"]), "k": k}
         lim = None if ref["faithful"] else ref.get("prefix", 0) if PREFIX else 0
-        unforkable = {**base, "success": bool(src["success"]), "branched": False, "unfaithful": True, "error": None}
+        unforkable = {**base, "success": bool(src["success"]), "branched": False, "unfaithful": True, "error": None,
+                      **({"ref_error": str(ref["error"])[:300]} if ref.get("error") else {})}
         if lim == 0:
             return unforkable
         ev = V.load_events(src["trajectory_path"])
@@ -368,7 +369,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
     else:
         with ThreadPoolExecutor(max_workers=workers) as ex:
             recs = list(ex.map(one, srcs))
-    if memo is not None and not any(x.get("error") for x in recs):
+    if memo is not None and not any(x.get("error") or x.get("ref_error") for x in recs):  # as reference(): no error kept
         memo.parent.mkdir(parents=True, exist_ok=True)
         memo.write_text(json.dumps(recs, default=str), encoding="utf-8")
     return recs
