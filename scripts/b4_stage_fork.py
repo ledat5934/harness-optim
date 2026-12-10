@@ -1,0 +1,98 @@
+"""Fork a B4 run at the start of its signature stage (SIGBOOST): a paired, cheaper comparison of signature-stage
+variants (B4_CONFINE, B4_FEC, ...) on the very same core loop.
+
+    PYTHONPATH=. B4_PROTOCOL=medium RESULTS_SUFFIX=luna6lowB python scripts/b4_stage_fork.py browsecomp_plus b4B1 b4B2
+
+The new TAG gets a copy of the source run's workspace and of its output records up to the signature stage's first
+design-dependent record, renamed to the new TAG. Run it with B4_RESUME=1 (run_b4.sh sets it) and the same seed:
+the core loop, the bake-off and the signature stage's own inputs (the current harness's training runs, the decisive
+states) are read back, the method's own model calls are replayed from the copied cache up to the first signature
+design, and everything from the designs on is new. Design roots of the source run are not copied (a new design
+of the same name must not inherit its files); dry-replay memos are keyed by content, so they are safe to share.
+Nothing of the source run is changed.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+DESIGN = re.compile(r"^(stack:)?[ls]\d+[a-z]\d*")             # signature-stage design ids (and stacks of them)
+DESIGN_ROOT = re.compile(r"^([ls]\d+[a-z]\d*(_|$)|stack_)")    # their build roots (<id>_a<attempt>) and stacks
+LATE = {"sig_screen", "sig_screen_ctrl", "fec", "fec_ctrl"}  # phases that exist only once designs do
+FIRST_DESIGN = re.compile(r"^b4:[^:]+:(sigdesign|mcvdesign)(_alt)?$")
+
+
+def design_dependent(rec: dict) -> bool:
+    """A record that depends on a signature-stage design: its screen, its FEC forks and controls, its race runs."""
+    ph, cand = rec.get("phase"), str(rec.get("cand") or "")
+    return ph in LATE or (ph == "bakeoff" and bool(DESIGN.match(cand))) or "_confirm_" in str(rec.get("run_tag", ""))
+
+
+def cut_records(lines: list[str]) -> int:
+    """Index of the first output record that depends on a design (len(lines) when none does)."""
+    for i, line in enumerate(lines):
+        try:
+            rec = json.loads(line)
+        except Exception:
+            continue
+        if design_dependent(rec):
+            return i
+    return len(lines)
+
+
+def cut_cache(lines: list[str]) -> int:
+    """Index of the first signature design call in the method's call cache (len(lines) when there is none)."""
+    for i, line in enumerate(lines):
+        try:
+            if FIRST_DESIGN.match(str(json.loads(line).get("tag") or "")):
+                return i
+        except Exception:
+            continue
+    return len(lines)
+
+
+def rename(rec: dict, src: str, new: str) -> dict:
+    """The record under the new TAG: its run tag and the harness roots of the source workspace."""
+    out = dict(rec)
+    if str(out.get("run_tag", "")).startswith(src + "_"):
+        out["run_tag"] = new + out["run_tag"][len(src):]
+    for k in ("root",):
+        if isinstance(out.get(k), str):
+            out[k] = out[k].replace(f"/runs/{src}/", f"/runs/{new}/")
+    return out
+
+
+def fork(out_dir: Path, bench: str, src: str, new: str) -> dict:
+    src_out, new_out = out_dir / f"{src}_{bench}.jsonl", out_dir / f"{new}_{bench}.jsonl"
+    src_ws, new_ws = out_dir / "runs" / src / bench, out_dir / "runs" / new / bench
+    if new_out.exists() or new_ws.exists():
+        raise SystemExit(f"{new_out} or {new_ws} exists: pick another TAG (nothing was changed)")
+    if not src_out.exists() or not src_ws.exists():
+        raise SystemExit(f"no run {src} on {bench} in {out_dir}")
+    lines = src_out.read_text(encoding="utf-8").splitlines()
+    k = cut_records(lines)
+    kept = [json.dumps(rename(json.loads(l), src, new)) for l in lines[:k] if l.strip()]
+    shutil.copytree(src_ws, new_ws, ignore=lambda d, names: [
+        n for n in names if Path(d).name == "roots" and DESIGN_ROOT.match(n)])
+    cache = new_ws / "llm_cache.jsonl"
+    c_lines = cache.read_text(encoding="utf-8").splitlines() if cache.exists() else []
+    c = cut_cache(c_lines)
+    if cache.exists():
+        cache.write_text("".join(l + "\n" for l in c_lines[:c]), encoding="utf-8")
+    for f in new_ws.glob("*"):  # the source's own signature-stage reports
+        if f.is_file() and (f.name == "sigboost.json" or DESIGN_ROOT.match(f.name)):
+            f.unlink()
+    new_out.write_text("".join(l + "\n" for l in kept), encoding="utf-8")
+    return {"records": len(lines), "kept": len(kept), "cache": len(c_lines), "cache_kept": c,
+            "workspace": str(new_ws), "output": str(new_out)}
+
+
+if __name__ == "__main__":
+    bench, src, new = sys.argv[1:4]
+    from baselines import common as C
+    C.use_protocol(C.PROTOCOLS[os.environ.get("B4_PROTOCOL", "medium")])
+    print(json.dumps(fork(Path(C.OUT), bench, src, new), indent=1))

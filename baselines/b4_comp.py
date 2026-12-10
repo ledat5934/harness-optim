@@ -3198,6 +3198,9 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
     it diverges, against the current harness's own continuation there (the saved outcome and a resample at that
     call: b4_fec.estimate), an untouched run adding exactly zero. Judged designs are selected at family-wise level
     FEC_ALPHA (b4_fec.select); the others race, as before. `drys`: dry replays already made (fp_gate).
+    Known bias: the saved runs are those the current harness was selected on, so they overstate it (winner's
+    curse). In the balanced control (saved + resample) / 2 that lifts the control, so the estimated gain is biased
+    down: conservative, and `base` (rs, ro) is optimistic for the same reason.
     Returns {"rows": {cid: race-like row (`base`: the saved runs' score and solve rate, `need`: z * SE)},
              "sel": b4_fec.select(...), "log": {cid: footprint and estimates}, "runs": len(srcs)}."""
     saved = {x["trajectory_path"]: _saved_score(x["trajectory_path"], bool(x["success"])) for x in srcs}

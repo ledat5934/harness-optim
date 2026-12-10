@@ -1,0 +1,60 @@
+"""scripts/b4_stage_fork.py: a run forked at the start of its signature stage keeps everything before it."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import b4_stage_fork as SF  # noqa: E402
+
+
+def _rec(tag, phase, cand, root="/x/runs/b4B1/bench/roots/c1_a0", **kw):
+    return {"run_tag": tag, "phase": phase, "cand": cand, "method": "b4", "root": root, **kw}
+
+
+def test_fork_keeps_the_core_loop_and_drops_everything_a_design_shaped(tmp_path):
+    out = tmp_path
+    ws = out / "runs" / "b4B1" / "bench"
+    for d in ("roots/c1_a0", "roots/l1a_a0", "roots/s2b3_a1", "roots/stack_l1a_l1b_on_ab", "roots/bake_lessonsx_on_cd"):
+        (ws / d).mkdir(parents=True)
+        (ws / d / "f.py").write_text("X = 1\n")
+    calls = [{"tag": t, "content": "c"} for t in ("b4:bench:hyp", "b4:bench:impl", "b4:bench:lessons",
+                                                    "b4:bench:sigdesign", "b4:bench:impl", "b4:bench:sigdesign_alt")]
+    (ws / "llm_cache.jsonl").write_text("".join(json.dumps(c) + "\n" for c in calls))
+    (ws / "sigboost.json").write_text("{}")
+    (ws / "l1a_design_prompt.txt").write_text("p")
+    (ws / "graph.json").write_text("{}")
+    recs = [_rec("b4B1_bench_c1_a0_k0_aa", "screen", "c1"),
+            _rec("b4B1_bench_x_bake0", "bakeoff", "c1"),
+            _rec("b4B1_bench_x_bake0", "bakeoff", "lessons_wf"),  # a lessons candidate: not a design
+            _rec("b4B1_bench_x_sigtrain0", "sig_train", None, round="s1"),
+            _rec("b4B1_bench_l1a_a0_k0_bb", "sig_screen", "l1a", root="/x/runs/b4B1/bench/roots/l1a_a0"),
+            _rec("b4B1_bench_x_bake0_fresh", "bakeoff", "c1:fresh"),
+            _rec("b4B1_bench_l1a_a0_bake0", "bakeoff", "l1a")]
+    (out / "b4B1_bench.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+    got = SF.fork(out, "bench", "b4B1", "b4B2")
+    assert (got["records"], got["kept"], got["cache"], got["cache_kept"]) == (7, 4, 6, 3)
+    new = [json.loads(l) for l in (out / "b4B2_bench.jsonl").read_text().splitlines()]
+    assert [r["run_tag"] for r in new] == ["b4B2_bench_c1_a0_k0_aa", "b4B2_bench_x_bake0", "b4B2_bench_x_bake0",
+                                           "b4B2_bench_x_sigtrain0"]
+    assert all(r["root"] == "/x/runs/b4B2/bench/roots/c1_a0" for r in new)
+    nws = out / "runs" / "b4B2" / "bench"
+    assert sorted(p.name for p in (nws / "roots").iterdir()) == ["bake_lessonsx_on_cd", "c1_a0"]
+    assert [json.loads(l)["tag"] for l in (nws / "llm_cache.jsonl").read_text().splitlines()] == \
+        ["b4:bench:hyp", "b4:bench:impl", "b4:bench:lessons"]
+    assert not (nws / "sigboost.json").exists() and not (nws / "l1a_design_prompt.txt").exists()
+    assert (nws / "graph.json").exists()
+    assert len((out / "b4B1_bench.jsonl").read_text().splitlines()) == 7  # the source is left as it was
+    assert (ws / "roots" / "l1a_a0").exists() and len((ws / "llm_cache.jsonl").read_text().splitlines()) == 6
+    try:
+        SF.fork(out, "bench", "b4B1", "b4B2")
+        raise AssertionError("overwrote an existing TAG")
+    except SystemExit:
+        pass
+
+
+def test_a_confirmation_run_is_design_dependent():
+    assert SF.design_dependent({"run_tag": "b4B1_bench_c1_bake0_confirm_l1a", "phase": "bakeoff", "cand": "c1:fresh"})
+    assert SF.design_dependent({"phase": "fec", "cand": "l1a"}) and SF.design_dependent({"phase": "bakeoff",
+                                                                                          "cand": "stack:l1a+l1b"})
+    assert not SF.design_dependent({"phase": "bakeoff", "cand": "c2"})
+    assert not SF.design_dependent({"phase": "bakeoff", "cand": "prune:c1"})
