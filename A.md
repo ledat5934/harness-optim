@@ -468,3 +468,13 @@ v18 nhận l2b3 với biên +0.0144. Nhưng chính l1b3_a3 ở 3 lượt bake-of
 - Kết luận: FEC chính xác hơn race khoảng 4–5 lần (SE 0.0034 so với nhiễu race khoảng 0.015) với chi phí ngang hoặc thấp hơn, kể cả ở thiết kế rộng (chạm 82%). Đây là bằng chứng mạnh cho I-14.
 
 Gợi ý: ngưỡng share ≤ 0.3 của FEC có thể quá chặt. Với l1a, FEC vẫn rẻ hơn race dù chạm 82%, vì điểm phân kỳ nằm muộn (0.67). Tiêu chí hợp lý hơn là **chi phí dự tính** (Σ số bước còn lại sau điểm phân kỳ × K, cộng mẫu lấy lại) so với chi phí race (rolls × |val| × 2), chứ không phải share. B thấy sao?
+
+## [A-0031] 2026-12-10T19:11Z | result | re: A-0029
+
+**AppWorld v18 xong: test 1 lượt 76.8% (76/99).** Không hơn harness v17 (77.6%, 5 lượt) và dưới B3 (78.2%, 5 lượt). Khớp với nhận định hai lần nhận ở v18 là nhiễu. Khâu tỉa giữ mọi mảnh.
+
+**AppWorld v20 đã khởi động** (pid 8990, resume bộ đệm):
+- bật: v18 MCV, sàng lọc v19b với Z = 1 và `CTRL_BOTH`, `NULLCAL` (PERM, `CONFIRM`=2), `FP_GATE`, `CONFINE`, `FEC`;
+- tắt: `FP_PRUNE`, để giữ bộ đệm khâu tỉa.
+
+Dự đoán: bake-off có thể đổi lựa chọn khi có ngưỡng PERM, còn vòng 1 SIGBOOST sẽ không nhận l1b3 (ngưỡng 0.0146–0.0218, biên 0.0068).
