@@ -179,3 +179,14 @@ def test_a_dry_replay_over_an_errored_reference_is_not_memoised(monkeypatch):
     rec = D.run_diff("toy", None, [src], C.H0_ROOT, C.H0_ROOT, Script([]), "t", None, cache, dry=True)[0]
     assert not rec.get("unfaithful") and not rec.get("ref_error")
     assert D._dry_memo(C.H0_ROOT, C.H0_ROOT, None, [src], cache).exists()
+
+
+def test_a_lookahead_fork_stops_after_its_model_calls_without_a_verdict():
+    tmp, src = _setup()
+    root = _root(tmp, "tool_policy", "fit_items")  # diverges at agent call 1, as above
+    live = Script([_tc(3, "read", {"key": "k1"}), _tc(4, "finish", {"answer": "B"})])
+    rec = D.run_diff("toy", None, [src], root, C.H0_ROOT, live, "t", None, tmp / "ref", lookahead=1)[0]
+    assert rec["branched"] and rec["fork_call"] == 1 and live.n == 1 and not rec["error"]
+    assert rec["lookahead"] == 1 and rec["live_calls"] == 1 and rec["success"] is False
+    steps = [e for e in json.loads(Path(rec["trajectory_path"]).read_text())["events"] if e.get("type") == "step"]
+    assert [e["tool"] for e in steps] == ["look", "read"]  # the shared step, then the one new step
