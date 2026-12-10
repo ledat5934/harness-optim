@@ -261,8 +261,9 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     ok = not res.error and bl.i == len(bl.saved) and _steps(new) == _steps(ev) and obs(new) == obs(ev)
     out = {"hashes": bl.hashes, "faithful": bool(ok), "error": res.error, "volatile": VOLATILE,
            "prefix": len(bl.saved) if ok else min(len(bl.hashes), faithful_prefix(new, ev))}
-    cache.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(out), encoding="utf-8")
+    if not res.error:  # an error may be the environment's (a missing service), not the run's: judge it again next time
+        cache.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(out), encoding="utf-8")
     return out
 
 

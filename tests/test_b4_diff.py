@@ -136,3 +136,24 @@ if __name__ == "__main__":
         f()
         print("ok", f.__name__)
     print(f"{len(fns)} passed")
+
+
+def test_a_reference_replay_that_ends_in_an_error_is_not_cached():
+    """A replay error may be the environment's (a service missing in this process), not the run's: the next call must
+    judge the saved run again instead of finding it unforkable for good."""
+    tmp, src = _setup()
+    ok = D.reference("toy", None, src, C.H0_ROOT, tmp / "ref_ok")
+    assert ok["faithful"] and len(list((tmp / "ref_ok").glob("*.json"))) == 1
+
+    class Broken:
+        @staticmethod
+        def run_episode(task_id, harness, llm, split=None, run_tag="adhoc", max_steps=None):
+            res = Adapter.run_episode(task_id, harness, llm, split=split, run_tag=run_tag)
+            res.error = "ModuleNotFoundError: a service the environment needs"
+            return res
+    C.adapter = lambda bench: Broken
+    bad = D.reference("toy", None, src, C.H0_ROOT, tmp / "ref_bad")
+    assert not bad["faithful"] and not list((tmp / "ref_bad").glob("*.json"))
+    C.adapter = lambda bench: Adapter
+    again = D.reference("toy", None, src, C.H0_ROOT, tmp / "ref_bad")
+    assert again["faithful"]

@@ -2039,3 +2039,65 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
   - Ước lượng đi kèm sai số chuẩn, có hiệu chỉnh tổng thể hữu hạn.
   - Qua nếu `delta + Z·SE > 0` (`B4_SCREEN_Z`). Z = 0 (mặc định) đòi ước lượng dương. Z = 1 biến sàng lọc thành bộ lọc tác hại, chỉ loại thiết kế rõ ràng có hại; nên bật khi luật đua đã được hiệu chỉnh theo null.
   - Trên AppWorld, nơi phần lớn lượt bị chạm là lượt thành công, nhánh giờ dồn vào lượt thành công, đúng chỗ tác hại xảy ra.
+- **Kết quả đua của BCP v19.**
+  - `l1b2` (sàng lọc +4.9) bị loại sau lượt đua đầu: 8/30, so với 11/30 của mốc.
+  - `l1a3` (sàng lọc +2.9) được 11 / 10 / 12, đúng bằng mốc (33/90). Hòa thì không được nhận.
+  - Harness không đổi, test 33%.
+  - Ghép 3 thiết kế BCP đã đua với kết quả sàng lọc của chúng (`scripts/screen_vs_race.py`): tương quan hạng (Spearman) giữa ước lượng sàng lọc và biên đua là −0.50. Trên AppWorld (4 thiết kế, sàng lọc kiểu cũ) là −0.40.
+  - Cả hai khớp với ước tính độ lệch chuẩn của Claude B: với 12 nhánh, sàng lọc loại được thiết kế "sửa nhờ may rủi" (`l1c3`) nhưng không xếp hạng được các thiết kế còn lại. Vì vậy từ v19b, vai trò của sàng lọc là bộ lọc tác hại (`B4_SCREEN_Z=1`). Việc chọn để lại cho vòng đua, có ngưỡng nhận hiệu chỉnh theo null (`B4_NULLCAL`, §37.2).
+
+### 37.2 Ngưỡng nhận hiệu chỉnh theo null (`B4_NULLCAL`, do Claude B viết, mặc định tắt)
+
+- **Vấn đề.** Vòng đua và bake-off nhận ứng viên tốt nhất trong K ứng viên khi điểm val của nó cao hơn mốc. Với 30 bài val mà chỉ khoảng 6 bài có kết quả lúc được lúc không, K bản sao của chính mốc thắng theo cách đó 40–80% số lần (mô phỏng `scripts/race_null_sim.py`: AppWorld 0.44 / 0.68 / 0.78 với K = 1 / 3 / 6).
+- **Cơ chế** (`baselines/b4_nullcal.py`):
+  - Biên mà người thắng phải vượt là phân vị q (0.9) của biên tốt nhất mà K bản sao của mốc đạt được.
+  - Phân phối này bootstrap theo từng bài từ các lượt val của mốc, phát lại đúng thủ tục halving của vòng đua (hoặc mọi lượt như bake-off). Đây là phép kiểm định thống kê max kiểu Westfall–Young.
+  - `B4_NULLCAL_CONFIRM` = n: người thắng và mốc mỗi bên chạy n lượt val mới, tag riêng. Chỉ các lượt này quyết định, nên không còn winner's curse.
+- **Số liệu** (mô phỏng của B trên lượt đã lưu):
+  - AppWorld, K=3: nhận nhầm giảm từ 0.68 xuống 0.10, mà vẫn nhận ứng viên sửa thật 1 bài val 9/10 lần.
+  - Biên +0.0068 của `l1b3` không vượt ngưỡng +0.0147, nên dưới luật mới nó không được nhận.
+  - Trên BCP, kết hợp với 2 lượt xác nhận thì quá chặt: ứng viên sửa 1 bài chỉ được nhận khoảng 10% số lần. Vì vậy số lượt xác nhận là cài đặt theo benchmark: AppWorld 2, BCP 0.
+- **Thay đổi kèm theo** (của A, sau khi review):
+  - Mỗi bản ghi kết quả mang mã băm nội dung harness (`root_hash`). Khi resume, cả bộ đệm lẫn túi bootstrap của nullcal đều bỏ lượt của harness khác được dựng vào thư mục cùng tên.
+  - `sigboost.json` được lưu sau mỗi vòng.
+- **Lỗ hổng A tìm ra, và bản sửa của B (`B4_NULLCAL_PERM`, mặc định bật cùng `B4_NULLCAL`).**
+  - Bake-off BCP chỉ có 1 lượt, nên mỗi bài val có đúng 1 lượt của mốc. Túi bootstrap theo bài vì thế không có phương sai, và ngưỡng rơi về 0 (BCP v19b: bake-off `need` = 0.0). Phép hiệu chỉnh tắt hẳn đúng lúc dữ liệu ít nhất.
+  - Bản sửa: dưới giả thuyết null, mốc và K ứng viên hoán đổi được cho nhau. Túi của mỗi bài vì vậy gồm cả lượt của mọi ứng viên trong lần chọn đó (null hoán vị). Bake-off chọn lại sau khi biết ngưỡng gộp.
+  - Mô phỏng của B (bake-off, 30 bài, 6 bài kết quả lẫn lộn, K=3). Nhận nhầm một bản sao của mốc:
+
+    | | 1 lượt mỗi bài | 3 lượt mỗi bài |
+    |---|---|---|
+    | bản cũ | 0.59 | 0.23 |
+    | null hoán vị | 0.02 | 0.03 |
+    | oracle (biết xác suất thật của từng bài) | 0.03 | 0.02 |
+
+    Bản cũ dễ dãi cả khi có 3 lượt, vì với bài lẫn lộn, 3 lượt trùng kết quả khoảng 30% số lần. Vì vậy ngưỡng +0.0445 của BCP v19b là quá thấp.
+  - Độ mạnh bị giới hạn bởi số lượt. Với bake-off 1 lượt, ứng viên sửa 4 bài chỉ được nhận 51% số lần. `c1` trên BCP (+1 bài) phải xem là chưa được kiểm định. Muốn thấy sửa 1–2 bài cần nhiều lượt hơn, hoặc dùng ước lượng nhánh trên vùng bị chạm (I-14).
+- **Đối chứng cân bằng (`B4_CTRL_BOTH`, B viết).** Hiệu f − (s + c)/2, trong đó s là kết quả đã lưu và c là mẫu lấy lại. Cách này không chệch kể cả khi chia tầng theo chính s, vì mỗi tầng cân theo đúng số lượt bị chạm; có test mô phỏng. SD giảm khoảng 16% với cùng chi phí. Nhánh không có c thì dùng s.
+
+### 37.3 Vùng chạm trên val và cổng vùng chạm (v19c, `B4_FP_GATE`, mặc định bật)
+
+Claude B viết `scripts/fec_offline.py` (I-14 bước 1). Script dry replay từng thiết kế của một vòng SIGBOOST trên các
+lượt val đã lưu của harness hiện tại, không gọi model, và cho biết thiết kế đổi bao nhiêu lượt.
+Kết quả trên AppWorld v18, vòng 1: harness hiện tại có 180 lượt val đã lưu (60 bài × 3 lượt).
+
+| thiết kế | độ phủ | lượt bị chạm | tỉ lệ | đổi ngay request đầu | vị trí phân kỳ (trung vị) | biên race (số lượt) |
+|---|---|---|---|---|---|---|
+| l1a | 1.0 | 148 | 0.82 | 0 | 0.67 | −0.0136 (3) |
+| l1a2 | 1.0 | 180 | 1.00 | 180 | 0.00 | −0.0444 (1) |
+| l1a3 | 1.0 | 0 | 0.00 | 0 | – | −0.0420 (2) |
+| l1b3 | 1.0 | 180 | 1.00 | 0 | 0.09 | +0.0068 (3), được nhận |
+
+Đọc bảng:
+- **Thiết kế SIGBOOST trên AppWorld rất rộng.** Ba thiết kế có tác dụng đổi 82–100% lượt val. Vì vậy đánh giá chỉ
+  trên vùng chạm (FEC) ở đây không rẻ hơn race, trừ khi khâu dựng được phản hồi để khoanh hẹp (CONFINE, B đang viết).
+- **Race đã tốn 2 lượt val cho một thiết kế không có tác dụng nào trên val.** l1a3 không đổi request hay action nào
+  trong 180 lượt. Theo lập luận ghép cặp (cùng đường đi cho tới một điểm phân kỳ không bao giờ tới), hiệu ứng thật
+  của nó trên val bằng 0. Race vẫn đo được −0.042. Đó là nhiễu của race trên một sửa đổi rỗng, gấp 6 lần biên +0.0068
+  mà l1b3 được nhận ở vòng này. Đây cũng là bằng chứng trực tiếp rằng AppWorld cần ngưỡng null (§37.2).
+
+**v19c, cổng vùng chạm.** Sau sàng lọc và trước race, `fp_gate()` dry replay từng thiết kế trên các lượt val đã lưu
+của harness hiện tại, mỗi lượt một lần. Thiết kế bị bỏ khỏi race nếu không đổi lượt nào và ít nhất `B4_FP_COVER`
+(0.9) số lượt được replay trung thực. Khi độ phủ thấp hơn thì chưa biết hiệu ứng, nên thiết kế vẫn được đua.
+Cổng không gọi model, và ghi vùng chạm của mọi thiết kế vào `rlog["fp_gate"]`.
+Bước 2 của FEC (nhánh có gọi model, `--ids l1a --kf 2`) đang chạy để kiểm tra Δ̂ có khớp biên race của l1a hay không.

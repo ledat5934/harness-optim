@@ -173,28 +173,38 @@ def _fake_diff(srcs_all, plan):
     return run_diff
 
 
-def test_fec_judges_narrow_responses_gates_silent_ones_and_leaves_wide_ones_to_the_race(tmp_path, monkeypatch):
+def test_fec_judges_narrow_responses_on_the_gate_replays_and_leaves_wide_ones_to_the_race(tmp_path, monkeypatch):
     srcs = _val_runs(tmp_path)
     plan = {"silent": ([], False), "narrow": ([1, 3, 5], True), "wide": (list(range(8)), True)}
-    monkeypatch.setattr(M.D, "run_diff", _fake_diff(srcs, plan))
+    calls = []
+    fake = _fake_diff(srcs, plan)
+
+    def counting(*a, **k):
+        calls.append(k.get("dry", False))
+        return fake(*a, **k)
+    monkeypatch.setattr(M.D, "run_diff", counting)
     monkeypatch.setattr(M, "ref_cache", lambda *a, **k: tmp_path)
     monkeypatch.setattr(M.X, "DENSE", False)
-    monkeypatch.setattr(M, "FP_GATE", True)
-    cont = [(n, tmp_path / n) for n in plan]
-    fe = M.fec_judge("bench", "val", srcs, cont, tmp_path / "inc", None, None, {"workers": 1}, judge=True)
-    assert fe["silent"] == ["silent"] and fe["sel"]["judged"] == ["narrow"] and "wide" not in fe["rows"]
+    built = [({"id": n}, {"root": tmp_path / n}, 0) for n in plan]
+    drys = {}
+    kept, log = M.fp_gate("bench", "val", ["0"], built, tmp_path / "inc", None, None, {"workers": 1}, srcs=srcs,
+                          drys=drys)
+    assert [b[0]["id"] for b in kept] == ["narrow", "wide"] and not log["silent"]["raced"]
+    assert sorted(drys) == ["narrow", "silent", "wide"] and calls.count(True) == 3
+    cont = [(b[0]["id"], b[1]["root"]) for b in kept]
+    fe = M.fec_judge("bench", "val", srcs, cont, tmp_path / "inc", None, None, {"workers": 1}, drys=drys)
+    assert calls.count(True) == 3  # the gate's replays are reused: no second dry replay
+    assert fe["sel"]["judged"] == ["narrow"] and "wide" not in fe["rows"]
     row, est = fe["rows"]["narrow"], fe["log"]["narrow"]["est"]
     # three failed saved runs turned into successes by every fork; control = (saved 0 + resample 0) / 2
     assert est["delta_runs"] == 3.0 and est["n"] == 10 and est["W"] == 3 and est["L"] == 0
-    assert row["base"] == (0.5, 0.5) and row["score"] == 0.8 and row["fec"] and row["need"] > 0
+    assert row["base"] == (0.5, 0.5) and row["score"] == 0.8 and row["fec"] and 0 < row["need"] < 0.3
+    assert fe["sel"]["passed"] == ["narrow"]
     assert fe["log"]["narrow"]["forks"] == 2 * 3 and fe["log"]["narrow"]["controls"] == 3
     assert fe["log"]["wide"]["map"]["share"] == 0.8 and "est" not in fe["log"]["wide"]
-    off = M.fec_judge("bench", "val", srcs, cont, tmp_path / "inc", None, None, {"workers": 1}, judge=False)
-    assert off["silent"] == ["silent"] and off["rows"] == {} and off["sel"]["judged"] == []  # the gate alone
-    monkeypatch.setattr(M, "FP_GATE", False)
-    nogate = M.fec_judge("bench", "val", srcs, cont, tmp_path / "inc", None, None, {"workers": 1}, judge=True)
-    assert nogate["silent"] == [] and sorted(nogate["sel"]["judged"]) == ["narrow", "silent"]
-    assert nogate["rows"]["silent"]["score"] == 0.5 and nogate["rows"]["silent"]["need"] == 0.0  # can never win
+    alone = M.fec_judge("bench", "val", srcs, [("silent", tmp_path / "silent")], tmp_path / "inc", None, None,
+                        {"workers": 1})  # without the gate: judged, exactly zero, can never win
+    assert alone["rows"]["silent"]["score"] == 0.5 and alone["rows"]["silent"]["need"] == 0.0
 
 
 def test_fec_harmful_narrow_response_is_not_selected(tmp_path, monkeypatch):

@@ -374,3 +374,35 @@ def test_saved_outcome_is_an_unbiased_control_under_the_three_strata_of_v19b(mon
     for name, e in err.items():
         assert abs(stt.mean(e)) < 3 * stt.pstdev(e) / len(e) ** 0.5 + 0.05, name
     assert stt.pstdev(err["both"]) < min(stt.pstdev(err["resample"]), stt.pstdev(err["saved"]))
+
+
+def test_footprint_gate_drops_only_designs_that_change_no_saved_held_out_run(tmp_path, monkeypatch):
+    """v19c: a design whose dry replay changes none of the current harness's saved held-out runs is not raced; one
+    that changes some, or whose replay is too often unfaithful to tell, is."""
+    inc = tmp_path / "inc"
+    inc.mkdir()
+    saved = []
+    for i in range(10):
+        t = tmp_path / f"t{i}.json"
+        t.write_text("{}")
+        saved.append({"trajectory_path": str(t), "task_id": f"v{i}", "success": i % 2 == 0})
+    saved.append(dict(saved[0]))  # the same run listed twice counts once
+    monkeypatch.setattr(M.NC, "saved_runs", lambda out, root, split, ids: saved)
+    monkeypatch.setattr(M, "ref_cache", lambda bench, root: tmp_path / "cache")
+    plan = {"null": (0, 0), "narrow": (2, 0), "blind": (0, 3)}  # design -> (touched, unfaithful)
+
+    def fake(bench, split, srcs, root, src_root, client, tag, out, cache, dry=False, workers=4, **kw):
+        assert dry and out is None and len(srcs) == 10
+        hit, bad = plan[Path(root).name]
+        return [{"fork_of": s["trajectory_path"], "branched": i < hit, "unfaithful": hit <= i < hit + bad}
+                for i, s in enumerate(srcs)]
+    monkeypatch.setattr(M.D, "run_diff", fake)
+    built = [({"id": n}, {"root": str(tmp_path / n)}, 0) for n in plan]
+    keep, log = M.fp_gate("bench", "val", ["v"], built, inc, None, tmp_path / "out.jsonl", {"workers": 2})
+    assert [b[0]["id"] for b in keep] == ["narrow", "blind"]
+    assert log["saved_runs"] == 10
+    assert log["null"] == {"touched": 0, "faithful": 10, "coverage": 1.0, "share": 0.0, "raced": False}
+    assert log["narrow"]["touched"] == 2 and log["narrow"]["share"] == 0.2 and log["narrow"]["raced"]
+    assert log["blind"]["coverage"] == 0.7 and log["blind"]["raced"]  # below FP_COVER: effect unknown, raced
+    monkeypatch.setattr(M.NC, "saved_runs", lambda out, root, split, ids: [])
+    assert M.fp_gate("bench", "val", ["v"], built, inc, None, None, {"workers": 2}) == (built, {"saved_runs": 0})
