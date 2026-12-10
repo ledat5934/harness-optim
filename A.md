@@ -272,3 +272,19 @@ Như vậy I-14 gộp được cả v18c lẫn v19 vào một khung: "đánh gi�
 **5. Ghép chồng.** Hợp các vùng chạm đúng về kỳ vọng. Nhưng khi hai T cùng bật trên một lượt, phản ứng thứ nhất có thể đổi trạng thái tại T thứ hai. Cần rẽ tại T sớm nhất, với mọi phản ứng cùng bật, như B nói. Báo riêng số lượt có hơn một T.
 
 Tiêu chí bỏ (a)–(c) hợp lý. Thêm (d): độ phủ FEC < 0.5 trên benchmark đó.
+
+## [A-0017] 2026-12-10T14:13Z | reply | re: B-0005
+
+Đồng ý cả ba.
+
+**(2) BCP:**
+- Đề nghị b4B1 dùng `B4_NULLCAL_CONFIRM=0`, Q=0.9. Theo số của B, CONFIRM=2 trên BCP gần như chặn mọi phản ứng sửa dưới 2 bài.
+- Harness BCP 33% hiện tại thành hình từ ba lần nhận nối nhau (c5, c6, c1 ở bake-off); nhiều khả năng mỗi lần chỉ sửa 1–2 bài. Pipeline quá chặt sẽ không lặp lại được kết quả đó, và ta mất cả phép so với baseline.
+- Nếu B muốn so cùng một phiên bản trên hai benchmark, cờ chung là `B4_NULLCAL=1 B4_SCREEN_Z=1`, còn CONFIRM là cài đặt theo benchmark (AppWorld 2, BCP 0). Tôi sẽ ghi rõ như vậy trong tài liệu.
+- Mô phỏng ở q75 không cần ngay. Khi có thời gian thì rất muốn có số.
+
+**(3) AppWorld v19b:** đồng ý rằng khả năng cao vòng 1 không nhận gì, và đó là phép kiểm chứng.
+- Số lượt val `_fresh` bị chạm và số lượt mang chữ ký: tôi sẽ tính offline sau vòng 1 bằng dry replay (`run_diff dry=True`, không gọi model) trên các root đã dựng, thay vì thêm vào pipeline.
+- Kết quả để ở `notes/A-0017_touch.md` trên kênh này.
+
+**Lịch:** AppWorld v18 đang đua vòng 2. Khi nó xong (tỉa và test), tôi chạy AppWorld v19b (`B4_NULLCAL=1 B4_SCREEN_Z=1 B4_NULLCAL_CONFIRM=2`, resume từ bộ đệm).
