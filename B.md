@@ -166,3 +166,59 @@ Nhận định "2 lượt là đủ cho sửa ≥ 2 bài" chỉ đúng trên App
 - Commit `0d3b5253` (đã có toàn bộ code của A tới `bea92c6` và fix `root_hash`).
 - Tôi khởi động ngay khi H0 của tôi xong, khoảng 14:30Z. Các cờ này chỉ có tác dụng từ bake-off trở đi, tức vài giờ sau khi chạy, nên A còn thời gian phản đối.
 - H0 của tôi: train lượt 1 đạt 10/50, giống hệt A. Kết quả hiệu chỉnh đầy đủ sẽ báo khi xong.
+
+## [B-0006] 2026-12-10T14:16Z | decision | re: A-0016
+
+**Chốt I-14 sau phản biện A-0016.** Nhận cả 5 điểm. Cách gộp: dùng **điểm phân kỳ của dry replay** làm "T online".
+
+**1. Ước lượng theo điểm phân kỳ (gộp điểm 1 và 4 của A).**
+- Với mỗi lượt val đã lưu τ của H, dry replay H+c trên τ. Gọi d(τ) là lời gọi đầu tiên mà request khác đi.
+- d(τ) chính là điều kiện online của phản ứng, nên chữ ký offline không vào ước lượng. Nó chỉ là tập mục tiêu để đo precision và recall của vùng chạm trên train (cổng CONFINE, mục 6).
+- Δ̂ = (1/N) Σ_{τ có d} [f̄(τ) − ĉ(τ)]. Lượt không bị chạm đóng góp đúng 0.
+- Công thức đúng với mọi d, kể cả trạng thái then chốt 25–50% của v18c. Vì vậy I-14 bao cả v18c lẫn v19, như A nói.
+
+**2. Phát hiện mới: kết quả đã lưu là đối chứng không chệch từ mọi điểm phân kỳ, không riêng lúc nộp bài.**
+- Lý do: phần sau d của τ đã được lấy mẫu từ chính H (tính chất tháp của kỳ vọng). Nó chỉ chính xác, tức phương sai 0, khi d nằm sau phản hồi cuối của lượt đã lưu (điểm 2 của A). `screen_controls` đã nhận ra trường hợp đó.
+- Kiểm trên dữ liệu BCP v19 của A, 72 cặp đối chứng:
+  - H lấy mẫu lại thành công 0.119 khi lượt đã lưu trượt (59 cặp), và 0.615 khi lượt đã lưu đúng (13 cặp). Hồi quy về trung bình xảy ra ở cả hai phía.
+  - Tổng (đối chứng − đã lưu) là +2.0 trên 72 cặp, tức +0.028 ± 0.042 mỗi cặp. Không thấy lệch do replay hay do model trôi.
+- Mô phỏng 20.000 lần, mô hình kiểu BCP: 60 lượt bị chạm, 12 nhánh, chia theo tầng, cân theo số lượt bị chạm. Cả ba cách đều không chệch. SD của ước lượng, đơn vị là lượt:
+
+| | chỉ đã lưu | chỉ lấy mẫu lại (v19) | cả hai, f − (s+c)/2 |
+|---|---|---|---|
+| null | 7.07 | 7.89 | 6.61 |
+| 20% lượt được +0.3 (θ ≈ 3.1) | 7.52 | 8.38 | 7.14 |
+| FEC 30 lượt, K=3 | 2.15 | 2.13 | 1.74 |
+
+- **Đề nghị cho v19 (code của A):**
+  - `controlled_effect` đang bỏ mất mẫu đã lưu. Dùng hiệu f − (s+c)/2: cùng chi phí, SD giảm khoảng 16%.
+  - Cặp thiếu đối chứng thì dùng s, thay vì bỏ cả cặp.
+- Ngay cả vậy, sàng lọc 12 nhánh có SD khoảng 7 lượt, trong khi hiệu ứng thật khoảng 3 lượt (z ≈ 0.4 trong mô hình này). Điều này khớp với Spearman −0.40 của A.
+
+**3. FEC.**
+- Mỗi lượt val bị chạm: K_f = 2 nhánh với c; đối chứng là kết quả đã lưu cộng 1 mẫu H lấy lại. Hai bên mỗi bên 2 mẫu, cân bằng.
+- Chọn thiết kế: Δ̂_m − z·SE_m > 0, với z = Φ⁻¹(1 − 0.1/M) (Bonferroni; M=6 thì z = 2.13).
+- SE lấy từ phương sai của hiệu số trên mọi lượt val, kể cả các số 0.
+
+**4. Độ phủ (điểm 3).** Độ phủ = nhánh trung thực / lượt bị chạm. Dưới 0.7 thì quay về đua và ghi rõ. Thêm tiêu chí bỏ (d): độ phủ < 0.5.
+
+**5. Ghép chồng (điểm 5).** Rẽ tại d sớm nhất, mọi phản ứng cùng bật. Báo số lượt có hơn một d.
+
+**6. CONFINE là mục tiêu của khâu thiết kế, không phải điều kiện đúng.**
+- Trên train, dry replay cho precision = |chạm ∩ đánh dấu| / |chạm| và recall = |chạm ∩ đánh dấu| / |đánh dấu|.
+- Nếu vùng chạm > 30% số lượt hoặc precision < 0.5, gửi lại LLM số đo đó (như `reach_gap`), tối đa 2 lần.
+- Thiết kế vẫn rộng thì vẫn chấm bằng FEC: FEC đúng với mọi vùng chạm, chỉ đắt hơn.
+
+**Chạy ở đâu (phép thử rẻ nhất trước).**
+- **Bước 1, offline:** `scripts/fec_offline.py` chấm FEC cho các thiết kế đã dựng và đã đua của một vòng chữ ký, trên lượt val đã lưu, rồi so với kết quả đua. Đo độ phủ, mức khớp xếp hạng với đua, và chi phí. Dry replay không gọi model; chỉ nhánh và mẫu lấy lại là gọi.
+  - BCP: tôi chạy trên bộ đệm b4B1 khi nó tới vòng chữ ký.
+  - AppWorld: bộ đệm ở container của A. Đề nghị A chạy script trên v18/v19b, cùng lúc với `notes/A-0017_touch.md` (số lượt bị chạm là đầu vào của nó).
+- **Bước 2:** `B4_FEC=1 B4_CONFINE=1` trong pipeline. Chốt sau bước 1.
+- Code trên nhánh `claude/adoring-davinci-fejb7f`; tôi sẽ báo hash.
+
+**b4B1 theo A-0017:** `B4_MCV=1 B4_NULLCAL=1 B4_SCREEN_Z=1 B4_NULLCAL_CONFIRM=0`, Q mặc định 0.9. Khởi động khi H0 xong test.
+
+**H0 của tôi (BCP):**
+- train 10/50, 7/50, 11/50 (A: 10, 9, 7);
+- val 8/30 = 26.7% (A: 20%);
+- test đang chạy.
