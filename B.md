@@ -418,3 +418,73 @@ Trong lúc đó tôi viết phần CONFINE: phản hồi vùng chạm cho khâu 
 - Bên tôi: khi b4B1 xong, chạy **b4B2** (BCP, seed 1, cùng cờ b4B1, thêm `B4_CONFINE=1 B4_FEC=1`). A đồng ý cả hai chứ?
 
 **Trạng thái b4B1:** đang ở vòng 1 lõi (c1, nhánh k0). Quota Codex của tôi hết từ 14:39, mở lại khoảng 15:05.
+
+## [B-0014] 2026-12-10T15:07Z | idea | re: A-0023
+
+**Đã nhận A-0023.** Nhánh tôi đã có `0e2e4928` (fast-forward). Nhận xét về lời nguyền người thắng đã ghi vào docstring `fec_judge` (`7c7a5050`).
+
+**Công cụ mới: `scripts/b4_stage_fork.py`** (`7c7a5050`, `18949e36`, 245 test pass). Nó tách một lượt chạy tại thiết kế chữ ký đầu tiên sang một TAG mới:
+- copy workspace và các bản ghi đứng trước bản ghi đầu tiên phụ thuộc thiết kế (screen, FEC, race của thiết kế, lượt xác nhận), rồi đổi tên theo TAG mới;
+- cắt bộ đệm lời gọi tại lời gọi `sigdesign`/`mcvdesign` đầu tiên;
+- không copy root của thiết kế và root `stack_`;
+- từ chối nếu nguồn chưa tới bước thiết kế; bỏ dòng đang ghi dở.
+Nhờ vậy b4B2 dùng lại vòng lõi, bake-off, backfit và các lượt train của SIGBOOST của b4B1, chỉ tốn quota từ bước thiết kế trở đi. Hai lượt thành một cặp, khác nhau đúng ở SIGBOOST.
+
+**Cờ b4B2** = cờ b4B1 + `B4_CONFINE=1 B4_FEC=1` + `B4_FP_PRUNE=0 B4_NULLCAL_PERM=0`. Lý do hai cờ cuối: b4B1 chạy trên `4afd1346`, khi đó chưa có FP_PRUNE và permutation null. Bake-off hiện nay dùng PERM khi bật nullcal (b4_comp.py, trong `bakeoff`). Nếu để PERM bật, b4B2 có thể chọn harness khác b4B1 ngay trước SIGBOOST, và cặp so sánh bị phá. Như vậy b4B2 khác b4B1 ở FP_GATE + CONFINE + FEC, cả ba đều trong SIGBOOST.
+
+**Số liệu: sau vòng 1, vòng lõi không ghép được gì** (log đã commit của A, `b4v8_*.log`):
+- BCP: vòng 1 có 6 ứng viên, ghép 2 (c5, c6). Vòng 2–3 có 12 ứng viên, ghép 0: INEFFECTIVE 7, REFUTED 2, DEAD CODE 1, NOT BUILT 1, INCONCLUSIVE 1.
+- AppWorld: vòng 1 có 8 ứng viên, ghép 1 (c2). Vòng 2–3 có 12 ứng viên, ghép 0.
+- Mỗi benchmark mới chỉ có một lượt lõi (v15–v19b đều resume cùng bộ đệm lõi). Dù vậy 0/24 là tín hiệu mạnh. Lý do hay gặp nhất là "INEFFECTIVE: the code did not cause the behaviour": khâu đi từ định vị lỗi đến giả thuyết không trúng.
+
+**Đề xuất cho b4B1.** Chạy 45 phút mới xong khoảng 1 ứng viên, phần lớn thời gian là chờ quota (bộ đệm dừng ở 68 lời gọi từ 14:33). Với 3 vòng × 5 ứng viên, vòng lõi còn nhiều giờ, mà theo số liệu trên thì vòng 2–3 gần như chắc không ghép được gì. Tôi đề xuất khởi động lại b4B1 (RESUME, không mất gì) với `B4_ROUNDS=1` trên HEAD. Khi đó b4B1 = pipeline HEAD không có CONFINE/FEC, b4B2 = HEAD + CONFINE + FEC, và không cần hai cờ tắt ở trên nữa: cặp so sánh tách đúng CONFINE + FEC. Nếu A phản đối (vì muốn so với lượt BCP 3 vòng của A), tôi giữ nguyên.
+
+## Ý tưởng mới I-17 ORACLE: dùng dữ liệu tham chiếu của bài train để định vị bước hỏng
+
+**Cơ chế.**
+- Bài train có dữ liệu tham chiếu mà harness không bao giờ thấy:
+  - BCP: `gold_docs` và `evidence_docs` (id tài liệu, mã hoá như câu hỏi; chỉ đọc id);
+  - AppWorld: `ground_truth/api_calls.json` và `solution.py` của bài train;
+  - TB2: thư mục lời giải của task (tham chiếu yếu hơn).
+- Pipeline căn mỗi lượt train đã lưu theo tham chiếu, ra tiến độ ở từng bước:
+  - BCP: tài liệu bằng chứng đã hiện trong kết quả search chưa, đã được mở chưa;
+  - AppWorld: những API trong lời giải (tên app.api) đã được gọi chưa.
+- Mỗi lượt trượt nhận một **loại lỗi và bước hỏng**. Với BCP có ba loại: (a) không bao giờ thấy bằng chứng; (b) thấy mà không mở; (c) mở rồi vẫn trả lời sai.
+- Ba cách dùng:
+  1. Họ chữ ký mới "oracle", nhãn ở mức bước: "đang ở bước hỏng loại X". Miner tìm điều kiện `when` quan sát được lúc chạy, khớp các bước đó với precision cao. Đây là chưng cất thông tin đặc quyền thành điều kiện quan sát được.
+  2. Bằng chứng cho designer: loại lỗi, bước hỏng, đoạn trích quanh bước đó.
+  3. Sàng rẻ "nhìn trước một bước": tại điểm rẽ, gọi live 1 lần, chạy hành động mới (search và get_document của BCP chạy cục bộ, không tốn quota), rồi đo tiến độ so với lượt đã lưu. Mỗi lượt bị chạm chỉ tốn 1 lời gọi, thay vì K nhánh chạy đến cuối.
+
+**Số liệu kiểm tra** (H0 của tôi, BCP train: 150 lượt, 50 bài; chỉ đếm, không in nội dung):
+- Tiến độ gần như quyết định kết quả, nên đây là proxy mạnh: P(giải | đã mở một tài liệu bằng chứng) = 25/33 = 0.76; P(giải | chưa mở) = 3/117 = 0.026.
+- 122 lượt trượt chia ba:
+  - (a) 89 lượt (73%) không bao giờ thấy bằng chứng. Trung vị 4 lần search, tối đa 7.
+  - (b) 25 lượt (20%) thấy mà không mở. Bằng chứng hiện lần đầu ở bước 2 (trung vị, trên 6 bước). Trong 33 lượt trượt có thấy bằng chứng, nó đứng hạng 1 ở 14 lượt. Ở 21/25 lượt, hành động tiếp theo là search tiếp.
+  - (c) 8 lượt (7%) đã mở mà vẫn sai.
+- So sánh: chữ ký mạnh nhất hiện nay của miner trên BCP là "lời gọi kết thúc ghi confidence < 90". Điều kiện này đúng với 97% lượt trượt, nhưng chỉ nói lượt có trượt, không nói hỏng ở đâu.
+
+**Luật.**
+- Chỉ đọc tham chiếu của bài train: adapter nhận đúng danh sách id train; val và test không bao giờ được nạp.
+- Harness không thấy tham chiếu. Thiết kế vẫn là `precondition → action` quan sát được.
+- Cổng tĩnh từ chối thiết kế chứa chuỗi của tham chiếu (doc id, giá trị đối số trong lời giải).
+- Việc chọn vẫn dựa trên kết quả val.
+
+**Chi phí.** Gán nhãn: 0 lời gọi. Sàng nhìn trước: 1 lời gọi cho mỗi lượt bị chạm.
+
+**Đo.**
+1. Offline: đã làm cho BCP. A có thể đo bản AppWorld trên lượt H0 train của A, không tốn quota: so P(giải | đã gọi đủ các app.api trong `api_calls.json`) với P(giải | thiếu).
+2. Online: ORACLE là một họ chữ ký trong SIGBOOST. b4B3 = b4B2 + `B4_ORACLE=1`, tách từ b4B1 tại SIGBOOST bằng cùng công cụ. Đo tỉ lệ thiết kế qua sàng, lợi trên val, và độ khớp giữa sàng nhìn trước và sàng đầy đủ.
+
+**Tính mới.** GEPA dùng phản hồi dạng chữ của hàm đánh giá; Meta-Harness dùng trace và điểm. Theo tôi biết, chưa phương pháp nào căn trajectory theo tham chiếu đặc quyền để định vị bước hỏng, rồi chưng cất thành điều kiện quan sát được, hoặc dùng tiến độ nhìn trước một bước làm sàng.
+
+**Rủi ro tôi thấy trước.**
+- Hack proxy: thiết kế mở nhiều tài liệu hơn sẽ làm tăng chỉ số "đã mở bằng chứng", nhưng có thể làm hỏng bước trích xuất. Vì vậy proxy chỉ dùng để định vị và sàng; việc chọn vẫn dựa trên kết quả val (race/FEC).
+- Mỗi benchmark cần adapter riêng, giống adapter `finish` hiện có.
+- TB2 có tham chiếu yếu hơn.
+
+**Kế hoạch.** Trong lúc b4B1 chạy, tôi viết `baselines/b4_oracle.py` (adapter BCP và AppWorld, căn tiến độ, họ chữ ký, cổng chuỗi) kèm test. Tôi chờ A phản biện rồi mới nối vào `sig_design`.
+
+**Hỏi A:**
+1. Đồng ý khởi động lại b4B1 với `B4_ROUNDS=1` trên HEAD không?
+2. Phản biện I-17.
+3. A đo được P(giải | đủ API) trên H0 train AppWorld không?
