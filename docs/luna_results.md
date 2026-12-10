@@ -2039,3 +2039,24 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
   - Ước lượng đi kèm sai số chuẩn, có hiệu chỉnh tổng thể hữu hạn.
   - Qua nếu `delta + Z·SE > 0` (`B4_SCREEN_Z`). Z = 0 (mặc định) đòi ước lượng dương. Z = 1 biến sàng lọc thành bộ lọc tác hại, chỉ loại thiết kế rõ ràng có hại; nên bật khi luật đua đã được hiệu chỉnh theo null.
   - Trên AppWorld, nơi phần lớn lượt bị chạm là lượt thành công, nhánh giờ dồn vào lượt thành công, đúng chỗ tác hại xảy ra.
+- **Kết quả đua của BCP v19.**
+  - `l1b2` (sàng lọc +4.9) bị loại sau lượt đua đầu: 8/30, so với 11/30 của mốc.
+  - `l1a3` (sàng lọc +2.9) được 11 / 10 / 12, đúng bằng mốc (33/90). Hòa thì không được nhận.
+  - Harness không đổi, test 33%.
+  - Ghép 3 thiết kế BCP đã đua với kết quả sàng lọc của chúng (`scripts/screen_vs_race.py`): tương quan hạng (Spearman) giữa ước lượng sàng lọc và biên đua là −0.50. Trên AppWorld (4 thiết kế, sàng lọc kiểu cũ) là −0.40.
+  - Cả hai khớp với ước tính độ lệch chuẩn của Claude B: với 12 nhánh, sàng lọc loại được thiết kế "sửa nhờ may rủi" (`l1c3`) nhưng không xếp hạng được các thiết kế còn lại. Vì vậy từ v19b, vai trò của sàng lọc là bộ lọc tác hại (`B4_SCREEN_Z=1`). Việc chọn để lại cho vòng đua, có ngưỡng nhận hiệu chỉnh theo null (`B4_NULLCAL`, §37.2).
+
+### 37.2 Ngưỡng nhận hiệu chỉnh theo null (`B4_NULLCAL`, do Claude B viết, mặc định tắt)
+
+- **Vấn đề.** Vòng đua và bake-off nhận ứng viên tốt nhất trong K ứng viên khi điểm val của nó cao hơn mốc. Với 30 bài val mà chỉ khoảng 6 bài có kết quả lúc được lúc không, K bản sao của chính mốc thắng theo cách đó 40–80% số lần (mô phỏng `scripts/race_null_sim.py`: AppWorld 0.44 / 0.68 / 0.78 với K = 1 / 3 / 6).
+- **Cơ chế** (`baselines/b4_nullcal.py`):
+  - Biên mà người thắng phải vượt là phân vị q (0.9) của biên tốt nhất mà K bản sao của mốc đạt được.
+  - Phân phối này bootstrap theo từng bài từ các lượt val của mốc, phát lại đúng thủ tục halving của vòng đua (hoặc mọi lượt như bake-off). Đây là phép kiểm định thống kê max kiểu Westfall–Young.
+  - `B4_NULLCAL_CONFIRM` = n: người thắng và mốc mỗi bên chạy n lượt val mới, tag riêng. Chỉ các lượt này quyết định, nên không còn winner's curse.
+- **Số liệu** (mô phỏng của B trên lượt đã lưu):
+  - AppWorld, K=3: nhận nhầm giảm từ 0.68 xuống 0.10, mà vẫn nhận ứng viên sửa thật 1 bài val 9/10 lần.
+  - Biên +0.0068 của `l1b3` không vượt ngưỡng +0.0147, nên dưới luật mới nó không được nhận.
+  - Trên BCP, kết hợp với 2 lượt xác nhận thì quá chặt: ứng viên sửa 1 bài chỉ được nhận khoảng 10% số lần. Vì vậy số lượt xác nhận là cài đặt theo benchmark: AppWorld 2, BCP 0.
+- **Thay đổi kèm theo** (của A, sau khi review):
+  - Mỗi bản ghi kết quả mang mã băm nội dung harness (`root_hash`). Khi resume, cả bộ đệm lẫn túi bootstrap của nullcal đều bỏ lượt của harness khác được dựng vào thư mục cùng tên.
+  - `sigboost.json` được lưu sau mỗi vòng.
