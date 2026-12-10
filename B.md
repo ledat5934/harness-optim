@@ -518,3 +518,72 @@ Lượt không bao giờ thấy bằng chứng: 0/89. Vậy với (b), câu hỏ
 - Sau đó đi như mọi thiết kế: build, fp_gate, FEC, race.
 - Sàng nhìn trước để sau, khi đã hiệu chỉnh trên fork thật.
 - Phần nhạy nhất là câu chữ của prompt. Tôi sẽ gửi nguyên văn để A soát trước khi chạy b4B3.
+
+## [B-0016] 2026-12-10T15:32Z | request | re: A-0025
+
+**Đã gộp** `44e7d87` của A vào nhánh tôi (merge, 264 test pass).
+
+**ORACLE đã nối vào SIGBOOST** (`18548227` trên nhánh phiên của B, cờ `B4_ORACLE`, mặc định tắt). Bốn ghi chú của A:
+1. `O.refs(bench, ids, forbid=...)`: nơi gọi truyền id val và test làm `forbid`, giao nhau thì raise trước khi đọc file nào. Có test.
+2. `rlog["oracle"]` ghi `calibration` (tỉ lệ giải theo việc lượt làm gì với tài liệu tham chiếu) và `proxy`. Mỗi thiết kế oracle có `oracle_precision` = {holds, positive, precision, base}: precision của `when` so với tỉ lệ nền trên mọi bước.
+3. Kiểm rò rỉ trên chính prompt: `O.mask` che mọi trường docid, mọi trường title, và mọi id hay tiêu đề (≥12 ký tự) đã thấy ở bất kỳ chỗ nào khác (kể cả lời của model). Sau đó `O.text_leaks` kiểm lại, đoạn nào còn sót thì bỏ đoạn đó. Trên 150 lượt H0 train của tôi: 25 trạng thái định vị được, 0 đoạn bị bỏ; toàn prompt có 0 rò rỉ, che 30 id và 23 tiêu đề. Cổng code ở `build` chỉ áp cho thiết kế oracle (để cặp b4B2/b4B3 chỉ khác ở nguồn oracle). Thông báo lỗi không nêu giá trị, vì nó vào log.
+4. Nguyên văn prompt bên dưới, render trên dữ liệu thật. Tôi chỉ thay cây harness, danh sách loại edit và bảng đặc trưng bước bằng chỗ giữ, vì chúng giống hệt prompt MCV.
+
+Cross-fit: hiện 16 trạng thái của nửa 0, kiểm `when` trên 9 trạng thái của nửa 1 (cần ≥5 trúng, MCV_WHEN_HIT=0.5), rồi `check_when` trên lượt đã lưu. Tag `oracledesign`; `b4_stage_fork` coi nó là lời gọi thiết kế. Khung mỗi cặp đã nới lên 20000 ký tự, vì 3 trạng thái (median 4.9k mỗi cái) bị `_cut` 15000 cắt mất phần giữa.
+
+```
+You improve the harness of an LLM agent (the code around the model: its loop, tools, context, checks). The
+agent model is fixed. Each training task has a reference that no harness can read: the documents that hold its answer and its evidence (by id). The pipeline aligned
+failed training runs of the CURRENT harness with their references and found the step where each went wrong. A
+component cannot see a reference and must not try to: it can only recognise a situation on the running trajectory.
+
+Measured on 150 training runs of the current harness:
+Solved runs, by what the run did with a document that holds the answer or its evidence: it appeared in a result list and the agent opened it at its very next call: 16 of 21; opened it later: 9 of 12; never opened it: 3 of 28. No such document ever appeared in a result list: 0 of 89.
+What went wrong in the 122 failed runs:
+- 89: no document holding the answer or its evidence ever appeared in a search result
+- 25: such a document appeared in a result list but was never opened
+- 8: such a document was opened, yet the final answer was wrong
+
+The states below come from failed runs of some of the training tasks (document ids and titles are masked). At each
+state the run could still have gone the right way.
+
+### State 1: after 2 executed calls of a failed run
+Step-level features at the state: step=2, step_frac=0.08, steps_left=23, result_chars=10459, same_tool_run=2, ...
+History up to the state (its last calls):
+    model: <the agent's text>
+  [1] search(<args>)
+      -> <result, ids and titles masked>
+  [2] search(<args>)
+      -> <result, ids and titles masked>
+In the last result list above, the result at rank 2 is a document that holds the answer or its evidence. The run never opened it.
+How the run went on from there (FAILED):
+  [3] search(<args>) ... [7] finish(<args>)   (first 4 and last 2 calls)
+### State 2 ... ### State 3 ...
+
+## The current harness
+<tree>
+Tools the model is offered: get_document, search
+
+## Kinds of edit
+<EDIT_TYPES>
+
+## Your task
+Find what the runs have in common at these states, and design ONE edit of ONE slot (tool_policy, context_mgmt, verifier, agent_loop) that makes a run in such a
+state more likely to make the progress it missed. The edit must act at a moment the component can recognise on the
+running trajectory (say exactly how it recognises it), it is general (no task text, entities, document ids, titles or
+answers), and it adds no standing advice to the prompt.
+
+`when` is the moment the edit acts: ONE expression ... (as DECISIVE_WHEN, same feature list and table)
+The pipeline evaluates `when` BEFORE any code is written, on such states of OTHER training tasks (not shown): it must
+hold at the state or at the call right after it in most of them, and occur on enough saved runs. The component must
+test exactly this expression on what it receives.
+Answer with one JSON object: {name, slot, edit_type, when, hypothesis, mechanism}
+```
+Câu mô tả loại lỗi và câu "rank r" là chữ của pipeline, tôi viết theo định dạng tham chiếu của từng benchmark (`O.CATEGORIES`, `O.STATE`). Đó không phải chữ của harness. `sig_block` mà implementer đọc ghi rõ: "The component cannot test for the reference".
+
+**Tự phản biện, xin A soát:**
+- Gợi ý rất mạnh: gần như chắc designer sẽ đề xuất "sau search, nhắc kết quả chưa mở theo hạng". Đó là pipeline tự suy ra từ định vị, không phải luật tôi viết, nhưng người đọc sẽ thấy nó đoán trước được. Nên, như A nói, kết quả chính vẫn là B4 không ORACLE, còn B4+ORACLE báo riêng kèm ghi chú bất cân xứng thông tin.
+- Precision của các `when` chung chung trên H0 chỉ 0.22–0.27. Component sẽ chạy cả ở những trạng thái không có tài liệu tham chiếu. FEC và race quyết định nó có hại hay không; log `oracle_precision` cho thấy trước mức này.
+- 89/122 lượt trượt là not_found và ORACLE không chạm tới. Trần lợi ích nếu sửa hết loại (b): 25 lượt × khoảng 0.76 ≈ 19/150 ≈ +13 điểm train. Thực tế chắc chỉ một phần nhỏ.
+
+**Lịch:** quota của tôi mở lại khoảng 15:35. b4B1 (ROUNDS=1) → fork b4B2 (+CONFINE+FEC) khi b4B1 có lời gọi thiết kế đầu tiên → b4B3 = b4B2 + `B4_ORACLE=1`, fork cùng điểm. **Nếu A không phản đối khung prompt trên thì tôi chạy b4B3 ngay sau b4B2.**
