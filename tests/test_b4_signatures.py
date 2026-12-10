@@ -1,0 +1,173 @@
+"""B4 v15: residual signature boosting. The miner (statistics only) and the design step (one LLM call)."""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+from baselines import b4_comp as M
+from baselines import b4_signatures as S
+
+
+def _row(step, budget=20, **kw):
+    r = {k: 0 for k in M.STEP_FEATURES}
+    r.update(step=step, step_frac=step / budget, steps_left=budget - step)
+    r.update(kw)
+    return r
+
+
+def _info(i, ok, task=None, rows=None, commit_text="", instr="", commit=True):
+    rows = rows or [_row(s) for s in range(1, 6)]
+    return {"path": f"p{i}", "task": task or f"t{i % 12}", "ok": ok, "rows": rows, "commit": commit,
+            "commit_text": commit_text, "said": "", "instr": set(S.WORD.findall(instr.lower()))}
+
+
+def _tasks_in_both_halves(n=40):
+    """Task ids spread over both halves of the split."""
+    return [f"t{i}" for i in range(n)]
+
+
+def test_split_half_replication_is_required():
+    ts = _tasks_in_both_halves()
+    h0 = [t for t in ts if S._half(t) == 0]
+    h1 = [t for t in ts if S._half(t) == 1]
+    # flagged failures only in half 0: overall strong, but it does not replicate
+    infos = [_info(i, False, task=h0[i % len(h0)]) for i in range(8)]
+    infos += [_info(100 + i, i % 2 == 0, task=(h0 + h1)[i % 30]) for i in range(30)]
+    flags = [i < 8 for i in range(len(infos))]
+    st = S.stats(flags, infos)
+    assert st["flagged"] == 8 and st["fail_flagged"] == 1.0 and not st["admitted"]
+    infos2 = [_info(i, False, task=(h0[i // 2] if i % 2 else h1[i // 2])) for i in range(8)] + infos[8:]
+    assert S.stats(flags, infos2)["admitted"]
+
+
+def test_step_state_finds_a_repeated_result_and_skips_what_holds_everywhere():
+    ts = _tasks_in_both_halves()
+    infos = []
+    for i in range(12):  # stuck runs: a result seen again at step 3, then failed
+        rows = [_row(s, dup_result=int(s == 3), new_tool=0) for s in range(1, 8)]
+        infos.append(_info(i, False, task=ts[i], rows=rows))
+    for i in range(24):
+        rows = [_row(s, new_tool=0) for s in range(1, 8)]
+        infos.append(_info(50 + i, i % 3 != 0, task=ts[12 + i % 28], rows=rows))
+    sigs = S.step_state(infos, M.STEP_FEATURES, finish=True)
+    whens = {x["when"] for x in sigs}
+    assert "dup_result == 1" in whens
+    assert not any(w.startswith("new_tool") for w in whens)  # holds in every run: separates nothing
+    dup = next(x for x in sigs if x["when"] == "dup_result == 1")
+    assert dup["stats"]["actionable"] == 1.0 and len(dup["runs"]) == 12
+
+
+def test_a_signature_only_at_the_last_step_is_not_actionable():
+    ts = _tasks_in_both_halves()
+    infos = []
+    for i in range(12):
+        rows = [_row(s, budget=6, is_error=int(s == 6)) for s in range(1, 7)]  # error at the very last step
+        infos.append(_info(i, False, task=ts[i], rows=rows))
+    infos += [_info(50 + i, i % 3 != 0, task=ts[12 + i % 28], rows=[_row(s, budget=6) for s in range(1, 7)])
+              for i in range(24)]
+    assert not any("is_error" in x["when"] for x in S.step_state(infos, M.STEP_FEATURES, finish=True))
+
+
+def test_self_report_learns_the_widest_threshold_and_its_code_agrees():
+    ts = _tasks_in_both_halves()
+    infos = [_info(i, False, task=ts[i], commit_text=f"Answer: x\nConfidence: {5 + 3 * i}%") for i in range(12)]
+    infos += [_info(50 + i, i % 4 != 0, task=ts[12 + i % 28], commit_text=f"Answer: y\nConfidence: {80 + i % 15}%")
+              for i in range(24)]
+    sigs = S.self_report(infos)
+    low = [x for x in sigs if "<" in x["text"]]
+    assert len(low) == 1 and "confidence" in low[0]["text"]
+    th = int(low[0]["text"].rsplit("<", 1)[1])
+    assert 40 <= th <= 80  # every stated value below it failed, the confident ones are above it
+    ns: dict = {}
+    exec(low[0]["code"], ns)  # noqa: S102 - the generated reference code
+    for x in infos:
+        assert ns["signature_holds"](x["commit_text"]) == (x["path"] in low[0]["runs"])
+
+
+def test_wording_learns_a_lexicon_without_task_words_or_function_words():
+    ts = _tasks_in_both_halves()
+    infos = [_info(i, False, task=ts[i], commit_text="I could not determine the value from the results",
+                   instr="Find the value of the gizmo") for i in range(14)]
+    infos += [_info(50 + i, i % 4 != 0, task=ts[14 + i % 26], commit_text="The value is 42, confirmed by two results",
+                    instr="Find the value of the gizmo") for i in range(26)]
+    sigs = S.wording(infos)
+    assert len(sigs) == 1
+    lex = sigs[0]["lexicon"]
+    assert any("could" in w or "determine" in w for w in lex)
+    assert not any("value" in w.split() for w in lex)  # a word of the task's own text
+    assert "the" not in lex and "from the" not in lex
+    ns: dict = {}
+    exec(sigs[0]["code"], ns)  # noqa: S102
+    for x in infos:
+        assert ns["signature_holds"](x["commit_text"]) == (x["path"] in sigs[0]["runs"])
+
+
+def test_mine_merges_signatures_of_the_same_failures():
+    ts = _tasks_in_both_halves()
+    infos = []
+    for i in range(12):
+        rows = [_row(s, dup_result=int(s == 3), same_tool_run=int(s == 3) * 5) for s in range(1, 8)]
+        infos.append(_info(i, False, task=ts[i], rows=rows, commit_text="unable to finish"))
+    for i in range(24):
+        infos.append(_info(50 + i, i % 3 != 0, task=ts[12 + i % 28], rows=[_row(s) for s in range(1, 8)],
+                           commit_text="done and checked"))
+    res = S.mine(infos, M.STEP_FEATURES, finish=True, k=5)
+    assert res["admitted"] >= 2
+    assert len(res["kept"]) == 1  # all flag the same twelve failed runs
+
+
+# ---- the design step and the implementer's prompt
+
+class _Client:
+    def __init__(self, reply):
+        self.reply, self.prompts = reply, []
+
+    def chat(self, msgs, **kw):
+        self.prompts.append(msgs[0]["content"])
+        return SimpleNamespace(content=self.reply)
+
+
+def _saved(tmp, i, ok):
+    p = tmp / f"r{i}.json"
+    ev = [{"type": "task", "instruction": "do it", "max_steps": 10}, {"type": "llm", "content": "go"},
+          {"type": "step", "n": 1, "tool": "finish", "args": {"answer": "could not"}, "observation": "ok"}]
+    p.write_text(json.dumps({"events": ev, "outcome": {"stopped": "finish"}}))
+    return {"trajectory_path": str(p), "task_id": f"t{i % 3}", "success": ok}
+
+
+def test_design_returns_a_buildable_candidate_with_the_signature(tmp_path):
+    recs = [_saved(tmp_path, i, i % 2 == 0) for i in range(6)]
+    sg = {"family": "wording", "when": "", "text": "the commit uses one of these words: \"could not\"",
+          "code": "def signature_holds(commit_text):\n    return 'could not' in commit_text\n",
+          "stats": {"flagged": 3, "tasks": 3, "fail_flagged": 1.0, "fail_plain": 0.2, "actionable": 1.0},
+          "runs": [r["trajectory_path"] for r in recs if not r["success"]]}
+    reply = json.dumps({"name": "Retry Gap", "slot": "verifier", "edit_type": "acceptance",
+                        "hypothesis": "runs that commit admitting a gap fail because the gap is never filled",
+                        "mechanism": "refuse such a commit once and ask which requirement is missing and how to get it"})
+    cl = _Client(reply)
+    root = M.C.H0_ROOT
+    cand = M.sig_design(cl, "b", sg, "s1a", root, recs, tmp_path, lambda p: [])
+    assert cand["slot"] == "verifier" and cand["vname"] == "s1a_retry_gap" and cand["edit_type"] == "acceptance"
+    assert "could not" in cand["sig_block"] and "Reference code" in cand["sig_block"]
+    assert "Failed run 1" in cl.prompts[0] and "successful run of the same task" in cl.prompts[0]
+    bad = _Client(json.dumps({"name": "x", "slot": "memory", "edit_type": "control", "hypothesis": "h" * 30,
+                              "mechanism": "m" * 30}))
+    try:
+        M.sig_design(bad, "b", sg, "s1b", root, recs, tmp_path, lambda p: [])
+        raise AssertionError("a slot outside the editable ones must be refused")
+    except ValueError:
+        pass
+
+
+def test_implementer_sees_the_signature_without_a_measured_precondition(tmp_path):
+    seen = []
+
+    class _C:
+        def chat(self, msgs, **kw):
+            seen.append(msgs[0]["content"])
+            return SimpleNamespace(content="no file")
+
+    cand = {"id": "s1a", "slot": "verifier", "vname": "s1a_x", "hypothesis": "h" * 30, "mechanism": "m" * 30,
+            "behaviour": "b", "direction": "down", "when": "", "sig_block": "failure signature the edit responds to: X.\n"}
+    ok, why = M.implement(_C(), "b", cand, M.C.H0_ROOT, tmp_path / "s1a_a0")
+    assert not ok and "failure signature the edit responds to: X." in seen[0]
