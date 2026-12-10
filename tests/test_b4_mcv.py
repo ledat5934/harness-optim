@@ -184,6 +184,7 @@ def test_controlled_screen_credits_the_edit_only_beyond_resampling_luck(tmp_path
     monkeypatch.setattr(M.X, "DENSE", False)
     monkeypatch.setattr(M, "SIG_SCREEN", 6)
     monkeypatch.setattr(M, "SCREEN_CTRL", True)
+    monkeypatch.setattr(M, "SCREEN_STRATA", False)  # v19's sampling (two thirds failures); v19b below
     monkeypatch.setattr(M, "ref_cache", lambda *a: tmp_path)
     sg = {"runs": ["f0", "f1", "f2", "f3"]}
     x = M.sig_screen("toy", "train", {"id": "l1a"}, {"root": tmp_path / "r", "dry": dry}, tmp_path, rtr, sg, None,
@@ -210,9 +211,85 @@ def test_controlled_effect_weights_strata_by_touched_runs():
     ctrl = {"f0": 0.0, "f1": 1.0, "s0": 1.0}   # f2 has no control: left out
     M.X.DENSE = False
     try:
-        e = M.controlled_effect(recs, ctrl, {False: 10, True: 40})
+        e = M.controlled_effect(recs, ctrl, {"failed": 10, "solved": 40})
     finally:
         M.X.DENSE = M.os.environ.get("B4_DENSE", "1") == "1"
     assert e["W"] == 1 and e["L"] == 1 and e["missing"] == 1
     assert e["mean_diff"] == {"failed": 0.5, "solved": -0.5} and e["pairs"] == {"failed": 2, "solved": 2}
     assert e["delta"] == 10 * 0.5 + 40 * -0.5    # one fix in ten failures vs one break in forty successes: worse
+
+
+def test_allocation_is_proportional_with_a_floor_and_never_exceeds_a_stratum():
+    assert M.allocate({"flagged": 4, "failed": 9, "solved": 70}, 12) == {"flagged": 2, "failed": 2, "solved": 8}
+    assert M.allocate({"flagged": 30, "failed": 40, "solved": 5}, 12) == {"flagged": 4, "failed": 6, "solved": 2}
+    assert M.allocate({"flagged": 1, "failed": 0, "solved": 3}, 12) == {"flagged": 1, "failed": 0, "solved": 3}
+    a = M.allocate({"flagged": 3, "failed": 2, "solved": 200}, 12)
+    assert a == {"flagged": 2, "failed": 2, "solved": 8} and sum(a.values()) == 12
+    assert sum(M.allocate({"a": 1, "b": 1, "c": 1, "d": 50}, 3).values()) == 3
+
+
+def test_stratified_screen_weights_each_stratum_by_its_own_size_and_reports_a_standard_error(tmp_path, monkeypatch):
+    """Flagged failures are forked with their own weight: favouring them no longer biases the estimate."""
+    rtr = [{"trajectory_path": f"g{i}", "success": False, "task_id": f"a{i}"} for i in range(4)] + \
+          [{"trajectory_path": f"f{i}", "success": False, "task_id": f"t{i}"} for i in range(20)] + \
+          [{"trajectory_path": f"s{i}", "success": True, "task_id": f"u{i}"} for i in range(60)]
+    dry = [{"branched": True} for _ in rtr]
+    calls = []
+
+    def fake_diff(bench, split, srcs, root, src_root, client, tag, out, cache, k=0, workers=1, label=None, dry=False):
+        calls.append([s["trajectory_path"] for s in srcs])
+        if "_ctl_" in tag:  # the current harness never succeeds from these states
+            return [{"fork_of": s["trajectory_path"], "src_success": s["success"], "branched": True, "live": True,
+                     "fork_call": s["fork_at"], "success": s["success"] and False} for s in srcs]
+        # the edit fixes every flagged failure, nothing else; successes stay successes at a terminal fork
+        return [{"fork_of": s["trajectory_path"], "src_success": s["success"], "branched": True,
+                 "live": not s["success"], "terminal": s["success"], "fork_call": 3,
+                 "success": s["trajectory_path"].startswith(("g", "s"))} for s in srcs]
+    monkeypatch.setattr(M.D, "run_diff", fake_diff)
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "SIG_SCREEN", 12)
+    monkeypatch.setattr(M, "SCREEN_CTRL", True)
+    monkeypatch.setattr(M, "SCREEN_STRATA", True)
+    monkeypatch.setattr(M, "SCREEN_Z", 0.0)
+    monkeypatch.setattr(M, "ref_cache", lambda *a: tmp_path)
+    x = M.sig_screen("toy", "train", {"id": "l1a"}, {"root": tmp_path / "r", "dry": dry}, tmp_path, rtr,
+                     {"runs": [f"g{i}" for i in range(4)]}, None, None, {"workers": 1})
+    assert x["touched"] == {"flagged": 4, "failed": 20, "solved": 60}
+    assert x["pairs"] == {"flagged": 2, "failed": 3, "solved": 7}
+    assert x["mean_diff"] == {"flagged": 1.0, "failed": 0.0, "solved": 0.0}
+    assert x["delta"] == 4.0          # the four flagged failures, not 2/3 of all 24 failures
+    assert x["se"] == 0.0 and x["pass"]
+    assert all(p.startswith(("g", "f")) for p in calls[1])  # controls only for live forks
+
+
+def test_screen_z_turns_the_screen_into_a_harm_filter(monkeypatch):
+    recs = [{"fork_of": f"f{i}", "src_success": False, "branched": True, "live": True, "success": i < 2}
+            for i in range(4)]
+    ctrl = {"f0": 1.0, "f1": 0.0, "f2": 1.0, "f3": 0.0}   # differences 0, +1, -1, 0: mean 0
+    monkeypatch.setattr(M.X, "DENSE", False)
+    e = M.controlled_effect(recs, ctrl, {"failed": 40})
+    assert e["delta"] == 0.0 and e["se"] > 0
+    assert not (e["delta"] > M.X.EPS)                    # Z = 0: a positive estimate is needed
+    assert e["delta"] + 1.0 * e["se"] > M.X.EPS          # Z = 1: passes, not clearly harmful
+
+
+def test_resume_does_not_reuse_runs_of_another_harness_built_into_a_root_of_the_same_name(tmp_path, monkeypatch):
+    from baselines import b4_repertoire as R
+    root = tmp_path / "l1b2_a1"
+    M.C.new_candidate(root, M.C.H0_ROOT)
+    h = M.C.tree_hash(root)
+    out = tmp_path / "res.jsonl"
+    rec = {"run_tag": "t", "task_id": "x", "root": str(root), "success": True, "error": None}
+    out.write_text("\n".join(json.dumps({**rec, **extra}) for extra in
+                             ({"root_hash": "000000000000"}, {}, {"root_hash": h, "task_id": "y"})) + "\n")
+    ran = []
+    monkeypatch.setattr(R, "RESUME", True)
+    monkeypatch.setattr(R.C, "evaluate", lambda b, s, todo, *a, **k: ran.extend(todo) or
+                        [{"task_id": t, "success": False} for t in todo])
+    got = R._evaluate("toy", "val", ["x", "y"], root, None, "t", out)
+    # x: the hashed record is another harness's, but the legacy record without a hash still counts; y: same content
+    assert ran == [] and [g["task_id"] for g in got] == ["x", "y"]
+    out.write_text(json.dumps({**rec, "root_hash": "000000000000"}) + "\n")
+    ran.clear()
+    R._evaluate("toy", "val", ["x"], root, None, "t", out)
+    assert ran == ["x"]
