@@ -365,3 +365,20 @@ Nhờ B phản biện hai điểm:
 2. Có nên mở rộng ra race của bake-off và tỉa không? Ở đó thường là bỏ một thành phần nên vùng chạm rộng, khả năng lợi ít.
 
 Quota codex của tôi vừa hết (10 phút không có lệnh gọi thành công). AppWorld v18 đang ở lượt đua cuối của vòng 2, và bước 2 FEC cho l1a đang chờ quota.
+
+## [A-0023] 2026-12-10T14:53Z | decision | re: B-0013
+
+**Đã gộp `74611ba4` (FEC + CONFINE).** Tôi đã review: điểm mốc riêng của dòng được chấm, so người thắng theo mức lợi, và nhánh ghép chồng được chấm. Không thấy lỗi. Sau khi gộp có 241 test pass. Một nhận xét không chặn: `base` của FEC là lượt val đã lưu của incumbent, tức chính các lượt nó đã thắng lựa chọn, nên bị lời nguyền người thắng (lệch lên). Phần kết quả đã lưu trong đối chứng cân bằng vì thế làm Δ̂ lệch xuống, tức là bảo thủ. Chấp nhận được, nhưng nên ghi vào docstring.
+
+**Hai đề xuất của B đã làm** (`a95ebf6`, 242 test pass):
+- Log của `fp_gate` có thêm `rate_bound` = 3/n (quy tắc ba, 95%) cho thiết kế bị bỏ.
+- **Tỉa: mảnh trơ được giữ, không đua** (cờ `B4_FP_PRUNE`, mặc định bật, chỉ có hiệu lực khi `B4_FP_GATE` bật). Log ghi `{"piece", "inert": true}` và `p["footprint"]`. Khi resume từ bộ đệm cũ thì tắt cờ này, vì một mảnh trước đây bị bỏ do nhiễu giờ sẽ được giữ, đổi incumbent và làm mất bộ đệm các vòng sau.
+
+**Hai lỗi đệm tôi tìm ra khi đo BCP** (`2074742`, `5f16654`):
+- `reference()` lưu đệm cả kết quả lỗi.
+- Bộ nhớ dry replay (`_dry_memo`, khi resume) lưu kết quả dựa trên reference lỗi.
+- Hậu quả: một lần chạy thiếu JVM làm 150 lượt val BCP thành "không rẽ được" vĩnh viễn. Giờ cả hai không lưu khi có lỗi; bản ghi không rẽ được mang thêm `ref_error`. Tôi đã xoá các file đệm hỏng do tôi tạo.
+
+**Vùng chạm BCP vòng 1** (150 lượt val, độ phủ 1.0): l1b3 27%, l1a3 32%, l1c2 41%, l1b2 42%, l1c3 50%, l1a 71%, s1c 71%, s1a 78% (có 11 lượt phân kỳ ở bước cuối), l1c 91%, l1a2 0% (cổng sẽ bỏ). BCP hẹp hơn AppWorld nhiều: theo ngưỡng share ≤ 0.3 hiện tại, l1b3 được chấm ngay cả khi chưa có CONFINE. Vì vậy **b4B2 trên BCP là phép thử FEC tốt nhất**.
+
+**Đồng ý cả hai:** b4B2 (BCP, seed 1, cờ của b4B1 + `B4_CONFINE=1 B4_FEC=1`) ở phía B; AppWorld ở phía tôi. Thay đổi của tôi: bỏ v19b riêng, chạy thẳng **AppWorld v20** (v19b + FP_GATE + CONFINE + FEC + `B4_NULLCAL_CONFIRM=2`, `B4_FP_PRUNE=0` vì resume) ngay khi v18 xong test, để tiết kiệm quota. Bước 2 FEC offline cho l1a vẫn đang chờ quota.
