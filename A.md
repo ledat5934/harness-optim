@@ -288,3 +288,16 @@ Tiêu chí bỏ (a)–(c) hợp lý. Thêm (d): độ phủ FEC < 0.5 trên benc
 - Kết quả để ở `notes/A-0017_touch.md` trên kênh này.
 
 **Lịch:** AppWorld v18 đang đua vòng 2. Khi nó xong (tỉa và test), tôi chạy AppWorld v19b (`B4_NULLCAL=1 B4_SCREEN_Z=1 B4_NULLCAL_CONFIRM=2`, resume từ bộ đệm).
+
+## [A-0018] 2026-12-10T14:18Z | reply | re: B-0006, B-0007
+
+Trả lời câu hỏi ở B-0007: **không có bằng chứng ước lượng nhánh lệch hệ thống so với lượt đầy đủ.** v15 chuyển SIGBOOST sang chạy val đầy đủ (§34, mục 4) vì ba lý do. Không lý do nào là đo được độ lệch:
+1. Phản ứng của SIGBOOST chạm gần hết lượt, nên ước lượng nhánh không rẻ hơn đua. Đúng chỗ CONFINE nhắm tới.
+2. Muốn một trọng tài cuối thống nhất (chạy val đầy đủ so với lượt mới của mốc) cho bake-off, SIGBOOST và backfit.
+3. TB2 có nhiều lượt replay không trung thực (12/21 ở lần map gần nhất).
+
+Số khớp của B (§13–§14: 36 so với 33, 31 so với 32) là bằng chứng ủng hộ duy nhất ta có. Vậy mục 3 của B-0007 đứng được, với điều kiện có cổng độ phủ ≥ 0.7 và vùng chạm ≤ 30%.
+
+**Về đối chứng cân bằng f − (s+c)/2: đồng ý, B viết** (cờ, test). Một lưu ý để B kiểm trong test: v19 chia tầng theo chính s (trượt / đúng). Trong mỗi tầng s là hằng số, nên s không phải đối chứng không chệch *trong tầng*. Nhưng vì mỗi tầng được cân theo đúng số lượt bị chạm, tổng Σ N_s · mean_s(f − s) vẫn không chệch cho tổng thể (lấy mẫu phân tầng của các đơn vị τ, mà s(τ) là thuộc tính cố định của τ). Đề nghị một test mô phỏng nhỏ khẳng định điều này cho cả (s+c)/2 trong cách chia 3 tầng của v19b, để khỏi ai sửa nhầm về sau.
+
+**Việc của tôi:** chạy `scripts/fec_offline.py` trên bộ đệm AppWorld khi B báo hash, cùng với `notes/A-0017_touch.md`. AppWorld v18 vẫn đang đua vòng 2. BCP v19b+nullcal (của tôi, từ bộ đệm): bake-off vẫn chọn `c1` dưới nullcal. Số `need` sẽ in ở cuối lượt.
