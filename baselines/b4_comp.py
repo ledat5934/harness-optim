@@ -129,7 +129,9 @@ from a failed run's own state, often succeeds by itself, so a fork that "fixes" 
 luck. Each live fork of a response is matched by the current harness resampled at the same agent call
 (`screen_controls`), and the screen judges the paired difference, per stratum (failed / successful saved runs),
 weighted by how many runs each stratum holds among those the response touches (`controlled_effect`): the
-estimated change in solved training runs. It passes when that estimate is positive.
+estimated change in solved training runs. It passes when that estimate is positive. v19b (B4_SCREEN_STRATA): three
+strata (flagged failures, other failures, successes), forks in proportion to each stratum's size, the estimate's
+standard error, and a pass rule delta + B4_SCREEN_Z * SE > 0.
 v12-v14 (END_REVIEW, GIVEUP_GATE, END_GIVEUP, METACOG) put rules written by hand into the harness; they are run
 off (B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0) whenever B4 is compared with the other methods.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
@@ -233,6 +235,13 @@ SIG_SCREEN = int(os.environ.get("B4_SIG_SCREEN", "12"))
 # per-stratum mean differences are weighted by how many touched runs each stratum holds: the estimate is the change in
 # solved training runs the edit would cause, and the screen passes when it is positive.
 SCREEN_CTRL = os.environ.get("B4_SCREEN_CTRL", "1") == "1"
+# v19b (with SCREEN_CTRL): three strata of the touched runs (failed runs the signature flags, other failed runs,
+# successful runs), forks allocated in proportion to each stratum's size (at least 2 for a non-empty one), and each
+# stratum weighted by its own size: favouring the flagged runs no longer biases the estimate, and the strata the edit
+# mostly touches get the forks. The estimate comes with its standard error (finite-population corrected); it passes
+# when delta + B4_SCREEN_Z * SE > 0 (Z = 0: a positive estimate; Z = 1: not clearly harmful).
+SCREEN_STRATA = os.environ.get("B4_SCREEN_STRATA", "1") == "1"
+SCREEN_Z = float(os.environ.get("B4_SCREEN_Z", "0"))
 RACE = os.environ.get("B4_RACE", "1") == "1"
 RACE_KEEP = float(os.environ.get("B4_RACE_KEEP", "0.5"))
 RACE_ROLLS = int(os.environ.get("B4_RACE_ROLLS", "3"))
@@ -2393,9 +2402,21 @@ def sig_screen(bench, split, cand: dict, got: dict, inc_root: Path, rtr: list[di
     fails, goods = [x for x in touched if not x["success"]], [x for x in touched if x["success"]]
     rng.shuffle(fails), rng.shuffle(goods)
     fails.sort(key=lambda x: x["trajectory_path"] not in flagged)  # stable: the shuffle breaks ties
-    n_fail = min(len(fails), SIG_SCREEN - min(len(goods), SIG_SCREEN // 3))
-    n_ok = min(len(goods), SIG_SCREEN - n_fail)
-    srcs = fails[:n_fail] + goods[:n_ok]
+    if SCREEN_CTRL and SCREEN_STRATA:  # v19b: proportional allocation over three strata
+        strata = {"flagged": [x for x in fails if x["trajectory_path"] in flagged],
+                  "failed": [x for x in fails if x["trajectory_path"] not in flagged], "solved": goods}
+        alloc = allocate({k: len(v) for k, v in strata.items()}, SIG_SCREEN)
+        picked = {k: v[:alloc[k]] for k, v in strata.items()}
+        srcs = [x for v in picked.values() for x in v]
+        n_fail, n_ok = alloc["flagged"] + alloc["failed"], alloc["solved"]
+        label = {x["trajectory_path"]: k for k, v in picked.items() for x in v}
+        sizes = {k: len(v) for k, v in strata.items()}
+    else:
+        n_fail = min(len(fails), SIG_SCREEN - min(len(goods), SIG_SCREEN // 3))
+        n_ok = min(len(goods), SIG_SCREEN - n_fail)
+        srcs = fails[:n_fail] + goods[:n_ok]
+        label = {x["trajectory_path"]: "solved" if x["success"] else "failed" for x in srcs}
+        sizes = {"failed": len(fails), "solved": len(goods)}
     recs = D.run_diff(bench, split, srcs, got["root"], inc_root, client, f"{B.TAG}_{bench}_{Path(got['root']).name}",
                       out, ref_cache(bench, inc_root), k=0, workers=cfg["workers"],
                       label={"method": "b4", "phase": "sig_screen", "cand": cand["id"]}) if srcs else []
@@ -2405,8 +2426,34 @@ def sig_screen(bench, split, cand: dict, got: dict, inc_root: Path, rtr: list[di
     if not SCREEN_CTRL or not recs:
         return row
     ctrl = screen_controls(bench, split, cand, recs, srcs, inc_root, client, out, cfg)
-    est = controlled_effect(recs, ctrl, {False: len(fails), True: len(goods)})
-    return {**row, "raw": {"W": t["W"], "L": t["L"]}, **est, "pass": est["delta"] > X.EPS}
+    est = controlled_effect(recs, ctrl, sizes, label)
+    return {**row, "raw": {"W": t["W"], "L": t["L"]}, **est, "pass": est["delta"] + SCREEN_Z * est["se"] > X.EPS}
+
+
+def allocate(sizes: dict, n: int, floor: int = 2) -> dict:
+    """v19b: forks per stratum, `n` in all: at least min(floor, size) for each stratum, the rest in proportion to the
+    strata's sizes (largest remainder), never more than a stratum holds."""
+    out = {k: min(floor, v) for k, v in sizes.items()}
+    total = sum(sizes.values())
+    if total <= n:
+        return dict(sizes)
+    while sum(out.values()) > n:  # fewer forks than floors: drop from the smallest strata
+        k = min((k for k in out if out[k] > 0), key=lambda k: (sizes[k], k))
+        out[k] -= 1
+    left = n - sum(out.values())
+    while left > 0:
+        room = {k: sizes[k] - out[k] for k in sizes if sizes[k] > out[k]}
+        if not room:
+            break
+        share = {k: left * sizes[k] / sum(sizes[j] for j in room) for k in room}
+        add = {k: min(room[k], int(share[k])) for k in room}
+        if not sum(add.values()):  # all shares below one fork: largest remainder first
+            k = max(room, key=lambda k: (share[k], k))
+            add = {k: 1}
+        for k, v in add.items():
+            out[k] += v
+        left -= sum(add.values())
+    return out
 
 
 def _fork_score(x: dict) -> float:
@@ -2443,18 +2490,22 @@ def screen_controls(bench, split, cand: dict, recs: list[dict], srcs: list[dict]
     return ctrl
 
 
-def controlled_effect(recs: list[dict], ctrl: dict, touched: dict) -> dict:
-    """B4 v19: paired fork-minus-control differences, per stratum (the saved run failed / succeeded). A fork that did
-    not branch changed nothing (difference 0); a fork with no control is left out. `delta` weights each stratum's mean
-    difference by its count of touched runs (`touched`): the estimated change in solved training runs."""
-    d = {False: [], True: []}
+def controlled_effect(recs: list[dict], ctrl: dict, touched: dict, label: dict | None = None) -> dict:
+    """B4 v19: paired fork-minus-control differences, per stratum (`label`: saved run -> stratum; by default the saved
+    run failed / succeeded). A fork that did not branch changed nothing (difference 0); a fork with no control is left
+    out. `delta` weights each stratum's mean difference by its count of touched runs (`touched`): the estimated change
+    in solved training runs; `se` is its standard error (finite-population corrected; a stratum with one pair borrows
+    the pooled variance)."""
+    lab = (lambda x: label.get(x["fork_of"], "solved" if x["src_success"] else "failed")) if label else \
+        (lambda x: "solved" if x["src_success"] else "failed")
+    d = {k: [] for k in touched}
     W = L = missing = 0
     usable = {id(x) for x in V.distinct(recs)}
     for x in recs:
         if x.get("error") or x.get("unfaithful"):
             continue
         if not x.get("branched"):
-            d[bool(x["src_success"])].append(0.0)
+            d.setdefault(lab(x), []).append(0.0)
             continue
         if id(x) not in usable:
             continue
@@ -2464,13 +2515,23 @@ def controlled_effect(recs: list[dict], ctrl: dict, touched: dict) -> dict:
             continue
         v = _fork_score(x) - c
         W, L = W + (v > X.EPS), L + (v < -X.EPS)
-        d[bool(x["src_success"])].append(v)
+        d.setdefault(lab(x), []).append(v)
     mean = {k: (sum(v) / len(v) if v else 0.0) for k, v in d.items()}
+
+    def var(v, m):
+        return sum((a - m) ** 2 for a in v) / (len(v) - 1) if len(v) > 1 else None
+    every = [a for v in d.values() for a in v]
+    pooled = var(every, sum(every) / len(every)) if len(every) > 1 else 0.0
     delta = sum(touched.get(k, 0) * mean[k] for k in d)
-    return {"W": W, "L": L, "net": round(delta, 3), "delta": round(delta, 3), "missing": missing,
-            "mean_diff": {"failed": round(mean[False], 3), "solved": round(mean[True], 3)},
-            "pairs": {"failed": len(d[False]), "solved": len(d[True])},
-            "touched": {"failed": touched.get(False, 0), "solved": touched.get(True, 0)}}
+    se2 = 0.0
+    for k, v in d.items():
+        n, big = len(v), touched.get(k, 0)
+        if n and big:
+            s2 = var(v, mean[k])
+            se2 += big * big * (pooled if s2 is None else s2) / n * max(0.0, 1 - n / big)
+    return {"W": W, "L": L, "net": round(delta, 3), "delta": round(delta, 3), "se": round(se2 ** 0.5, 3),
+            "missing": missing, "mean_diff": {k: round(m, 3) for k, m in mean.items()},
+            "pairs": {k: len(v) for k, v in d.items()}, "touched": {k: touched.get(k, 0) for k in d}}
 
 
 def agent_calls(ev: list[dict]) -> int:
@@ -3160,7 +3221,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": SCREEN_CTRL, "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
