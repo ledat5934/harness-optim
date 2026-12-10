@@ -1936,3 +1936,37 @@ Lý do thấy được: mỗi chữ ký chỉ có một lần đoán. Lần đo�
 - Các ứng viên của cùng một lượt đua chạy song song (`B4_PAR`).
 
 **Giao thức giữ nguyên** (chỉ val quyết định; nếu harness cuối đổi thì test 1 lượt, rồi thêm lượt cho đủ số lượt của baseline). Cả ba benchmark chạy lại cùng lúc từ cache. Các bước trước boosting cho ra cùng kết quả như v16.
+
+### 35.1 Kết quả v17
+
+- **BCP.** Bước tỉa cho ra cùng harness như v16 (giữ c6). Pipeline tìm được hai chữ ký: từ ngữ bỏ cuộc lúc nộp bài, và `same_tool_run >= 16`. Cả 4 phản ứng dựng được đều bị sàng lọc loại (số lượt trượt sửa được / số lượt đúng làm hỏng: 0/4, 0/1, 1/2, 0/3), nên không tốn lượt val nào. Harness không đổi, test 33.0%.
+- **AppWorld.** Chữ ký tìm được là từ ngữ "fail|status" lúc nộp bài.
+  - `l1a` (thêm các pha cho agent_loop) qua sàng lọc 4/0. Đua đủ 3 lượt nhưng không hơn mốc: 0.882 so với 0.895, cùng tỉ lệ giải trọn 0.822.
+  - `l1a3` (context_mgmt) qua sàng lọc 4/2, bị loại ở lượt đua thứ 2.
+  - Harness không đổi, test 79.8%.
+- **Sửa lỗi trong lúc chạy.** Hàm `race` so tỉ lệ giải trọn đã làm tròn của ứng viên với tỉ lệ chưa làm tròn của mốc. Hai số bằng nhau vì thế bị đọc thành "ít bài giải trọn hơn". Đã sửa và thêm test. Lỗi này không đổi kết quả AppWorld ở trên, vì `l1a` cũng không hơn mốc về điểm.
+- **Kết luận.** Khâu chọn của v17 làm đúng việc: nó loại phản ứng kém trước khi tốn bài val. Chỗ nghẽn là chất lượng ứng viên, tức khâu định vị và đề xuất. Trên BCP mọi chữ ký đều nằm ở lúc nộp bài, khi đó đã quá muộn để phản ứng.
+
+## 36. B4 v18: định vị bước then chốt bằng Monte-Carlo (`B4_MCV`)
+
+**Vấn đề.** Chữ ký của v15–v17 chỉ thấy những gì một đặc trưng bước cho thấy. Trên BCP chúng đều rơi vào lúc nộp bài. Chúng tôi đã thử dùng một mô hình giá trị học từ đặc trưng bước: dự đoán lượt có thành công không, từ phần đầu của lượt (out-of-fold, 309 lượt train BCP).
+- Ở 25% đầu lượt, mô hình không đoán được gì: AUC 0.46–0.50. Ở 50% và 75% thì AUC là 0.66 và 0.81.
+- Nếu tính cả đặc trưng lúc nộp bài, 44% "bước ngoặt" của lượt trượt rơi vào 10% cuối lượt.
+- Nếu bỏ các đặc trưng đó, bước ngoặt dời về đầu lượt, đúng chỗ mô hình không có kỹ năng. Đó là nhiễu.
+
+Vậy giá trị của một trạng thái nên được ĐO, không nên đoán.
+
+**Cơ chế.**
+1. Với mỗi lượt train trượt của harness hiện tại (tối đa `B4_MCV_RUNS` = 16, ưu tiên mỗi bài một lượt), pipeline rẽ nhánh lượt đó ngay tại các trạng thái của chính nó: lời gọi agent ở 25/50/75% lượt (`B4_MCV_POINTS`). Nhánh dùng cùng harness: phát lại các phản hồi đã lưu tới lời gọi p, rồi gọi model thật từ p (`b4_diff` `fork_at`). Mỗi điểm lấy `B4_MCV_K` = 2 mẫu.
+2. Tỉ lệ mẫu thành công ước lượng giá trị V(p) của trạng thái. Điểm cuối cùng mà một mẫu còn thành công (V > 0) là chỗ lượt bắt đầu đi sai. Các trường hợp được xếp theo mức tụt V(p) − V(điểm sau).
+3. Mỗi trường hợp là một cặp đối chứng có CÙNG lịch sử: nhánh gốc (trượt) và một mẫu lấy lại từ đúng trạng thái đó (thành công). Một trạng thái, hai tương lai. Cặp này sạch hơn nhiều so với "một lượt trượt và một lượt đúng của cùng bài", vì hai lượt đó khác nhau ngay từ bước đầu.
+4. LLM thiết kế đọc 3 cặp (prompt `DECISIVE`). Mỗi thiết kế trong danh mục đọc các cặp khác nhau. Nó đề xuất một sửa đổi để harness đẩy agent về phía tương lai thành công. Sửa đổi phải nói rõ thành phần nhận ra thời điểm đó trên trajectory bằng cách nào.
+5. Các bước sàng lọc, đua, ghép chồng và tỉa giữ nguyên như v17. Đây là nguồn định vị thứ hai của giai đoạn chữ ký, đứng cạnh bộ khai phá chữ ký.
+
+**Tính mới.** Đây là gán công trạng (credit assignment) kiểu Monte-Carlo trên trajectory của agent, như ước lượng giá trị trong RL. Nó được dùng để định vị chỗ HARNESS cần đổi, không phải để huấn luyện model. Proposer đọc một phép đối chứng đã đo được, không đọc lời đoán.
+
+**Đúng quy tắc.** Đây chỉ là thay đổi khâu định vị của pipeline. Không có luật hay câu chữ nào được viết tay vào harness. Sửa đổi do LLM thiết kế của pipeline đưa ra và qua cùng các cổng như mọi ứng viên khác.
+
+**Kiểm tra.** Trên lượt BCP thật: không có `fork_at` thì phát lại khớp lượt đã lưu tới cuối; có `fork_at` thì nhánh sống đúng từ lời gọi p. Có 5 test mới, bộ test đủ 201 passed.
+
+**Chạy.** Chạy lại từ cache trên BCP và AppWorld: các bước trước phát lại, giai đoạn chữ ký có thêm nguồn định vị mới. TB2 chạy sau khi v17 xong.
