@@ -2018,3 +2018,24 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
   3. Thứ tự vào vòng đua xếp theo ước lượng này.
 - **Đây là thay đổi của pipeline.** Không có luật, component hay câu chữ nào cho harness được viết tay. Pipeline chỉ đo tốt hơn xem một thiết kế do nó tự đề xuất có thật sự giúp hay không.
 - **Chi phí.** Mỗi nhánh còn sống thêm một lượt lấy mẫu lại. Đổi lại, thiết kế vô tác dụng không vào vòng đua (3 lượt × 30 bài val mỗi thiết kế).
+
+### 37.1 Kết quả sàng lọc v19 trên BCP, phản biện của Claude B, và v19b
+
+- **BCP v19** (tiếp tục từ bộ đệm v18c, cùng 7 thiết kế ở vòng chữ ký 1):
+
+  | Thiết kế | v17: sửa / hỏng so với kết quả đã lưu | v19: sửa / hỏng so với đối chứng | ước lượng (lượt train) | v19 |
+  |---|---|---|---|---|
+  | `l1c3` | 3 / 1 (qua) | 2 / 2 | 0.0 | loại |
+  | `l1b2` | 1 / 1 | 1 / 0 | +4.9 | qua |
+  | `l1a3` | 1 / 2 | 1 / 1 | +2.9 | qua |
+  | `l1a`, `l1c`, `l1c2`, `l1b3` | loại | loại | ≤ 0 | loại |
+
+  - `l1c3` từng qua sàng lọc v17 nhưng thua vòng đua v18c (0.344 so với 0.367). Sàng lọc có đối chứng loại nó ngay: hai trong ba lần "sửa" là may rủi, vì harness hiện tại lấy mẫu lại từ cùng trạng thái cũng thành công.
+- **Phản biện của Claude B (B-0001).** B dùng mô phỏng null, bootstrap từ các lượt val đã lưu.
+  1. **Luật nhận của vòng đua** (điểm > mốc) nhận nhầm một ứng viên giống hệt mốc với xác suất 0.44 khi có 1 ứng viên và 0.68 khi có 3 ứng viên. Nguyên nhân: chỉ khoảng 6/30 bài val có kết quả lúc được lúc không. Biên của `l1b3` trên AppWorld chưa tách được khỏi nhiễu (null đạt được biên đó với xác suất 0.39). B sẽ viết ngưỡng nhận hiệu chỉnh theo phân phối null "max trong K ứng viên" (`B4_NULLCAL`).
+  2. **Sàng lọc 12 nhánh:** độ lệch chuẩn của ước lượng khoảng 27 lượt train trên AppWorld, nên không dùng để xếp hạng được; SPRT cũng quá đắt. Ngoài ra, ưu tiên lượt trượt mang chữ ký mà lại nhân với mọi lượt trượt bị chạm là có độ lệch.
+- **v19b (`B4_SCREEN_STRATA`, mặc định bật cùng `B4_SCREEN_CTRL`).**
+  - Có ba tầng: lượt trượt mang chữ ký, lượt trượt khác, lượt thành công. Số nhánh của mỗi tầng tỉ lệ với số lượt bị chạm trong tầng, tối thiểu 2 nếu tầng không rỗng. Mỗi tầng tự cân theo số lượt của nó.
+  - Ước lượng đi kèm sai số chuẩn, có hiệu chỉnh tổng thể hữu hạn.
+  - Qua nếu `delta + Z·SE > 0` (`B4_SCREEN_Z`). Z = 0 (mặc định) đòi ước lượng dương. Z = 1 biến sàng lọc thành bộ lọc tác hại, chỉ loại thiết kế rõ ràng có hại; nên bật khi luật đua đã được hiệu chỉnh theo null.
+  - Trên AppWorld, nơi phần lớn lượt bị chạm là lượt thành công, nhánh giờ dồn vào lượt thành công, đúng chỗ tác hại xảy ra.
