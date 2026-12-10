@@ -208,9 +208,12 @@ def evaluate(bench: str, split: str, task_ids: list[str], root: Path | str, clie
              out_jsonl: Path, composer=None, memory=None, workers: int = 3, label: dict | None = None,
              harness_factory: Callable[[], Any] | None = None) -> list[dict]:
     ad = adapter(bench)
+    # the harness content, not only its path: a later pipeline version may build a different response into a root of
+    # the same name, and a resume must not reuse the earlier one's runs (b4_repertoire._evaluate)
+    rh = tree_hash(Path(root)) if Path(root).is_dir() else None
 
     def record(tid, rd: dict, wall: float) -> dict:
-        rec = {**rd, "split": split, "run_tag": run_tag, "root": str(root), "wall_s": round(wall, 1),
+        rec = {**rd, "split": split, "run_tag": run_tag, "root": str(root), "root_hash": rh, "wall_s": round(wall, 1),
                "model": getattr(client, "model", None), **(label or {})}
         append_jsonl(out_jsonl, rec)
         print(f"    [{run_tag}] {tid[:60]:60s} ok={rec['success']} steps={rec['steps']} tok={rec['tokens']} "

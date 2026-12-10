@@ -505,15 +505,18 @@ class _Replay:
 def _evaluate(bench, split, task_ids, root, client, run_tag, out, **kw):
     done = {}
     if RESUME and out.exists():
+        rh = C.tree_hash(Path(root)) if Path(root).is_dir() else None
         for l in out.read_text(encoding="utf-8").splitlines():
             try:
                 rec = json.loads(l)
             except Exception:
                 continue
             # a record of the same tag counts only if it was run with this harness root (a re-run whose final
-            # harness changed must not reuse the earlier harness's runs)
+            # harness changed must not reuse the earlier harness's runs), and, where the record has its content
+            # hash, with this content (a later version may build another response into a root of the same name)
             if (rec.get("run_tag") == run_tag and rec.get("task_id") in task_ids and not rec.get("error")
-                    and rec.get("root") in (None, str(root))):
+                    and rec.get("root") in (None, str(root))
+                    and (rh is None or rec.get("root_hash") in (None, rh))):
                 done[rec["task_id"]] = rec
     todo = [t for t in task_ids if t not in done]
     if done:
