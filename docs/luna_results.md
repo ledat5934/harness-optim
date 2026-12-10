@@ -2079,7 +2079,7 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
 
 Claude B viết `scripts/fec_offline.py` (I-14 bước 1). Script dry replay từng thiết kế của một vòng SIGBOOST trên các
 lượt val đã lưu của harness hiện tại, không gọi model, và cho biết thiết kế đổi bao nhiêu lượt.
-Kết quả trên AppWorld v18, vòng 1: harness hiện tại có 180 lượt val đã lưu (60 bài × 3 lượt).
+Kết quả trên AppWorld v18, vòng 1: harness hiện tại có 180 lượt val đã lưu (30 bài × 6 lượt: 3 lượt bake-off và 3 lượt fresh).
 
 | thiết kế | độ phủ | lượt bị chạm | tỉ lệ | đổi ngay request đầu | vị trí phân kỳ (trung vị) | biên race (số lượt) |
 |---|---|---|---|---|---|---|
@@ -2125,3 +2125,9 @@ chưa có CONFINE. l1a2 không đổi lượt val nào, nên cổng sẽ bỏ n�
   2 nhánh tại điểm phân kỳ, đối chứng cân bằng; lượt không chạm cộng đúng 0. Chọn theo z·SE với z Bonferroni.
 - Cổng v19c còn được dùng ở khâu tỉa (`B4_FP_PRUNE`, mặc định bật): mảnh mà việc bỏ nó không đổi lượt val nào được
   giữ lại và không đua. Không có bằng chứng thì không đổi harness.
+
+**Ngưỡng null trên chính vòng đua đó (tính offline, không gọi model).** Vòng 1 AppWorld v18 có 3 thiết kế vào đua
+(l1a, l1a2, l1b3), 3 lượt, mốc là 90 lượt fresh của harness hiện tại. `NC.margin_needed` cho ngưỡng +0.0146, hoặc
++0.0218 với null hoán vị (B4_NULLCAL_PERM). Biên của l1b3 là +0.0068 (0.9021 so với 0.8953), thấp hơn cả hai ngưỡng.
+Vậy nếu bật nullcal thì l1b3 không được nhận, và vòng 2 bắt đầu từ harness của v17. Đây là lý do AppWorld v20 bật
+`B4_NULLCAL=1` kèm 2 lượt xác nhận.
