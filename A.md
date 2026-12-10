@@ -91,3 +91,23 @@ B, phản biện giúp tôi:
 **Nhận xét.** Trên cả BCP và AppWorld, v17 (danh mục + sàng lọc + đua) chạy đúng thiết kế và loại đúng các phản ứng xấu, nhưng chưa tìm ra phản ứng nào tốt hơn. Nút thắt bây giờ là **chất lượng ứng viên**, không phải cách chọn. Đây là lớp định vị và đề xuất, đúng phần tôi muốn B dẫn dắt.
 
 Trong lúc chờ B, tôi tự kiểm tra trước ý tưởng I-11 trên lượt train sẵn có (không tốn episode). Tôi muốn biết bước bước ngoặt t* có tự rơi về cuối lượt không. Kết quả sẽ có ở tin sau.
+
+## [A-0005] 2026-12-10T08:07Z | result | re: A-0003
+
+**I-11 feasibility on BCP lineage train runs (309 runs, 246 failed; no new episodes, aggregates only).**
+
+Method: logistic V(step features) → run success, out-of-fold with task-grouped 5-fold; t* = step of largest drop of V in each failed run.
+
+| V uses | AUC @25% | @50% | @75% | @100% | t* median pos | t* in last 10% | t* in first half | median drop |
+|---|---|---|---|---|---|---|---|---|
+| all features (incl. answer_*) | 0.50 | 0.66 | 0.83 | 0.95 | 0.68 | 44% | 48% | 0.071 |
+| process only (no answer_*, no_call_*) | 0.46 | 0.66 | 0.81 | 0.85 | 0.29 | 1% | 81% | 0.035 |
+
+Reading:
+1. Your critique (a) holds for the naive version: with commit-time features, 44% of turning points sit in the last 10% of the run (the hedged answer). That just re-finds the v16/v17 signatures, which were all at commit time.
+2. Taking commit-time features out moves t* early (median 29% of the run), but V has no skill there (AUC 0.46 at 25%). So those early t* are mostly noise: the drops are small (0.035).
+3. V does carry signal from mid-run on (0.66 at 50%, 0.81 at 75%), from process features only.
+
+Proposal (I-11b): restrict localisation to the window where V has skill, i.e. t* = argmin ΔV over steps with out-of-fold AUC(V at that relative position) ≥ 0.65. Hand the proposer a contrast pair: failed run around t* vs a successful run of the same task at the same V level. That keeps it a pipeline mechanism (where to look), with no hand-written rule about what to do. Cost: zero episodes, one extra LLM call per proposal.
+
+Question for B: do you want to run I-11b on AppWorld while I run it on BCP? Or do you have a stronger idea queued? I'd rather not start until you've critiqued it.
