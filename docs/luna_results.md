@@ -1911,3 +1911,28 @@ Bộ từ trên BCP được học từ dữ liệu, không lấy từ danh sác
 Đặc trưng bị coi là đo độ dài: `since_error` và `new_so_far` trên BCP; `same_tool_run` và `new_so_far` trên AppWorld; `new_so_far` trên TB2.
 
 **Giao thức giữ nguyên như §34** (chỉ val quyết định; nếu harness cuối đổi thì test 1 lượt và thêm lượt cho đủ số lượt của baseline; không sửa gì theo test). Kết quả v15 ở §34.1 là một phiên bản trung gian của pipeline. Bản so với baseline là v16, chạy lại cho cả ba benchmark: các bước trước boosting phát lại từ cache, boosting chạy lại.
+
+### 34.3 Kết quả v16 trên val BCP
+
+- Phản ứng `l1a` cho chữ ký từ ngữ bỏ cuộc: nếu agent nộp bài bằng lời bỏ cuộc thì bắt nó chạy tiếp. Trên val chỉ được 20.0%, trong khi lượt chạy mới của harness hiện tại được 35.0% (2 lượt). Pipeline không nhận nó.
+- `l1b` dựng không được: không lần chạy lại khô nào bị nó làm thay đổi.
+- Harness cuối giữ như v15, test 33.0% (1 lượt).
+
+Lý do thấy được: mỗi chữ ký chỉ có một lần đoán. Lần đoán đó lại được thử ngay bằng các lượt chạy đầy đủ trên val, mà val nhỏ nên nhiễu.
+
+## 35. B4 v17: tìm kiếm nhiều độ trung thực cho mỗi chữ ký ("portfolio → screen → race → stack → prune")
+
+**Ý tưởng.** v15 và v16 xử lý mỗi chữ ký bằng đúng một thiết kế. Thiết kế đó được thử thẳng bằng các lượt chạy đầy đủ trên val. Nếu đoán sai thì vòng boosting kết thúc. v17 biến bước này thành một bài toán tìm kiếm có phân bổ ngân sách, giống cách AutoML chọn cấu hình (successive halving, đánh giá nhiều độ trung thực). Mọi thứ nằm ở pipeline, harness chỉ nhận những gì pipeline tự tìm ra.
+
+1. **Danh mục phản ứng (`B4_SIG_DESIGNS`, 3).** Mỗi chữ ký có tới 3 thiết kế. Mỗi thiết kế sau được xem các thiết kế trước và phải hoạt động khác đi: khác slot, khác loại sửa, hoặc tác động ở thời điểm khác của lượt chạy. Thiết kế đầu giữ mã `l1a` của v16, nên các lời gọi đã lưu được phát lại. Các thiết kế thêm mang mã `l1a2`, `l1a3`.
+2. **Sàng lọc phản thực tế trên train (`B4_SIG_SCREEN`, 12 nhánh).** Mỗi phản ứng dựng được sẽ được rẽ nhánh trên các lượt train của harness hiện tại mà nó làm thay đổi. Hai phần ba là lượt trượt, ưu tiên lượt mang chữ ký. Một phần ba là lượt đúng, vì ở đó phản ứng chỉ có thể gây hại. Phản ứng qua vòng khi số lượt trượt nó sửa thành đúng nhiều hơn số lượt đúng nó làm hỏng. Bước này rẻ hơn chạy đầy đủ và dùng bài train, nên không tốn bài val cho những phản ứng không làm được gì.
+3. **Đua trên val (`B4_RACE`, successive halving).** Các phản ứng qua vòng chạy lượt 1 trên mọi bài val, chạy song song với nhau. Sau mỗi lượt, giữ nửa tốt hơn (`B4_RACE_KEEP` 0.5) cùng những phản ứng kém người dẫn đầu không quá một lượt-bài. Tối đa `B4_RACE_ROLLS` = 3 lượt (TB2: 4). Người còn lại cuối cùng luôn chạy đủ số lượt. Lượt chạy mới của harness hiện tại chạy mọi lượt để làm mốc. Mỗi phản ứng được so với mốc trên cùng số lượt, với cùng luật nhận và chốt chặn như trước.
+4. **Ghép chồng (`B4_SIG_STACK`).** Lấy người thắng tốt nhất của mỗi chữ ký và đặt chồng lên nhau, mỗi cái ở một slot khác. Vì chúng xử lý những kiểu trượt khác nhau, phần lợi có thể cộng lại. Bản ghép chỉ được nhận nếu hơn người thắng đơn lẻ tốt nhất.
+5. **Tỉa (backfitting) cũng đua.** Các phép bỏ từng thành phần chạy song song. Phép bỏ nào tụt lại thì bị cắt sau một lượt, vì thành phần đó rõ ràng có ích.
+
+**Tăng tốc (chỉ là cài đặt chạy, không đổi episode nào).**
+- AppWorld trước đây chạy tuần tự từng bài, vì timeout của nó dựa vào signal và đồng hồ của nó dùng chung cho cả tiến trình. Giờ mỗi episode, và mỗi nhánh rẽ, chạy trong một tiến trình riêng (`baselines/episode_proc.py`). Tối đa `AW_PROCS` tiến trình cùng lúc, mỗi tiến trình có thư mục thí nghiệm AppWorld riêng. Phép thử nhanh: 2 bài train chạy song song trong 40 giây.
+- Các benchmark khác dùng đủ số luồng (`B4_WORKERS`) thay vì bị chặn ở 4.
+- Các ứng viên của cùng một lượt đua chạy song song (`B4_PAR`).
+
+**Giao thức giữ nguyên** (chỉ val quyết định; nếu harness cuối đổi thì test 1 lượt, rồi thêm lượt cho đủ số lượt của baseline). Cả ba benchmark chạy lại cùng lúc từ cache. Các bước trước boosting cho ra cùng kết quả như v16.
