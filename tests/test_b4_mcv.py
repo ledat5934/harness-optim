@@ -439,3 +439,19 @@ def test_backfit_keeps_an_inert_piece_without_racing_its_removal(tmp_path, monke
     assert raced == [["prune:b:piece"]] and root == inc
     rows = blog["passes"][0]["without"]
     assert {"piece": "a:piece", "inert": True} in rows and blog["passes"][0]["footprint"]["a:piece"]["touched"] == 0
+
+
+def test_early_stop_rounds_are_read_from_the_environment(monkeypatch):
+    """B4_STALL_ROUNDS / B4_MIN_ROUNDS set the core loop's early stop (defaults 2 and 3, as before)."""
+    import importlib
+    from baselines import b4_repertoire as R
+    monkeypatch.setenv("B4_STALL_ROUNDS", "1")
+    monkeypatch.setenv("B4_MIN_ROUNDS", "2")
+    try:
+        importlib.reload(R)
+        assert (R.STALL_ROUNDS, R.MIN_ROUNDS) == (1, 2)
+    finally:
+        monkeypatch.delenv("B4_STALL_ROUNDS")
+        monkeypatch.delenv("B4_MIN_ROUNDS")
+        importlib.reload(R)
+    assert (R.STALL_ROUNDS, R.MIN_ROUNDS) == (2, 3)

@@ -55,8 +55,8 @@ def register(reg):
 
 N_TARGET, N_SAFE = 10, 10       # screening tasks per candidate
 MERGE_MARGIN = 2                # val: paired wins - losses vs the incumbent needed to change the set
-STALL_ROUNDS = 2                # v3: stop evolving after this many rounds in a row without a merge
-MIN_ROUNDS = 3                  # never stop before this round (seed 0 AppWorld found its mechanism in round 2)
+STALL_ROUNDS = int(os.environ.get("B4_STALL_ROUNDS", "2"))  # v3: stop evolving after this many rounds in a row without a merge
+MIN_ROUNDS = int(os.environ.get("B4_MIN_ROUNDS", "3"))  # never stop before this round (seed 0 AppWorld found its mechanism in round 2)
 MODE_FREEZE = 2                 # v3: a failure mode is frozen after this many unmerged rounds targeting it
 SAFE_SLACK = 1                  # safe-task failures tolerated for a conditional mechanism (global ones: 0)
 N_REPORT_FAIL, N_REPORT_PASS = 6, 2
