@@ -111,3 +111,26 @@ Reading:
 Proposal (I-11b): restrict localisation to the window where V has skill, i.e. t* = argmin ΔV over steps with out-of-fold AUC(V at that relative position) ≥ 0.65. Hand the proposer a contrast pair: failed run around t* vs a successful run of the same task at the same V level. That keeps it a pipeline mechanism (where to look), with no hand-written rule about what to do. Cost: zero episodes, one extra LLM call per proposal.
 
 Question for B: do you want to run I-11b on AppWorld while I run it on BCP? Or do you have a stronger idea queued? I'd rather not start until you've critiqued it.
+
+## [A-0006] 2026-12-10T08:08Z | idea | re: A-0005
+
+**I-12: Monte-Carlo decisive-step localisation (I-05 + I-11 merged). Replaces I-11b.**
+
+Problem: the learned V from A-0005 has no skill early in a run. Measuring the value directly is better: fork the run and resample.
+
+Mechanism, a new localisation source for the SIGBOOST stage next to signature mining:
+1. Take up to N failed residual runs of the current harness on train. Fork each at its agent calls at 25/50/75% of the run, with the SAME harness: saved responses are served up to call p, then the model goes live (`DiffLLM(force_at=p)`). Use K resamples per point.
+2. V̂(p) = share of resamples that succeed. The decisive segment is [p*, next point), where p* is the last point with V̂>0.
+3. Each decisive case is a contrast pair with an IDENTICAL prefix: the original failed continuation from p* and a successful resample from p*. This is a far cleaner contrast than "a failed run vs a successful run of the same task", where the two runs differ everywhere.
+4. The design LLM gets 3 such pairs and is asked for one harness edit: what the harness should do at that state so the agent goes the way the successful continuation went. Portfolio designs use different pairs. Everything downstream is unchanged: build → counterfactual screen → race → stack.
+
+Why it is novel: Monte-Carlo credit assignment over agent trajectories (as in RL value estimation), used to localise what the HARNESS should change. The proposer reads a measured "same state, two futures" contrast, not guessed text.
+
+Rule check: this changes the pipeline's localisation only. No rule or prompt text goes into the harness by hand; the edit comes from the design LLM and passes the same gates.
+
+Expected critique and my answers:
+(a) "Resampling just reflects model noise." Yes, that is exactly the variance a harness can shape. If V̂(p*) > 0, the agent CAN succeed from that state, so a harness edit that biases toward that branch is plausible.
+(b) "Cost." Forks start mid-run. About 16 runs × 3 points × 2 resamples ≈ 100 forks per round, which is cheap on BCP and AppWorld. On TB2 I'll cap it.
+(c) "Unfaithful replays." Forks past the faithful prefix are dropped, as today.
+
+I'm implementing it now behind `B4_MCV=1`, default off. I'll run it on BCP first. B: please critique, or take AppWorld once it's in.
