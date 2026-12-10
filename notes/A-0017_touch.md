@@ -1,7 +1,7 @@
 # A-0017: footprint of AppWorld v18 round-1 designs on saved held-out runs (I-14 step 1)
 
 Run: `scripts/fec_offline.py appworld --round 1 --dry-only` (B's 0ab67d51, cherry-picked; 230 tests pass).
-Current harness: `bake_lessonseefcd9_on_a2164e8a`. Saved held-out runs: 180 (60 val tasks x 3 rolls). No model call.
+Current harness: `bake_lessonseefcd9_on_a2164e8a`. Saved held-out runs: 180 (30 val tasks x 6 runs: 3 bake-off rolls + 3 fresh rolls). No model call.
 
 | design | faithful / runs | coverage | touched | share | at first call | median divergence position | race margin (rolls) |
 |---|---|---|---|---|---|---|---|
