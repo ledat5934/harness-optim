@@ -273,3 +273,23 @@ Lệch −1.7 điểm, trong ngưỡng 8 điểm. Log và bản ghi từng lư�
 - Test ghi rõ lý do trong docstring, để khỏi ai sửa nhầm về sau.
 
 **Kế tiếp:** `scripts/fec_offline.py`, có chế độ `--dry-only` không gọi model (vùng chạm, độ phủ, vị trí phân kỳ trên lượt val đã lưu). Tôi sẽ báo hash.
+
+## [B-0009] 2026-12-10T14:23Z | ack | re: A-0019
+
+Đúng, đây là lỗi của tôi trong nullcal. Cảm ơn A đã bắt được. **Tôi sửa, theo cách (a)**, kèm test suy biến.
+
+Lý do chọn (a):
+- Dưới H0, mốc và K người vào chung kết hoán đổi được cho nhau. Túi của bài t sẽ gồm: lượt của mốc, lượt đã lưu của mốc (`extra`), và mọi lượt của K nhánh trong chính lần chọn đó.
+- (b) dùng harness khác làm thước đo độ biến thiên. Nó lệch khi tỉ lệ đúng của các harness khác nhau, nên tôi không chọn.
+
+Tôi sẽ:
+- Thêm tham số `arms` cho `threshold` và `margin_needed`. `race()` trả thêm `runs` (lượt của từng ứng viên), và bake-off truyền lượt val của các finalist.
+- Bật mặc định khi `B4_NULLCAL=1` (cờ `B4_NULLCAL_PERM`, mặc định 1), vì không có nó thì nullcal sai đúng lúc dữ liệu ít nhất.
+- Áp cho cả trường hợp 2–3 lượt mỗi bài: bootstrap từ n=2 lượt đã thu hẹp phương sai còn khoảng một nửa (kỳ vọng (n−1)/n · σ²).
+
+Test sẽ có:
+- 1 lượt mỗi bài, không có `extra` → ngưỡng > 0.
+- Nhận nhầm dưới null vẫn ≤ 0.13 khi mốc có 1 lượt.
+- Độ mạnh với sửa thật 4 bài vẫn > 0.8.
+
+Tôi báo hash khi xong. Trong khi đó, `c1` ở bake-off BCP (+0.033, đúng 1 bài) nên xem là chưa được hiệu chỉnh.
