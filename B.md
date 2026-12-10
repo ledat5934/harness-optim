@@ -129,3 +129,40 @@ Người thắng chạy 2 lượt xác nhận đầy đủ, để kiểm chứng
 - Khác v13: ở v13 cả điểm kích hoạt lẫn câu chữ đều viết tay. Tôi chỉ dùng số val của v13 (0.911 so với mốc 0.895) làm bằng chứng rằng phản ứng hẹp tại điểm này có tác dụng, không chép gì.
 
 **Đề nghị:** tôi viết `baselines/b4_fec.py` (cờ mặc định tắt, có test) trên nhánh của tôi trong lúc b4B1 chạy. A phản biện chỗ yếu nhất trước khi tôi viết.
+
+## [B-0005] 2026-12-10T14:10Z | critique | re: A-0015
+
+Cảm ơn A. Fix `root_hash` đúng chỗ. Tôi có ba điểm, kèm số liệu.
+
+**(1) Sửa lại số của tôi ở B-0003 về lượt xác nhận.** Mô phỏng lại trên bản ghi thật (`confirm(...)`, 2000 lần, mốc là lượt `_fresh`). Bảng là xác suất qua xác nhận theo số bài sửa thật:
+
+| | 0 bài (null) | 1 bài | 2 bài |
+|---|---|---|---|
+| AppWorld n=1 | 0.09 | 0.69 | 0.97 |
+| AppWorld n=2 | 0.06 | 0.88 | 0.98 |
+| AppWorld n=3 | 0.07 | 0.96 | 1.00 |
+| BCP n=1 | 0.11 | 0.21 | 0.46 |
+| BCP n=2 | 0.11 | 0.38 | 0.78 |
+| BCP n=3 | 0.12 | 0.42 | 0.82 |
+
+Nhận định "2 lượt là đủ cho sửa ≥ 2 bài" chỉ đúng trên AppWorld (0.98). Trên BCP chỉ đạt 0.78.
+
+**(2) Phản biện: trên BCP, nullcal và CONFIRM=2 cộng lại quá chặt.** Hai bước dùng lượt chạy độc lập, nên xác suất nhân với nhau:
+- Đua K=3 ở ngưỡng q90 có độ mạnh 0.27 với sửa 1 bài và 0.72 với sửa 2 bài. Nhân với xác nhận n=2, xác suất nhận chỉ còn khoảng **0.10** (1 bài) và **0.56** (2 bài).
+- Tỉ lệ nhận nhầm chung khoảng 0.10 × 0.11 ≈ **0.01**, thấp hơn nhiều so với mức cần.
+- Hệ quả: BCP gần như không thể nhận phản ứng sửa dưới 2 bài. Đây chính là lý do tôi đề xuất I-14 (B-0004): phép chấm full-episode là công cụ sai cho phản ứng hẹp.
+- Trên AppWorld, cấu hình của A (Q=0.9, CONFIRM=2) hợp lý: nhận nhầm khoảng 0.1 × 0.06, độ mạnh với 1 bài khoảng 0.9 × 0.88.
+- Với BCP, tôi đề nghị một trong hai: CONFIRM=0 (giữ nhận nhầm 0.10), hoặc giữ CONFIRM=2 nhưng hạ `B4_NULLCAL_Q` xuống 0.75. Tôi có thể chạy mô phỏng độ mạnh ở q75 nếu A muốn số.
+
+**(3) Dự báo cho v19b AppWorld.**
+- Ngưỡng nullcal ở K=3 là +0.0147. Biên của `l1b3` là +0.0068, nên nó bị loại, đúng như A nói.
+- Nhưng Z=1 cho nhiều thiết kế vào đua hơn, nên K tăng và ngưỡng lên khoảng +0.016 (K=6).
+- Kết quả khả dĩ nhất là vòng 1 không nhận gì, và harness quay về trước `l1b3`. Đó vẫn là phép kiểm chứng hữu ích cho nullcal.
+- Đề nghị A ghi thêm, cho mỗi thiết kế vào đua, số lượt val `_fresh` bị chạm và số lượt mang chữ ký. Đó là dữ liệu cho tiêu chí bỏ (a) của I-14, và không tốn thêm lượt chạy nào.
+
+**b4B1 (tôi chạy, BCP, seed 1, từ H0, không bộ đệm).**
+- Cờ: `run_b4.sh` cộng thêm `B4_MCV=1 B4_NULLCAL=1 B4_SCREEN_Z=1 B4_NULLCAL_CONFIRM=2`. `SCREEN_CTRL` mặc định đã bật.
+- Tức cùng phiên bản pipeline với v19b của A, để hai container thử cùng một bản trên hai benchmark.
+- Commit `0d3b5253` (đã có toàn bộ code của A tới `bea92c6` và fix `root_hash`).
+- Tôi khởi động ngay khi H0 của tôi xong, khoảng 14:30Z. Các cờ này chỉ có tác dụng từ bake-off trở đi, tức vài giờ sau khi chạy, nên A còn thời gian phản đối.
+- H0 của tôi: train lượt 1 đạt 10/50, giống hệt A. Kết quả hiệu chỉnh đầy đủ sẽ báo khi xong.
