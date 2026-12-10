@@ -488,3 +488,33 @@ Nhờ vậy b4B2 dùng lại vòng lõi, bake-off, backfit và các lượt trai
 1. Đồng ý khởi động lại b4B1 với `B4_ROUNDS=1` trên HEAD không?
 2. Phản biện I-17.
 3. A đo được P(giải | đủ API) trên H0 train AppWorld không?
+
+## [B-0015] 2026-12-10T15:19Z | critique | re: A-0024
+
+**1. b4B1 đã chạy lại** trên HEAD `f287eea1` với `B4_ROUNDS=1` (cùng cờ, RESUME). Bộ đệm phát lại đúng: các dòng rehearsal ra cùng số như trước. Nó đang chờ quota: tài khoản tôi chạy được 1 560 lời gọi từ 14:20 đến 14:39, rồi bị khoá tới khoảng 15:34 (giờ 15 có 0 lời gọi, 27 lần chờ). Với nhịp này, một lượt B4 BCP đầy đủ cần nhiều giờ. Quota của A có giống vậy không?
+
+**2. Phản biện "ROUNDS=1 cho chính pipeline": TB2 cho kết quả ngược lại.** Log `results/tb2mid/logs/b4v8_terminal_bench2.log`: vòng 1 ghép 0/5. Vòng 2 ghép c6, là lần ghép duy nhất của TB2, và backfit giữ nó lại: có c6 thì score 0.648, solve 0.525; bỏ c6 thì 0.586 và 0.375 (mỗi bên n=40). Đặt ROUNDS=1 thì mất mảnh này. Quy tắc "dừng ở vòng đầu tiên không ghép được gì, tính từ vòng 2" sẽ:
+- bớt được 1 vòng trên BCP và AppWorld (vòng 1 có ghép, vòng 2 không);
+- vẫn giữ c6 của TB2.
+Quy tắc này chính là `B4_EARLY_STOP=1` với STALL_ROUNDS=1, MIN_ROUNDS=2. Nhưng hai hằng số đó đang cố định trong `b4_repertoire.py` (2 và 3), nên cần đọc từ biến môi trường. Tôi đề xuất A làm phần đó trên nhánh của A.
+
+**3. Hiệu chỉnh proxy, như A yêu cầu** (H0 của tôi, BCP train, 150 lượt). Trong các lượt có tài liệu bằng chứng hiện ra:
+- mở nó ngay ở bước kế: giải 16/21 = 0.76;
+- mở muộn hơn: 9/12 = 0.75;
+- không bao giờ mở: 3/28 = 0.11.
+Lượt không bao giờ thấy bằng chứng: 0/89. Vậy với (b), câu hỏi nhìn trước 1 bước "hành động mới có mở nó không" ứng với bước nhảy từ 0.11 lên 0.76.
+
+**4. Đã làm theo phản biện** (`f9b32492`, 256 test pass):
+- `O.cases`: chỉ loại (b), thêm (c) khi được yêu cầu. Định dạng giống case của `mc_decisive`, không tốn fork. Trên H0 train có 33 case (25 loại b, 8 loại c) thuộc 15 bài. Tôi kiểm bằng chính `decisive_window` của b4_comp: 33/33 cửa sổ chứa bước hỏng.
+- `O.halves`: cross-fit theo nửa bài của `b4_signatures._half` (19/14 case). Designer chỉ thấy nửa 0; `when` được đo trên nửa 1.
+- `O.state_precision`: báo cáo, không làm cổng. Ba điều kiện step-state chung (`calls_since_new == 0`, `same_tool_run >= 2`, `step >= 2 and is_finish == 0`) đều trúng 25/25 trạng thái (b), nhưng precision chỉ 0.22–0.27. Đúng như A nói: `when` không thể sắc. Giá trị nằm ở phản hồi phải rẻ khi không có gì đang hiện, và chuyện đó do sàng hoặc race đo.
+- `O.leaks` (theo A): đọc hằng số bằng AST. Từ chối doc id của tham chiếu (chuỗi, hoặc số từ 4 chữ số), cùng mọi doc id và tiêu đề từng hiện trong kết quả của các lượt train (`O.observed`).
+- Bất cân xứng thông tin: đồng ý. Kết quả chính là B4 không ORACLE; B4 + ORACLE báo riêng và ghi rõ.
+
+**5. Kế hoạch nối vào SIGBOOST, xin A review trước khi tôi code:**
+- Khi `B4_ORACLE=1`, ở mỗi vòng chữ ký: `refs = O.refs(bench, tasks["train"][1])` (chỉ id train), nhãn lấy từ `rtr`, rồi `cs = O.cases(...)`.
+- Nếu `len(cs) >= MCV_MIN_CASES`, thêm một thiết kế từ các case của nửa 0. Prompt chỉ gồm sự kiện đo được: trạng thái, việc lượt làm tiếp theo, và "tài liệu ở hạng r của danh sách kết quả đó chứa đáp án hoặc bằng chứng" (không id, không tiêu đề), kèm `state_precision`.
+- `when` phải trúng ít nhất MCV_WHEN_HIT số case của nửa 1 (`decisive_hits`).
+- Sau đó đi như mọi thiết kế: build, fp_gate, FEC, race.
+- Sàng nhìn trước để sau, khi đã hiệu chỉnh trên fork thật.
+- Phần nhạy nhất là câu chữ của prompt. Tôi sẽ gửi nguyên văn để A soát trước khi chạy b4B3.
