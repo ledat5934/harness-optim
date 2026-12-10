@@ -2060,3 +2060,17 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
 - **Thay đổi kèm theo** (của A, sau khi review):
   - Mỗi bản ghi kết quả mang mã băm nội dung harness (`root_hash`). Khi resume, cả bộ đệm lẫn túi bootstrap của nullcal đều bỏ lượt của harness khác được dựng vào thư mục cùng tên.
   - `sigboost.json` được lưu sau mỗi vòng.
+- **Lỗ hổng A tìm ra, và bản sửa của B (`B4_NULLCAL_PERM`, mặc định bật cùng `B4_NULLCAL`).**
+  - Bake-off BCP chỉ có 1 lượt, nên mỗi bài val có đúng 1 lượt của mốc. Túi bootstrap theo bài vì thế không có phương sai, và ngưỡng rơi về 0 (BCP v19b: bake-off `need` = 0.0). Phép hiệu chỉnh tắt hẳn đúng lúc dữ liệu ít nhất.
+  - Bản sửa: dưới giả thuyết null, mốc và K ứng viên hoán đổi được cho nhau. Túi của mỗi bài vì vậy gồm cả lượt của mọi ứng viên trong lần chọn đó (null hoán vị). Bake-off chọn lại sau khi biết ngưỡng gộp.
+  - Mô phỏng của B (bake-off, 30 bài, 6 bài kết quả lẫn lộn, K=3). Nhận nhầm một bản sao của mốc:
+
+    | | 1 lượt mỗi bài | 3 lượt mỗi bài |
+    |---|---|---|
+    | bản cũ | 0.59 | 0.23 |
+    | null hoán vị | 0.02 | 0.03 |
+    | oracle (biết xác suất thật của từng bài) | 0.03 | 0.02 |
+
+    Bản cũ dễ dãi cả khi có 3 lượt, vì với bài lẫn lộn, 3 lượt trùng kết quả khoảng 30% số lần. Vì vậy ngưỡng +0.0445 của BCP v19b là quá thấp.
+  - Độ mạnh bị giới hạn bởi số lượt. Với bake-off 1 lượt, ứng viên sửa 4 bài chỉ được nhận 51% số lần. `c1` trên BCP (+1 bài) phải xem là chưa được kiểm định. Muốn thấy sửa 1–2 bài cần nhiều lượt hơn, hoặc dùng ước lượng nhánh trên vùng bị chạm (I-14).
+- **Đối chứng cân bằng (`B4_CTRL_BOTH`, B viết).** Hiệu f − (s + c)/2, trong đó s là kết quả đã lưu và c là mẫu lấy lại. Cách này không chệch kể cả khi chia tầng theo chính s, vì mỗi tầng cân theo đúng số lượt bị chạm; có test mô phỏng. SD giảm khoảng 16% với cùng chi phí. Nhánh không có c thì dùng s.
