@@ -284,6 +284,10 @@ BAKE_MIN = float(os.environ.get("B4_BAKE_MIN", "0.0"))  # mean held-out gain ove
 # a graded winner must not solve fewer held-out runs outright: the reported metric is the binary one, and a gain in
 # partial credit alone can come with fewer full solves
 BAKE_GUARD = os.environ.get("B4_BAKE_GUARD", "1") == "1"
+# A control rule (`control_min_steps_finish`) is written by hand: it only tests whether an edit's gain comes from making
+# the agent take more steps. It is a measuring device, never a finalist, so the final harness holds only what the
+# pipeline found by itself (B4_BAKE_CONTROLS=1 restores the earlier behaviour, in which a control could be chosen).
+BAKE_CONTROLS = os.environ.get("B4_BAKE_CONTROLS", "0") == "1"
 
 
 def mean_score(recs: list[dict]) -> float:
@@ -300,7 +304,7 @@ def solve_rate(recs: list[dict]) -> float:
 
 def runners_up(rows: list[dict], n: int = BAKE_N) -> list[dict]:
     """Edits not adopted whose fork evidence still leans positive (more wins than losses, not flagged harmful), and
-    equal-steps rules that beat the saved runs; strongest net evidence first."""
+    (only with BAKE_CONTROLS) equal-steps rules that beat the saved runs; strongest net evidence first."""
     out = []
     for r in rows:
         t = r.get("outcome") or {}
@@ -308,7 +312,7 @@ def runners_up(rows: list[dict], n: int = BAKE_N) -> list[dict]:
         if r.get("status") != "merged" and r.get("_root") and not bad and t.get("W", 0) > t.get("L", 0):
             out.append({"kind": "edit", "id": r["id"], "row": r, "net": t["W"] - t["L"]})
         vc = r.get("vs_control") or {}
-        if vc.get("needed") and vc.get("ctrl_W", 0) > vc.get("ctrl_L", 0):
+        if BAKE_CONTROLS and vc.get("needed") and vc.get("ctrl_W", 0) > vc.get("ctrl_L", 0):
             out.append({"kind": "control", "id": f"control_n{vc['min_step']}", "min_step": vc["min_step"],
                         "net": vc["ctrl_W"] - vc["ctrl_L"]})
     seen, uniq = set(), []
