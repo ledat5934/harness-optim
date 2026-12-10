@@ -271,3 +271,25 @@ def test_screen_z_turns_the_screen_into_a_harm_filter(monkeypatch):
     assert e["delta"] == 0.0 and e["se"] > 0
     assert not (e["delta"] > M.X.EPS)                    # Z = 0: a positive estimate is needed
     assert e["delta"] + 1.0 * e["se"] > M.X.EPS          # Z = 1: passes, not clearly harmful
+
+
+def test_resume_does_not_reuse_runs_of_another_harness_built_into_a_root_of_the_same_name(tmp_path, monkeypatch):
+    from baselines import b4_repertoire as R
+    root = tmp_path / "l1b2_a1"
+    M.C.new_candidate(root, M.C.H0_ROOT)
+    h = M.C.tree_hash(root)
+    out = tmp_path / "res.jsonl"
+    rec = {"run_tag": "t", "task_id": "x", "root": str(root), "success": True, "error": None}
+    out.write_text("\n".join(json.dumps({**rec, **extra}) for extra in
+                             ({"root_hash": "000000000000"}, {}, {"root_hash": h, "task_id": "y"})) + "\n")
+    ran = []
+    monkeypatch.setattr(R, "RESUME", True)
+    monkeypatch.setattr(R.C, "evaluate", lambda b, s, todo, *a, **k: ran.extend(todo) or
+                        [{"task_id": t, "success": False} for t in todo])
+    got = R._evaluate("toy", "val", ["x", "y"], root, None, "t", out)
+    # x: the hashed record is another harness's, but the legacy record without a hash still counts; y: same content
+    assert ran == [] and [g["task_id"] for g in got] == ["x", "y"]
+    out.write_text(json.dumps({**rec, "root_hash": "000000000000"}) + "\n")
+    ran.clear()
+    R._evaluate("toy", "val", ["x"], root, None, "t", out)
+    assert ran == ["x"]

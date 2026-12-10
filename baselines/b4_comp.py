@@ -156,6 +156,7 @@ from baselines import b4_cluster as K
 from baselines import b4_diff as D
 from baselines import b4_graph as GR
 from baselines import b4_lessons as LS
+from baselines import b4_nullcal as NC
 from baselines import b4_modes as G
 from baselines import b4_repertoire as B
 from baselines import b4_v8 as X
@@ -3041,6 +3042,7 @@ def race(bench, val_split, val_ids, contenders: list[tuple[str, Path]], client, 
                     res["rows"][c]["out_at"] = k + 1
             alive = nxt
     res["order"] = sorted(res["rows"], key=lambda c: (-res["rows"][c]["rolls"], -res["rows"][c]["score"]))
+    res["ref_runs"] = rrecs  # B4_NULLCAL: the null of a selection is bootstrapped from these runs
     return res
 
 
@@ -3108,8 +3110,12 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
     inc_score, inc_solve = X.mean_score(curv), X.solve_rate(curv)
     res = {"incumbent": {"score": round(inc_score, 4), "solve": round(inc_solve, 4), "n": len(curv)}, "rolls": rolls,
            "chosen": "incumbent"}
-    best, best_root = inc_score + X.BAKE_MIN, inc_root
     fins = X.runners_up(tested) + [{"kind": "lessons", "id": k, "net": None, "text": v} for k, v in texts.items()]
+    # B4_NULLCAL: the margin the best of the finalists needs over the incumbent's saved runs (else B4_BAKE_MIN)
+    need = NC.margin_needed(curv, len(fins), rolls, halving=False, fixed_ref=True, extra=(
+        NC.saved_runs(out, inc_root, val_split, val_ids) if NC.NULLCAL and NC.POOL else ()))
+    res["need"] = need
+    best, best_root = inc_score + need, inc_root
 
     def run_one(root, cid):
         return held_out(bench, val_split, val_ids, root, client, out, cfg, rolls, cid)
@@ -3137,7 +3143,7 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
             res[f["id"]]["guard"] = "fewer full solves than the incumbent"
         elif sc > best:
             best, best_root, res["chosen"] = sc, Path(root), f["id"]
-    good = sorted((k for k in texts if (res.get(k) or {}).get("score", 0) > inc_score + X.BAKE_MIN
+    good = sorted((k for k in texts if (res.get(k) or {}).get("score", 0) > inc_score + need
                    and not res[k].get("guard")), key=lambda k: -res[k]["score"])
     if good and res["chosen"] not in ["incumbent", *texts]:
         k = good[0]
@@ -3221,7 +3227,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3636,7 +3642,11 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     rr = race(bench, val_split, tasks["val"][1], [(b[0]["id"], b[1]["root"]) for b in built], client,
                               out, cfg, rolls, ref=(f"{bk.get('chosen')}:fresh", inc_root))
                     rs, ro, rn = rr["ref"][rolls]
-                    rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": rolls}
+                    # B4_NULLCAL: the margin the best of these contenders needs (else B4_BAKE_MIN)
+                    need = NC.margin_needed(rr.get("ref_runs") or [], len(built), rolls, RACE_KEEP, RACE, extra=(
+                        NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.NULLCAL and NC.POOL else ()))
+                    rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": rolls,
+                                        "need": need}
                     wins = {}  # signature -> (score, cand, root) of its best response that beat the reference
                     for cand, got, j in built:
                         row = {"id": cand["id"], **rr["rows"][cand["id"]]}
@@ -3645,7 +3655,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                             row["raced_out"] = row["out_at"]
                         elif X.BAKE_GUARD and row["solve"] < ro_k:
                             row["guard"] = "fewer full solves than the current harness"
-                        elif row["score"] > rs_k + X.BAKE_MIN and (j not in wins or row["score"] > wins[j][0]):
+                        elif row["score"] > rs_k + need and (j not in wins or row["score"] > wins[j][0]):
                             wins[j] = (row["score"], cand, got["root"])
                         rlog.setdefault("val", []).append(row)
                     if wins:
@@ -3660,9 +3670,20 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                 rlog["stack"] = {"ids": ids, **srow}
                                 if srow["score"] > pick[2] and not (X.BAKE_GUARD and srow["solve"] < ro):
                                     pick = (sroot, ids, srow["score"])
+                        if NC.CONFIRM > 0:  # B4_NULLCAL_CONFIRM: only fresh rolls of the winner and the reference decide
+                            wid = "+".join(pick[1])
+                            cf = NC.confirm(lambda side, k: _roll(
+                                bench, val_split, tasks["val"][1], pick[0] if side == "winner" else inc_root, client,
+                                out, cfg, k, wid if side == "winner" else f"{bk.get('chosen')}:fresh",
+                                f"_confirm_{wid}"), NC.CONFIRM, extra_ref=(
+                                NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.POOL else ()))
+                            rlog["confirm"] = cf
+                            print(f"  [b4 {bench}] signature round {sr} confirmation of {wid}: {cf}", flush=True)
+                    if wins and (NC.CONFIRM <= 0 or rlog["confirm"]["pass"]):
                         rlog["chosen"] = "+".join(pick[1])
                         inc_root, bk["chosen"] = pick[0], f"{bk.get('chosen')}+{rlog['chosen']}"
                 slog["rounds"].append(rlog)
+                (ws / "sigboost.json").write_text(json.dumps(slog, indent=1, default=str))  # every round, as it ends
                 print(f"  [b4 {bench}] signature round {sr}: {json.dumps(rlog, default=str)[:1500]}", flush=True)
                 if not rlog.get("chosen"):
                     break  # nothing adopted: the residuals stay the same
