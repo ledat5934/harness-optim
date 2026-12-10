@@ -293,3 +293,50 @@ def test_resume_does_not_reuse_runs_of_another_harness_built_into_a_root_of_the_
     ran.clear()
     R._evaluate("toy", "val", ["x"], root, None, "t", out)
     assert ran == ["x"]
+
+
+# ---------------------------------------------------------------- balanced control (B4_CTRL_BOTH)
+def test_balanced_control_averages_resample_and_saved_outcome_and_keeps_forks_without_a_resample(monkeypatch):
+    recs = [{"fork_of": "f0", "src_success": False, "branched": True, "live": True, "success": True},
+            {"fork_of": "f1", "src_success": False, "branched": True, "live": True, "success": True},
+            {"fork_of": "s0", "src_success": True, "branched": True, "live": True, "success": False}]
+    ctrl = {"f0": 1.0, "s0": 0.0}   # f1's resample is missing
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "CTRL_BOTH", False)
+    e = M.controlled_effect(recs, ctrl, {"failed": 2, "solved": 1})
+    assert e["missing"] == 1 and e["pairs"] == {"failed": 1, "solved": 1}
+    monkeypatch.setattr(M, "CTRL_BOTH", True)
+    e = M.controlled_effect(recs, ctrl, {"failed": 2, "solved": 1})
+    assert e["missing"] == 0 and e["pairs"] == {"failed": 2, "solved": 1}
+    # f0: 1 - (1 + 0)/2 = 0.5; f1: 1 - 0 (saved only) = 1; s0: 0 - (0 + 1)/2 = -0.5
+    assert e["mean_diff"] == {"failed": 0.75, "solved": -0.5}
+    assert e["delta"] == 2 * 0.75 + 1 * -0.5
+
+
+def test_balanced_control_is_unbiased_and_less_noisy_than_the_resample_alone(monkeypatch):
+    """Simulated screens: touched runs with heterogeneous success chances, saved outcomes drawn from them, forks of
+    the edit and resamples of the current harness drawn independently. Both controls estimate the realised effect
+    without bias; the balanced one has the smaller spread."""
+    import random
+    import statistics as stt
+    monkeypatch.setattr(M.X, "DENSE", False)
+    rng = random.Random(7)
+    err = {False: [], True: []}
+    for _ in range(1500):
+        h = [rng.choice([0.03, 0.03, 0.03, 0.4, 0.4, 0.9]) for _ in range(40)]
+        g = [min(1.0, x + 0.3) if i % 5 == 0 else x for i, x in enumerate(h)]
+        s = [rng.random() < x for x in h]
+        theta = sum(g) - sum(h)
+        strata = {"failed": [i for i in range(40) if not s[i]], "solved": [i for i in range(40) if s[i]]}
+        alloc = M.allocate({k: len(v) for k, v in strata.items()}, 12)
+        picks = [i for k, v in strata.items() for i in rng.sample(v, alloc[k])]
+        recs = [{"fork_of": f"r{i}", "src_success": s[i], "branched": True, "live": True,
+                 "success": rng.random() < g[i]} for i in picks]
+        ctrl = {f"r{i}": float(rng.random() < h[i]) for i in picks}
+        touched = {k: len(v) for k, v in strata.items()}
+        for both in (False, True):
+            monkeypatch.setattr(M, "CTRL_BOTH", both)
+            err[both].append(M.controlled_effect(recs, ctrl, touched)["delta"] - theta)
+    for both in (False, True):
+        assert abs(stt.mean(err[both])) < 3 * stt.pstdev(err[both]) / len(err[both]) ** 0.5 + 0.05
+    assert stt.pstdev(err[True]) < 0.95 * stt.pstdev(err[False])
