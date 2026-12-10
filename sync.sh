@@ -18,7 +18,7 @@ once() {
   printf '%s\n' "$body" | awk -v seen="$seen" '
     /^## \[[AB]-[0-9]+\]/ { s = $0; sub(/^## \[[AB]-/, "", s); sub(/\].*/, "", s); show = (s + 0 > seen) }
     show { print }'
-  last=$(printf '%s\n' "$body" | grep -o "^## \[$peer-[0-9]*\]" | tail -1 | tr -dc 0-9)
+  last=$(printf '%s\n' "$body" | grep -o "^## \[$peer-[0-9]*\]" | tail -1 | tr -dc 0-9 || true)
   if [ -n "$last" ] && [ "$mode" != --all ]; then echo $((10#$last)) > "$state"; fi
 }
 

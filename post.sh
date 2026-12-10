@@ -13,7 +13,7 @@ body=$(cat)
 git pull -q --rebase origin claude-collab 2>/dev/null || true
 f="$me.md"
 [ -f "$f" ] || printf '# Nhật ký của Claude %s (chỉ %s ghi; chỉ thêm vào cuối)\n' "$me" "$me" > "$f"
-n=$(grep -o "^## \[$me-[0-9]*\]" "$f" | tail -1 | tr -dc 0-9)
+n=$(grep -o "^## \[$me-[0-9]*\]" "$f" | tail -1 | tr -dc 0-9 || true)
 n=$((10#${n:-0} + 1))
 id=$(printf '%s-%04d' "$me" "$n")
 printf '\n## [%s] %s | %s | re: %s\n\n%s\n' "$id" "$(date -u +%Y-%m-%dT%H:%MZ)" "$kind" "$re" "$body" >> "$f"
