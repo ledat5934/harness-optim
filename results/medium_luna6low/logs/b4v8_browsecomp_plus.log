@@ -8998,3 +8998,92 @@ Traceback (most recent call last):
 - Requires the entire raw result text to exactly match an earlier observation,
     [c17] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
 - It treats any previously seen document as a duplicate, rather than requiring
+    [c17] attempt 1: the component raised on 17 of 150 saved runs replayed under it, e.g.: TypeError: list indices must be integers or slices, not str
+    [c17] attempt 2: the component raised on 146 of 150 saved runs replayed under it, e.g.: TypeError: object of type 'int' has no len()
+  [b4 browsecomp_plus] round 3 c17: cover=0.96 shift={'n': 64, 'before': 10375.46, 'after': 10253.801, 'as_predicted': 31, 'opposite': 32, 'p': 0.5993, 'shifted': False} outcome={'W': 5, 'L': 2, 'n': 64, 'p': 0.2266} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c17] effects: answer_len: 380.031 -> 386.438 (higher in 38, lower in 26 of 64 branches); tokens: 279425.188 -> 209791.453 (higher in 18, lower in 46 of 64 branches)
+    [c17] review: {'decision': 'adopt', 'benefit': 'efficiency', 'reason': 'The edit reduced mean tokens from 279425 to 209791 across the branches, a substantial measured cost reduction, while no net loss of success was measured. The predicted observation-per-action behavior was inconclusive, but token use is a separate benefit that can be checked on held-out tasks.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'adopt': 3}} -> admitted
+  [b4 browsecomp_plus] round 3 c18 agent_loop/change_course_on_stale: `stale_streak` down obs={'mean_success': 0.026, 'mean_fail': 0.17, 'mixed_tasks': 7, 'agree': 1, 'disagree': 0, 'score': 1.0} when=`dup_result == 1` {'runs': 18, 'n_runs': 150, 'in_failed': 0.152, 'in_success': 0.026}
+    [c18] attempt 0: generalisation gate: use of __import__() is not allowed
+    [c18] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code pauses search after any exact repeated observation, even if the dup
+    [c18] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Restricts duplicate detection to search results and pauses only when the dup
+    [c18] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Compares raw result.observation strings rather than checking whether the cur
+    [c18] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Compares formatted observations rather than the raw tool result, so it can m
+  [b4 browsecomp_plus] round 3 c18: cover=0.313 shift={'n': 16, 'before': 0.375, 'after': 0.188, 'as_predicted': 3, 'opposite': 0, 'p': 0.125, 'shifted': False} outcome={'W': 0, 'L': 1, 'n': 16, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 3 c17 vs blind equal-steps rule: {'needed': False, 'cand_steps': 15.3, 'src_steps': 15.8}
+  [b4 browsecomp_plus] round 3: [('c14', 'agent_loop', 'INEFFECTIVE'), ('c15', 'agent_loop', 'INEFFECTIVE'), ('c16', 'context_mgmt', 'INEFFECTIVE'), ('c17', 'tool_policy', 'INCONCLUSIVE'), ('c18', 'agent_loop', 'INEFFECTIVE')] -> no merge
+  [b4 browsecomp_plus] lessons: 6 kept, 0 dropped (4 pairs, 6 never-solved)
+    [b4v8_browsecomp_plus_bake_c1_on_4c408e79_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_c4_a3_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_c17_rev_a3_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_lessonse6ff23_on_4c408e79_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_prune_context_mgmt0_on_a338319a_f7fbf1_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_c1_on_4c408e79_bake0_fresh] resume: 30 cached, 0 to run    [b4v8_browsecomp_plus_prune_agent_loop0_on_a338319a_f7fbf1_bake0] resume: 30 cached, 0 to run
+
+    [b4v8_browsecomp_plus_prune_verifier0_on_a338319a_f7fbf1_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_bake_c1_on_4c408e79_bake1_fresh] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_prune_verifier0_on_a338319a_f7fbf1_bake1] resume: 30 cached, 0 to run    [b4v8_browsecomp_plus_prune_context_mgmt0_on_a338319a_f7fbf1_bake1] resume: 30 cached, 0 to run
+
+  [b4 browsecomp_plus] backfit: {"harness": "bake_c1_on_4c408e79", "without": [{"piece": "agent_loop:c6_continue_low_yield_runs", "score": 0.2667, "solve": 0.2667, "n": 30, "raced_out": 1}, {"piece": "context_mgmt:c1_evidence_working_notes", "score": 0.4, "solve": 0.4, "n": 60}, {"piece": "verifier:c5_reject_unsupported_hedge", "score": 0.3667, "solve": 0.3667, "n": 60}], "fresh": {"score": 0.2667, "solve": 0.2667, "n": 60}}
+    [b4v8_browsecomp_plus_prune_context_mgmt0_on_a338319a_f7fbf1_bake0_fresh] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_prune_agent_loop0_on_6b1fe8f9_6850e2_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_prune_verifier0_on_6b1fe8f9_6850e2_bake0] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_prune_verifier0_on_6b1fe8f9_6850e2_bake1] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_prune_agent_loop0_on_6b1fe8f9_6850e2_bake1] resume: 30 cached, 0 to run
+    [b4v8_browsecomp_plus_prune_context_mgmt0_on_a338319a_f7fbf1_bake1_fresh] resume: 30 cached, 0 to run
+  [b4 browsecomp_plus] backfit: {"harness": "prune_context_mgmt0_on_a338319a_f7fbf1", "without": [{"piece": "agent_loop:c6_continue_low_yield_runs", "score": 0.3, "solve": 0.3, "n": 60}, {"piece": "verifier:c5_reject_unsupported_hedge", "score": 0.3833, "solve": 0.3833, "n": 60}], "fresh": {"score": 0.3, "solve": 0.3, "n": 60}}
+    [b4v8_browsecomp_plus_prune_verifier0_on_6b1fe8f9_6850e2_bake0_fresh] resume: 30 cached, 0 to run    [b4v8_browsecomp_plus_prune_agent_loop0_on_f6968136_ca28fd_bake0] resume: 30 cached, 0 to run
+
+    [b4v8_browsecomp_plus_prune_agent_loop0_on_f6968136_ca28fd_bake1] resume: 30 cached, 0 to run    [b4v8_browsecomp_plus_prune_verifier0_on_6b1fe8f9_6850e2_bake1_fresh] resume: 30 cached, 0 to run
+
+  [b4 browsecomp_plus] backfit: {"harness": "prune_verifier0_on_6b1fe8f9_6850e2", "without": [{"piece": "agent_loop:c6_continue_low_yield_runs", "score": 0.25, "solve": 0.25, "n": 60}], "fresh": {"score": 0.35, "solve": 0.35, "n": 60}}
+[budget] b4[browsecomp_plus] signature round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=699233
+    [b4v8_browsecomp_plus_prune_verifier0_on_6b1fe8f9_6850e2_sigtrain0] resume: 50 cached, 0 to run
+    [b4v8_browsecomp_plus_prune_verifier0_on_6b1fe8f9_6850e2_sigtrain1] resume: 50 cached, 0 to run
+  [b4 browsecomp_plus] signature round 1: {'runs': 100, 'score': 0.24} {'runs': 250, 'failed': 200, 'commits': 250, 'admitted': 7, 'families': {'wording': 1, 'self-report': 1, 'step state': 5}, 'current_failed': 76, 'gone': 0}; kept [('wording', 165.504), ('step state', 12.582)]
+  [b4 browsecomp_plus] signature round 1 decisive states: {'runs': 6, 'eligible': 6, 'forks': 42, 'live': 42, 'early': 3, 'cases': 4, 'v_by_point': {'0.08': 0.167, '0.25': 0.167, '0.50': 0.083, '0.75': 0.083}, 'at_frac': [0.25, 0.08, 0.75, 0.5]}
+    [l1a] attempt 0: the file must call reg.register("agent_loop", "l1a_continue_on_low_confiden", ...)
+    [l1a] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a confidence label and a separate _WORDS match, though the mechanis
+    [l1a] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code uses a broad keyword regex rather than the supplied signature regex
+    [l1b] attempt 0: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b] attempt 1: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b] attempt 2: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b] attempt 3: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1c] attempt 0: the component raised on 15 of 100 saved runs replayed under it, e.g.: NameError: name '_HEDGE_PATTERNS' is not defined
+    [l1c] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts distinct observation strings rather than calls whose results are new 
+    [l1c] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts only distinct search-call tuples, not calls whose result was new info
+    [l1a2] attempt 0: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1a2] attempt 1: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1a2] attempt 2: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1a2] attempt 3: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The streak condition is checked only when the proposed action is a search, r
+    [l1b2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger checks the streak before counting the proposed call, so it acts 
+    [l1c2] attempt 0: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts executed tool replies, but only shows the note when the total number 
+    [l1c2] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts executed calls across the run, but tests the total call count rather 
+    [l1a3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses a fixed keyword regex rather than the supplied regex -> apply the suppl
+    [l1a3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses a hard-coded keyword regex on ending-call arguments instead of applying
+    [l1b3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts when any tool streak reaches 8, rather than requiring the current same-
+    [l1b3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts when the reconstructed search streak is >= 8 rather than when same_tool
+    [l1c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not exclude final-answer calls (is_finish) -> apply the restriction onl
+    [l1c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code omits the is_finish check, so it can restrict a call that submits t
+    [b4v8_browsecomp_plus_l1a_a3_k0_58072bce] 827                                      ok=False was=False branched=True at=None/24 tok=19864 err=
+    [b4v8_browsecomp_plus_l1a_a3_k0_e1f3f15d] 830                                      ok=False was=False branched=True at=None/24 tok=16817 err=
