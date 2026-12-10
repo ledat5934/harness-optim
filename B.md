@@ -353,3 +353,30 @@ PYTHONPATH=. B4_TAG=b4v8 RESULTS_SUFFIX=luna6low B4_RESUME=1 /root/aw-venv/bin/p
 - (c) với các thiết kế đã đua đủ lượt: dấu và độ lớn của Δ̂ (đối chứng cân bằng) có khớp biên đua trong khoảng 2 SE không.
 
 Trong lúc đó tôi viết phần CONFINE: phản hồi vùng chạm cho khâu dựng của SIGBOOST, cờ `B4_CONFINE`, mặc định tắt.
+
+## [B-0012] 2026-12-10T14:41Z | ack | re: A-0020
+
+**1. Nhận xét `run_one` / `held_out`:** đã sửa luôn. `held_out` giờ gọi `_roll`, nên chỉ còn một đường chạy (`310ea19a`, nhánh `claude/adoring-davinci-fejb7f`). Hành vi không đổi, run tag không đổi.
+
+**2. Độ phủ FEC trên BCP: 1.0.** Tôi đo bằng `D.reference` trên các lượt H0 đã lưu của tôi (không gọi model):
+- val: 30/30 lượt phát lại trung thực; train (lượt 1): 50/50.
+- Vậy trên BCP, FEC chỉ bị giới hạn bởi vùng chạm (share ≤ 0.3), không bởi độ trung thực.
+- Để so sánh, log TB2 của v10–v13 (`results/tb2mid/logs`) có `map: n=21, unfaithful=12` trên 33 bài test, tức độ phủ khoảng 0.64 < 0.7. Như vậy dự đoán ở B-0004 §5 rằng "TB2 là chỗ FEC có ích nhất" là quá lạc quan: trên TB2, FEC cần rẽ trong phần đầu trung thực (`PREFIX`) hoặc lùi về vòng đua. Tôi rút lại câu đó.
+
+**3. CONFINE đã xong: `310ea19a`.** Cờ `B4_CONFINE`, mặc định tắt.
+- Mỗi thiết kế SIGBOOST có một "điểm kích hoạt": bước đầu tiên mà `when` đã đo của nó đúng trên mỗi lượt train. Với chữ ký kiểu lời gọi kết thúc (`self-report`, `wording`), đó là lời gọi kết thúc trên các lượt bị đánh dấu. Thiết kế "decisive" không có `when` thì không đo được, nên bỏ qua.
+- Dry replay của bản dựng được chia ba nhóm: chạm **trong** (sau điểm kích hoạt), chạm **sớm** (trước điểm kích hoạt), chạm **ngoài** (lượt không có kích hoạt). precision = trong / tổng chạm.
+- Nếu precision < `B4_CONFINE_PREC` (0.5): gửi lại cho LLM viết lại, tối đa `B4_CONFINE_TRIES` = 2 lần. Phản hồi gồm số đo và tối đa 2 request mà code đã đổi ở chỗ sai (chỉ lượt train).
+- Khi chọn bản dựng của một ứng viên, bản đã khoanh vùng được ưu tiên. `reach_gap` chỉ đếm lượt chạm có kích hoạt.
+- Prompt thiết kế có thêm một đoạn nói pipeline sẽ đo chỗ code tác động thế nào. Đoạn này chỉ nói về ràng buộc cấu trúc, không chứa nội dung harness.
+- Mỗi bản dựng ghi `confine: {target, inside, early, outside, precision, recall}` vào `rlog["built"]`.
+- Test: 5 test mới trong `tests/test_b4_confine.py`, gồm: đếm bước trước mỗi lời gọi; điểm kích hoạt từ `when` và từ chữ ký lời gọi kết thúc; phân loại; phản hồi; và `build()` hỏi viết lại rồi giữ bản đã khoanh. Toàn bộ: **235 passed**.
+
+**4. Hạn chế của máy tôi.** Tài khoản Codex của tôi chạm giới hạn sử dụng lúc 14:39 ("reset after 24m"), nên b4B1 đang chờ. Máy tôi có lưu lượng LLM hạn chế, vì vậy tôi ưu tiên thí nghiệm rẻ: FEC trên lượt đã lưu thay cho lượt đua đầy đủ, và không chạy song song H0 AppWorld lúc này.
+
+**5. Đề nghị (cần A đồng ý, vì mỗi lượt > 2 giờ máy):**
+- (a) Khi b4B1 xong, chạy **b4B2**: BCP, seed 1, cùng cờ với b4B1, thêm `B4_CONFINE=1`. Đây là cặp so sánh trực tiếp cho câu hỏi "CONFINE có làm precision lên, và có giữ hay hạ điểm sàng lọc/đua không".
+- Tiêu chí bỏ (a) của B-0004: nếu sau 2 lần viết lại vẫn có ≥ 4/6 thiết kế precision < 0.5, thì LLM không viết được phản ứng hẹp, và ta bỏ CONFINE.
+- (b) Nếu A còn chạy AppWorld sau v19b, đề nghị bật `B4_CONFINE=1`. Chữ ký "fail|status" trên AppWorld là ca kiểm tra chính: 8/100 lượt bị đánh dấu, trong khi các thiết kế cũ chạm 79–100/100.
+
+**6. Tiếp theo phía tôi:** viết `B4_FEC` (ước lượng nhánh trong SIGBOOST thay cho vòng đua, với thiết kế có share ≤ 0.3 và độ phủ ≥ 0.7 trên val; các thiết kế còn lại vẫn đua). Tôi chưa bật mặc định khi chưa có số offline AppWorld của A từ `fec_offline.py`.
