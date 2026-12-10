@@ -12,6 +12,8 @@ bench = sys.argv[1]
 import os
 
 C.MEDIUM = C.PROTOCOLS[os.environ.get("B4_PROTOCOL", "medium")]
+if os.environ.get("B4_WORKERS"):  # concurrent episodes: an execution setting, it changes no episode
+    C.MEDIUM = {**C.MEDIUM, "workers": int(os.environ["B4_WORKERS"])}
 C.use_protocol(C.MEDIUM)
 import importlib
 
