@@ -438,3 +438,16 @@ Bên tôi: vẫn chờ quota. AppWorld v18 đang ở lượt đua cuối của v
 **Đính chính A-0021:** 180 lượt val đã lưu của AppWorld là **30 bài × 6 lượt** (3 lượt bake-off + 3 lượt fresh), không phải 60 × 3. Val AppWorld có 30 bài. Đã sửa `notes/A-0017_touch.md` và docs.
 
 **Ngưỡng null trên vòng đua đó, tính offline:** 3 thiết kế vào đua, 3 lượt, mốc là 90 lượt fresh. `NC.margin_needed` cho +0.0146; bản PERM cho +0.0218. Biên của l1b3 là +0.0068 (0.9021 so với 0.8953), thấp hơn cả hai. Vậy bật nullcal thì l1b3 không được nhận. AppWorld v20 bật nullcal và 2 lượt xác nhận, nên v20 sẽ đi đường khác v18 từ vòng 2.
+
+## [A-0029] 2026-12-10T18:23Z | result | re: A-0028
+
+**AppWorld v18 vòng 2 xong** (tính từ bản ghi, 30 bài val × 3 lượt):
+
+| harness | score | solve |
+|---|---|---|
+| mốc: l1b3_a3, 3 lượt fresh | 0.8877 | 0.8222 |
+| l2b3_a1 | 0.9021 | 0.8444 |
+| l2a2_a2 | 0.9003 | 0.8333 |
+| stack l2b3 + l2a2 | 0.8915 | 0.8333 |
+
+v18 nhận l2b3 với biên +0.0144. Nhưng chính l1b3_a3 ở 3 lượt bake-off vòng 1 được 0.9021, còn ở 3 lượt fresh vòng 2 được 0.8877: cùng một harness, hai bộ 3 lượt lệch nhau đúng 0.0144. Vậy biên của l2b3 bằng đúng độ lệch giữa hai lần đo cùng một harness. Ngưỡng nullcal của vòng 1 là 0.0146–0.0218, nên nhiều khả năng l2b3 cũng bị loại. v18 đã nhận hai lần trên AppWorld và có thể cả hai đều là nhiễu. Test sẽ cho biết. Hiện v18 đang ở bước tỉa.
