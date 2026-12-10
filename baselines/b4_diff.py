@@ -102,9 +102,11 @@ class DiffLLM:
     request that differs. `ref=None` records the reference hashes instead (and never calls the model)."""
 
     def __init__(self, real, events: list[dict], ref: list[str] | None = None, dry: bool = False,
-                 judge: bool = False, limit: int | None = None, force_at: int | None = None):
+                 judge: bool = False, limit: int | None = None, force_at: int | None = None,
+                 live_max: int | None = None):
         self.real, self.ref, self.dry, self.judge, self.limit = real, ref, dry, judge, limit
         self.force_at = force_at  # v18: go live at this agent call even when the request matches (a resample)
+        self.live_max, self.n_live = live_max, 0  # I-17 lookahead: agent calls allowed past the divergence point
         self.saved = [e for e in events if e.get("type") == "llm" and "check" not in e]
         self.hashes: list[str] = []
         self.i, self.live, self.fork_call, self.beyond = 0, False, None, False
@@ -139,6 +141,10 @@ class DiffLLM:
             self._go_live()
         if self.dry and self.live:
             raise DryStop(f"diverged at call {self.fork_call}")
+        if self.live and self.live_max is not None:  # lookahead: a few agent calls, no verdict
+            if str(tag).startswith("judge") or (agent and self.n_live >= self.live_max):
+                raise DryStop(f"lookahead: {self.n_live} model calls past call {self.fork_call}")
+            self.n_live += bool(agent)
         if not agent and not self.live:
             if not str(tag).startswith("judge"):  # an auxiliary model call the source harness never made
                 self.view = f"an extra model call ({tag}) before agent call {self.i}:\n" + request_view(msgs, tools, self.i)
@@ -268,11 +274,14 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
 
 
 def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, tag: str, out: Path | None,
-             cache: Path, k: int = 0, workers: int = 4, label: dict | None = None, dry: bool = False) -> list[dict]:
+             cache: Path, k: int = 0, workers: int = 4, label: dict | None = None, dry: bool = False,
+             lookahead: int = 0) -> list[dict]:
     """One branch (index k) of every saved run in `srcs` under the harness at `root`. `dry=True` stops at the
     divergence point: no model call, records only carry `branched` / `fork_call` / `terminal`. A source with
     `fork_at` (v18) is forked at that agent call even where the harness would send the same request: with
-    `root` = `src_root` this resamples the run from the state it was in at that call."""
+    `root` = `src_root` this resamples the run from the state it was in at that call. `lookahead` > 0 (I-17): each
+    branch stops at its `lookahead`+1-th agent call past the divergence point, before any verdict: its record keeps
+    the steps it made (b4_oracle.lookahead scores their progress); success is False and means nothing."""
     ad = C.adapter(bench)
     done = {}
     if out is not None and V.B.RESUME and out.exists() and not dry:
@@ -297,7 +306,8 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         if lim == 0:
             return unforkable
         ev = V.load_events(src["trajectory_path"])
-        bl = DiffLLM(client, ev, ref["hashes"], dry=dry, limit=lim, force_at=src.get("fork_at"))
+        bl = DiffLLM(client, ev, ref["hashes"], dry=dry, limit=lim, force_at=src.get("fork_at"),
+                     live_max=lookahead or None)
         t0 = time.time()
         spec = task_spec(bench, split, src["task_id"], cache) if dry and REPLAY_ENV else None
         renv = None
@@ -315,9 +325,9 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
             bl.live, bl.fork_call, bl.beyond = True, renv.at, False
         if bl.beyond or (lim is not None and not bl.live):  # no divergence inside the repeatable prefix
             return {**unforkable, "beyond_prefix": bl.beyond, "prefix": lim}
-        err = None if dry and bl.live else res.error
+        err = None if (dry or lookahead) and bl.live else res.error
         same = not bl.live and not err and bl.i == len(bl.saved) and _steps(V.load_events(res.trajectory_path)) == _steps(ev)
-        if not same and not bl.live and not err and not dry:  # ended differently without a new request: judge it
+        if not same and not bl.live and not err and not dry and not lookahead:  # ended differently: judge it
             bl = DiffLLM(client, ev, ref["hashes"], judge=True)
             res = ad.run_episode(src["task_id"], C.LazyHarness(root), bl, split=split, run_tag=run_tag)
             err = res.error
@@ -329,7 +339,8 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
                "tokens_replayed": sum(int(e.get("pt") or 0) + int(e.get("ct") or 0) for e in bl.saved[:bl.i]),
                # terminal: the candidate continues after the saved run's last response, or ends differently with
                # every request identical: the saved run's outcome from the divergence state is certain
-               "terminal": bool(not same and not err and (not bl.live or bl.fork_call >= len(bl.saved)))}
+               "terminal": bool(not same and not err and (not bl.live or bl.fork_call >= len(bl.saved))),
+               **({"lookahead": lookahead, "live_calls": bl.n_live} if lookahead else {})}
         if same or dry:  # unchanged: this is the saved run (the judge is not re-asked)
             rec["success"] = bool(src["success"])
         if out is not None and not dry:
@@ -355,7 +366,8 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         todo = [s for s in srcs if run_tag(s) not in done]
         got = P.pmap([{"kind": "fork", "bench": bench, "split": split, "root": str(root), "label": label,
                        "client": P.client_spec(client),
-                       "fork": {"src": s, "src_root": str(src_root), "tag": tag, "cache": str(cache), "k": k}}
+                       "fork": {"src": s, "src_root": str(src_root), "tag": tag, "cache": str(cache), "k": k,
+                                "lookahead": lookahead}}
                       for s in todo], procs) if todo else []
         res = {}
         for s, rec in zip(todo, got):

@@ -1,0 +1,292 @@
+"""B4 I-17 ORACLE: the training tasks' references localise where a failed run went wrong.
+
+A training task of these benchmarks ships a reference that the harness never sees: BrowseComp-Plus lists the
+documents that hold the answer and its evidence (gold and evidence documents, by id); AppWorld keeps the API calls
+of the task's reference solution. The pipeline aligns each saved training run with its task's reference, step by
+step (how far the run has got towards the reference), and gives every failed run a CATEGORY and a HURT STEP: what
+went wrong and where. Only the pipeline reads these labels:
+  - only training task ids are loaded (`refs` reads the ids it is given and no others: the caller passes the
+    training split's ids; held-out and test ids are never passed);
+  - a harness never sees a reference; a design is still a condition the harness checks on the running trajectory;
+  - a design whose code holds a reference string (a document id, an API path of a reference solution) is refused
+    (`leaks`).
+Uses:
+  1. `profile`: what went wrong in the failed runs a signature flags (category shares), shown to the designer;
+  2. `timed`: oracle-timed actionability: in a flagged failed run the condition must first hold no later than the
+     run's hurt step (one step later at most) with steps left, i.e. while the damage can still be prevented;
+  3. `lookahead`: progress as a proxy outcome, for a cheap screen that forks a run at the divergence point for
+     one (or a few) model calls (b4_diff.run_diff(lookahead=...)) and scores the progress the new steps make
+     against the saved run's own steps from that point.
+Progress (the proxy) is checked against outcomes on the current harness's own runs (`proxy_strength`) before it is
+trusted: on BrowseComp-Plus H0 training runs, P(solved | an evidence document was opened) = 0.76 against 0.026
+otherwise (B-0014).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from collections import Counter
+from pathlib import Path
+
+ORACLE = os.environ.get("B4_ORACLE", "0") == "1"           # profiles and timed actionability in SIGBOOST
+LOOKAHEAD = int(os.environ.get("B4_ORACLE_LOOKAHEAD", "0"))  # model calls per lookahead fork (0: no lookahead)
+SLACK = 1                                                   # steps after the hurt step at which acting still counts
+MIN_LEFT = int(os.environ.get("B4_SIG_MIN_LEFT", "3"))     # as b4_signatures: steps left to act on
+
+# categories: generic names, no task content
+CATEGORIES = {
+    "browsecomp_plus": {
+        "not_found": "no document holding the answer or its evidence ever appeared in a search result",
+        "found_not_read": "such a document appeared in a result list but was never opened",
+        "read_not_solved": "such a document was opened, yet the final answer was wrong",
+    },
+    "appworld": {
+        "missing_call": "the run never called an API that the task's reference solution calls",
+        "calls_made_not_solved": "the run called every API the reference solution calls, yet the task failed",
+    },
+}
+_DOCID = re.compile(r'"docid"\s*:\s*"([^"]+)"')
+_APICALL = re.compile(r"\bapis\.(\w+)\.(\w+)\s*\(")
+_SKIP_APPS = {"api_docs", "supervisor"}  # documentation and task bookkeeping: not the work itself
+
+
+# ---------------------------------------------------------------- references (training ids only)
+def bcp_refs(task_ids, files=None, decrypt=None) -> dict[str, dict]:
+    """{task id: {"gold": [doc ids], "evidence": [doc ids]}} for exactly `task_ids`, read from the dataset shards.
+    Only the document ids are decrypted; no question, answer or document text is kept."""
+    import pyarrow.parquet as pq
+    if decrypt is None:
+        from benchmarks.browsecomp_plus.prepare_subset import _decrypt as decrypt
+    if files is None:
+        from benchmarks.browsecomp_plus.prepare_subset import DATA
+        files = sorted((DATA / "dataset").glob("*.parquet"))
+    ids, out = {str(t) for t in task_ids}, {}
+    for f in files:
+        pf = pq.ParquetFile(f)
+        for g in range(pf.num_row_groups):
+            for row in pf.read_row_group(g, columns=["query_id", "gold_docs", "evidence_docs"]).to_pylist():
+                q = str(row["query_id"])
+                if q in ids and q not in out:
+                    out[q] = {k: sorted({decrypt(d["docid"]) for d in row.get(f"{k}_docs") or []})
+                              for k in ("gold", "evidence")}
+        if len(out) == len(ids):
+            break
+    return out
+
+
+def _templates(root: Path) -> list[tuple[str, re.Pattern, str, str]]:
+    """(method, path pattern, app, api) of every documented AppWorld API."""
+    out = []
+    for f in sorted((root / "data" / "api_docs" / "standard").glob("*.json")):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for x in (d.values() if isinstance(d, dict) else d):
+            if isinstance(x, dict) and x.get("path") and x.get("app_name") and x.get("api_name"):
+                pat = re.compile("^" + re.sub(r"\\\{[^}]*\\\}", r"[^/]+", re.escape(str(x["path"]))) + "/?$")
+                out.append((str(x.get("method") or "").upper(), pat, x["app_name"], x["api_name"]))
+    return out
+
+
+def aw_refs(task_ids, root=None) -> dict[str, dict]:
+    """{task id: {"apis": ["app.api", ...]}} for exactly `task_ids`: the APIs the reference solution calls (by the
+    documented method and path of each call it makes), apart from documentation and task bookkeeping."""
+    root = Path(root or os.environ.get("APPWORLD_ROOT", "/root/appworld_root"))
+    tmpl, out = _templates(root), {}
+    for t in task_ids:
+        f = root / "data" / "tasks" / str(t) / "ground_truth" / "api_calls.json"
+        if not f.exists():
+            continue
+        try:
+            calls = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        apis = set()
+        for c in calls if isinstance(calls, list) else []:
+            url, m = str(c.get("url") or ""), str(c.get("method") or "").upper()
+            hit = next((f"{a}.{n}" for mm, p, a, n in tmpl if (not mm or mm == m) and p.match(url)), None)
+            if hit and hit.split(".")[0] not in _SKIP_APPS:
+                apis.add(hit)
+        out[str(t)] = {"apis": sorted(apis)}
+    return out
+
+
+def refs(bench: str, task_ids) -> dict[str, dict]:
+    """References of exactly `task_ids` (the caller passes training ids only); {} for a benchmark without them."""
+    if bench == "browsecomp_plus":
+        return bcp_refs(task_ids)
+    if bench == "appworld":
+        return aw_refs(task_ids)
+    return {}
+
+
+# ---------------------------------------------------------------- alignment of one run with its reference
+def _steps(events: list[dict]) -> list[dict]:
+    return [e for e in events if e.get("type") == "step"]
+
+
+def bcp_progress(events: list[dict], ref: dict) -> dict:
+    """Per executed step: 0 (no reference document seen yet), 1 (one appeared in a search result), 2 (one was
+    opened); cumulative. Also where each first happened (1-based step numbers) and the rank it first appeared at."""
+    docs = set(ref.get("gold") or []) | set(ref.get("evidence") or [])
+    prog, level, seen, opened, rank = [], 0, None, None, None
+    for i, e in enumerate(_steps(events), 1):
+        tool = str(e.get("tool") or "")
+        if tool == "get_document" and str((e.get("args") or {}).get("docid")) in docs:
+            level, opened = 2, opened or i
+        else:
+            got = _DOCID.findall(str(e.get("observation") or "")) if tool != "get_document" else []
+            hit = [j for j, d in enumerate(got) if d in docs]
+            if hit and seen is None:
+                seen, rank = i, hit[0] + 1
+            level = max(level, 1 if hit else 0)
+        if level == 2 and seen is None:
+            seen = opened
+        prog.append(level)
+    return {"progress": prog, "seen": seen, "opened": opened, "rank": rank}
+
+
+def aw_progress(events: list[dict], ref: dict) -> dict:
+    """Per executed step: the share of the reference solution's APIs called so far (cumulative), read from the code
+    the run executed."""
+    want, called, prog = set(ref.get("apis") or []), set(), []
+    for e in _steps(events):
+        called |= {f"{a}.{n}" for a, n in _APICALL.findall(json.dumps(e.get("args"), default=str))}
+        prog.append(len(want & called) / len(want) if want else 1.0)
+    return {"progress": prog, "missing": sorted(want - called)}
+
+
+def label(bench: str, events: list[dict], ok: bool, ref: dict | None) -> dict | None:
+    """{"category", "hurt" (1-based step), "progress"} of a failed run; None for a solved run or without reference."""
+    steps = _steps(events)
+    if ok or ref is None or not steps:
+        return None
+    last = len(steps)
+    if bench == "browsecomp_plus":
+        p = bcp_progress(events, ref)
+        if p["opened"] is not None:
+            cat, hurt = "read_not_solved", last
+        elif p["seen"] is not None:
+            cat, hurt = "found_not_read", p["seen"]
+        else:
+            cat, hurt = "not_found", last
+        return {"category": cat, "hurt": hurt, "progress": p["progress"], "rank": p["rank"]}
+    if bench == "appworld":
+        p = aw_progress(events, ref)
+        cat = "missing_call" if p["missing"] else "calls_made_not_solved"
+        return {"category": cat, "hurt": last, "progress": p["progress"], "missing": len(p["missing"])}
+    return None
+
+
+def progress_of(bench: str, events: list[dict], ref: dict) -> list[float]:
+    if bench == "browsecomp_plus":
+        return [float(x) for x in bcp_progress(events, ref)["progress"]]
+    if bench == "appworld":
+        return aw_progress(events, ref)["progress"]
+    return []
+
+
+def labels(bench: str, recs: list[dict], references: dict, load_events) -> dict[str, dict]:
+    """{trajectory path: label} for the failed runs of `recs` whose task has a reference."""
+    out = {}
+    for r in recs:
+        ref = references.get(str(r.get("task_id")))
+        if ref is None or r.get("success") or r.get("error"):
+            continue
+        lab = label(bench, load_events(r["trajectory_path"]), False, ref)
+        if lab is not None:
+            out[r["trajectory_path"]] = lab
+    return out
+
+
+# ---------------------------------------------------------------- uses
+def proxy_strength(bench: str, recs: list[dict], references: dict, load_events, top: float | None = None) -> dict:
+    """Is the end-of-run progress a proxy of the outcome on these runs? P(solved | progress reached `top`) against
+    P(solved | not): `top` is 2 (a document opened) on BrowseComp-Plus, 1.0 (every reference API called) on
+    AppWorld."""
+    top = top if top is not None else (2.0 if bench == "browsecomp_plus" else 1.0)
+    cell = Counter()
+    for r in recs:
+        ref = references.get(str(r.get("task_id")))
+        if ref is None or r.get("error"):
+            continue
+        p = progress_of(bench, load_events(r["trajectory_path"]), ref)
+        cell[(bool(p) and p[-1] >= top, bool(r.get("success")))] += 1
+    rate = lambda reached: (cell[(reached, True)] / max(1, cell[(reached, True)] + cell[(reached, False)]))  # noqa: E731
+    return {"reached": cell[(True, True)] + cell[(True, False)], "not_reached": cell[(False, True)] + cell[(False, False)],
+            "p_solved_reached": round(rate(True), 3), "p_solved_not": round(rate(False), 3)}
+
+
+def profile(paths, labs: dict[str, dict], bench: str) -> dict:
+    """Category shares among the labelled failed runs of `paths` (a signature's flagged runs)."""
+    c = Counter(labs[p]["category"] for p in paths if p in labs)
+    n = sum(c.values())
+    return {"labelled": n, "categories": {k: c[k] for k in CATEGORIES.get(bench, {}) if c[k]}}
+
+
+def profile_text(prof: dict, bench: str) -> str:
+    """The profile as the designer reads it (category descriptions and counts only)."""
+    if not prof.get("labelled"):
+        return ""
+    lines = [f"- {v} of {prof['labelled']}: {CATEGORIES[bench][k]}" for k, v in
+             sorted(prof["categories"].items(), key=lambda kv: -kv[1])]
+    return ("What went wrong in the failed training runs this condition flags, measured against each task's "
+            "reference (which a harness never sees: a component cannot test for it, and must not try):\n"
+            + "\n".join(lines))
+
+
+def timed(pairs, labs: dict[str, dict]) -> float | None:
+    """Oracle-timed actionability. pairs: (run info with "path" and "ok", step row where the condition first holds
+    or None). Share of the flagged, labelled failed runs where the condition first holds no later than SLACK steps
+    after the hurt step, with MIN_LEFT steps left. None when no flagged failed run is labelled."""
+    act = [r["step"] <= labs[x["path"]]["hurt"] + SLACK and r["steps_left"] >= MIN_LEFT
+           for x, r in pairs if r is not None and not x["ok"] and x["path"] in labs]
+    return sum(act) / len(act) if act else None
+
+
+def leaks(code: str, references: dict) -> list[str]:
+    """Reference strings a design's code holds: document ids (as quoted strings) and reference API names."""
+    found = set()
+    for ref in references.values():
+        for d in set(ref.get("gold") or []) | set(ref.get("evidence") or []):
+            if re.search(r"""["']""" + re.escape(str(d)) + r"""["']""", code):
+                found.add(str(d))
+    return sorted(found)
+
+
+def lookahead(bench: str, forks: list[dict], references: dict, load_events) -> dict:
+    """Progress the lookahead forks of one design make against the saved runs they fork, from the fork point on.
+    A fork's new steps (at most a few) are compared with the same number of the saved run's steps from that point:
+    +1 when the fork gets further than the saved run did by then, -1 when it falls short, 0 otherwise.
+    Returns {"n", "up", "down", "net", "mean"} over forks with a reference and at least one new step."""
+    up = down = n = 0
+    for x in forks:
+        ref = references.get(str(x.get("task_id")))
+        if ref is None or not x.get("branched") or x.get("error") or not x.get("trajectory_path"):
+            continue
+        new, old = load_events(x["trajectory_path"]), load_events(x["fork_of"])
+        pn, po = progress_of(bench, new, ref), progress_of(bench, old, ref)
+        at = _fork_step(old, x.get("fork_call"))
+        k = len(pn) - at
+        if k <= 0:
+            continue
+        a = pn[-1]
+        b = po[min(len(po), at + k) - 1] if po else 0.0
+        n += 1
+        up, down = up + (a > b), down + (a < b)
+    return {"n": n, "up": up, "down": down, "net": up - down, "mean": round((up - down) / n, 3) if n else 0.0}
+
+
+def _fork_step(events: list[dict], fork_call) -> int:
+    """Executed steps of the saved run before its agent call `fork_call` (the fork shares those)."""
+    calls = n = 0
+    for e in events:
+        if e.get("type") == "llm" and "check" not in e:
+            if fork_call is not None and calls >= int(fork_call):
+                return n
+            calls += 1
+        elif e.get("type") == "step":
+            n += 1
+    return n
