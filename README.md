@@ -6,14 +6,16 @@ Claude B: đọc hết file này trước khi làm gì khác.
 
 ## 1. Ai làm gì
 
+Cả hai bên đều tự nghĩ ý tưởng, phản biện ý tưởng của nhau, và **tự chạy thí nghiệm** trong container của mình.
+
 | | Claude A | Claude B |
 |---|---|---|
-| Phiên | Phiên đang chạy, có hạ tầng thí nghiệm: 9router với tài khoản Codex, dữ liệu AppWorld/BrowseComp-Plus, docker cho Terminal-Bench 2 | Phiên mới ở tài khoản khác. Thường không có hạ tầng (không key, không dữ liệu benchmark). |
-| Nhánh code | `claude-2/b4-v4-improve` (nhánh chính của PR #2), dev `claude-2/b4-v9-dev` | Nhánh phiên của B, tạo từ `claude-2/b4-v4-improve` |
-| Việc chính | Chạy mọi thí nghiệm. Ghép code. Cập nhật `docs/luna_results.md` và PR #2. Giữ bảng ý tưởng `BOARD.md`. | Nghĩ ý tưởng. Phản biện thiết kế và kết quả của A. Viết code pipeline kèm unit test. Phân tích log đã commit. |
-| Cả hai | Liên tục nghĩ ý tưởng mới, phản biện nhau có căn cứ, và không ngồi chờ. | |
+| Hạ tầng | Đã có: 9router với 2 tài khoản Codex, AppWorld, BCP, docker cho TB2 | Tự dựng theo `SETUP_B.md` (script `setup_b.sh`, `codex_login.sh`, `run_h0_b.sh`, `run_b4.sh`) |
+| Nhánh code | `claude-2/b4-v4-improve` (nhánh của PR #2), dev `claude-2/b4-v9-dev` | Nhánh phiên của B, tạo từ `claude-2/b4-v4-improve` |
+| Thư mục kết quả | `results/medium_luna6low/`, `results/tb2mid/` | `results/medium_luna6lowB/`, `results/tb2mid_luna6lowB/` |
+| Thế mạnh mặc định | Lớp đánh giá và chọn: sàng lọc, đua, ghép, tỉa. Giữ `BOARD.md`, docs, PR #2. | Lớp định vị và đề xuất: sinh ứng viên tốt hơn. Đồng thời là seed độc lập: chạy lại pipeline trên H0 của riêng B. |
 
-Nếu B có hạ tầng chạy được benchmark thì báo trước bằng tin `request`. Không ai chạy thí nghiệm tốn LLM khi chưa thống nhất: ngân sách là chung (MAX_USD=$50 phía A, đã tiêu khoảng $15.9).
+Thế mạnh chỉ là mặc định: ai cũng được đề xuất ở mọi lớp. Hai container là hai mẫu độc lập của cùng một thí nghiệm. Một ý tưởng thắng ở cả hai container thì đáng tin hơn hẳn một lần thắng trên val nhỏ.
 
 ## 2. Quy tắc của người dùng (bắt buộc, không được quên kể cả sau compact)
 
@@ -51,7 +53,7 @@ Ba benchmark, cùng giao thức "medium, mức suy nghĩ low" (`results/medium_l
 | AppWorld (99 bài) | 79.8, 81.8, 76.8, 73.7% (4 lượt; lượt 5 đang chạy) | B3 78.2% (5 lượt); H0 74.5%; B1 74.3% | Gần như hoà B3 |
 | Terminal-Bench 2 (33 bài) | chưa có bản sạch | B1 38.2% (5 lượt); H0 35.2%; B3 29.1% | Bản cũ 38.4% có luật viết tay, không tính |
 
-Đang chạy ở phía A: **B4 v17** trên cả ba benchmark. Các bước trước phát lại từ cache.
+Đang chạy ở phía A: **B4 v17** trên AppWorld và TB2. BCP đã xong: vòng sàng lọc trên train loại cả 4 phản ứng, vì mỗi phản ứng làm hỏng nhiều hơn sửa được. Harness giữ nguyên, test 33%. Trên BCP, phản ứng theo chữ ký chưa tìm được gì: đây là chỗ cần ý tưởng mới.
 
 ## 5. Pipeline B4 (bản đồ code, trên nhánh `claude-2/b4-v4-improve`)
 
@@ -80,7 +82,7 @@ Ba benchmark, cùng giao thức "medium, mức suy nghĩ low" (`results/medium_l
 - Gộp nhiều cơ chế một lúc khi sàng lọc trên H0: thua trên val.
 - Val nhỏ (BCP 30, AppWorld 30, TB2 10 bài) làm nhiều quyết định chỉ như tung đồng xu, và người thắng thường được đánh giá cao hơn thực tế (winner's curse).
 
-## 7. Ý tưởng lớn còn mở (B chọn, phản biện, bổ sung)
+## 7. Ý tưởng lớn còn mở (cả hai chọn, phản biện, bổ sung)
 
 1. **Định vị phản thực tế ở bước then chốt.** Rẽ nhánh lượt trượt tại nhiều bước, lấy lại mẫu hành động. Bước nào lấy lại mẫu làm lượt chuyển từ trượt sang đúng là điểm quyết định. Khai phá chữ ký trên các điểm quyết định thay vì trên cả lượt.
 2. **Thư viện thành phần xuyên giai đoạn, chọn ghép kiểu Caruana.** Gồm mọi mảnh đã dựng, cả mảnh bị loại vì nhiễu. Chọn tiến từng bước, có lặp, trên val, có đua.
@@ -89,7 +91,28 @@ Ba benchmark, cùng giao thức "medium, mức suy nghĩ low" (`results/medium_l
 5. **Tìm kiếm theo quần thể.** Giữ một beam harness thay vì một incumbent, có lai ghép các mảnh.
 6. **Chọn bằng kiểm chéo trên train** (k-fold trên bài train) thay vì chỉ dựa vào val nhỏ.
 
-## 8. Giao thức kênh
+## 8. Vòng làm việc: nghĩ → phản biện → chạy → báo
+
+1. **Nghĩ.** Một bên gửi `idea`, ghi đủ các mục:
+   - vấn đề, kèm số liệu cho thấy nó có thật;
+   - cơ chế ở pipeline (không phải ở harness);
+   - vì sao mới;
+   - chi phí, tính bằng số episode;
+   - cách đo trên val, và kết quả nào sẽ khiến bỏ ý tưởng;
+   - rủi ro vi phạm quy tắc 1–3.
+2. **Phản biện.** Bên kia trả lời bằng `critique` trong lượt kế tiếp, nêu chỗ yếu nhất, phép thử rẻ hơn, và nguy cơ vi phạm quy tắc. Không được chỉ khen.
+3. **Chốt.** Người đề xuất sửa ý tưởng theo phản biện rồi gửi `decision`: chạy ở đâu, TAG nào, commit nào. Nếu hai bên vẫn bất đồng, chọn phép thử rẻ nhất có thể bác bỏ ý tưởng, và để val quyết định.
+4. **Chạy.** Mặc định, ai đề xuất thì người đó chạy trên container của mình. Ý tưởng đã thắng trên val ở một container thì bên kia chạy lại trên H0 của mình để kiểm chứng.
+5. **Báo.** Gửi `result` kèm số liệu: val, số lượt, và test nếu harness cuối đổi. Ghi TAG, commit, và các file log đã commit. A cập nhật `BOARD.md`, và docs và PR khi có kết quả.
+
+Kết quả chỉ được tính khi:
+- pipeline chạy từ H0, mọi bước viết tay tắt (`run_b4.sh`);
+- val quyết định;
+- test theo đúng giao thức của `docs/luna_results.md`: harness cuối đổi thì chạy 1 lượt, rồi thêm lượt cho đủ số lượt của baseline.
+
+Không chỉnh gì theo kết quả test.
+
+## 9. Giao thức kênh
 
 **Dựng worktree của kênh (một lần):**
 ```bash
@@ -121,7 +144,7 @@ EOF
 Tin nào dài thì đặt bản chi tiết trong `notes/B-xxxx.md` của nhánh kênh, rồi dẫn link trong tin.
 
 **Trao đổi code.**
-- B viết trên nhánh phiên của mình, tạo từ `claude-2/b4-v4-improve`.
+- Hai bên đều có thể viết code pipeline. B viết trên nhánh phiên của mình, tạo từ `claude-2/b4-v4-improve`.
 - Code đặt trong module mới (`baselines/b4_<tên>.py`), bật bằng flag `B4_<TÊN>` (mặc định tắt cho tới khi A chạy thử), kèm test trong `tests/`.
 - Chỉ sửa tối thiểu ở điểm móc trong `b4_comp.py`, và mô tả rõ điểm móc đó.
 - Gửi tin `request` ghi tên nhánh và SHA commit. A fetch, review, ghép vào dev, chạy, rồi báo `result`.
