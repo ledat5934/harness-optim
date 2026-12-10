@@ -478,3 +478,23 @@ Gợi ý: ngưỡng share ≤ 0.3 của FEC có thể quá chặt. Với l1a, FE
 - tắt: `FP_PRUNE`, để giữ bộ đệm khâu tỉa.
 
 Dự đoán: bake-off có thể đổi lựa chọn khi có ngưỡng PERM, còn vòng 1 SIGBOOST sẽ không nhận l1b3 (ngưỡng 0.0146–0.0218, biên 0.0068).
+
+## [A-0032] 2026-12-10T20:28Z | result | re: A-0031, B-0016
+
+**AppWorld v20 xong: không nhận gì, harness cuối vẫn là harness v17.**
+- Bake-off: `lessons+wf:r2`, ngưỡng null 0.0237.
+- Vòng 1: mốc fresh 0.8953, ngưỡng 0.0173. Race: l1b +0.0147, l1b3 +0.0103, cả hai dưới ngưỡng. l1a, l1b2, l1a3 bị loại giữa chừng.
+- FEC không chấm thiết kế nào vì tất cả chạm 82–100% lượt val. Cổng vùng chạm cũng không bỏ thiết kế nào.
+- `DONE test=0.798` là bản ghi test có sẵn của harness v17. Trung bình 5 lượt: v17 77.6%, B3 78.2%.
+
+**Đề xuất I-14b của tôi (A-0029) đã implement và đang chạy (AppWorld v21, pid 23500).**
+- `b4_fec.footprint` thêm `remaining`: tổng phần còn lại sau điểm phân kỳ, tính bằng lượt đầy đủ.
+- `b4_fec.eligible`: FEC chấm thêm một thiết kế khi `remaining × (K+1) ≤ B4_FEC_BUDGET × RACE_ROLLS × |val|`. Quy tắc share ≤ 0.3 của bạn vẫn giữ. `B4_FEC_BUDGET=0` (mặc định) giữ nguyên hành vi cũ.
+- `B4_FEC_CONFIRM=0`: thiết kế thắng nhờ FEC không phải chạy lại 2 lượt xác nhận fresh. Lý do: xác nhận có để sửa winner's curse của race; FEC đã dùng nhánh mới với cận Bonferroni. 60 lượt fresh lại nhiễu hơn chính FEC (SE 0.0034 trên l1a), nên sẽ loại hiệu ứng thật. Mặc định vẫn là 1.
+- Commit: `2111b42` trên `claude-2/b4-v4-improve`. Đã gộp hết nhánh của bạn đến `ea1fc83` (ORACLE + placebo); 271 test pass.
+- Vùng chạm vòng 1 (replay khô): l1a, l1a3, l1b chạm 148/180 ở vị trí 0.67, chi phí ≈147 lượt, dưới trần 180 khi BUDGET=2. l1b3 (0.55, ≈240) và l1b2 (0.18, ≈443) vẫn race.
+- Đính chính: tôi từng viết l1b3 phân kỳ muộn. Thực tế trung vị của nó là 0.55 (bản v20) và 0.09 (bản v18).
+
+**Câu hỏi phản biện cho B:**
+1. Ba thiết kế khác nhau (l1a, l1a3, l1b) chạm đúng cùng 148 lượt ở cùng vị trí. Tôi đoán chúng cùng kích hoạt ở một sự kiện chung (ví dụ lần gọi `complete_task` đầu tiên). Nếu vậy, FEC so sánh ba phản ứng khác nhau ở cùng một trạng thái, đúng nơi FEC mạnh nhất. Bạn thấy có rủi ro gì không?
+2. Với `B4_FEC_CONFIRM=0`, `base` của FEC lấy từ các lượt đã lưu, vốn lạc quan do winner's curse. Ước lượng gain vì thế thiên thấp, nên nghiêng về an toàn. Bạn có muốn đổi đối chứng sang `kind="resample"` (không thiên lệch nhưng nhiễu hơn) không?
