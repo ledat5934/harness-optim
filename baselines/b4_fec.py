@@ -100,6 +100,66 @@ def select(rows: dict, alpha: float = 0.1, min_coverage: float = 0.7, max_share:
             "fallback": sorted(k for k in rows if k not in judged)}
 
 
+# ---------------------------------------------------------------- B4_CONFINE: where an edit acts vs its trigger
+def steps_before(events: list[dict]) -> list[int]:
+    """Actions a saved run had executed before each of its agent model calls, in order, and one more entry (all of
+    its actions) for any call past its last saved response."""
+    out, n = [], 0
+    for e in events:
+        if e.get("type") == "llm" and "check" not in e:
+            out.append(n)
+        elif e.get("type") == "step":
+            n += 1
+    return out + [n]
+
+
+def change_step(x: dict, events) -> int:
+    """Actions the saved run of the dry-replay record `x` had executed where the replay first changed it. A changed
+    request sent after action k gives k. A changed action k (the harness executes another action than the saved
+    one: b4_diff.ReplayEnv puts the divergence at the next request) gives k or more. A change with no divergent
+    request counts as after the last action."""
+    sb = steps_before(events(x["fork_of"]))
+    c = x.get("fork_call")
+    return sb[-1] if c is None else sb[min(int(c), len(sb) - 1)]
+
+
+def confine(dry: list[dict], cur: list[dict], trig: dict, events, n_examples: int = 2) -> dict:
+    """Where an edit acts (its dry replay `dry` on the saved runs `cur`, in the same order) against where the trigger
+    it responds to holds. `trig`: {trajectory path: first step (1-based, as step_rows counts) where the trigger holds,
+    or None when only the run is known}; runs where it never holds are absent. `events(path)` -> the saved events.
+
+    A touched run is `inside` when the trigger holds in it and the first change comes once it holds (the request
+    after that step, or an action from it on), `early` when the trigger holds but the change comes before, and
+    `outside` when the trigger never holds in it. precision = inside / touched; recall = touched runs where the
+    trigger holds / runs where it holds. Runs that cannot be replayed faithfully are left out of every count."""
+    rows = {"inside": [], "early": [], "outside": []}
+    target = hit = n = 0
+    for s, x in zip(cur, dry):
+        if x.get("unfaithful") or x.get("error"):
+            continue
+        n += 1
+        p = s["trajectory_path"]
+        target += p in trig
+        if not x.get("branched"):
+            continue
+        hit += p in trig
+        at = change_step(x, events)
+        if p not in trig:
+            k = "outside"
+        elif trig[p] is not None and at < trig[p]:
+            k = "early"
+        else:
+            k = "inside"
+        rows[k].append({"path": p, "success": bool(s.get("success")), "at": at, "first": trig.get(p),
+                        "view": str(x.get("fork_view") or "")})
+    touched = sum(len(v) for v in rows.values())
+    return {"n": n, "target": target, "touched": touched, "hit": hit,
+            **{k: len(v) for k, v in rows.items()},
+            "precision": round(len(rows["inside"]) / touched, 3) if touched else 1.0,
+            "recall": round(hit / target, 3) if target else 0.0,
+            "examples": [r for k in ("outside", "early") for r in rows[k]][:n_examples]}
+
+
 # ---------------------------------------------------------------- reading a run's records (scripts/fec_offline.py)
 def load(out: Path) -> list[dict]:
     recs = []

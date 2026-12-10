@@ -156,6 +156,7 @@ from pathlib import Path
 from baselines import b4_branch as V
 from baselines import b4_cluster as K
 from baselines import b4_diff as D
+from baselines import b4_fec as F
 from baselines import b4_graph as GR
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
@@ -186,6 +187,15 @@ WHEN_MIN_SHARE = float(os.environ.get("B4_WHEN_MIN", "0.05"))  # least share of 
 WHEN_DISC = float(os.environ.get("B4_WHEN_DISC", "0.2"))  # in_failed - in_success that moves a hypothesis up (or, negated, down)
 REACH_MIN = float(os.environ.get("B4_REACH_MIN", "0.5"))  # share of the runs where `when` holds that the code must change
 REACH_TRIES = int(os.environ.get("B4_REACH_TRIES", "2"))  # rewrites asked for an edit that reaches fewer (0: off)
+CONFINE = os.environ.get("B4_CONFINE", "0") == "1"  # I-14: a signature response acts only where its trigger holds
+CONFINE_PREC = float(os.environ.get("B4_CONFINE_PREC", "0.5"))  # least share of the runs it changes that are inside
+CONFINE_TRIES = int(os.environ.get("B4_CONFINE_TRIES", "2"))  # rewrites asked for an edit that acts beyond it
+END_FAMILIES = ("self-report", "wording")  # signatures tested on the call that ends the run (b4_signatures)
+FEC = os.environ.get("B4_FEC", "0") == "1"  # I-14: footprint-exact evaluation on held-out runs in place of the race
+FEC_K = int(os.environ.get("B4_FEC_K", "2"))  # forks of a response per held-out run it touches
+FEC_ALPHA = float(os.environ.get("B4_FEC_ALPHA", "0.1"))  # family-wise level of the selection over judged responses
+FEC_COV = float(os.environ.get("B4_FEC_COV", "0.7"))  # least share of the held-out runs replayed faithfully
+FEC_SHARE = float(os.environ.get("B4_FEC_SHARE", "0.3"))  # most share of them a judged response may touch
 OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
 SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
 MAX_LITERAL = 400                                   # longest string constant in a component (no prompt edits)
@@ -1689,17 +1699,82 @@ def trace_report(src: str, hit: set, n_runs: int, base: set = frozenset(), max_r
     return "\n".join(out)
 
 
-def reach_gap(cand: dict, dmap: dict) -> str:
+def reach_gap(cand: dict, dmap: dict, reach: int | None = None) -> str:
     """An edit that changes far fewer saved runs than its own precondition holds in tests a narrower idea than the
-    hypothesis. Returns what to tell the implementer ('' when the reach is fine or there is no measured precondition)."""
+    hypothesis. Returns what to tell the implementer ('' when the reach is fine or there is no measured precondition).
+    `reach`: the changed runs where the precondition holds (B4_CONFINE measures it), else every changed run."""
     w = cand.get("when_obs")
-    if not REACH_TRIES or not w or not w.get("runs") or dmap["touched"] >= REACH_MIN * w["runs"]:
+    if not REACH_TRIES or not w or not w.get("runs") or \
+            (dmap["touched"] if reach is None else reach) >= REACH_MIN * w["runs"]:
         return ""
     return (f"the edit works but is too narrow: it changed {dmap['touched']} of {dmap['n']} saved runs, while its "
             f"precondition {when_view(cand['when'], w)}. The hypothesis is about ALL of those runs. Make the condition "
             "in the code test the precondition as the pipeline measures it, and act at EVERY call where it holds (not "
             "only the first time, unless the mechanism says so). How the pipeline measures it:\n"
             + when_defs(cand.get("when")))
+
+
+def trigger_steps(cand: dict, sg: dict, recs: list[dict], srows) -> dict | None:
+    """B4_CONFINE: on each saved run of `recs`, the first step where the trigger of a signature response holds,
+    {trajectory path: step}; runs where it never holds are absent. The trigger is the design's measured precondition
+    (`when`), else, for a signature tested on the call that ends the run, that call. None when nothing the
+    component receives can test it while the run goes on (decisive states without `when`)."""
+    if cand.get("when"):
+        code, out = compile_when(cand["when"]), {}
+        for x in recs:
+            for f in srows(x["trajectory_path"]):
+                try:
+                    if eval(code, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs}):  # noqa: S307 - whitelisted AST
+                        out[x["trajectory_path"]] = f["step"]
+                        break
+                except Exception:
+                    pass
+        return out
+    if sg.get("code") and sg.get("family") in END_FAMILIES:
+        flagged, out = set(sg.get("runs") or ()), {}
+        for x in recs:
+            if x["trajectory_path"] in flagged:
+                rows = srows(x["trajectory_path"])
+                out[x["trajectory_path"]] = next((f["step"] for f in rows if f.get("is_finish")),
+                                                 rows[-1]["step"] if rows else 0)
+        return out
+    return None
+
+
+def confine_gap(cand: dict, cf: dict | None) -> str:
+    """B4_CONFINE: an edit that changes runs where its trigger never holds, or changes them before it holds, acts
+    beyond the situation it responds to: there it cannot fix what the signature describes, it only moves runs that
+    may have gone right (noise and harm for every later measurement). Returns what to tell the implementer ('' when
+    the edit is confined enough, or there is no trigger to measure)."""
+    if not CONFINE or not cf or not cf["touched"] or cf["precision"] >= CONFINE_PREC:
+        return ""
+    how = (f"`{cand['when']}` ({when_view(cand['when'], cand['when_obs'])}), measured at each executed call as:\n"
+           + when_defs(cand["when"]) if cand.get("when") and cand.get("when_obs") else
+           "the condition of the signature on the call that ends the run (the reference code above)")
+    ex = []
+    for r in cf.get("examples") or ():
+        where = (f"the trigger first holds at step {r['first']}" if r.get("first") is not None else
+                 "the trigger never holds")
+        ex.append(f"- a saved run where {where}: your code first changed it after {r['at']} executed actions; the "
+                  f"request there ends with:\n{r['view'][:900]}")
+    return (f"the edit acts beyond the situation it responds to: it changed {cf['touched']} of {cf['n']} saved runs, "
+            f"while its trigger holds in {cf['target']} of them; in {cf['outside']} of the changed runs the trigger "
+            f"never holds" + (f", and in {cf['early']} more the first change comes before the trigger first holds"
+                              if cf["early"] else "")
+            + ". There the edit cannot fix what the signature describes; it only changes runs that may have gone "
+            "right. Until the trigger holds, leave every model request and every executed action exactly as the "
+            "current harness makes them, and change nothing on runs where it never holds. The trigger: " + how
+            + ("\nWhere your code acted instead:\n" + "\n".join(ex) if ex else ""))
+
+
+def build_rank(got: dict) -> tuple:
+    """Which of a candidate's builds to keep: the one that reaches the most saved runs; with B4_CONFINE one confined
+    to its trigger first, then the most runs changed inside it (none confined: the most precise)."""
+    cf = got.get("confine")
+    if not (CONFINE and cf):
+        return (got["map"]["touched"],)
+    ok = cf["precision"] >= CONFINE_PREC
+    return (ok, cf["inside"] if ok else cf["precision"], cf["inside"] - cf["touched"])
 
 
 def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path, linter, cfg, tries: int = 0,
@@ -1711,7 +1786,7 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
     why = ""
     shapes = obs_shapes(cur)
     best, asked = None, 0  # widest-reaching build that passed every gate; rewrites asked for reach
-    criticised = 0  # rewrites asked by the fidelity critic (B4_CRITIC)
+    criticised = confined = 0  # rewrites asked by the fidelity critic (B4_CRITIC); by B4_CONFINE
     for attempt in range(tries or IMPL_TRIES):
         root = ws / "roots" / f"{cand['id']}{suffix}_a{attempt}"
         ok, why = implement(client, bench, cand, inc_root, root, feedback, shapes, history)
@@ -1746,7 +1821,11 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                        + (" The saved runs look like this:\n" + facts if facts else ""))
             else:
                 got = {"root": root, "dry": dry, "map": dmap, "attempts": attempt + 1}
-                short = reach_gap(cand, dmap)
+                cf = None
+                if CONFINE and cand.get("trigger") is not None:  # where it acts against where its trigger holds
+                    cf = got["confine"] = F.confine(dry, cur, cand["trigger"], V.load_events)
+                short = reach_gap(cand, dmap, cf["hit"] if cf else None)
+                wide = confine_gap(cand, cf)
                 cv = None
                 if X.CRITIC and criticised < X.CRITIC_TRIES and attempt + 1 < (tries or IMPL_TRIES):
                     vfile = root / "variants" / cand["slot"] / f"{cand['vname']}.py"
@@ -1754,12 +1833,15 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                                   when_defs(cand.get("when")), B._ask_json)
                     got["critic"] = cv
                 if best is None or (cv is None or cv["ok"]) and (not (best.get("critic") or {}).get("ok", True)
-                                                                 or dmap["touched"] > best["map"]["touched"]):
+                                                                 or build_rank(got) > build_rank(best)):
                     best = got  # a build the critic passed is preferred to a wider one it found defects in
                 if cv is not None and not cv["ok"]:
                     criticised += 1
                     why = ("a reviewer who read your code and what it did on the replayed runs found defects:\n- "
-                           + "\n- ".join(cv["defects"]) + ("\nAlso: " + short if short else ""))
+                           + "\n- ".join(cv["defects"]) + ("\nAlso: " + wide if wide else "")
+                           + ("\nAlso: " + short if short else ""))
+                elif wide and confined < CONFINE_TRIES:
+                    confined, why = confined + 1, wide + ("\nAlso: " + short if short else "")
                 elif not short or asked >= REACH_TRIES:
                     return best
                 else:
@@ -2309,6 +2391,13 @@ def sig_excerpts(sg: dict, recs: list[dict], n: int = 3, max_chars: int = 9000) 
     return _cut("\n\n".join(out), max_chars)
 
 
+CONFINE_NOTE = """
+
+The pipeline measures where the built code acts: it replays the saved runs under it and finds on each the first
+model request or executed action that changes. The response must change nothing on runs where the situation it
+responds to never holds, and nothing on any run before that situation first holds; code that acts elsewhere is
+sent back. Choose a slot and a mechanism that can act from that moment on and stay idle before it."""
+
 PORTFOLIO = """
 
 A portfolio of responses to this signature is being built; the responses are compared on held-out runs, so one
@@ -2342,6 +2431,8 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     if prior:
         prompt += PORTFOLIO.format(prior="\n".join(
             f"- slot {c['slot']}, {c['edit_type']}: {c['mechanism'][:400]}" for c in prior))
+    if CONFINE and (not dec or need_when):  # B4_CONFINE: how the build of the design will be measured
+        prompt += CONFINE_NOTE
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
     tg = "mcvdesign" if dec else "sigdesign"
     msgs = [{"role": "user", "content": prompt}]
@@ -2407,23 +2498,33 @@ def decisive_when_issue(expr: str, cases: list[dict], recs: list[dict], srows) -
     return None
 
 
-def fp_gate(bench, val_split, val_ids, built: list, inc_root: Path, client, out, cfg) -> tuple[list, dict]:
+def fp_replay(bench, val_split, srcs: list[dict], root: Path, inc_root: Path, client, cfg) -> list[dict]:
+    """The dry replay of a design on saved held-out runs of the current harness (no model call)."""
+    return D.run_diff(bench, val_split, srcs, root, inc_root, client, f"{B.TAG}_{bench}_{Path(root).name}_fpval", None,
+                      ref_cache(bench, inc_root), dry=True, workers=cfg["workers"])
+
+
+def fp_gate(bench, val_split, val_ids, built: list, inc_root: Path, client, out, cfg, srcs: list | None = None,
+            drys: dict | None = None) -> tuple[list, dict]:
     """v19c: replay each design dry on the current harness's saved held-out runs (each run once). Keep a design when it
     changes at least one of them, or when fewer than FP_COVER of them replay faithfully (its effect there is not
-    known); drop it otherwise. Returns (kept, {design id: footprint})."""
-    seen, srcs = set(), []
-    for x in NC.saved_runs(out, inc_root, val_split, val_ids):
-        p = x.get("trajectory_path")
-        if p and p not in seen and Path(p).exists():
-            seen.add(p)
-            srcs.append(x)
+    known); drop it otherwise. Returns (kept, {design id: footprint}). `srcs`: those runs, when the caller has them
+    (val_saved); `drys`, when given, receives {design id: dry-replay records} (B4_FEC judges on the same replays)."""
+    if srcs is None:
+        seen, srcs = set(), []
+        for x in NC.saved_runs(out, inc_root, val_split, val_ids):
+            p = x.get("trajectory_path")
+            if p and p not in seen and Path(p).exists():
+                seen.add(p)
+                srcs.append(x)
     if not srcs:
         return built, {"saved_runs": 0}
     keep, log = [], {"saved_runs": len(srcs)}
     for b in built:
         root = Path(b[1]["root"])
-        dry = D.run_diff(bench, val_split, srcs, root, inc_root, client, f"{B.TAG}_{bench}_{root.name}_fpval", None,
-                         ref_cache(bench, inc_root), dry=True, workers=cfg["workers"])
+        dry = fp_replay(bench, val_split, srcs, root, inc_root, client, cfg)
+        if drys is not None:
+            drys[b[0]["id"]] = dry
         ok = [x for x in dry if not x.get("unfaithful") and not x.get("error")]
         hit = sum(1 for x in ok if x.get("branched"))
         cover = len(ok) / len(dry) if dry else 0.0
@@ -3048,6 +3149,89 @@ def _pmap(fn, items: list, n: int) -> list:
         return list(ex.map(fn, items))
 
 
+def resample_at(bench, split, recs: list[dict], srcs: list[dict], inc_root: Path, client, out, cfg, tag: str,
+                label: dict) -> dict:
+    """{saved run: record of the current harness resampled at the agent call where a live, non-terminal fork of
+    `recs` diverged} (v18's forced fork). A fork that ended without a new request, or after the saved run's last
+    response, needs none: the saved outcome is its certain control."""
+    by_path = {x["trajectory_path"]: x for x in srcs}
+    need = [{**by_path[x["fork_of"]], "fork_at": int(x["fork_call"])} for x in V.distinct(recs)
+            if x.get("live") and not x.get("terminal") and x.get("fork_call") is not None and x["fork_of"] in by_path]
+    if not need:
+        return {}
+    got = D.run_diff(bench, split, need, inc_root, inc_root, client, f"{B.TAG}_{bench}_{Path(inc_root).name}_{tag}",
+                     out, ref_cache(bench, inc_root), k=0, workers=cfg["workers"], label=label)
+    return {c["fork_of"]: c for c in got if c.get("live") and not c.get("error")}
+
+
+def val_saved(out, inc_root, val_split, val_ids, extra=()) -> list[dict]:
+    """The current harness's saved full runs on the held-out tasks (every roll it has; `extra`: H0's own, when it
+    is H0), one record per trajectory, those whose trajectory exists."""
+    seen, got = set(), []
+    for x in list(NC.saved_runs(out, inc_root, val_split, val_ids)) + list(extra):
+        p = x.get("trajectory_path")
+        if p and p not in seen and not x.get("error") and Path(p).exists():
+            seen.add(p)
+            got.append(x)
+    return got
+
+
+def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Path]], inc_root: Path, client, out,
+              cfg, drys: dict | None = None) -> dict:
+    """B4_FEC (I-14), on the current harness's saved held-out runs `srcs` (no full run). A design replayed faithfully
+    on at least FEC_COV of them and touching at most FEC_SHARE of them is judged footprint-exactly: FEC_K forks where
+    it diverges, against the current harness's own continuation there (the saved outcome and a resample at that
+    call: b4_fec.estimate), an untouched run adding exactly zero. Judged designs are selected at family-wise level
+    FEC_ALPHA (b4_fec.select); the others race, as before. `drys`: dry replays already made (fp_gate).
+    Returns {"rows": {cid: race-like row (`base`: the saved runs' score and solve rate, `need`: z * SE)},
+             "sel": b4_fec.select(...), "log": {cid: footprint and estimates}, "runs": len(srcs)}."""
+    saved = {x["trajectory_path"]: _saved_score(x["trajectory_path"], bool(x["success"])) for x in srcs}
+    solved = {x["trajectory_path"]: float(bool(x["success"])) for x in srcs}
+    rs = sum(saved.values()) / len(saved) if saved else 0.0
+    ro = sum(solved.values()) / len(solved) if solved else 0.0
+    found, log = {}, {}
+    for cid, root in contenders:
+        dry = (drys or {}).get(cid)
+        if dry is None:
+            dry = fp_replay(bench, val_split, srcs, Path(root), inc_root, client, cfg) if srcs else []
+        found[cid] = {"map": F.footprint(dry), "dry": dry}
+        log[cid] = {"map": found[cid]["map"]}
+    blank = {"delta": 0.0, "se": 0.0}  # who is judged depends on the footprint only
+    sel = F.select({c: {"map": v["map"], "est": blank} for c, v in found.items()}, FEC_ALPHA, FEC_COV, FEC_SHARE)
+    for cid, root in contenders:
+        if cid not in sel["judged"]:
+            continue
+        root, dry = Path(root), found[cid]["dry"]
+        hit = {x["fork_of"] for x in dry if x.get("branched") and not x.get("unfaithful") and not x.get("error")}
+        touched = [x for x in srcs if x["trajectory_path"] in hit]
+        recs = []
+        for k in range(FEC_K if touched else 0):
+            recs += D.run_diff(bench, val_split, touched, root, inc_root, client, f"{B.TAG}_{bench}_{root.name}_fec",
+                               out, ref_cache(bench, inc_root), k=k, workers=cfg["workers"],
+                               label={"method": "b4", "phase": "fec", "cand": cid})
+        ctl = resample_at(bench, val_split, recs, touched, inc_root, client, out, cfg, f"fecctl_{cid}",
+                          {"method": "b4", "phase": "fec_ctrl", "cand": cid})
+        fs, fo = defaultdict(list), defaultdict(list)
+        for r in recs:
+            if not r.get("error") and not r.get("unfaithful"):
+                fs[r["fork_of"]].append(_fork_score(r))
+                fo[r["fork_of"]].append(float(bool(r.get("success"))))
+        found[cid]["est"] = F.estimate(dry, fs, {p: _fork_score(c) for p, c in ctl.items()}, saved, kind="both")
+        log[cid].update(est=found[cid]["est"], forks=len(recs), controls=len(ctl),
+                        solve=F.estimate(dry, fo, {p: float(bool(c.get("success"))) for p, c in ctl.items()}, solved,
+                                         kind="both"))
+    if sel["judged"]:
+        sel = F.select({c: {"map": found[c]["map"], "est": found[c]["est"]} for c in sel["judged"]},
+                       FEC_ALPHA, FEC_COV, FEC_SHARE)
+    rows = {}
+    for cid in sel["judged"]:
+        est, sol = log[cid]["est"], log[cid]["solve"]
+        rows[cid] = {"score": round(rs + est["delta"], 4), "solve": round(ro + sol["delta"], 4), "n": est["n"],
+                     "rolls": None, "out_at": None, "base": (round(rs, 4), round(ro, 4)),
+                     "need": round(sel["z"] * est["se"], 4), "fec": True}
+    return {"rows": rows, "sel": sel, "log": log, "runs": len(srcs)}
+
+
 def race(bench, val_split, val_ids, contenders: list[tuple[str, Path]], client, out, cfg, rolls: int,
          ref: tuple[str, Path] | None = None, keep: float | None = None) -> dict:
     """Successive halving on held-out runs (B4 v17). Every contender runs roll 1 on every held-out task; after each
@@ -3100,10 +3284,8 @@ def held_out(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid:
     """`root` run in full on every held-out task, `rolls` times: (mean outcome, full-solve rate, runs). `fresh`
     names a new set of runs (other run tags), for a harness whose earlier runs were the reason it was selected."""
     recs = []
-    for k in range(rolls):
-        recs += B._evaluate(bench, val_split, list(val_ids), root, client,
-                            f"{B.TAG}_{bench}_{Path(root).name}_bake{k}{fresh}", out, workers=cfg["workers"],
-                            label={"method": "b4", "phase": "bakeoff", "cand": cid})
+    for k in range(rolls):  # one code path with the bake-off's own rolls (B4_NULLCAL_PERM reads those)
+        recs += _roll(bench, val_split, val_ids, root, client, out, cfg, k, cid, fresh)
     return X.mean_score(recs), X.solve_rate(recs), len(recs)
 
 
@@ -3287,7 +3469,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3682,11 +3864,16 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                             cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows, pool=pool,
                                               prior=designs[j])
                             designs[j].append(cand)
+                            if CONFINE:  # I-14: where the trigger of the response first holds on each training run
+                                cand["trigger"] = trigger_steps(cand, sg, rtr, srows)
                             got = build(client, bench, tr_split, cand, inc_root, rtr, ws, linter, cfg)
                             built.append((cand, got, j))
                             rlog.setdefault("built", []).append(
                                 {"id": cid, "slot": cand["slot"], "kind": cand["edit_type"], "name": cand["name"],
-                                 "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"]})
+                                 "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"],
+                                 **({"confine": {k: got["confine"][k] for k in (
+                                     "target", "inside", "early", "outside", "precision", "recall")}}
+                                    if got.get("confine") else {})})
                         except (ValueError, Reject) as e:
                             rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
                 if built and SIG_SCREEN > 0:  # v17: counterfactual screen on training forks, before held-out runs
@@ -3695,33 +3882,50 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     rlog["screen"] = {b[0]["id"]: x for b, x in zip(built, scr)}
                     print(f"  [b4 {bench}] signature round {sr} screen: {rlog['screen']}", flush=True)
                     built = [b for b, x in sorted(zip(built, scr), key=lambda p: -p[1]["net"]) if x["pass"]]
+                rolls = max(srolls, RACE_ROLLS) if RACE else srolls
+                fe, judged, drys, vsaved = None, [], {}, []
+                if built and (FP_GATE or FEC):  # what each design changes on the current harness's saved val runs
+                    vsaved = val_saved(out, inc_root, val_split, tasks["val"][1],
+                                       curv if Path(inc_root) == Path(C.H0_ROOT) else ())
                 if built and FP_GATE:  # v19c: a design that changes no saved held-out run is not raced
                     built, rlog["fp_gate"] = fp_gate(bench, val_split, tasks["val"][1], built, inc_root, client,
-                                                     out, cfg)
+                                                     out, cfg, srcs=vsaved, drys=drys)
                     print(f"  [b4 {bench}] signature round {sr} footprint gate: {rlog['fp_gate']}", flush=True)
-                built = built[:RACE_MAX]
+                if built and FEC:  # I-14: designs touching few saved held-out runs are judged footprint-exactly
+                    fe = fec_judge(bench, val_split, vsaved, [(b[0]["id"], b[1]["root"]) for b in built], inc_root,
+                                   client, out, cfg, drys=drys)
+                    rlog["fec"] = {"runs": fe["runs"], "judged": fe["sel"]["judged"], "z": fe["sel"]["z"],
+                                   "passed": fe["sel"]["passed"], "rows": fe["log"]}
+                    print(f"  [b4 {bench}] signature round {sr} FEC: {json.dumps(rlog['fec'], default=str)[:1500]}",
+                          flush=True)
+                    judged = [b for b in built if b[0]["id"] in fe["rows"]]
+                racing = [b for b in built if b not in judged][:RACE_MAX]  # the rest race, as before
+                built = judged + racing
                 if built:
                     # the current harness won a selection on these tasks: fresh runs of it are the reference
-                    rolls = max(srolls, RACE_ROLLS) if RACE else srolls
-                    rr = race(bench, val_split, tasks["val"][1], [(b[0]["id"], b[1]["root"]) for b in built], client,
-                              out, cfg, rolls, ref=(f"{bk.get('chosen')}:fresh", inc_root))
-                    rs, ro, rn = rr["ref"][rolls]
-                    # B4_NULLCAL: the margin the best of these contenders needs (else B4_BAKE_MIN)
-                    need = NC.margin_needed(rr.get("ref_runs") or [], len(built), rolls, RACE_KEEP, RACE, extra=(
+                    rr = race(bench, val_split, tasks["val"][1], [(b[0]["id"], b[1]["root"]) for b in racing], client,
+                              out, cfg, rolls, ref=(f"{bk.get('chosen')}:fresh", inc_root)) if racing else \
+                        {"rows": {}, "ref": {}, "ref_runs": [], "runs": {}}
+                    rr["rows"].update(fe["rows"] if fe else {})
+                    rs, ro, rn = rr["ref"].get(rolls) or (fe["rows"][judged[0][0]["id"]]["base"] + (fe["runs"],))
+                    # B4_NULLCAL: the margin the best of the racing contenders needs (else B4_BAKE_MIN)
+                    need = NC.margin_needed(rr.get("ref_runs") or [], len(racing), rolls, RACE_KEEP, RACE, extra=(
                         NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.NULLCAL and NC.POOL else ()),
-                        arms=[x for v in (rr.get("runs") or {}).values() for x in v])
+                        arms=[x for v in (rr.get("runs") or {}).values() for x in v]) if racing else None
                     rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": rolls,
                                         "need": need}
-                    wins = {}  # signature -> (score, cand, root) of its best response that beat the reference
+                    wins = {}  # signature -> (gain over its reference, cand, root) of its best response that won
                     for cand, got, j in built:
                         row = {"id": cand["id"], **rr["rows"][cand["id"]]}
-                        rs_k, ro_k, _ = rr["ref"][row["rolls"]]  # the reference over as many rolls
+                        # the reference over as many rolls; a judged response: the saved runs it was judged on
+                        rs_k, ro_k = row.get("base") or rr["ref"][row["rolls"]][:2]
+                        gain = row["score"] - rs_k
                         if row["out_at"]:
                             row["raced_out"] = row["out_at"]
                         elif X.BAKE_GUARD and row["solve"] < ro_k:
                             row["guard"] = "fewer full solves than the current harness"
-                        elif row["score"] > rs_k + need and (j not in wins or row["score"] > wins[j][0]):
-                            wins[j] = (row["score"], cand, got["root"])
+                        elif gain > row.get("need", need) and (j not in wins or gain > wins[j][0]):
+                            wins[j] = (gain, cand, got["root"])  # a judged response: its own bound, z * SE
                         rlog.setdefault("val", []).append(row)
                     if wins:
                         top = sorted(wins.values(), key=lambda w: -w[0])
@@ -3730,11 +3934,18 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                             sroot, ids = stack_root(ws, [(w[1], w[2]) for w in top], inc_root)
                             if len(ids) > 1:
                                 key = "stack:" + "+".join(ids)
-                                st = race(bench, val_split, tasks["val"][1], [(key, sroot)], client, out, cfg, rolls)
-                                srow = st["rows"][key]
+                                sf = fec_judge(bench, val_split, vsaved, [(key, sroot)], inc_root, client, out, cfg) \
+                                    if fe and judged else None
+                                if sf and key in sf["rows"]:  # judged as its parts were, on the same saved runs
+                                    srow = sf["rows"][key]
+                                    sgain, sbase = srow["score"] - srow["base"][0], srow["base"][1]
+                                else:
+                                    st = race(bench, val_split, tasks["val"][1], [(key, sroot)], client, out, cfg, rolls)
+                                    srow = st["rows"][key]
+                                    sgain, sbase = srow["score"] - rs, ro
                                 rlog["stack"] = {"ids": ids, **srow}
-                                if srow["score"] > pick[2] and not (X.BAKE_GUARD and srow["solve"] < ro):
-                                    pick = (sroot, ids, srow["score"])
+                                if sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase):
+                                    pick = (sroot, ids, sgain)
                         if NC.CONFIRM > 0:  # B4_NULLCAL_CONFIRM: only fresh rolls of the winner and the reference decide
                             wid = "+".join(pick[1])
                             cf = NC.confirm(lambda side, k: _roll(
