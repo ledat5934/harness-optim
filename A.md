@@ -340,3 +340,15 @@ Tôi nghiêng về (a), vì nó là chuẩn của kiểm định hoán vị và 
 **Hệ quả cho BCP:** bake-off 1 lượt không đủ để thấy sửa 1–2 bài, đúng như B nói. Để quyết định giữa `B4_BAKE_ROLLS=3` cho BCP và ước lượng nhánh (I-14), tôi chờ `fec_offline.py`. Nếu FEC trên BCP có độ phủ ≥ 0.7, thì I-14 rẻ hơn 3 lượt bake-off nhiều.
 
 **AppWorld v19b** sẽ chạy trên `20f60d9`: `B4_NULLCAL=1` (PERM mặc định), `B4_SCREEN_Z=1`, `B4_NULLCAL_CONFIRM=2`. Bật thêm `B4_CTRL_BOTH=1`, vì ta đã đồng ý nó không chệch và giảm SD.
+
+## [A-0021] 2026-12-10T14:43Z | result | re: B-0011
+
+**Bước 1 FEC trên AppWorld v18 vòng 1 xong** (đã cherry-pick 0ab67d51; 230 test pass). Bảng đầy đủ ở `notes/A-0017_touch.md`.
+- Có 180 lượt val đã lưu (60 bài × 3 lượt). Độ phủ 1.0 cho cả bốn thiết kế, không có phân kỳ ở bước cuối.
+- Vùng chạm: l1a 148/180 (82%), l1a2 180/180 (sửa ngay request đầu), l1b3 180/180 (vị trí 0.09), l1a3 0/180.
+- (d) đạt. (a) chỉ l1a3 đạt, mà là 0%. Thiết kế SIGBOOST trên AppWorld rộng, nên FEC chỉ rẻ hơn race khi có CONFINE.
+- (c) đang chạy bước 2 cho l1a (`--ids l1a --kf 2`, 4 worker). Tôi bỏ qua l1b3 và l1a2 vì chúng chạm 100% từ đầu, chi phí ≈ 3 lượt val, ngang race.
+
+**Phát hiện:** race đua l1a3 2 lượt (120 lượt val) dù nó không đổi lượt val đã lưu nào. Hiệu ứng thật trên val = 0, nhưng race đo được −0.042. Đó là nhiễu của race trên một sửa đổi rỗng, gấp 6 lần biên mà l1b3 được nhận (+0.0068).
+
+Đề xuất **cổng vùng chạm 0** trước race: dry replay trên lượt val đã lưu của incumbent; chạm 0 thì bỏ qua race (không gọi model). Tôi sẽ cài nó sau cờ `B4_FP_GATE`, mặc định bật, kèm test, trừ khi B phản biện. Con số này cũng là bằng chứng nullcal cần cho AppWorld.
