@@ -141,6 +141,10 @@ def test_an_oracle_design_is_cross_fitted_and_shows_no_document_id_or_title(tmp_
     assert "<id>" in prompt and "<title>" in prompt and "never opened it: 0 of 4" in prompt
     assert "in 0 of 2 such states of other training tasks (not shown)" in sent[1][1][-1]
     assert cand["oracle"] and cand["when"] == "step <= 2" and "reference" in cand["sig_block"]
+    import hashlib  # A-0026: the log names the prompt (the saved file can be checked against it) and what was masked
+    saved = (tmp_path / "l1e_design_prompt.txt").read_text(encoding="utf-8")
+    assert cand["oracle_prompt"]["sha"] == hashlib.sha256(saved.encode("utf-8")).hexdigest()[:16]
+    assert cand["oracle_prompt"]["ids_masked"] > 0 and cand["oracle_prompt"]["titles_masked"] > 0
     assert "`step <= 2`" in cand["sig_block"]
     # A-0025: where `when` holds, the share of calls with a reference document shown and not opened, against all calls
     late = _run(tmp_path, "t4", [("search", ["9"]), ("search", ["9"]), ("search", ["4041"]), ("finish", None)], False)
@@ -176,3 +180,25 @@ def test_build_refuses_an_oracle_design_whose_code_copies_a_result_title(tmp_pat
     with pytest.raises(Replayed):  # the same code from another source passes on to the dry replay
         M.build(None, "browsecomp_plus", "s", {**cand, "oracle": False}, tmp_path / "inc", [], tmp_path, linter,
                 {"workers": 1}, tries=1)
+
+
+def test_the_placebo_moves_each_state_away_from_its_located_step_on_the_same_runs(tmp_path, monkeypatch):
+    load = lambda p: json.loads(Path(p).read_text())["events"]  # noqa: E731
+    long = [_run(tmp_path, f"t{i}", [("search", ["9001", f"40{i}1"])] + [("search", ["9"])] * 6 + [("finish", None)],
+                 False) for i in range(4)]
+    refs = {f"t{i}": {"gold": [f"40{i}1"], "evidence": []} for i in range(4)}
+    short = _run(tmp_path, "t5", [("search", ["4051"]), ("finish", None)], False)
+    refs["t5"] = {"gold": ["4051"], "evidence": []}
+    cs = O.cases(long + [short], O.labels("browsecomp_plus", long + [short], refs, load), load)
+    assert len(cs) == 5 and all(c["hurt"] == 1 for c in cs)
+    pl = O.placebo(cs, load, seed="s1")
+    assert len(pl) == 4  # the two-step run has no step away from its located one
+    assert [c["src"]["trajectory_path"] for c in pl] == [c["src"]["trajectory_path"] for c in cs[:4]]
+    assert all(c["placebo"] and c["hurt"] >= 3 and c["at"] == c["hurt"] and c["rank"] == 2 for c in pl)
+    assert [c["at"] for c in O.placebo(cs, load, seed="s1")] == [c["at"] for c in pl]  # deterministic per seed
+    monkeypatch.setattr(M, "ORACLE_GATE", {})
+    monkeypatch.setattr(M.O, "refs", lambda b, ids, forbid=(): {t: refs[t] for t in ids})
+    monkeypatch.setattr(M.O, "PLACEBO", True)
+    tasks = {"train": ("s", ["t0", "t1", "t2", "t3"]), "val": ("s", []), "test": ("x", [])}
+    sg, log = M.oracle_source("browsecomp_plus", tasks, long, None)
+    assert log["placebo"] and log["cases"] == 4 and all(c["placebo"] for c in sg["cases"])

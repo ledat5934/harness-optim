@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 from collections import Counter
 from pathlib import Path
@@ -33,6 +34,8 @@ ORACLE = os.environ.get("B4_ORACLE", "0") == "1"           # oracle-located stat
 LOOKAHEAD = int(os.environ.get("B4_ORACLE_LOOKAHEAD", "0"))  # model calls per lookahead fork (0: no lookahead)
 # categories whose hurt step is a located state (A-0024: found_not_read first; read_not_solved when there are enough)
 CATS = tuple(x.strip() for x in os.environ.get("B4_ORACLE_CATS", "found_not_read").split(",") if x.strip())
+# A-0026 control: the same runs and number of states, each moved to a step drawn at random (no localisation)
+PLACEBO = os.environ.get("B4_ORACLE_PLACEBO", "0") == "1"
 SLACK = 1                                                   # steps after the hurt step at which acting still counts
 MIN_LEFT = int(os.environ.get("B4_SIG_MIN_LEFT", "3"))     # as b4_signatures: steps left to act on
 
@@ -414,6 +417,25 @@ def cases(recs: list[dict], labs: dict[str, dict], load_events, categories=("fou
         out.append({"src": r, "at": at, "next_at": at + 1 if at + 1 < n else None, "category": lab["category"],
                     "hurt": lab["hurt"], "rank": lab.get("rank"), "n_calls": n})
     out.sort(key=lambda c: (str(c["src"]["task_id"]), c["src"]["trajectory_path"]))
+    return out
+
+
+def placebo(cs: list[dict], load_events, seed: str = "placebo") -> list[dict]:
+    """The placebo control of A-0026: the same failed runs and categories, each state moved to an executed step drawn
+    at random away from its located one (more than one step before or after it), the rank kept. What the design
+    prompt says at such a state is then false: a design built from these states measures what one more design adds
+    without the localisation. A run too short to move its state in is left out."""
+    rng, out = random.Random(seed), []
+    for c in cs:
+        ev = load_events(c["src"]["trajectory_path"])
+        far = [s for s in range(1, len(_steps(ev))) if abs(s - c["hurt"]) > 1]
+        if not far:
+            continue
+        s = rng.choice(far)
+        at = _call_after_step(ev, s)
+        if at is None:
+            continue
+        out.append({**c, "at": at, "next_at": at + 1 if at + 1 < c["n_calls"] else None, "hurt": s, "placebo": True})
     return out
 
 

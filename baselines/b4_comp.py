@@ -2464,6 +2464,8 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     if CONFINE and (not dec or need_when):  # B4_CONFINE: how the build of the design will be measured
         prompt += CONFINE_NOTE
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
+    oprompt = {"sha": hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16], "ids_masked": prompt.count("<id>"),
+                   "titles_masked": prompt.count("<title>")} if orc else None  # A-0026: the log can check the prompt
     tg = "mcvdesign" if dec else "oracledesign" if orc else "sigdesign"
     msgs = [{"role": "user", "content": prompt}]
     for t in range(MCV_WHEN_TRIES if need_when else 1):
@@ -2506,7 +2508,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
              "at the moment the mechanism describes")
             + (f": where `{d['when']}` holds, with\n{when_defs(d['when'])}\n" if need_when else ".\n")}
     if orc:
-        cand["oracle"] = True
+        cand["oracle"], cand["oracle_prompt"] = True, oprompt
     if cand["when"]:
         cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
     return cand
@@ -3065,9 +3067,12 @@ def oracle_source(bench: str, tasks: dict, rtr: list[dict], pool: list[dict] | N
     ORACLE_GATE["seen"] = O.observed(pool or rtr, V.load_events)  # what any design prompt may have shown
     labs = O.labels(bench, rtr, refs, V.load_events)
     cs = O.cases(rtr, labs, V.load_events, categories=O.CATS)
+    if O.PLACEBO:  # A-0026 control: the same runs, the states at random steps
+        cs = O.placebo(cs, V.load_events, seed=f"placebo:{len(rtr)}:{len(cs)}")
     shown, check = O.halves(cs)
     prof = O.profile(list(labs), labs, bench)
     log = {"references": len(refs), **prof, "cases": len(cs), "shown": len(shown), "check": len(check),
+           **({"placebo": True} if O.PLACEBO else {}),
            "calibration": O.calibration(bench, rtr, refs, V.load_events),
            "proxy": O.proxy_strength(bench, rtr, refs, V.load_events)}
     if len(cs) < MCV_MIN_CASES:
@@ -3631,7 +3636,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS)], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -4043,8 +4048,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                  **({"confine": {k: got["confine"][k] for k in (
                                      "target", "inside", "early", "outside", "precision", "recall")}}
                                     if got.get("confine") else {}),
-                                 **({"oracle_precision": cand["oracle_precision"]}
-                                    if cand.get("oracle_precision") else {})})
+                                 **({"oracle_precision": cand["oracle_precision"],
+                                     "oracle_prompt": cand.get("oracle_prompt")} if cand.get("oracle") else {})})
                         except (ValueError, Reject) as e:
                             rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
                 if built and SIG_SCREEN > 0:  # v17: counterfactual screen on training forks, before held-out runs
