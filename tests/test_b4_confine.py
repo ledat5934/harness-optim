@@ -136,3 +136,82 @@ def test_build_asks_for_a_confined_rewrite_and_keeps_it(tmp_path, monkeypatch):
     calls = iter(plans * 3)
     got = M.build(None, "bench", "train", {**cand, "id": "s1b"}, inc, recs, tmp_path / "ws", None, cfg)
     assert got["attempts"] == 1 and "confine" not in got  # off: the first build that passes every gate
+
+
+# ---------------------------------------------------------------- B4_FEC / B4_FP_GATE in the signature stage
+def _val_runs(tmp, n=10):
+    out = []
+    for i in range(n):
+        p = _traj(tmp, f"v{i}", [("look", {"q": str(i)}, "r" * 40), ("look", {"q": "z"}, "s" * 40),
+                                 ("done", {"answer": "x"}, "ok")])
+        out.append({"trajectory_path": p, "success": i % 2 == 0, "task_id": str(i % 5)})
+    return out
+
+
+def _fake_diff(srcs_all, plan):
+    """b4_diff.run_diff stand-in. plan: root name -> (indices of the saved runs it changes, outcome of its forks)."""
+    idx = {x["trajectory_path"]: i for i, x in enumerate(srcs_all)}
+
+    def run_diff(bench, split, srcs, root, src_root, client, tag, out, cache, k=0, workers=4, label=None, dry=False):
+        name = Path(root).name
+        recs = []
+        for s in srcs:
+            i, p = idx[s["trajectory_path"]], s["trajectory_path"]
+            base = {"fork_of": p, "src_success": s["success"], "task_id": s["task_id"], "root": str(root), "k": k,
+                    "n_saved": 3, "error": None}
+            if s.get("fork_at") is not None:  # the current harness resampled at the call: as the saved run went
+                recs.append({**base, "branched": True, "live": True, "terminal": False, "fork_call": s["fork_at"],
+                             "success": s["success"]})
+                continue
+            hit, win = plan[name]
+            b = i in hit
+            rec = {**base, "branched": b, "live": b, "terminal": False, "fork_call": 1 if b else None}
+            if not dry:
+                rec["success"] = win if b else s["success"]
+            recs.append(rec)
+        return recs
+    return run_diff
+
+
+def test_fec_judges_narrow_responses_gates_silent_ones_and_leaves_wide_ones_to_the_race(tmp_path, monkeypatch):
+    srcs = _val_runs(tmp_path)
+    plan = {"silent": ([], False), "narrow": ([1, 3, 5], True), "wide": (list(range(8)), True)}
+    monkeypatch.setattr(M.D, "run_diff", _fake_diff(srcs, plan))
+    monkeypatch.setattr(M, "ref_cache", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "FP_GATE", True)
+    cont = [(n, tmp_path / n) for n in plan]
+    fe = M.fec_judge("bench", "val", srcs, cont, tmp_path / "inc", None, None, {"workers": 1}, judge=True)
+    assert fe["silent"] == ["silent"] and fe["sel"]["judged"] == ["narrow"] and "wide" not in fe["rows"]
+    row, est = fe["rows"]["narrow"], fe["log"]["narrow"]["est"]
+    # three failed saved runs turned into successes by every fork; control = (saved 0 + resample 0) / 2
+    assert est["delta_runs"] == 3.0 and est["n"] == 10 and est["W"] == 3 and est["L"] == 0
+    assert row["base"] == (0.5, 0.5) and row["score"] == 0.8 and row["fec"] and row["need"] > 0
+    assert fe["log"]["narrow"]["forks"] == 2 * 3 and fe["log"]["narrow"]["controls"] == 3
+    assert fe["log"]["wide"]["map"]["share"] == 0.8 and "est" not in fe["log"]["wide"]
+    off = M.fec_judge("bench", "val", srcs, cont, tmp_path / "inc", None, None, {"workers": 1}, judge=False)
+    assert off["silent"] == ["silent"] and off["rows"] == {} and off["sel"]["judged"] == []  # the gate alone
+    monkeypatch.setattr(M, "FP_GATE", False)
+    nogate = M.fec_judge("bench", "val", srcs, cont, tmp_path / "inc", None, None, {"workers": 1}, judge=True)
+    assert nogate["silent"] == [] and sorted(nogate["sel"]["judged"]) == ["narrow", "silent"]
+    assert nogate["rows"]["silent"]["score"] == 0.5 and nogate["rows"]["silent"]["need"] == 0.0  # can never win
+
+
+def test_fec_harmful_narrow_response_is_not_selected(tmp_path, monkeypatch):
+    srcs = _val_runs(tmp_path)
+    plan = {"harm": ([0, 2, 4], False)}  # breaks three solved runs
+    monkeypatch.setattr(M.D, "run_diff", _fake_diff(srcs, plan))
+    monkeypatch.setattr(M, "ref_cache", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(M.X, "DENSE", False)
+    fe = M.fec_judge("bench", "val", srcs, [("harm", tmp_path / "harm")], tmp_path / "inc", None, None,
+                     {"workers": 1})
+    assert fe["sel"]["judged"] == ["harm"] and fe["sel"]["passed"] == []
+    assert fe["log"]["harm"]["est"]["delta_runs"] == -3.0 and fe["rows"]["harm"]["score"] == 0.2
+
+
+def test_val_saved_keeps_one_record_per_existing_trajectory(tmp_path, monkeypatch):
+    srcs = _val_runs(tmp_path, 4)
+    gone = {"trajectory_path": str(tmp_path / "missing.json"), "success": True, "task_id": "9"}
+    monkeypatch.setattr(M.NC, "saved_runs", lambda *a, **k: srcs[:3] + [gone])
+    got = M.val_saved(None, tmp_path, "val", ["0", "1"], extra=srcs[2:] + [{**srcs[0], "error": "x"}])
+    assert [x["trajectory_path"] for x in got] == [x["trajectory_path"] for x in srcs]

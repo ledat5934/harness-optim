@@ -189,6 +189,12 @@ CONFINE = os.environ.get("B4_CONFINE", "0") == "1"  # I-14: a signature response
 CONFINE_PREC = float(os.environ.get("B4_CONFINE_PREC", "0.5"))  # least share of the runs it changes that are inside
 CONFINE_TRIES = int(os.environ.get("B4_CONFINE_TRIES", "2"))  # rewrites asked for an edit that acts beyond it
 END_FAMILIES = ("self-report", "wording")  # signatures tested on the call that ends the run (b4_signatures)
+FEC = os.environ.get("B4_FEC", "0") == "1"  # I-14: footprint-exact evaluation on held-out runs in place of the race
+FEC_K = int(os.environ.get("B4_FEC_K", "2"))  # forks of a response per held-out run it touches
+FEC_ALPHA = float(os.environ.get("B4_FEC_ALPHA", "0.1"))  # family-wise level of the selection over judged responses
+FEC_COV = float(os.environ.get("B4_FEC_COV", "0.7"))  # least share of the held-out runs replayed faithfully
+FEC_SHARE = float(os.environ.get("B4_FEC_SHARE", "0.3"))  # most share of them a judged response may touch
+FP_GATE = os.environ.get("B4_FP_GATE", "1") == "1"  # a response that changes no saved held-out run is not raced
 OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
 SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
 MAX_LITERAL = 400                                   # longest string constant in a component (no prompt edits)
@@ -3097,6 +3103,94 @@ def _pmap(fn, items: list, n: int) -> list:
         return list(ex.map(fn, items))
 
 
+def resample_at(bench, split, recs: list[dict], srcs: list[dict], inc_root: Path, client, out, cfg, tag: str,
+                label: dict) -> dict:
+    """{saved run: record of the current harness resampled at the agent call where a live, non-terminal fork of
+    `recs` diverged} (v18's forced fork). A fork that ended without a new request, or after the saved run's last
+    response, needs none: the saved outcome is its certain control."""
+    by_path = {x["trajectory_path"]: x for x in srcs}
+    need = [{**by_path[x["fork_of"]], "fork_at": int(x["fork_call"])} for x in V.distinct(recs)
+            if x.get("live") and not x.get("terminal") and x.get("fork_call") is not None and x["fork_of"] in by_path]
+    if not need:
+        return {}
+    got = D.run_diff(bench, split, need, inc_root, inc_root, client, f"{B.TAG}_{bench}_{Path(inc_root).name}_{tag}",
+                     out, ref_cache(bench, inc_root), k=0, workers=cfg["workers"], label=label)
+    return {c["fork_of"]: c for c in got if c.get("live") and not c.get("error")}
+
+
+def val_saved(out, inc_root, val_split, val_ids, extra=()) -> list[dict]:
+    """The current harness's saved full runs on the held-out tasks (every roll it has; `extra`: H0's own, when it
+    is H0), one record per trajectory, those whose trajectory exists."""
+    seen, got = set(), []
+    for x in list(NC.saved_runs(out, inc_root, val_split, val_ids)) + list(extra):
+        p = x.get("trajectory_path")
+        if p and p not in seen and not x.get("error") and Path(p).exists():
+            seen.add(p)
+            got.append(x)
+    return got
+
+
+def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Path]], inc_root: Path, client, out,
+              cfg, judge: bool = True) -> dict:
+    """I-14, on the current harness's saved held-out runs `srcs` (no full run). A dry replay (no model call) finds
+    where each response first changes each run. B4_FP_GATE: a response that changes none of them has no measurable
+    effect there and is not raced (`silent`). B4_FEC (`judge`): a response replayed faithfully on at least FEC_COV
+    of the runs and touching at most FEC_SHARE of them is judged footprint-exactly: FEC_K forks where it diverges,
+    against the current harness's own continuation there (the saved outcome and a resample at that call:
+    b4_fec.estimate); an untouched run adds exactly zero. Judged responses are selected at family-wise level
+    FEC_ALPHA (b4_fec.select). The others race, as before.
+    Returns {"rows": {cid: race-like row (`base`: the saved runs' score and solve rate, `need`: z * SE)},
+             "silent": [cid], "sel": b4_fec.select(...), "log": {cid: footprint and estimates}}."""
+    saved = {x["trajectory_path"]: _saved_score(x["trajectory_path"], bool(x["success"])) for x in srcs}
+    solved = {x["trajectory_path"]: float(bool(x["success"])) for x in srcs}
+    rs = sum(saved.values()) / len(saved) if saved else 0.0
+    ro = sum(solved.values()) / len(solved) if solved else 0.0
+    found, log = {}, {}
+    for cid, root in contenders:
+        root = Path(root)
+        dry = D.run_diff(bench, val_split, srcs, root, inc_root, client, f"{B.TAG}_{bench}_{root.name}_fecval", None,
+                         ref_cache(bench, inc_root), dry=True, workers=cfg["workers"]) if srcs else []
+        found[cid] = {"map": F.footprint(dry), "dry": dry}
+        log[cid] = {"map": found[cid]["map"]}
+    silent = sorted(c for c, v in found.items() if FP_GATE and v["map"]["forkable"] and not v["map"]["touched"]
+                    and v["map"]["coverage"] >= FEC_COV)
+    blank = {"delta": 0.0, "se": 0.0}
+    sel = F.select({c: {"map": v["map"], "est": blank} for c, v in found.items() if c not in silent},
+                   FEC_ALPHA, FEC_COV, FEC_SHARE) if judge else {"judged": [], "passed": [], "z": None}
+    for cid, root in contenders:
+        if cid not in sel["judged"]:
+            continue
+        root, dry = Path(root), found[cid]["dry"]
+        hit = {x["fork_of"] for x in dry if x.get("branched") and not x.get("unfaithful") and not x.get("error")}
+        touched = [x for x in srcs if x["trajectory_path"] in hit]
+        recs = []
+        for k in range(FEC_K if touched else 0):
+            recs += D.run_diff(bench, val_split, touched, root, inc_root, client, f"{B.TAG}_{bench}_{root.name}_fec",
+                               out, ref_cache(bench, inc_root), k=k, workers=cfg["workers"],
+                               label={"method": "b4", "phase": "fec", "cand": cid})
+        ctl = resample_at(bench, val_split, recs, touched, inc_root, client, out, cfg, f"fecctl_{cid}",
+                          {"method": "b4", "phase": "fec_ctrl", "cand": cid})
+        fs, fo = defaultdict(list), defaultdict(list)
+        for r in recs:
+            if not r.get("error") and not r.get("unfaithful"):
+                fs[r["fork_of"]].append(_fork_score(r))
+                fo[r["fork_of"]].append(float(bool(r.get("success"))))
+        found[cid]["est"] = F.estimate(dry, fs, {p: _fork_score(c) for p, c in ctl.items()}, saved, kind="both")
+        log[cid].update(est=found[cid]["est"], forks=len(recs), controls=len(ctl),
+                        solve=F.estimate(dry, fo, {p: float(bool(c.get("success"))) for p, c in ctl.items()}, solved,
+                                         kind="both"))
+    if sel["judged"]:
+        sel = F.select({c: {"map": found[c]["map"], "est": found[c]["est"]} for c in sel["judged"]},
+                       FEC_ALPHA, FEC_COV, FEC_SHARE)
+    rows = {}
+    for cid in sel["judged"]:
+        est, sol = log[cid]["est"], log[cid]["solve"]
+        rows[cid] = {"score": round(rs + est["delta"], 4), "solve": round(ro + sol["delta"], 4), "n": est["n"],
+                     "rolls": None, "out_at": None, "base": (round(rs, 4), round(ro, 4)),
+                     "need": round(sel["z"] * est["se"], 4), "fec": True}
+    return {"rows": rows, "silent": silent, "sel": sel, "log": log, "runs": len(srcs)}
+
+
 def race(bench, val_split, val_ids, contenders: list[tuple[str, Path]], client, out, cfg, rolls: int,
          ref: tuple[str, Path] | None = None, keep: float | None = None) -> dict:
     """Successive halving on held-out runs (B4 v17). Every contender runs roll 1 on every held-out task; after each
@@ -3334,7 +3428,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3747,29 +3841,46 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     rlog["screen"] = {b[0]["id"]: x for b, x in zip(built, scr)}
                     print(f"  [b4 {bench}] signature round {sr} screen: {rlog['screen']}", flush=True)
                     built = [b for b, x in sorted(zip(built, scr), key=lambda p: -p[1]["net"]) if x["pass"]]
-                built = built[:RACE_MAX]
+                rolls = max(srolls, RACE_ROLLS) if RACE else srolls
+                fe, judged = None, []
+                if built and (FEC or FP_GATE):  # I-14: what each response changes on saved held-out runs
+                    vsaved = val_saved(out, inc_root, val_split, tasks["val"][1],
+                                       curv if Path(inc_root) == Path(C.H0_ROOT) else ())
+                    fe = fec_judge(bench, val_split, vsaved, [(b[0]["id"], b[1]["root"]) for b in built], inc_root,
+                                   client, out, cfg, judge=FEC)
+                    rlog["fec"] = {"runs": fe["runs"], "silent": fe["silent"], "judged": fe["sel"]["judged"],
+                                   "z": fe["sel"]["z"], "passed": fe["sel"]["passed"], "rows": fe["log"]}
+                    print(f"  [b4 {bench}] signature round {sr} footprints: {json.dumps(rlog['fec'], default=str)[:1500]}",
+                          flush=True)
+                    judged = [b for b in built if b[0]["id"] in fe["rows"]]
+                    built = [b for b in built if b[0]["id"] not in fe["silent"]]
+                racing = [b for b in built if b not in judged][:RACE_MAX]  # the rest race, as before
+                built = judged + racing
                 if built:
                     # the current harness won a selection on these tasks: fresh runs of it are the reference
-                    rolls = max(srolls, RACE_ROLLS) if RACE else srolls
-                    rr = race(bench, val_split, tasks["val"][1], [(b[0]["id"], b[1]["root"]) for b in built], client,
-                              out, cfg, rolls, ref=(f"{bk.get('chosen')}:fresh", inc_root))
-                    rs, ro, rn = rr["ref"][rolls]
-                    # B4_NULLCAL: the margin the best of these contenders needs (else B4_BAKE_MIN)
-                    need = NC.margin_needed(rr.get("ref_runs") or [], len(built), rolls, RACE_KEEP, RACE, extra=(
+                    rr = race(bench, val_split, tasks["val"][1], [(b[0]["id"], b[1]["root"]) for b in racing], client,
+                              out, cfg, rolls, ref=(f"{bk.get('chosen')}:fresh", inc_root)) if racing else \
+                        {"rows": {}, "ref": {}, "ref_runs": [], "runs": {}}
+                    rr["rows"].update(fe["rows"] if fe else {})
+                    rs, ro, rn = rr["ref"].get(rolls) or (fe["rows"][judged[0][0]["id"]]["base"] + (fe["runs"],))
+                    # B4_NULLCAL: the margin the best of the racing contenders needs (else B4_BAKE_MIN)
+                    need = NC.margin_needed(rr.get("ref_runs") or [], len(racing), rolls, RACE_KEEP, RACE, extra=(
                         NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.NULLCAL and NC.POOL else ()),
-                        arms=[x for v in (rr.get("runs") or {}).values() for x in v])
+                        arms=[x for v in (rr.get("runs") or {}).values() for x in v]) if racing else None
                     rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": rolls,
                                         "need": need}
-                    wins = {}  # signature -> (score, cand, root) of its best response that beat the reference
+                    wins = {}  # signature -> (gain over its reference, cand, root) of its best response that won
                     for cand, got, j in built:
                         row = {"id": cand["id"], **rr["rows"][cand["id"]]}
-                        rs_k, ro_k, _ = rr["ref"][row["rolls"]]  # the reference over as many rolls
+                        # the reference over as many rolls; a judged response: the saved runs it was judged on
+                        rs_k, ro_k = row.get("base") or rr["ref"][row["rolls"]][:2]
+                        gain = row["score"] - rs_k
                         if row["out_at"]:
                             row["raced_out"] = row["out_at"]
                         elif X.BAKE_GUARD and row["solve"] < ro_k:
                             row["guard"] = "fewer full solves than the current harness"
-                        elif row["score"] > rs_k + need and (j not in wins or row["score"] > wins[j][0]):
-                            wins[j] = (row["score"], cand, got["root"])
+                        elif gain > row.get("need", need) and (j not in wins or gain > wins[j][0]):
+                            wins[j] = (gain, cand, got["root"])  # a judged response: its own bound, z * SE
                         rlog.setdefault("val", []).append(row)
                     if wins:
                         top = sorted(wins.values(), key=lambda w: -w[0])
@@ -3778,11 +3889,18 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                             sroot, ids = stack_root(ws, [(w[1], w[2]) for w in top], inc_root)
                             if len(ids) > 1:
                                 key = "stack:" + "+".join(ids)
-                                st = race(bench, val_split, tasks["val"][1], [(key, sroot)], client, out, cfg, rolls)
-                                srow = st["rows"][key]
+                                sf = fec_judge(bench, val_split, vsaved, [(key, sroot)], inc_root, client, out, cfg) \
+                                    if fe and FEC and judged else None
+                                if sf and key in sf["rows"]:  # judged as its parts were, on the same saved runs
+                                    srow = sf["rows"][key]
+                                    sgain, sbase = srow["score"] - srow["base"][0], srow["base"][1]
+                                else:
+                                    st = race(bench, val_split, tasks["val"][1], [(key, sroot)], client, out, cfg, rolls)
+                                    srow = st["rows"][key]
+                                    sgain, sbase = srow["score"] - rs, ro
                                 rlog["stack"] = {"ids": ids, **srow}
-                                if srow["score"] > pick[2] and not (X.BAKE_GUARD and srow["solve"] < ro):
-                                    pick = (sroot, ids, srow["score"])
+                                if sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase):
+                                    pick = (sroot, ids, sgain)
                         if NC.CONFIRM > 0:  # B4_NULLCAL_CONFIRM: only fresh rolls of the winner and the reference decide
                             wid = "+".join(pick[1])
                             cf = NC.confirm(lambda side, k: _roll(
