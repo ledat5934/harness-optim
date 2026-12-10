@@ -57,31 +57,37 @@ def test_split_at_call_and_render(tmp_path):
 
 def test_decisive_case_is_the_last_point_a_resample_still_succeeds(tmp_path, monkeypatch):
     runs = [{"task_id": f"t{i}", "success": False, "trajectory_path": _traj(tmp_path, f"f{i}", 8, False)}
-            for i in range(3)]
+            for i in range(4)]
     okp = _traj(tmp_path, "ok", 8, True, tag="b")
     # run 0: resamples succeed at points 2 and 4, not at 6 -> decisive at 4, drop 1.0 - 0.0
     # run 1: succeed only at point 2 (half) -> decisive at 2, next point 0.0
-    # run 2: never -> no case
-    wins = {(0, 2): [1, 1], (0, 4): [1, 1], (0, 6): [0, 0], (1, 2): [1, 0], (1, 4): [0, 0], (1, 6): [0, 0]}
+    # run 2: never at 2/4/6 -> resampled at the early point 1, where it succeeds -> decisive at 1
+    # run 3: its task was never solved -> not resampled at all
+    wins = {(0, 2): [1, 1], (0, 4): [1, 1], (0, 6): [0, 0], (1, 2): [1, 0], (1, 4): [0, 0], (1, 6): [0, 0],
+            (2, 1): [0, 1]}
     idx = {r["trajectory_path"]: i for i, r in enumerate(runs)}
+    asked = []
 
     def fake_diff(bench, split, srcs, root, src_root, client, tag, out, cache, k=0, workers=1, label=None, dry=False):
         assert Path(root) == Path(src_root)  # a resample: the same harness
+        asked.extend((idx[s["trajectory_path"]], s["fork_at"]) for s in srcs)
         return [{"fork_of": s["trajectory_path"], "fork_call": s["fork_at"], "live": True, "error": None,
                  "success": bool(wins.get((idx[s["trajectory_path"]], s["fork_at"]), [0, 0])[k]),
                  "trajectory_path": okp} for s in srcs]
     monkeypatch.setattr(M.D, "run_diff", fake_diff)
     monkeypatch.setattr(M, "ref_cache", lambda *a: tmp_path)
-    dec = M.mc_decisive("toy", "train", runs + [{"task_id": "t9", "success": True, "trajectory_path": okp}],
-                        tmp_path, None, None, {"workers": 1}, "s1")
+    known = [{"task_id": f"t{i}", "success": True, "trajectory_path": okp} for i in range(3)]
+    dec = M.mc_decisive("toy", "train", runs, tmp_path, None, None, {"workers": 1}, "s1", known=known)
     by = {c["src"]["task_id"]: c for c in dec["cases"]}
-    assert set(by) == {"t0", "t1"}
+    assert set(by) == {"t0", "t1", "t2"} and 3 not in {i for i, _ in asked}
     assert by["t0"]["at"] == 4 and by["t0"]["v"] == 1.0 and by["t0"]["v_next"] == 0.0
     assert by["t1"]["at"] == 2 and by["t1"]["v"] == 0.5
+    assert by["t2"]["at"] == 1 and by["t2"]["v"] == 0.5 and by["t2"]["v_next"] == 0.0
+    assert {p for i, p in asked if i in (0, 1)} == {2, 4, 6}  # only the all-zero run gets the early point
     assert dec["cases"][0]["src"]["task_id"] == "t0"  # the larger drop first
-    assert dec["stats"]["runs"] == 3 and dec["stats"]["cases"] == 2 and dec["stats"]["forks"] == 3 * 3 * 2
+    assert dec["stats"]["runs"] == 3 and dec["stats"]["early"] == 1 and dec["stats"]["forks"] == 3 * 3 * 2 + 2
     sg = M.decisive_sig(dec)
-    assert sg["family"] == "decisive" and len(sg["runs"]) == 2 and sg["code"] is None
+    assert sg["family"] == "decisive" and len(sg["runs"]) == 3 and sg["code"] is None
 
 
 def test_decisive_design_reads_both_futures_and_later_designs_read_other_pairs(tmp_path, monkeypatch):

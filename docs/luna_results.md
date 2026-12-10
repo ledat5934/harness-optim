@@ -1970,3 +1970,11 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
 **Kiểm tra.** Trên lượt BCP thật: không có `fork_at` thì phát lại khớp lượt đã lưu tới cuối; có `fork_at` thì nhánh sống đúng từ lời gọi p. Có 5 test mới, bộ test đủ 201 passed.
 
 **Chạy.** Chạy lại từ cache trên BCP và AppWorld: các bước trước phát lại, giai đoạn chữ ký có thêm nguồn định vị mới. TB2 chạy sau khi v17 xong.
+
+### 36.1 Kết quả v18 trên BCP, và v18b
+
+- **BCP (v18).** Pipeline lấy mẫu lại 16 lượt trượt, 96 nhánh. Chỉ 1 lượt có trạng thái mà từ đó agent còn thành công được. V trung bình là 0.0 / 0.03 / 0.03 ở 25 / 50 / 75% lượt. Thiết kế cần ít nhất 3 trường hợp, nên không có thiết kế từ nguồn này. Phần còn lại giống hệt v17: harness không đổi, test 33%.
+- **Đọc kết quả.** Trên BCP, từ 25% lượt trở đi, lượt trượt gần như không cứu được. Có hai khả năng: lượt hỏng từ rất sớm, hoặc bài đó quá khó với model. Nếu là trường hợp thứ hai, không sửa đổi harness nào giữa lượt giúp được.
+- **v18b (cải tiến khâu lấy mẫu, vẫn là thay đổi pipeline).**
+  1. Chỉ lấy mẫu lại lượt trượt của những bài mà ít nhất một lượt trong dòng dõi harness đã giải được (`B4_MCV_SOLVED`). Bài chưa lượt nào giải được thì V = 0 ở mọi điểm, không có gì để định vị.
+  2. Lượt nào có V = 0 ở mọi điểm thì được lấy mẫu thêm một lần ở điểm sớm 8% lượt (`B4_MCV_EARLY`), vì lượt có thể đã hỏng trước điểm đầu tiên.
