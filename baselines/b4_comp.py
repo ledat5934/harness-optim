@@ -132,6 +132,8 @@ weighted by how many runs each stratum holds among those the response touches (`
 estimated change in solved training runs. It passes when that estimate is positive. v19b (B4_SCREEN_STRATA): three
 strata (flagged failures, other failures, successes), forks in proportion to each stratum's size, the estimate's
 standard error, and a pass rule delta + B4_SCREEN_Z * SE > 0.
+v19c (B4_FP_GATE): before the race, each screened design is replayed dry on the current harness's saved held-out
+runs; one that changes none of them (with enough of them replayed faithfully) has no held-out effect and is not raced.
 v12-v14 (END_REVIEW, GIVEUP_GATE, END_GIVEUP, METACOG) put rules written by hand into the harness; they are run
 off (B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0) whenever B4 is compared with the other methods.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
@@ -243,6 +245,13 @@ SCREEN_CTRL = os.environ.get("B4_SCREEN_CTRL", "1") == "1"
 # when delta + B4_SCREEN_Z * SE > 0 (Z = 0: a positive estimate; Z = 1: not clearly harmful).
 SCREEN_STRATA = os.environ.get("B4_SCREEN_STRATA", "1") == "1"
 SCREEN_Z = float(os.environ.get("B4_SCREEN_Z", "0"))
+# v19c footprint gate: before the race, each screened design is replayed dry (no model call) on the current harness's
+# saved held-out runs. A design that changes none of them, with at least FP_COVER of them replayed faithfully, has
+# exactly zero effect on those runs (the coupling: the same path up to a divergence that never comes), so it cannot
+# clear any positive margin and is not raced. Measured on AppWorld v18 round 1: a design touching 0 of 180 saved val
+# runs was raced for 2 rolls and moved the margin by -0.042, all of it race noise.
+FP_GATE = os.environ.get("B4_FP_GATE", "1") == "1"
+FP_COVER = float(os.environ.get("B4_FP_COVER", "0.9"))
 # Balanced control (B4_CTRL_BOTH). A saved run of the current harness is itself a draw of that harness's continuation
 # from every state it passed through, so its outcome is an unbiased control for a fork at any divergence point, not
 # only at a terminal one (the strata weights above remove the selection on the saved outcome). The resampled control
@@ -2398,6 +2407,34 @@ def decisive_when_issue(expr: str, cases: list[dict], recs: list[dict], srows) -
     return None
 
 
+def fp_gate(bench, val_split, val_ids, built: list, inc_root: Path, client, out, cfg) -> tuple[list, dict]:
+    """v19c: replay each design dry on the current harness's saved held-out runs (each run once). Keep a design when it
+    changes at least one of them, or when fewer than FP_COVER of them replay faithfully (its effect there is not
+    known); drop it otherwise. Returns (kept, {design id: footprint})."""
+    seen, srcs = set(), []
+    for x in NC.saved_runs(out, inc_root, val_split, val_ids):
+        p = x.get("trajectory_path")
+        if p and p not in seen and Path(p).exists():
+            seen.add(p)
+            srcs.append(x)
+    if not srcs:
+        return built, {"saved_runs": 0}
+    keep, log = [], {"saved_runs": len(srcs)}
+    for b in built:
+        root = Path(b[1]["root"])
+        dry = D.run_diff(bench, val_split, srcs, root, inc_root, client, f"{B.TAG}_{bench}_{root.name}_fpval", None,
+                         ref_cache(bench, inc_root), dry=True, workers=cfg["workers"])
+        ok = [x for x in dry if not x.get("unfaithful") and not x.get("error")]
+        hit = sum(1 for x in ok if x.get("branched"))
+        cover = len(ok) / len(dry) if dry else 0.0
+        drop = hit == 0 and cover >= FP_COVER
+        log[b[0]["id"]] = {"touched": hit, "faithful": len(ok), "coverage": round(cover, 3),
+                           "share": round(hit / len(ok), 3) if ok else 0.0, "raced": not drop}
+        if not drop:
+            keep.append(b)
+    return keep, log
+
+
 def sig_screen(bench, split, cand: dict, got: dict, inc_root: Path, rtr: list[dict], sg: dict, client, out,
                cfg) -> dict:
     """Counterfactual screen of a response (B4 v17), before any held-out run: forks of the current harness's
@@ -3250,7 +3287,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3658,6 +3695,10 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     rlog["screen"] = {b[0]["id"]: x for b, x in zip(built, scr)}
                     print(f"  [b4 {bench}] signature round {sr} screen: {rlog['screen']}", flush=True)
                     built = [b for b, x in sorted(zip(built, scr), key=lambda p: -p[1]["net"]) if x["pass"]]
+                if built and FP_GATE:  # v19c: a design that changes no saved held-out run is not raced
+                    built, rlog["fp_gate"] = fp_gate(bench, val_split, tasks["val"][1], built, inc_root, client,
+                                                     out, cfg)
+                    print(f"  [b4 {bench}] signature round {sr} footprint gate: {rlog['fp_gate']}", flush=True)
                 built = built[:RACE_MAX]
                 if built:
                     # the current harness won a selection on these tasks: fresh runs of it are the reference
