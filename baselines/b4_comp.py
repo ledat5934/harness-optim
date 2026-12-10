@@ -124,6 +124,12 @@ estimates the state's value; the last point from which the agent still succeeds 
 successful resample from it is a contrast with the SAME history: one state, two futures. The design LLM reads such
 pairs (`DECISIVE`; each portfolio design reads other pairs) and proposes the edit; screen, race, stack and prune
 follow unchanged.
+B4 v19 (B4_SCREEN_CTRL): the counterfactual screen gets a control arm. v18 showed that the current harness, resampled
+from a failed run's own state, often succeeds by itself, so a fork that "fixes" a failure may only be resampling
+luck. Each live fork of a response is matched by the current harness resampled at the same agent call
+(`screen_controls`), and the screen judges the paired difference, per stratum (failed / successful saved runs),
+weighted by how many runs each stratum holds among those the response touches (`controlled_effect`): the
+estimated change in solved training runs. It passes when that estimate is positive.
 v12-v14 (END_REVIEW, GIVEUP_GATE, END_GIVEUP, METACOG) put rules written by hand into the harness; they are run
 off (B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0) whenever B4 is compared with the other methods.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
@@ -219,6 +225,14 @@ SIG_TRAIN_ROLLS = int(os.environ.get("B4_SIG_TRAIN_ROLLS", "2"))  # runs per tra
 # B4_PAR at a time), and the winners of different signatures stacked (B4_SIG_STACK) before backfitting prunes.
 SIG_DESIGNS = int(os.environ.get("B4_SIG_DESIGNS", "3"))
 SIG_SCREEN = int(os.environ.get("B4_SIG_SCREEN", "12"))
+# v19: a controlled, population-weighted screen (B4_SCREEN_CTRL). A live fork continues from a state the current
+# harness can continue from too, and resampling the current harness there succeeds often (v18 measured V = 0.1-0.35
+# on AppWorld failures): counting fork wins against the saved outcome credits an edit with resampling luck. Each live
+# fork gets a control, the current harness resampled at the same agent call, and the screen judges the paired
+# difference. The forks oversample failed runs (two thirds) while most runs the edit touches may be successes, so the
+# per-stratum mean differences are weighted by how many touched runs each stratum holds: the estimate is the change in
+# solved training runs the edit would cause, and the screen passes when it is positive.
+SCREEN_CTRL = os.environ.get("B4_SCREEN_CTRL", "1") == "1"
 RACE = os.environ.get("B4_RACE", "1") == "1"
 RACE_KEEP = float(os.environ.get("B4_RACE_KEEP", "0.5"))
 RACE_ROLLS = int(os.environ.get("B4_RACE_ROLLS", "3"))
@@ -2386,8 +2400,77 @@ def sig_screen(bench, split, cand: dict, got: dict, inc_root: Path, rtr: list[di
                       out, ref_cache(bench, inc_root), k=0, workers=cfg["workers"],
                       label={"method": "b4", "phase": "sig_screen", "cand": cand["id"]}) if srcs else []
     t = otally(recs)
-    return {"forks": len(srcs), "failed": n_fail, "solved": n_ok, "W": t["W"], "L": t["L"], "net": t["W"] - t["L"],
-            "pass": t["W"] > t["L"]}
+    row = {"forks": len(srcs), "failed": n_fail, "solved": n_ok, "W": t["W"], "L": t["L"], "net": t["W"] - t["L"],
+           "pass": t["W"] > t["L"]}
+    if not SCREEN_CTRL or not recs:
+        return row
+    ctrl = screen_controls(bench, split, cand, recs, srcs, inc_root, client, out, cfg)
+    est = controlled_effect(recs, ctrl, {False: len(fails), True: len(goods)})
+    return {**row, "raw": {"W": t["W"], "L": t["L"]}, **est, "pass": est["delta"] > X.EPS}
+
+
+def _fork_score(x: dict) -> float:
+    """Outcome of a fork, graded with B4_DENSE (as otally reads it), else binary."""
+    return X.score_rec(x) if X.DENSE else float(bool(x.get("success")))
+
+
+def _saved_score(path: str, success: bool) -> float:
+    return 1.0 if success else (X.score_path(path) if X.DENSE else 0.0)
+
+
+def screen_controls(bench, split, cand: dict, recs: list[dict], srcs: list[dict], inc_root: Path, client, out,
+                    cfg) -> dict:
+    """B4 v19: the control arm of the screen, {saved run: control outcome}. A live, non-terminal fork is matched by the
+    current harness resampled at the same agent call (v18's forced fork: saved responses up to the call, the model
+    live from it). A fork that ended without a new request, or after the saved run's last response, has a certain
+    control: the saved outcome. Forks with no usable control are left out."""
+    by_path = {s["trajectory_path"]: s for s in srcs}
+    ctrl, need = {}, []
+    for x in V.distinct(recs):
+        p = x["fork_of"]
+        if x.get("live") and not x.get("terminal") and x.get("fork_call") is not None and p in by_path:
+            need.append({**by_path[p], "fork_at": int(x["fork_call"])})
+        else:
+            ctrl[p] = _saved_score(p, bool(x["src_success"]))
+    if need:
+        got = D.run_diff(bench, split, need, inc_root, inc_root, client,
+                         f"{B.TAG}_{bench}_{Path(inc_root).name}_ctl_{cand['id']}", out, ref_cache(bench, inc_root),
+                         k=0, workers=cfg["workers"],
+                         label={"method": "b4", "phase": "sig_screen_ctrl", "cand": cand["id"]})
+        for c in got:
+            if c.get("live") and not c.get("error"):
+                ctrl[c["fork_of"]] = _fork_score(c)
+    return ctrl
+
+
+def controlled_effect(recs: list[dict], ctrl: dict, touched: dict) -> dict:
+    """B4 v19: paired fork-minus-control differences, per stratum (the saved run failed / succeeded). A fork that did
+    not branch changed nothing (difference 0); a fork with no control is left out. `delta` weights each stratum's mean
+    difference by its count of touched runs (`touched`): the estimated change in solved training runs."""
+    d = {False: [], True: []}
+    W = L = missing = 0
+    usable = {id(x) for x in V.distinct(recs)}
+    for x in recs:
+        if x.get("error") or x.get("unfaithful"):
+            continue
+        if not x.get("branched"):
+            d[bool(x["src_success"])].append(0.0)
+            continue
+        if id(x) not in usable:
+            continue
+        c = ctrl.get(x["fork_of"])
+        if c is None:
+            missing += 1
+            continue
+        v = _fork_score(x) - c
+        W, L = W + (v > X.EPS), L + (v < -X.EPS)
+        d[bool(x["src_success"])].append(v)
+    mean = {k: (sum(v) / len(v) if v else 0.0) for k, v in d.items()}
+    delta = sum(touched.get(k, 0) * mean[k] for k in d)
+    return {"W": W, "L": L, "net": round(delta, 3), "delta": round(delta, 3), "missing": missing,
+            "mean_diff": {"failed": round(mean[False], 3), "solved": round(mean[True], 3)},
+            "pairs": {"failed": len(d[False]), "solved": len(d[True])},
+            "touched": {"failed": touched.get(False, 0), "solved": touched.get(True, 0)}}
 
 
 def agent_calls(ev: list[dict]) -> int:
@@ -3077,7 +3160,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": SCREEN_CTRL, "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)

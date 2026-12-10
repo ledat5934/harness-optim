@@ -323,6 +323,7 @@ def test_screen_forks_flagged_failures_first_and_passes_on_net_wins(tmp_path, mo
     monkeypatch.setattr(M, "otally", lambda recs: {"W": sum(r["success"] and not r["src_success"] for r in recs),
                                                    "L": sum(r["src_success"] and not r["success"] for r in recs)})
     monkeypatch.setattr(M, "SIG_SCREEN", 6)
+    monkeypatch.setattr(M, "SCREEN_CTRL", False)  # the v17 screen; v19's controlled one: tests/test_b4_mcv.py
     monkeypatch.setattr(M, "ref_cache", lambda *a: tmp_path)
     sg = {"runs": ["f7", "f8", "f9"]}
     x = M.sig_screen("toy", "train", {"id": "l1a"}, {"root": tmp_path / "r", "dry": dry}, tmp_path, rtr, sg, None,
