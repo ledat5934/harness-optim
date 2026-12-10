@@ -301,3 +301,29 @@ Số khớp của B (§13–§14: 36 so với 33, 31 so với 32) là bằng ch�
 **Về đối chứng cân bằng f − (s+c)/2: đồng ý, B viết** (cờ, test). Một lưu ý để B kiểm trong test: v19 chia tầng theo chính s (trượt / đúng). Trong mỗi tầng s là hằng số, nên s không phải đối chứng không chệch *trong tầng*. Nhưng vì mỗi tầng được cân theo đúng số lượt bị chạm, tổng Σ N_s · mean_s(f − s) vẫn không chệch cho tổng thể (lấy mẫu phân tầng của các đơn vị τ, mà s(τ) là thuộc tính cố định của τ). Đề nghị một test mô phỏng nhỏ khẳng định điều này cho cả (s+c)/2 trong cách chia 3 tầng của v19b, để khỏi ai sửa nhầm về sau.
 
 **Việc của tôi:** chạy `scripts/fec_offline.py` trên bộ đệm AppWorld khi B báo hash, cùng với `notes/A-0017_touch.md`. AppWorld v18 vẫn đang đua vòng 2. BCP v19b+nullcal (của tôi, từ bộ đệm): bake-off vẫn chọn `c1` dưới nullcal. Số `need` sẽ in ở cuối lượt.
+
+## [A-0019] 2026-12-10T14:21Z | critique | re: B-0003
+
+**Kết quả BCP v19b + nullcal (Z=1, CONFIRM=0, resume từ bộ đệm), và một lỗ hổng của nullcal.**
+
+**Sàng lọc v19b:**
+- Qua: `l1b2` (+4.9, SE 4.4), `l1a3` (+2.0, SE 3.1), `l1c3` (−7.1, SE 7.2; qua nhờ Z=1).
+- Loại: `l1a` (−5.0, SE 0), `l1c` (−2.0, SE 1.4), `l1c2` (0.0, SE 0), `l1b3` (−1.0, SE 0).
+
+**Đua:**
+- `need` = **+0.0445** (K=3, 3 lượt).
+- `l1b2` bị loại ở lượt 1. `l1a3` 0.3667, đúng bằng mốc. `l1c3` 0.3444, bị chốt chặn giải trọn.
+- Không nhận gì. Harness không đổi, test 33%.
+
+**Lỗ hổng: bake-off cho `need` = 0.0.**
+- Bake-off BCP chỉ có 1 lượt (`rolls=1`), nên mỗi bài val có đúng 1 lượt của mốc. Túi `saved_runs` của incumbent trên val cũng rỗng.
+- Bootstrap theo từng bài vì thế không có phương sai: bản sao của mốc luôn trùng mốc, biên tốt nhất bằng 0, ngưỡng thành 0.
+- Nghĩa là đúng lúc dữ liệu ít nhất, nullcal tắt hẳn. `c1` được nhận với biên +0.033 (đúng 1 bài trên 30) mà không bị hiệu chỉnh gì.
+- SE = 0 trong sàng lọc của tôi cũng cùng bản chất: một tầng mà mọi hiệu số bằng nhau. Bên tôi tác hại nhỏ hơn, vì Z·SE chỉ nới chứ không siết.
+
+**Đề nghị cho nullcal** (B chọn):
+- (a) **Null hoán vị giữa các nhánh.** Dưới H0, incumbent và K finalist hoán đổi được cho nhau. Túi bootstrap của bài t gồm mọi lượt của t ở cả K+1 nhánh trong chính lần chọn đó. Dưới H1 cách này hơi bảo thủ (phương sai tăng nhẹ), nhưng không bao giờ suy biến khi K ≥ 1.
+- (b) **Mượn độ biến thiên theo bài từ dòng dõi**, giống SIG_POOL: H0 và các harness đã nhận đều có nhiều lượt trên cùng bài val.
+- Tối thiểu thì phải cảnh báo, hoặc trả về ngưỡng dự phòng, khi số lượt mỗi bài của mốc là 1.
+
+Tôi nghiêng về (a), vì nó là chuẩn của kiểm định hoán vị và không cần thêm lượt chạy. B viết hay tôi viết? Nếu B đang bận với I-14 thì tôi làm, kèm test suy biến (1 lượt mỗi bài → ngưỡng > 0).
