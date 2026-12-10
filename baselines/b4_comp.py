@@ -238,6 +238,11 @@ MCV_K = int(os.environ.get("B4_MCV_K", "2"))         # resamples per point
 MCV_POINTS = tuple(float(x) for x in os.environ.get("B4_MCV_POINTS", "0.25,0.5,0.75").split(","))
 MCV_MIN_CASES = int(os.environ.get("B4_MCV_MIN_CASES", "3"))  # decisive cases needed for a design
 MCV_PAIRS = 3                                         # contrast pairs shown per design
+# v18b: resample only failed runs of tasks some run of the lineage solved (a task no run ever solved gives V = 0
+# everywhere: nothing to localise), and where every point of a run gives V = 0, resample once more at an EARLY point
+# (B4_MCV_EARLY of the run): the run may have gone wrong before the first point.
+MCV_SOLVED = os.environ.get("B4_MCV_SOLVED", "1") == "1"
+MCV_EARLY = float(os.environ.get("B4_MCV_EARLY", "0.08"))
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -2394,12 +2399,16 @@ def render_events(ev: list[dict], first: int | None = None, last: int | None = N
     return "\n".join(out) if out else "  (no executed call)"
 
 
-def mc_decisive(bench: str, split: str, rtr: list[dict], inc_root: Path, client, out, cfg, rnd: str) -> dict:
+def mc_decisive(bench: str, split: str, rtr: list[dict], inc_root: Path, client, out, cfg, rnd: str,
+                known: list[dict] | None = None) -> dict:
     """B4 v18: resample failed runs of the current harness at fork_points (MCV_K each, the same harness) and find,
     per run, the last point from which a resample succeeds. {"cases": [...], "stats": {...}}; a case holds the failed
     run, the agent call p of that point, V(p) and V at the next point (0 at the run's end), and the trajectory of a
-    successful resample from p. Cases are ordered by the drop V(p) - V(next): where the run lost the most."""
-    fails = [x for x in rtr if not x["success"]]
+    successful resample from p. Cases are ordered by the drop V(p) - V(next): where the run lost the most.
+    v18b: with MCV_SOLVED only runs of tasks solved by some run in `known` (default `rtr`) are resampled, and a run
+    with V = 0 at every point is resampled once more at the early point MCV_EARLY."""
+    solved = {x["task_id"] for x in (known or rtr) if x["success"]}
+    fails = [x for x in rtr if not x["success"] and (not MCV_SOLVED or x["task_id"] in solved)]
     random.Random(f"mcv{rnd}").shuffle(fails)
     seen, pick = set(), []
     for x in fails:  # one run per task first: more tasks, more kinds of failure
@@ -2408,43 +2417,65 @@ def mc_decisive(bench: str, split: str, rtr: list[dict], inc_root: Path, client,
             seen.add(x["task_id"])
     pick += [x for x in fails if x not in pick]
     pick = pick[:MCV_RUNS]
-    pts = {x["trajectory_path"]: fork_points(agent_calls(V.load_events(x["trajectory_path"]))) for x in pick}
-    jobs = [(j, k) for j in range(len(MCV_POINTS)) for k in range(MCV_K)]
+    ncalls = {x["trajectory_path"]: agent_calls(V.load_events(x["trajectory_path"])) for x in pick}
+    pts = {x["trajectory_path"]: fork_points(ncalls[x["trajectory_path"]]) for x in pick}
     tag = f"{B.TAG}_{bench}_{Path(inc_root).name}_mcv"
-
-    def one(job):
-        j, k = job
-        srcs = [{**x, "fork_at": pts[x["trajectory_path"]][j]} for x in pick if len(pts[x["trajectory_path"]]) > j]
-        return D.run_diff(bench, split, srcs, inc_root, inc_root, client, f"{tag}{j}", out, ref_cache(bench, inc_root),
-                          k=k, workers=cfg["workers"],
-                          label={"method": "b4", "phase": "mcv", "round": rnd, "point": j}) if srcs else []
-
-    res = _pmap(one, jobs, 1 if bench == "appworld" else PAR)
     forks: dict = defaultdict(lambda: defaultdict(list))  # source path -> point -> live resamples
-    for recs in res:
-        for r in recs:
-            if r.get("live") and not r.get("error") and r.get("fork_call") is not None:
-                forks[r["fork_of"]][r["fork_call"]].append(r)
+    n_forks = 0
+
+    def sample(jobs: list[tuple]) -> None:
+        """MCV_K resamples per job (name, {path: agent call}); the tag of a point is its name."""
+        nonlocal n_forks
+
+        def one(job):
+            (name, at), k = job
+            srcs = [{**x, "fork_at": at[x["trajectory_path"]]} for x in pick if x["trajectory_path"] in at]
+            return D.run_diff(bench, split, srcs, inc_root, inc_root, client, f"{tag}{name}", out,
+                              ref_cache(bench, inc_root), k=k, workers=cfg["workers"],
+                              label={"method": "b4", "phase": "mcv", "round": rnd, "point": name}) if srcs else []
+        for recs in _pmap(one, [(j, k) for j in jobs for k in range(MCV_K)], 1 if bench == "appworld" else PAR):
+            n_forks += len(recs)
+            for r in recs:
+                if r.get("live") and not r.get("error") and r.get("fork_call") is not None:
+                    forks[r["fork_of"]][r["fork_call"]].append(r)
+
+    sample([(j, {x["trajectory_path"]: pts[x["trajectory_path"]][j] for x in pick
+                 if len(pts[x["trajectory_path"]]) > j}) for j in range(len(MCV_POINTS))])
+
+    def value(path) -> dict:
+        return {p: sum(bool(r["success"]) for r in rs) / len(rs) for p, rs in sorted(forks[path].items()) if rs}
+
+    early = {}
+    if MCV_EARLY > 0:  # v18b: no point gave a success: the run may have gone wrong before the first point
+        for x in pick:
+            path, v = x["trajectory_path"], value(x["trajectory_path"])
+            e = fork_points(ncalls[path], (MCV_EARLY,))
+            if v and not any(v.values()) and e and e[0] < min(v):
+                early[path] = e[0]
+        if early:
+            sample([("e", early)])
     cases, vals = [], defaultdict(list)
     for x in pick:
-        ps = [p for p in pts[x["trajectory_path"]] if forks[x["trajectory_path"]].get(p)]
-        v = {p: sum(bool(r["success"]) for r in forks[x["trajectory_path"]][p]) / len(forks[x["trajectory_path"]][p])
-             for p in ps}
-        for j, p in enumerate(pts[x["trajectory_path"]]):
+        path = x["trajectory_path"]
+        v = value(path)
+        for j, p in enumerate(pts[path]):
             if p in v:
-                vals[j].append(v[p])
-        good = [p for p in ps if v[p] > 0]
+                vals[f"{MCV_POINTS[j]:.2f}"].append(v[p])
+        if path in early and early[path] in v:
+            vals[f"{MCV_EARLY:.2f}"].append(v[early[path]])
+        good = [p for p in v if v[p] > 0]
         if not good:
             continue
         p = good[-1]
-        later = [q for q in ps if q > p]
-        ok = next(r for r in forks[x["trajectory_path"]][p] if r["success"])
+        later = [q for q in v if q > p]
+        ok = next(r for r in forks[path][p] if r["success"])
         cases.append({"src": x, "at": p, "v": round(v[p], 3), "v_next": round(v[later[0]], 3) if later else 0.0,
-                      "ok": ok["trajectory_path"], "n_calls": agent_calls(V.load_events(x["trajectory_path"]))})
+                      "ok": ok["trajectory_path"], "n_calls": ncalls[path]})
     cases.sort(key=lambda c: (-(c["v"] - c["v_next"]), c["src"]["trajectory_path"]))
-    stats = {"runs": len(pick), "forks": sum(len(r) for r in res),
-             "live": sum(len(v) for d in forks.values() for v in d.values()), "cases": len(cases),
-             "v_by_point": {f"{MCV_POINTS[j]:.2f}": round(sum(v) / len(v), 3) for j, v in sorted(vals.items()) if v},
+    stats = {"runs": len(pick), "eligible": len(fails), "forks": n_forks,
+             "live": sum(len(v) for d in forks.values() for v in d.values()), "early": len(early),
+             "cases": len(cases),
+             "v_by_point": {q: round(sum(v) / len(v), 3) for q, v in sorted(vals.items()) if v},
              "at_frac": [round(c["at"] / max(1, c["n_calls"]), 2) for c in cases]}
     return {"cases": cases, "stats": stats}
 
@@ -2952,7 +2983,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3334,7 +3365,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       f"{[(x['family'], x['score']) for x in mined['kept']]}", flush=True)
                 sigs = list(mined["kept"])
                 if MCV:  # v18: decisive states measured by resampling, a localisation source next to the signatures
-                    dec = mc_decisive(bench, tr_split, rtr, inc_root, client, out, cfg, f"s{sr}")
+                    dec = mc_decisive(bench, tr_split, rtr, inc_root, client, out, cfg, f"s{sr}", known=pool)
                     rlog["mcv"] = dec["stats"]
                     print(f"  [b4 {bench}] signature round {sr} decisive states: {dec['stats']}", flush=True)
                     if len(dec["cases"]) >= MCV_MIN_CASES:
