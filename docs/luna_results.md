@@ -2101,3 +2101,27 @@ của harness hiện tại, mỗi lượt một lần. Thiết kế bị bỏ kh
 (0.9) số lượt được replay trung thực. Khi độ phủ thấp hơn thì chưa biết hiệu ứng, nên thiết kế vẫn được đua.
 Cổng không gọi model, và ghi vùng chạm của mọi thiết kế vào `rlog["fp_gate"]`.
 Bước 2 của FEC (nhánh có gọi model, `--ids l1a --kf 2`) đang chạy để kiểm tra Δ̂ có khớp biên race của l1a hay không.
+
+Cùng phép đo trên BCP, vòng 1. Harness hiện tại có 150 lượt val đã lưu (30 bài × 5 lượt), độ phủ 1.0:
+
+| thiết kế | l1a2 | l1b3 | l1a3 | l1c2 | l1b2 | l1c3 | l1a | s1c | s1a | l1c |
+|---|---|---|---|---|---|---|---|---|---|---|
+| tỉ lệ lượt val bị chạm | 0.00 | 0.27 | 0.32 | 0.41 | 0.42 | 0.50 | 0.71 | 0.71 | 0.78 | 0.91 |
+
+Thiết kế trên BCP hẹp hơn AppWorld nhiều. Với ngưỡng share ≤ 0.3, l1b3 đủ điều kiện được chấm bằng FEC ngay cả khi
+chưa có CONFINE. l1a2 không đổi lượt val nào, nên cổng sẽ bỏ nó.
+
+**Hai lỗi đệm tìm ra khi đo BCP, đã sửa.**
+- `reference()` (b4_diff) lưu đệm cả kết quả của lần replay tham chiếu kết thúc bằng lỗi.
+- Bộ nhớ dry replay `_dry_memo`, dùng khi resume, lưu kết quả dựa trên các tham chiếu lỗi đó.
+- Hậu quả: một tiến trình thiếu dịch vụ của môi trường (ở đây là JVM của bộ tìm kiếm BCP) làm 150 lượt val bị đánh
+  dấu "không rẽ được" vĩnh viễn. Mọi phép rẽ, sàng lọc hay đo vùng chạm về sau đều đọc lại kết luận sai đó.
+- Giờ cả hai đệm đều không lưu khi có lỗi. Bản ghi không rẽ được mang trường `ref_error`, kèm test.
+
+**Phần Claude B nối vào pipeline (I-14, đã gộp, mặc định tắt).**
+- `B4_CONFINE`: khâu dựng đo xem bản code đổi lượt nào so với nơi điều kiện kích hoạt của thiết kế đúng. Precision là
+  tỉ lệ lượt bị đổi nằm trong vùng kích hoạt. Precision thấp thì bản code bị gửi lại để viết lại.
+- `B4_FEC`: thiết kế có độ phủ ≥ 0.7 và chạm ≤ 30% lượt val đã lưu thì được chấm thay vì đua. Mỗi lượt bị chạm rẽ
+  2 nhánh tại điểm phân kỳ, đối chứng cân bằng; lượt không chạm cộng đúng 0. Chọn theo z·SE với z Bonferroni.
+- Cổng v19c còn được dùng ở khâu tỉa (`B4_FP_PRUNE`, mặc định bật): mảnh mà việc bỏ nó không đổi lượt val nào được
+  giữ lại và không đua. Không có bằng chứng thì không đổi harness.
