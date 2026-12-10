@@ -160,6 +160,7 @@ from baselines import b4_fec as F
 from baselines import b4_graph as GR
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
+from baselines import b4_oracle as O
 from baselines import b4_modes as G
 from baselines import b4_repertoire as B
 from baselines import b4_v8 as X
@@ -1794,8 +1795,12 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
         if ok:
             known = set().union(*(str_consts(f.read_text(encoding="utf-8"))
                                   for f in (Path(inc_root) / "variants").rglob("*.py")))
-            why = lint_code((root / "variants" / cand["slot"] / f"{cand['vname']}.py").read_text(encoding="utf-8"),
-                            linter, [bench, bench.split("_")[0]], known) or ""
+            src = (root / "variants" / cand["slot"] / f"{cand['vname']}.py").read_text(encoding="utf-8")
+            why = lint_code(src, linter, [bench, bench.split("_")[0]], known) or ""
+            if not why and cand.get("oracle") and ORACLE_GATE.get("refs") \
+                    and O.leaks(src, ORACLE_GATE["refs"], ORACLE_GATE.get("seen")):  # I-17: no data in the code
+                why = ("the code holds constants copied from the training runs' results (document ids or titles); a "
+                       "component recognises situations, never particular documents")
             if why:
                 why = "generalisation gate: " + why
         if not why:
@@ -2431,13 +2436,24 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     source = ("of the current harness and of the harnesses it was built from, back to the starting one"
               if pool else "all of the CURRENT harness")
     dec = sg.get("family") == "decisive"
-    need_when = dec and MCV_WHEN and srows is not None  # v18c: a measured precondition for the decisive moment
+    orc = sg.get("family") == "oracle"  # I-17: states located with the training references
+    need_when = (dec or orc) and MCV_WHEN and srows is not None  # v18c: a measured precondition for the moment
     if dec:  # v18: contrast pairs from resampling; each design reads other pairs
         cs = sg["cases"]
         off = (len(prior) * MCV_PAIRS) % max(1, len(cs))
         prompt = decisive_prompt(sg, C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS,
                                  decisive_pairs(cs[off:] + cs[:off], srows=srows if need_when else None),
                                  facts=step_facts(recs, srows) if need_when else "")
+    elif orc:  # cross-fitting (A-0024): states of half the training tasks shown, the other half checks `when`
+        shown, cs = O.halves(sg["cases"])
+        if not shown or not cs:
+            shown = cs = sg["cases"]
+        off = (len(prior) * MCV_PAIRS) % max(1, len(shown))
+        pairs = oracle_pairs(shown[off:] + shown[:off], srows=srows if need_when else None)
+        if not pairs:
+            raise ValueError("no oracle state could be shown without a document id or title")
+        prompt = oracle_prompt(sg, bench, C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, pairs,
+                               facts=step_facts(recs, srows) if need_when else "")
     else:
         prompt = S.design_prompt(sg, len(src), sum(not x["success"] for x in src), sig_excerpts(sg, src),
                                  C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")),
@@ -2448,7 +2464,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     if CONFINE and (not dec or need_when):  # B4_CONFINE: how the build of the design will be measured
         prompt += CONFINE_NOTE
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
-    tg = "mcvdesign" if dec else "sigdesign"
+    tg = "mcvdesign" if dec else "oracledesign" if orc else "sigdesign"
     msgs = [{"role": "user", "content": prompt}]
     for t in range(MCV_WHEN_TRIES if need_when else 1):
         resp = client.chat(msgs, tag=f"b4:{bench}:{tg}{'_alt' if prior else ''}", max_tokens=4000,
@@ -2459,13 +2475,13 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
             raise ValueError("no JSON object with a mechanism")
         if not need_when:
             break
-        bad = decisive_when_issue(str(d.get("when") or "").strip(), cs, recs, srows)
+        bad = decisive_when_issue(str(d.get("when") or "").strip(), cs, recs, srows, held_out=orc)
         if bad is None:
             break
         msgs += [{"role": "assistant", "content": resp.content or ""},
                  {"role": "user", "content": bad + " Answer again with the whole JSON object."}]
     else:
-        raise ValueError(f"no measured precondition for the decisive states: {bad}")
+        raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
     if kind in ("composite tool", "harness tool"):
@@ -2481,19 +2497,25 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
             "behaviour": "the share of runs where the failure signature holds that end in failure",
             "direction": "down", "when": (str(d.get("when") or "").strip() if need_when else sg.get("when") or ""),
             "failure_mode": sg["text"][:80],
-            "sig_block": S.sig_block(sg) if not dec else
+            "sig_block": S.sig_block(sg) if not (dec or orc) else
             ("the edit responds to decisive states the pipeline measured by resampling failed training runs: from "
              "such a state a resample of the agent succeeded while the run as it went failed. The component acts at "
-             "the moment the mechanism describes" + (f": where `{d['when']}` holds, with\n{when_defs(d['when'])}\n"
-                                                     if need_when else ".\n"))}
+             "the moment the mechanism describes" if dec else
+             "the edit responds to states the pipeline located in failed training runs with each task's reference, "
+             "which no harness can read: " + sg["text"] + ". The component cannot test for the reference; it acts "
+             "at the moment the mechanism describes")
+            + (f": where `{d['when']}` holds, with\n{when_defs(d['when'])}\n" if need_when else ".\n")}
+    if orc:
+        cand["oracle"] = True
     if cand["when"]:
         cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
     return cand
 
 
-def decisive_when_issue(expr: str, cases: list[dict], recs: list[dict], srows) -> str | None:
+def decisive_when_issue(expr: str, cases: list[dict], recs: list[dict], srows, held_out: bool = False) -> str | None:
     """v18c: what is wrong with a decisive design's precondition, as measured (None: it holds in the decisive window
-    of at least MCV_WHEN_HIT of the cases and on enough saved runs)."""
+    of at least MCV_WHEN_HIT of the cases and on enough saved runs). `held_out` (I-17): the cases are states of other
+    training tasks than those shown (cross-fitting), said so in the message."""
     if not expr:
         return "`when` is missing: the step-level expression of the moment the edit acts."
     try:
@@ -2501,6 +2523,10 @@ def decisive_when_issue(expr: str, cases: list[dict], recs: list[dict], srows) -
     except ValueError as e:
         return f"`when` could not be evaluated: {e}."
     need = max(1, math.ceil(MCV_WHEN_HIT * len(cases)))
+    if hits < need and held_out:
+        return (f"`when` = `{expr}` holds at the state or at the call right after it in {hits} of {len(cases)} such "
+                f"states of other training tasks (not shown); it must hold in at least {need}. State the situation "
+                f"those states share (the features at each state are shown above).")
     if hits < need:
         return (f"`when` = `{expr}` holds between the state and the next resampled point in {hits} of {len(cases)} "
                 f"decisive states the pipeline measured; it must hold in at least {need}. State the situation those "
@@ -2946,6 +2972,124 @@ def decisive_prompt(sg: dict, tree: str, tools, edit_types: str, slots, pairs: s
                            cases=st["cases"], v_by_point=st["v_by_point"], pairs=pairs, tree=tree,
                            tools=", ".join(sorted(t for t in tools if t)), edit_types=edit_types,
                            slots=", ".join(slots), when_block=wb, when_field=WHEN_FIELD if facts else "")
+
+
+# ---------------------------------------------------------------- I-17 ORACLE: states located with the references
+ORACLE_GATE: dict = {}  # {"refs": training references, "seen": ids and titles of the runs' results}: never logged
+
+ORACLE_DESIGN = """You improve the harness of an LLM agent (the code around the model: its loop, tools, context, checks). The
+agent model is fixed. Each training task has a reference that no harness can read: {reference}. The pipeline aligned
+failed training runs of the CURRENT harness with their references and found the step where each went wrong. A
+component cannot see a reference and must not try to: it can only recognise a situation on the running trajectory.
+
+Measured on {runs} training runs of the current harness:
+{calibration}
+What went wrong in the {labelled} failed runs:
+{profile}
+
+The states below come from failed runs of some of the training tasks (document ids and titles are masked). At each
+state the run could still have gone the right way.
+
+{pairs}
+
+## The current harness
+{tree}
+Tools the model is offered: {tools}
+
+## Kinds of edit
+{edit_types}
+
+## Your task
+Find what the runs have in common at these states, and design ONE edit of ONE slot ({slots}) that makes a run in such a
+state more likely to make the progress it missed. The edit must act at a moment the component can recognise on the
+running trajectory (say exactly how it recognises it), it is general (no task text, entities, document ids, titles or
+answers), and it adds no standing advice to the prompt.
+{when_block}Answer with one JSON object:
+{{"name": "<short_snake_case>", "slot": "<one of {slots}>", "edit_type": "<one kind of edit above>",{when_field}
+  "hypothesis": "<what the runs miss at these states and why the edit makes that progress more likely>",
+  "mechanism": "<exactly what the component does: when it acts (how it recognises the moment), what it changes, what the model sees>"}}"""
+ORACLE_WHEN = """
+`when` is the moment the edit acts: ONE expression that is true or false at ONE executed tool call of a run, from
+these step-level features (arithmetic, comparisons, and / or / not, min / max / abs):
+{step_features}
+How often each holds on the saved runs of the current harness:
+{step_facts}
+The pipeline evaluates `when` BEFORE any code is written, on such states of OTHER training tasks (not shown): it must
+hold at the state or at the call right after it in most of them, and occur on enough saved runs. The component must
+test exactly this expression on what it receives.
+"""
+
+
+def oracle_pairs(cases: list[dict], n: int = MCV_PAIRS, max_chars: int = 20000, srows=None) -> str:
+    """Located states for the design prompt: the history up to the state (its last calls), what the pipeline found
+    there (O.STATE: a rank, never a document), and how the run went on. Document ids and titles are masked (O.mask);
+    a state whose text still shows one (O.text_leaks) is not shown."""
+    refs, seen = ORACLE_GATE.get("refs") or {}, ORACLE_GATE.get("seen")
+    out = []
+    for c in cases:
+        if len(out) >= n:
+            break
+        pre, post = split_at_call(V.load_events(c["src"]["trajectory_path"]), c["at"])
+        txt = O.mask(f"### State {len(out) + 1}: after {sum(e.get('type') == 'step' for e in pre)} executed calls of a "
+                     f"failed run\n" + _state_view(c, srows) +
+                     f"History up to the state (its last calls):\n{render_events(pre, last=3)}\n"
+                     + O.STATE[c["category"]].format(rank=c.get("rank") or "?") + "\n"
+                     f"How the run went on from there (FAILED):\n{render_events(post, first=4, last=2)}", refs, seen)
+        if not O.text_leaks(txt, refs, seen):
+            out.append(txt)
+    return _cut("\n\n".join(out), max_chars) if out else ""
+
+
+def oracle_prompt(sg: dict, bench: str, tree: str, tools, edit_types: str, slots, pairs: str, facts: str = "") -> str:
+    st, prof = sg["stats"], sg.get("profile") or {}
+    wb = ORACLE_WHEN.format(step_features="\n".join(f"  {k}: {v}" for k, v in STEP_FEATURES.items()),
+                            step_facts=facts) if facts else ""
+    lines = "\n".join(f"- {v}: {O.CATEGORIES[bench][k]}" for k, v in
+                      sorted((prof.get("categories") or {}).items(), key=lambda kv: -kv[1]))
+    return ORACLE_DESIGN.format(reference=O.REFERENCE.get(bench, "its expected outcome"), runs=st["runs"],
+                                calibration=O.calibration_text(sg.get("calibration")), labelled=prof.get("labelled", 0),
+                                profile=lines, pairs=pairs, tree=tree, tools=", ".join(sorted(t for t in tools if t)),
+                                edit_types=edit_types, slots=", ".join(slots), when_block=wb,
+                                when_field=WHEN_FIELD if facts else "")
+
+
+def oracle_source(bench: str, tasks: dict, rtr: list[dict], pool: list[dict] | None) -> tuple[dict | None, dict]:
+    """I-17: the training references locate where the current harness's failed training runs went wrong (b4_oracle):
+    (the localisation source of family "oracle", or None with fewer than MCV_MIN_CASES located states; its log).
+    Only training ids are read (held-out and test ids are passed as forbidden, A-0025); the references and what the
+    runs' results showed stay in ORACLE_GATE, out of every candidate, log and prompt."""
+    if "refs" not in ORACLE_GATE:
+        forbid = [t for k in ("val", "test") if k in tasks for t in tasks[k][1]]
+        ORACLE_GATE["refs"] = O.refs(bench, list(tasks["train"][1]), forbid=forbid)
+    refs = ORACLE_GATE["refs"]
+    ORACLE_GATE["seen"] = O.observed(pool or rtr, V.load_events)  # what any design prompt may have shown
+    labs = O.labels(bench, rtr, refs, V.load_events)
+    cs = O.cases(rtr, labs, V.load_events, categories=O.CATS)
+    shown, check = O.halves(cs)
+    prof = O.profile(list(labs), labs, bench)
+    log = {"references": len(refs), **prof, "cases": len(cs), "shown": len(shown), "check": len(check),
+           "calibration": O.calibration(bench, rtr, refs, V.load_events),
+           "proxy": O.proxy_strength(bench, rtr, refs, V.load_events)}
+    if len(cs) < MCV_MIN_CASES:
+        return None, log
+    sg = O.oracle_sig(cs, bench, len(rtr))
+    sg.update(profile=prof, calibration=log["calibration"])
+    return sg, log
+
+
+def oracle_precision(expr: str, recs: list[dict], srows) -> dict | None:
+    """BrowseComp-Plus (A-0025): of the executed calls where a design's `when` holds, the share at which a reference
+    document is in the results so far and not opened (O.state_precision), next to that share over all calls."""
+    refs = ORACLE_GATE.get("refs")
+    if not expr or not refs or not any("gold" in r or "evidence" in r for r in refs.values()):
+        return None
+    code = compile_when(expr)
+
+    def holds(f):
+        return eval(code, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs})  # noqa: S307 - whitelisted AST
+    got = O.state_precision(holds, recs, refs, srows, V.load_events)
+    got["base"] = O.state_precision(lambda f: True, recs, refs, srows, V.load_events)["precision"]
+    return got
 
 
 def stack_root(ws: Path, wins: list[tuple[dict, Path]], inc_root: Path) -> tuple[Path, list[str]]:
@@ -3487,7 +3631,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS)], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3874,6 +4018,11 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     print(f"  [b4 {bench}] signature round {sr} decisive states: {dec['stats']}", flush=True)
                     if len(dec["cases"]) >= MCV_MIN_CASES:
                         sigs.append(decisive_sig(dec))
+                if O.ORACLE:  # I-17: states located with the training references, a source next to the others
+                    osg, rlog["oracle"] = oracle_source(bench, tasks, rtr, pool)
+                    print(f"  [b4 {bench}] signature round {sr} oracle: {rlog['oracle']}", flush=True)
+                    if osg is not None:
+                        sigs.append(osg)
                 built, designs = [], {j: [] for j in range(len(sigs))}
                 for d in range(max(1, SIG_DESIGNS)):  # one design per signature first: v16's saved calls replay
                     for j, sg in enumerate(sigs):
@@ -3882,6 +4031,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                             cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows, pool=pool,
                                               prior=designs[j])
                             designs[j].append(cand)
+                            if cand.get("oracle"):  # A-0025: what the precondition also fires on
+                                cand["oracle_precision"] = oracle_precision(cand.get("when"), rtr, srows)
                             if CONFINE:  # I-14: where the trigger of the response first holds on each training run
                                 cand["trigger"] = trigger_steps(cand, sg, rtr, srows)
                             got = build(client, bench, tr_split, cand, inc_root, rtr, ws, linter, cfg)
@@ -3891,7 +4042,9 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                  "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"],
                                  **({"confine": {k: got["confine"][k] for k in (
                                      "target", "inside", "early", "outside", "precision", "recall")}}
-                                    if got.get("confine") else {})})
+                                    if got.get("confine") else {}),
+                                 **({"oracle_precision": cand["oracle_precision"]}
+                                    if cand.get("oracle_precision") else {})})
                         except (ValueError, Reject) as e:
                             rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
                 if built and SIG_SCREEN > 0:  # v17: counterfactual screen on training forks, before held-out runs

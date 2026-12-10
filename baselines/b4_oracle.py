@@ -29,8 +29,10 @@ import re
 from collections import Counter
 from pathlib import Path
 
-ORACLE = os.environ.get("B4_ORACLE", "0") == "1"           # profiles and timed actionability in SIGBOOST
+ORACLE = os.environ.get("B4_ORACLE", "0") == "1"           # oracle-located states as a SIGBOOST source
 LOOKAHEAD = int(os.environ.get("B4_ORACLE_LOOKAHEAD", "0"))  # model calls per lookahead fork (0: no lookahead)
+# categories whose hurt step is a located state (A-0024: found_not_read first; read_not_solved when there are enough)
+CATS = tuple(x.strip() for x in os.environ.get("B4_ORACLE_CATS", "found_not_read").split(",") if x.strip())
 SLACK = 1                                                   # steps after the hurt step at which acting still counts
 MIN_LEFT = int(os.environ.get("B4_SIG_MIN_LEFT", "3"))     # as b4_signatures: steps left to act on
 
@@ -45,6 +47,17 @@ CATEGORIES = {
         "missing_call": "the run never called an API that the task's reference solution calls",
         "calls_made_not_solved": "the run called every API the reference solution calls, yet the task failed",
     },
+}
+# what a task's reference is, and what the pipeline found at a located state (shown to the designer; generic)
+REFERENCE = {
+    "browsecomp_plus": "the documents that hold its answer and its evidence (by id)",
+    "appworld": "the API calls of a reference solution",
+}
+STATE = {
+    "found_not_read": "In the last result list above, the result at rank {rank} is a document that holds the answer or "
+                      "its evidence. The run never opened it.",
+    "read_not_solved": "By this point the run had opened a document that holds the answer or its evidence; its final "
+                       "answer was still wrong.",
 }
 _DOCID = re.compile(r'"docid"\s*:\s*"([^"]+)"')
 _APICALL = re.compile(r"\bapis\.(\w+)\.(\w+)\s*\(")
@@ -113,8 +126,13 @@ def aw_refs(task_ids, root=None) -> dict[str, dict]:
     return out
 
 
-def refs(bench: str, task_ids) -> dict[str, dict]:
-    """References of exactly `task_ids` (the caller passes training ids only); {} for a benchmark without them."""
+def refs(bench: str, task_ids, forbid=()) -> dict[str, dict]:
+    """References of exactly `task_ids` (the caller passes training ids only); {} for a benchmark without them.
+    `forbid`: the held-out and test ids of the split (ids only, nothing is read for them); asking for any of them
+    raises (A-0025)."""
+    bad = {str(t) for t in task_ids} & {str(t) for t in forbid}
+    if bad:
+        raise ValueError(f"references asked for {len(bad)} held-out or test task(s); only training tasks may be read")
     if bench == "browsecomp_plus":
         return bcp_refs(task_ids)
     if bench == "appworld":
@@ -219,6 +237,36 @@ def proxy_strength(bench: str, recs: list[dict], references: dict, load_events, 
             "p_solved_reached": round(rate(True), 3), "p_solved_not": round(rate(False), 3)}
 
 
+def calibration(bench: str, recs: list[dict], references: dict, load_events) -> dict | None:
+    """BrowseComp-Plus: solve rates of runs by what they did with a reference document (B-0015): it appeared in a
+    result list and the run opened it at its next call, opened it later, or never opened it; or it never appeared.
+    {group: {"runs", "solved", "rate"}}; None for another benchmark."""
+    if bench != "browsecomp_plus":
+        return None
+    cell = {k: [0, 0] for k in ("opened_next", "opened_later", "seen_not_opened", "never_seen")}
+    for r in recs:
+        ref = references.get(str(r.get("task_id")))
+        if ref is None or r.get("error"):
+            continue
+        p = bcp_progress(load_events(r["trajectory_path"]), ref)
+        k = ("never_seen" if p["seen"] is None else "seen_not_opened" if p["opened"] is None else
+             "opened_next" if p["opened"] <= p["seen"] + 1 else "opened_later")
+        cell[k][0] += 1
+        cell[k][1] += bool(r.get("success"))
+    return {k: {"runs": n, "solved": v, "rate": round(v / n, 3) if n else None} for k, (n, v) in cell.items()}
+
+
+def calibration_text(cal: dict | None) -> str:
+    """The calibration as the designer reads it (counts only)."""
+    if not cal:
+        return ""
+    g = lambda k: f"{cal[k]['solved']} of {cal[k]['runs']}"  # noqa: E731
+    return ("Solved runs, by what the run did with a document that holds the answer or its evidence: it appeared in a "
+            f"result list and the agent opened it at its very next call: {g('opened_next')}; opened it later: "
+            f"{g('opened_later')}; never opened it: {g('seen_not_opened')}. No such document ever appeared in a "
+            f"result list: {g('never_seen')}.")
+
+
 def profile(paths, labs: dict[str, dict], bench: str) -> dict:
     """Category shares among the labelled failed runs of `paths` (a signature's flagged runs)."""
     c = Counter(labs[p]["category"] for p in paths if p in labs)
@@ -287,6 +335,50 @@ def leaks(code: str, references: dict, seen: dict | None = None) -> list[str]:
                 len(t) >= 20 and any(t.lower() in x for x in seen["titles"]))):
             found.add(t)
     return sorted(found)
+
+
+_DOCID_FIELD = re.compile(r'("docid"\s*:\s*)"[^"]*"')
+_DOCID_ESC = re.compile(r'(\\"docid\\"\s*:\s*)\\"[^"\\]*\\"')
+_TITLE_FIELD = re.compile(r"(title:\s*)[^\n\\]{1,160}")
+_MASK_TITLE_MIN = 12  # titles at least this long are masked wherever they appear (shorter ones are common words)
+_LEAK_TITLE_MIN = 20  # as `leaks`: a title this long left in the text is a leak
+
+
+def _ref_docs(references: dict) -> set[str]:
+    return {str(d) for ref in references.values() for d in set(ref.get("gold") or []) | set(ref.get("evidence") or [])}
+
+
+def mask(text: str, references: dict, seen: dict | None = None) -> str:
+    """An excerpt of saved runs as the oracle design prompt may show it (A-0025): every document id field and title
+    field is masked, and so is a document id (of a reference or of a result) or a result title anywhere else."""
+    seen = seen or {"ids": set(), "titles": set()}
+    t = _DOCID_ESC.sub(r'\1\\"<id>\\"', _DOCID_FIELD.sub(r'\1"<id>"', text))
+    t = _TITLE_FIELD.sub(r"\1<title>", t)
+    low = t.lower()
+    for x in sorted(seen["titles"], key=len, reverse=True):
+        if len(x) >= _MASK_TITLE_MIN and x in low:
+            t = re.sub(re.escape(x), "<title>", t, flags=re.IGNORECASE)
+            low = t.lower()
+    ids = _ref_docs(references) | {str(x) for x in seen["ids"]}
+    return re.sub(r"[\w-]+", lambda m: "<id>" if m.group(0) in ids else m.group(0), t)
+
+
+def text_leaks(text: str, references: dict, seen: dict | None = None) -> list[str]:
+    """What of the data is still in an excerpt (after `mask`, a guard): document ids as whole words, an unmasked id
+    or title field, a result title of `_LEAK_TITLE_MIN`+ characters. Kinds only, never the values."""
+    seen = seen or {"ids": set(), "titles": set()}
+    words, low, out = set(re.findall(r"[\w-]+", text)), text.lower(), []
+    if words & _ref_docs(references):
+        out.append("reference document id")
+    if words & {str(x) for x in seen["ids"]}:
+        out.append("result document id")
+    if any(not m.group(0).endswith('"<id>"') for m in _DOCID_FIELD.finditer(text)):
+        out.append("document id field")
+    if any(not m.group(0)[len(m.group(1)):].startswith("<title>") for m in _TITLE_FIELD.finditer(text)):
+        out.append("title field")
+    if any(len(x) >= _LEAK_TITLE_MIN and x in low for x in seen["titles"]):
+        out.append("result title")
+    return out
 
 
 # ---------------------------------------------------------------- oracle decisive states (category b, then c)

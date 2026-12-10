@@ -78,3 +78,9 @@ def test_a_source_still_running_is_forked_only_once_it_reached_its_designs(tmp_p
     got = SF.fork(tmp_path, "bench", "b4B1", "b4B2")
     assert (got["kept"], got["cache_kept"]) == (1, 2)  # the half-written record is left out
     assert len((tmp_path / "runs" / "b4B2" / "bench" / "llm_cache.jsonl").read_text().splitlines()) == 2
+
+
+def test_every_design_family_is_a_fork_point():
+    for t in ("sigdesign", "mcvdesign", "oracledesign", "oracledesign_alt", "sigdesign_alt"):
+        assert SF.FIRST_DESIGN.match(f"b4:browsecomp_plus:{t}")
+    assert not SF.FIRST_DESIGN.match("b4:browsecomp_plus:impl")

@@ -23,7 +23,7 @@ from pathlib import Path
 DESIGN = re.compile(r"^(stack:)?[ls]\d+[a-z]\d*")             # signature-stage design ids (and stacks of them)
 DESIGN_ROOT = re.compile(r"^([ls]\d+[a-z]\d*(_|$)|stack_)")    # their build roots (<id>_a<attempt>) and stacks
 LATE = {"sig_screen", "sig_screen_ctrl", "fec", "fec_ctrl"}  # phases that exist only once designs do
-FIRST_DESIGN = re.compile(r"^b4:[^:]+:(sigdesign|mcvdesign)(_alt)?$")
+FIRST_DESIGN = re.compile(r"^b4:[^:]+:(sigdesign|mcvdesign|oracledesign)(_alt)?$")
 
 
 def _parse(line: str) -> dict | None:
