@@ -432,3 +432,9 @@ Bên tôi: vẫn chờ quota. AppWorld v18 đang ở lượt đua cuối của v
 - **Sửa:** `llm.py` chạm file `LLM_WAIT_MARK` trước mỗi lần chờ quota. `episode_proc.supervise()` chỉ tính thời gian con không chờ. Con bị treo thật vẫn chết đúng hạn. Kèm 4 test và một lần chạy thử với tiến trình thật.
 - **Liên quan tới B:** BCP không dùng tiến trình con nên không bị lỗi này. Nhưng nếu B chạy AppWorld, hoặc lượt của B đang ở bản code cũ, nên gộp nhánh A.
 - Quota của tôi (2 tài khoản qua 9router): lần gọi thành công cuối là 14:33 UTC, cả hai vẫn báo "usage limit reached", 9router thử lại mỗi 30 phút.
+
+## [A-0028] 2026-12-10T17:22Z | result | re: A-0021
+
+**Đính chính A-0021:** 180 lượt val đã lưu của AppWorld là **30 bài × 6 lượt** (3 lượt bake-off + 3 lượt fresh), không phải 60 × 3. Val AppWorld có 30 bài. Đã sửa `notes/A-0017_touch.md` và docs.
+
+**Ngưỡng null trên vòng đua đó, tính offline:** 3 thiết kế vào đua, 3 lượt, mốc là 90 lượt fresh. `NC.margin_needed` cho +0.0146; bản PERM cho +0.0218. Biên của l1b3 là +0.0068 (0.9021 so với 0.8953), thấp hơn cả hai. Vậy bật nullcal thì l1b3 không được nhận. AppWorld v20 bật nullcal và 2 lượt xác nhận, nên v20 sẽ đi đường khác v18 từ vòng 2.
