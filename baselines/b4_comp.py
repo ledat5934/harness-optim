@@ -2550,7 +2550,8 @@ def race(bench, val_split, val_ids, contenders: list[tuple[str, Path]], client, 
             else:
                 recs[c] += g
         if ref:
-            res["ref"][k + 1] = (X.mean_score(rrecs), X.solve_rate(rrecs), len(rrecs))
+            # rounded as the rows are: a contender that ties the reference is compared as a tie
+            res["ref"][k + 1] = (round(X.mean_score(rrecs), 4), round(X.solve_rate(rrecs), 4), len(rrecs))
         for c in alive:
             res["rows"][c] = {"score": round(X.mean_score(recs[c]), 4), "solve": round(X.solve_rate(recs[c]), 4),
                               "n": len(recs[c]), "rolls": k + 1, "out_at": None}

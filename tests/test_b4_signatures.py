@@ -267,6 +267,16 @@ def test_race_keeps_a_contender_within_one_run_of_the_leader(monkeypatch):
     assert rr["rows"]["b"]["out_at"] is None and rr["rows"]["c"]["out_at"] == 1 and rr["ref"] == {}
 
 
+def test_race_rounds_the_reference_as_its_rows_so_a_tie_is_a_tie(monkeypatch):
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "RACE", True)
+    rates = {"a": 7 / 9, "ref": 7 / 9}  # 0.7777...: rounded on one side only, a tie would read as fewer solves
+    monkeypatch.setattr(M, "_roll", _rate_roll(rates, []))
+    rr = M.race("toy", "val", [f"v{i}" for i in range(9)], [("a", Path("a"))], None, None, {"workers": 1}, 1,
+                ref=("inc", Path("inc")))
+    assert rr["rows"]["a"]["solve"] == rr["ref"][1][1] and not rr["rows"]["a"]["solve"] < rr["ref"][1][1]
+
+
 def test_without_racing_every_contender_runs_every_roll(monkeypatch):
     monkeypatch.setattr(M.X, "DENSE", False)
     monkeypatch.setattr(M, "RACE", False)
