@@ -1982,9 +1982,23 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
   - Chỉ 6 lượt trượt đủ điều kiện (bài từng giải được). 3 lượt trong số đó được lấy mẫu thêm ở điểm sớm 8%. Tìm được **4** trạng thái then chốt, nằm ở 8%, 25%, 50% và 75% lượt; v18 chỉ tìm được 1.
   - Ba thiết kế từ nguồn này: `l1c` (khi các truy vấn liên tiếp trùng nhau thì nhắc agent) bị sàng lọc loại (sửa 0 / hỏng 1). `l1c2` và `l1c3` là code chết: điều kiện của chúng không lần nào đúng trên 100 lượt đã lưu.
   - Harness không đổi, test 33%.
-- **AppWorld v18 (đang chạy).** 7 trạng thái then chốt. Trong 3 thiết kế từ nguồn này có 2 là code chết. Cái còn lại, `l1b3` (khi kết quả bị cắt thì thêm bản tóm tắt tiến trình vào ngữ cảnh), qua sàng lọc 3/1 và đang đua trên val.
+- **AppWorld v18.** 7 trạng thái then chốt. Trong 3 thiết kế từ nguồn này có 2 là code chết. Cái còn lại, `l1b3` (khi kết quả bị cắt thì thêm bản tóm tắt tiến trình vào ngữ cảnh), qua sàng lọc 3/1. Trong vòng đua trên val, mỗi lượt có 30 bài:
+  - harness đang dùng: 0.800 / 0.833 / 0.833
+  - `l1b3`: 0.800 / 0.867 / 0.867
+
+  Pipeline nhận `l1b3`. Trên 100 lượt train, harness mới đạt 0.88 ở vòng chữ ký 2; harness cũ đạt 0.87 ở vòng 1.
 - **v18c (khâu đề xuất của pipeline).** Thiết kế từ cặp đối chứng chỉ mô tả "thời điểm hành động" bằng lời thì thường là code chết. Giờ thiết kế phải nêu thời điểm đó bằng một biểu thức `when` trên đặc trưng bước, cùng ngôn ngữ điều kiện tiên quyết như vòng lõi. Pipeline đo nó trước khi có dòng code nào:
   - Biểu thức phải đúng trong cửa sổ then chốt (từ trạng thái tới điểm lấy mẫu kế tiếp) của ít nhất một nửa số trường hợp (`B4_MCV_WHEN_HIT`).
   - Nó cũng phải xuất hiện trên đủ số lượt đã lưu (`check_when`).
   - Nếu trượt, LLM nhận lại con số đo được và trả lời lại, tối đa 3 lần (`B4_MCV_WHEN_TRIES`).
   - Prompt cho thấy giá trị đặc trưng bước tại mỗi trạng thái, và người viết code nhận đúng biểu thức đó.
+- **Kết quả v18c trên BCP.**
+  - Pipeline dùng lại 4 trạng thái then chốt của v18b (lấy từ bộ đệm). Cả ba thiết kế đều nêu được `when` đúng ở các trạng thái đó; `l1c` phải trả lời lại một lần sau khi nhận số đo. Không thiết kế nào là code chết; ở v18b có 2/3 là code chết.
+  - Sàng lọc phản thực tế: `l1c` sửa 0 / hỏng 1, `l1c2` 1 / 1, **`l1c3` 3 / 1, qua sàng lọc**. Đây là lần đầu từ v15 có thiết kế BCP qua được sàng lọc.
+  - Đua trên val (3 lượt × 30 bài): `l1c3` được 10 / 11 / 10 (31/90 = 0.344). Lượt chạy mới của harness đang dùng được 11 / 10 / 12 (33/90 = 0.367). Pipeline loại `l1c3`.
+  - Harness không đổi, test 33%.
+- **Đọc kết quả v18c.**
+  1. Bắt thiết kế nêu `when` đo được đã giải quyết vấn đề code chết.
+  2. Nhưng 3 sửa / 1 hỏng trên 12 nhánh là quá ít để phân biệt với nhiễu. Ở quy mô cả lượt chạy, thay đổi đó không giúp.
+  3. Trên BCP, 4 trạng thái then chốt từ 6 lượt trượt có thể là giới hạn của nguồn tín hiệu này: phần lớn lượt trượt là bài model không giải được ở bất kỳ điểm nào.
+
