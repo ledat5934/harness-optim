@@ -2153,3 +2153,44 @@ nhận này cũng nằm trong nhiễu.
   lượt test cho v18, để dành quota cho v20.
 - v20 resume cùng bộ đệm, bật nullcal (null hoán vị, 2 lượt xác nhận), sàng lọc Z = 1 với đối chứng cân bằng, cổng
   vùng chạm, CONFINE và FEC. Khâu tỉa không bật cổng (`B4_FP_PRUNE=0`) để giữ bộ đệm.
+
+**AppWorld v20 kết thúc: không nhận thêm gì, harness cuối vẫn là harness v17.**
+- Bake-off vẫn chọn `lessons+wf:r2` (ngưỡng null 0.0237).
+- Vòng 1 SIGBOOST: mốc fresh 0.8953, ngưỡng nhận 0.0173. Cổng vùng chạm không bỏ thiết kế nào. FEC không chấm thiết
+  kế nào, vì mọi thiết kế chạm 82–100% lượt val.
+- Race: l1b được 0.9100 (+0.0147), l1b3 được 0.9056 (+0.0103). Cả hai đều dưới ngưỡng nên không nhận. l1a, l1b2, l1a3
+  bị loại giữa chừng.
+- `DONE test=0.798` là bản ghi test có sẵn của harness v17 (cùng root, 79/99), không phải lượt chạy mới. Trung bình
+  5 lượt của harness v17 là 77.6%, của B3 là 78.2%.
+- Kết luận: với cách chọn trung thực (nullcal), race trên 30 task val không phân biệt được hiệu ứng cỡ +0.01–0.015.
+  Thiết kế có hiệu ứng thật cỡ đó bị bỏ, không phải do pipeline thiếu ý tưởng mà do phép đo quá nhiễu.
+
+### 37.4 I-14b: FEC chọn theo chi phí, không theo tỉ lệ chạm (`B4_FEC_BUDGET`, `B4_FEC_CONFIRM`)
+
+Vùng chạm của các thiết kế vòng 1 AppWorld (replay khô trên 180 lượt val đã lưu của harness v17):
+
+| thiết kế | chạm | vị trí phân kỳ (trung vị) | chi phí FEC ước tính (lượt đầy đủ, K=2 + 1 mẫu lấy lại) | race |
+|---|---|---|---|---|
+| l1a | 148/180 | 0.67 | ≈147 | −0.0136 (3 lượt) |
+| l1a3 | 148/180 | 0.67 | ≈147 | −0.042 (2 lượt) |
+| l1b | 148/180 | 0.67 | ≈147 | +0.0147 (3 lượt) |
+| l1b3 | 178/180 | 0.55 | ≈240 | +0.0103 (3 lượt) |
+| l1b2 | 180/180 | 0.18 | ≈443 | −0.0057 (2 lượt) |
+
+Race của một thiết kế tốn 3 lượt × 30 task = 90 lượt đầy đủ, chưa kể 90 lượt fresh của mốc.
+
+Cơ chế:
+- `b4_fec.footprint` cộng thêm phần còn lại sau điểm phân kỳ của mỗi lượt bị chạm (`remaining`, tính bằng lượt đầy đủ).
+- `b4_fec.eligible`: FEC chấm một thiết kế nếu nó được replay trung thực trên ≥ `B4_FEC_COV` lượt, và
+  - chạm ≤ `B4_FEC_SHARE` lượt (quy tắc cũ), hoặc
+  - chi phí FEC (`remaining` × (K + 1)) ≤ `B4_FEC_BUDGET` × chi phí race của nó (`RACE_ROLLS` × số task val).
+  `B4_FEC_BUDGET=0` (mặc định) giữ quy tắc cũ.
+- `B4_FEC_CONFIRM=0`: thiết kế thắng nhờ FEC không phải chạy lại trong các lượt xác nhận fresh của nullcal. Lượt xác
+  nhận có để sửa thiên lệch người thắng (winner's curse) của race. Ước lượng FEC đã dùng nhánh mới với cận
+  Bonferroni trên cả họ thiết kế, nên không mắc thiên lệch đó. Xác nhận 2 lượt fresh (60 lượt) còn nhiễu hơn chính
+  FEC, nên nó sẽ loại hiệu ứng thật.
+- Lý do: trên l1a, FEC cho SE 0.0034, còn race cần biên 0.0173. FEC chính xác hơn nhiều vì nhánh và đối chứng có
+  chung phần đầu của lượt chạy, nên phương sai theo task triệt tiêu.
+
+Với `B4_FEC_BUDGET=2` (trần 180 lượt), FEC chấm l1a, l1a3, l1b. l1b3 và l1b2 vẫn đi race. AppWorld v21 = v20 +
+`B4_FEC_BUDGET=2 B4_FEC_CONFIRM=0`, resume từ bộ đệm.
