@@ -60,3 +60,52 @@ def test_select_judges_narrow_faithful_edits_with_a_family_wise_bound():
     assert s["judged"] == ["narrow_good", "narrow_noise"] and s["fallback"] == ["unfaithful", "wide"]
     assert abs(s["z"] - F.bonferroni_z(2)) < 1e-3 and s["passed"] == ["narrow_good"]
     assert F.bonferroni_z(1) < F.bonferroni_z(6) and abs(F.bonferroni_z(6) - 2.128) < 1e-3
+
+
+# ---------------------------------------------------------------- reading a run's records
+def _recs():
+    inc_old, inc = "/w/roots/inc_old", "/w/roots/inc_new"
+    return [
+        {"phase": "sig_train", "round": "s1", "root": inc_old, "run_tag": "T_b_inc_old_sigtrain0"},
+        {"phase": "sig_train", "round": "s1", "root": inc, "run_tag": "T_b_inc_new_sigtrain0"},
+        # screen forks: l1a of the old round, l1a and l1b of the new one
+        {"phase": "sig_screen", "cand": "l1a", "root": "/w/roots/l1a_a0",
+         "fork_of": "/t/T_b_inc_old_sigtrain0/1.json"},
+        {"phase": "sig_screen", "cand": "l1a", "root": "/w/roots/l1a_a2",
+         "fork_of": "/t/T_b_inc_new_sigtrain1/1.json"},
+        {"phase": "sig_screen", "cand": "l1b2", "root": "/w/roots/l1b2_a0",
+         "fork_of": "/t/T_b_inc_new_sigtrain0/2.json"},
+        {"phase": "sig_screen", "cand": "l2a", "root": "/w/roots/l2a_a0",
+         "fork_of": "/t/T_b_inc_new_sigtrain0/2.json"},
+        # race runs of l1a (two rolls) and the fresh reference runs of the current harness
+        *[{"phase": "bakeoff", "cand": "l1a", "root": "/w/roots/l1a_a2", "run_tag": f"T_b_l1a_a2_bake{k}",
+           "task_id": t, "success": s} for k, t, s in ((0, "x", True), (0, "y", False), (1, "x", True), (1, "y", True))],
+        *[{"phase": "bakeoff", "cand": "inc:fresh", "root": inc, "run_tag": f"T_b_inc_new_bake{k}_fresh",
+           "task_id": t, "success": s} for k, t, s in ((0, "x", True), (0, "y", False), (1, "x", False),
+                                                       (1, "y", False), (2, "x", True), (2, "y", True))],
+        # a race design that never reached the screen
+        {"phase": "bakeoff", "cand": "l1c", "root": "/w/roots/l1c_a1", "run_tag": "T_b_l1c_a1_bake0",
+         "task_id": "x", "success": True},
+    ]
+
+
+def test_round_harness_and_designs_are_found_from_the_records():
+    recs = _recs()
+    inc = F.current_root(recs, 1, None)
+    assert inc.name == "inc_new" and F.current_root(recs, 1, "inc_old").name == "inc_old"
+    got = F.designs(recs, inc, 1, set())
+    assert {k: v.name for k, v in got.items()} == {"l1a": "l1a_a2", "l1b2": "l1b2_a0", "l1c": "l1c_a1"}
+    assert list(F.designs(recs, inc, 1, {"l1b2"})) == ["l1b2"]
+    try:
+        F.current_root(recs, 2, None)
+        raise AssertionError("a round without training runs must be reported")
+    except ValueError:
+        pass
+
+
+def test_race_view_compares_the_same_rolls_of_the_fresh_reference():
+    recs = _recs()
+    mean = lambda xs: sum(bool(x["success"]) for x in xs) / len(xs)  # noqa: E731
+    v = F.race_view(recs, "l1a", F.Path("/w/roots/l1a_a2"), F.Path("/w/roots/inc_new"), mean)
+    assert v == {"rolls": 2, "score": 0.75, "n": 4, "ref": 0.25, "ref_n": 4, "margin": 0.5}
+    assert F.race_view(recs, "l1b2", F.Path("/w/roots/l1b2_a0"), F.Path("/w/roots/inc_new"), mean) is None
