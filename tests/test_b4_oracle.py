@@ -109,10 +109,48 @@ def test_profile_names_categories_and_never_task_content():
     assert O.profile_text({"labelled": 0}, "browsecomp_plus") == ""
 
 
-def test_a_design_holding_a_reference_id_is_caught():
-    refs = {"7": REF}
+def test_a_design_holding_a_reference_id_or_a_seen_title_is_caught():
+    refs = {"7": REF, "8": {"gold": ["4021"], "evidence": []}}
     assert O.leaks('if docid == "12": open_it()', refs) == ["12"]
-    assert O.leaks("n = 12  # twelve results", refs) == []
+    assert O.leaks("n = 12  # twelve results", refs) == []          # a small number is a threshold
+    assert O.leaks("limit = 4021", refs) == ["4021"] and O.leaks("limit = 4000", refs) == []
+    ev = {"r": [{"type": "step", "tool": "search", "args": {"query": "x"}, "observation": json.dumps(
+        [{"docid": "30523", "score": 1.0, "snippet": "---\ntitle: The Long History of Example Valley\n---\nbody"}])}]}
+    seen = O.observed([{"trajectory_path": "r"}], ev.__getitem__)
+    assert seen == {"ids": {"30523"}, "titles": {"the long history of example valley"}}
+    assert O.leaks('d = "30523"', refs, seen) == ["30523"] and O.leaks("d = 30523", refs, seen) == []
+    assert O.leaks('t = "The Long History of Example Valley"', refs, seen) == ["The Long History of Example Valley"]
+    assert O.leaks('t = "history of example valley"', refs, seen) == ["history of example valley"]
+    assert O.leaks('t = "history"', refs, seen) == []                # a common word is not a title
+    assert O.leaks("def f(:", refs, seen) == []                       # code that does not parse: quoted strings only
+
+
+def test_oracle_cases_are_decisive_states_found_without_forks():
+    llm = {"type": "llm", "content": ""}
+    ev = {"a": [llm, _search("1"), llm, _search("12"), llm, _search("3"), llm, FIN],   # seen at step 2, never opened
+          "b": [llm, _search("1"), llm, FIN],                                           # never seen
+          "c": [llm, _search("12"), llm, _open("12"), llm, FIN]}                        # opened, still wrong
+    recs = [{"task_id": t, "trajectory_path": p, "success": False} for t, p in (("7", "a"), ("7", "b"), ("7", "c"))]
+    labs = O.labels("browsecomp_plus", recs, {"7": REF}, ev.__getitem__)
+    cs = O.cases(recs, labs, ev.__getitem__)
+    assert [(c["src"]["trajectory_path"], c["at"], c["next_at"], c["hurt"], c["rank"]) for c in cs] == [("a", 2, 3, 2, 1)]
+    both = O.cases(recs, labs, ev.__getitem__, categories=("found_not_read", "read_not_solved"))
+    assert [(c["category"], c["at"], c["next_at"]) for c in both] == [("found_not_read", 2, 3), ("read_not_solved", 2, None)]
+    sig = O.oracle_sig(cs, "browsecomp_plus", n_runs=3)
+    assert sig["family"] == "oracle" and sig["runs"] == ["a"] and sig["stats"]["categories"] == {"found_not_read": 1}
+    h0, h1 = O.halves(both)
+    assert sorted(map(id, h0 + h1)) == sorted(map(id, both))
+
+
+def test_state_precision_counts_where_opening_a_shown_document_is_the_progress():
+    ev = {"a": [_search("1"), _search("12"), _search("3"), FIN]}
+    rows = {"a": [{"step": i} for i in range(1, 5)]}
+    got = O.state_precision(lambda r: r["step"] >= 2, [{"task_id": "7", "trajectory_path": "a"}], {"7": REF},
+                            rows.__getitem__, ev.__getitem__)
+    assert got == {"holds": 3, "positive": 3, "precision": 1.0}
+    got = O.state_precision(lambda r: True, [{"task_id": "7", "trajectory_path": "a"}], {"7": REF},
+                            rows.__getitem__, ev.__getitem__)
+    assert got == {"holds": 4, "positive": 3, "precision": 0.75}
 
 
 def test_lookahead_scores_progress_against_the_saved_run_from_the_fork_point():

@@ -246,14 +246,121 @@ def timed(pairs, labs: dict[str, dict]) -> float | None:
     return sum(act) / len(act) if act else None
 
 
-def leaks(code: str, references: dict) -> list[str]:
-    """Reference strings a design's code holds: document ids (as quoted strings) and reference API names."""
+def _literals(code: str) -> list:
+    """The constants of a design's code (parsed; a code that does not parse gives its quoted strings)."""
+    import ast
+    try:
+        return [n.value for n in ast.walk(ast.parse(code)) if isinstance(n, ast.Constant)
+                and isinstance(n.value, (str, int)) and not isinstance(n.value, bool)]
+    except SyntaxError:
+        return re.findall(r"""["']([^"'\n]{1,200})["']""", code)
+
+
+_TITLE = re.compile(r"title:\s*([^\n\\]{4,160})")
+
+
+def observed(recs: list[dict], load_events) -> dict:
+    """What a designer may have read in these runs and must not hard-code: every document id and title in their
+    results ({"ids": set, "titles": set of lower-cased titles})."""
+    ids, titles = set(), set()
+    for r in recs:
+        for e in _steps(load_events(r["trajectory_path"])):
+            o = str(e.get("observation") or "")
+            ids |= set(_DOCID.findall(o))
+            titles |= {t.strip().lower() for t in _TITLE.findall(o) if len(t.strip()) >= 4}
+    return {"ids": ids, "titles": titles}
+
+
+def leaks(code: str, references: dict, seen: dict | None = None) -> list[str]:
+    """Constants of a design's code that come from the data: a reference document id (a string, or a number of 4+
+    digits),
+    a document id or title of the training runs' results (`seen`, from `observed`: strings only, since small
+    numbers are thresholds). Titles: equal, or a literal of 20+ characters inside one."""
+    docs = {str(d) for ref in references.values() for d in set(ref.get("gold") or []) | set(ref.get("evidence") or [])}
+    seen = seen or {"ids": set(), "titles": set()}
     found = set()
-    for ref in references.values():
-        for d in set(ref.get("gold") or []) | set(ref.get("evidence") or []):
-            if re.search(r"""["']""" + re.escape(str(d)) + r"""["']""", code):
-                found.add(str(d))
+    for v in _literals(code):
+        t = str(v).strip()
+        if (t in docs and (isinstance(v, str) or abs(v) >= 1000)) or (isinstance(v, str) and t in seen["ids"]):
+            found.add(t)
+        elif isinstance(v, str) and len(t) >= 4 and (t.lower() in seen["titles"] or (
+                len(t) >= 20 and any(t.lower() in x for x in seen["titles"]))):
+            found.add(t)
     return sorted(found)
+
+
+# ---------------------------------------------------------------- oracle decisive states (category b, then c)
+def _call_after_step(events: list[dict], s: int) -> int | None:
+    """Index of the first agent call made after the run's s-th executed step (None: the run ended there)."""
+    calls = steps = 0
+    for e in events:
+        if e.get("type") == "llm" and "check" not in e:
+            if steps >= s:
+                return calls
+            calls += 1
+        elif e.get("type") == "step":
+            steps += 1
+    return None
+
+
+def cases(recs: list[dict], labs: dict[str, dict], load_events, categories=("found_not_read",)) -> list[dict]:
+    """Oracle decisive states, in the shape of b4_comp.mc_decisive's cases: for each failed run of `categories`,
+    the agent call right after its hurt step (`at`) and the next one (`next_at`): the window where an edit must act
+    (b4_comp.decisive_window). Found without any model call or fork."""
+    out = []
+    for r in recs:
+        lab = labs.get(r["trajectory_path"])
+        if not lab or lab["category"] not in categories:
+            continue
+        ev = load_events(r["trajectory_path"])
+        at = _call_after_step(ev, lab["hurt"])
+        if at is None:  # the hurt step ended the run (its commit): the state is the call that made it
+            at = _call_after_step(ev, lab["hurt"] - 1)
+        if at is None:
+            continue
+        n = sum(1 for e in ev if e.get("type") == "llm" and "check" not in e)
+        out.append({"src": r, "at": at, "next_at": at + 1 if at + 1 < n else None, "category": lab["category"],
+                    "hurt": lab["hurt"], "rank": lab.get("rank"), "n_calls": n})
+    out.sort(key=lambda c: (str(c["src"]["task_id"]), c["src"]["trajectory_path"]))
+    return out
+
+
+def halves(cs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Cross-fitting (A-0024): the cases of one half of the training tasks are shown to the designer, the others
+    only check the precondition it writes (b4_signatures' split of tasks)."""
+    from baselines.b4_signatures import _half
+    return ([c for c in cs if _half(c["src"]["task_id"]) == 0], [c for c in cs if _half(c["src"]["task_id"]) == 1])
+
+
+def oracle_sig(cs: list[dict], bench: str, n_runs: int) -> dict:
+    """The oracle cases as a localisation source of the signature stage (family "oracle"), as b4_comp.decisive_sig."""
+    c = Counter(x["category"] for x in cs)
+    text = "; ".join(f"in {v} failed training runs, {CATEGORIES[bench][k]}" for k, v in c.most_common())
+    return {"family": "oracle", "text": text, "runs": [x["src"]["trajectory_path"] for x in cs], "cases": cs,
+            "stats": {"cases": len(cs), "tasks": len({str(x["src"]["task_id"]) for x in cs}), "runs": n_runs,
+                      "categories": dict(c)},
+            "score": len(cs), "code": None, "when": None}
+
+
+def state_precision(holds, recs: list[dict], references: dict, srows, load_events) -> dict:
+    """BrowseComp-Plus: of the step rows of `recs` where a precondition holds (`holds(row)`), the share where a
+    reference document is in the results so far and not yet opened (where opening it is the progress to make).
+    Reported, not a gate: what the precondition would also fire on."""
+    n = pos = 0
+    for r in recs:
+        ref = references.get(str(r.get("task_id")))
+        if ref is None:
+            continue
+        p = bcp_progress(load_events(r["trajectory_path"]), ref)["progress"]
+        for i, row in enumerate(srows(r["trajectory_path"])):
+            try:
+                ok = bool(holds(row))
+            except Exception:
+                ok = False
+            if ok:
+                n += 1
+                pos += i < len(p) and p[i] == 1
+    return {"holds": n, "positive": pos, "precision": round(pos / n, 3) if n else None}
 
 
 def lookahead(bench: str, forks: list[dict], references: dict, load_events) -> dict:
