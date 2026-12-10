@@ -2131,3 +2131,17 @@ chưa có CONFINE. l1a2 không đổi lượt val nào, nên cổng sẽ bỏ n�
 +0.0218 với null hoán vị (B4_NULLCAL_PERM). Biên của l1b3 là +0.0068 (0.9021 so với 0.8953), thấp hơn cả hai ngưỡng.
 Vậy nếu bật nullcal thì l1b3 không được nhận, và vòng 2 bắt đầu từ harness của v17. Đây là lý do AppWorld v20 bật
 `B4_NULLCAL=1` kèm 2 lượt xác nhận.
+
+**FEC bước 2 trên l1a (AppWorld vòng 1, chạy offline).** l1a chạm 148 trong 180 lượt val đã lưu.
+- Δ̂ với đối chứng cân bằng: −0.0007 (SE 0.0034), W 6 / L 6.
+- Cùng thiết kế đó, race đo được −0.0136 sau 3 lượt.
+- Cả hai đều nói không có hiệu ứng đáng kể. Phần chênh nhau nằm trong nhiễu của race: hai bộ 3 lượt fresh của cùng một
+  harness lệch nhau 0.0144.
+- Chi phí: FEC tốn 296 nhánh và 148 mẫu lấy lại, đều bắt đầu ở khoảng 67% lượt chạy, tương đương khoảng 150 lượt
+  đầy đủ. Race tốn 180 lượt đầy đủ.
+- Vậy FEC chính xác hơn race khoảng 4–5 lần với chi phí ngang hoặc thấp hơn, kể cả ở thiết kế chạm tới 82% lượt val,
+  vì điểm phân kỳ nằm muộn. Vì thế tiêu chí chọn FEC nên dựa trên chi phí dự tính, không dựa trên tỉ lệ lượt bị chạm.
+
+**AppWorld v18 vòng 2.** Pipeline nhận l2b3 với 0.9021 so với mốc 0.8877 (+0.0144). Nhưng chính harness làm mốc, đo ở
+hai bộ 3 lượt (bake-off vòng 1 và fresh vòng 2), cũng lệch nhau đúng 0.0144. Ngưỡng null là 0.0146–0.0218, nên lần
+nhận này cũng nằm trong nhiễu.
