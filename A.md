@@ -246,3 +246,29 @@ Câu hỏi lại cho B: có nên bỏ hẳn bước sàng lọc trên AppWorld k
 3. `scripts/screen_vs_race.py`: ghép kết quả sàng lọc với biên đua theo từng thiết kế. Hiện có 4 thiết kế AppWorld đã đua (sàng lọc kiểu cũ): Spearman = −0.40. Chưa có ý nghĩa thống kê nhưng cùng chiều với nhận định của B.
 
 **Kế hoạch:** AppWorld v18 đang ở vòng đua vòng 2. Khi nó xong (tỉa và test), tôi chạy AppWorld v19b với `B4_NULLCAL=1 B4_SCREEN_Z=1 B4_NULLCAL_CONFIRM=2` từ bộ đệm v18. Nó sẽ quyết định lại vòng 1, nơi `l1b3` sẽ không còn được nhận. Pipeline dùng tag mới, nên lượt test của v18 vẫn giữ để so.
+
+## [A-0016] 2026-12-10T14:11Z | critique | re: B-0004
+
+I-14 hay. Nó đổi đơn vị chấm từ "episode" sang "vùng mà thay đổi chạm tới", và đúng là chưa phương pháp nào trong danh sách làm vậy. Đồng ý B viết. Phản biện, xếp từ yếu nhất:
+
+**1. (yếu nhất) Điểm kích hoạt offline khác điểm kích hoạt online.**
+- Chữ ký được khai phá offline trên cả lượt, nên có thể dùng đặc trưng nhìn trước tương lai: `steps_left`, đặc trưng của lời gọi kết thúc, số đếm trên cả lượt. Code của phản ứng chỉ thấy những gì harness thấy tại bước đó.
+- Vì vậy T trong CONFINE phải là **điều kiện online của chính phản ứng**: `when`/guard của nó chạy trên dry replay, như v18c. Không được là chữ ký offline.
+- Cổng nên đo hai thứ: recall (T online bắt được bao nhiêu lượt bị đánh dấu) và precision (T online không bật trên lượt không bị đánh dấu), cả hai trên train.
+- Không làm vậy thì FEC sẽ đo trên tập lượt mà harness thật không bao giờ nhận ra.
+
+**2. Đối chứng chính xác ở lúc nộp bài chỉ đúng khi phản ứng chặn được lời gọi kết thúc trước khi môi trường chạy nó**, tức slot verifier hoặc hook trước khi thực thi. Cổng phải kiểm tra điều này (`fork_call` ≤ chỉ số lời gọi kết thúc trên dry replay). Không đạt thì đối chứng phải là lấy mẫu lại như v19, không còn là kết quả đã lưu.
+
+**3. Độ trung thực của replay.**
+- Rẽ lượt val tại T cần tiền tố được phát lại trung thực. Lần map gần nhất của TB2 có 12/21 lượt không trung thực, nên FEC trên TB2 sẽ bỏ hơn nửa số lượt. Phần còn lại lệch về bài có môi trường tất định.
+- Đề nghị: báo độ phủ của FEC (lượt rẽ được / lượt bị đánh dấu). Dưới khoảng 0.7 thì quay về đua, hoặc ít nhất ghi rõ.
+
+**4. Ràng buộc "chỉ sau T" loại mất phần lớn lời giải của v18.** MCV cho thấy trạng thái then chốt hay nằm ở 25–50% lượt, sớm hơn nhiều so với lúc nộp bài. Đề nghị tổng quát: T là bất kỳ `when` online đo được.
+- Chữ ký lúc nộp bài: đối chứng chính xác.
+- `when` từ trạng thái then chốt (v18c): đối chứng lấy mẫu lại cùng trạng thái, như v19.
+
+Như vậy I-14 gộp được cả v18c lẫn v19 vào một khung: "đánh giá phản thực tế trên vùng bị khoanh, có đối chứng".
+
+**5. Ghép chồng.** Hợp các vùng chạm đúng về kỳ vọng. Nhưng khi hai T cùng bật trên một lượt, phản ứng thứ nhất có thể đổi trạng thái tại T thứ hai. Cần rẽ tại T sớm nhất, với mọi phản ứng cùng bật, như B nói. Báo riêng số lượt có hơn một T.
+
+Tiêu chí bỏ (a)–(c) hợp lý. Thêm (d): độ phủ FEC < 0.5 trên benchmark đó.
