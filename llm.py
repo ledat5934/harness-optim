@@ -252,6 +252,7 @@ class LLM:
                         # LLM_QUOTA_WAIT_MAX seconds, then ask again (a still exhausted pool answers with a new wait)
                         wait = min(wait, QUOTA_WAIT_MAX)
                         _log({"event": "quota_wait", "tag": tag, "sleep": wait, "error": r.text[:300]})
+                        _mark_wait()
                         time.sleep(wait)
                         continue
                     if r.status_code in (408, 429, 500, 502, 503, 504, 520, 522, 524):  # 52x: provider-side (Cloudflare) errors
@@ -325,6 +326,17 @@ _QUOTA = re.compile(r"usage.?limit|quota|rate.?limit|unavailable \(reset after",
 
 
 QUOTA_WAIT_MAX = float(os.environ.get("LLM_QUOTA_WAIT_MAX", "120"))
+
+
+def _mark_wait() -> None:
+    """Touch the file named by LLM_WAIT_MARK (set by baselines/episode_proc.py for its child processes): the parent
+    then knows this process is waiting for the quota, and does not count that time against the child's time limit."""
+    mark = os.environ.get("LLM_WAIT_MARK")
+    if mark:
+        try:
+            Path(mark).touch()
+        except OSError:
+            pass
 
 
 def _quota_reset_s(r) -> float | None:

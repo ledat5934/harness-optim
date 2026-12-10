@@ -60,6 +60,40 @@ def main(path: str) -> None:
     Path(req["result"]).write_text(json.dumps(rec, default=str), encoding="utf-8")
 
 
+def supervise(p, mark: Path, limit: float, poll: float = 15.0, grace: float | None = None, clock=None,
+              sleep=None) -> bool:
+    """Wait for the child `p`; kill it once it has worked `limit` seconds. Time while it waits for the quota (its
+    LLM client touches `mark` before each wait, at most LLM_QUOTA_WAIT_MAX apart) is not counted: a quota window that
+    closes for hours must not kill episodes that were only waiting. True when the child was killed."""
+    import time
+    clock = clock or time.time
+    grace = float(os.environ.get("LLM_QUOTA_WAIT_MAX", "120")) + 60 if grace is None else grace
+
+    def nap():  # returns as soon as the child exits (no latency added to a finished episode)
+        if sleep is not None:
+            return sleep(poll)
+        try:
+            p.wait(timeout=poll)
+        except subprocess.TimeoutExpired:
+            pass
+    worked, last = 0.0, clock()
+    while p.poll() is None:
+        nap()
+        now = clock()
+        try:
+            waiting = now - mark.stat().st_mtime <= grace
+        except OSError:
+            waiting = False
+        if not waiting:
+            worked += now - last
+        last = now
+        if worked > limit:
+            p.kill()
+            p.wait()
+            return True
+    return False
+
+
 def run(req: dict, slot: int) -> dict | None:
     """Run `req` in a child process on AppWorld experiment slot `slot`. None when the child left no result.
     The record carries `wall_s` (the child's wall time)."""
@@ -70,16 +104,18 @@ def run(req: dict, slot: int) -> dict | None:
     with tempfile.TemporaryDirectory(prefix="ep_") as d:
         rq = {**req, "result": str(Path(d) / "result.json"), "traj_dir": str(bc.TRAJ_DIR), "out_dir": str(C.OUT)}
         (Path(d) / "req.json").write_text(json.dumps(rq, default=str), encoding="utf-8")
+        mark = Path(d) / "quota_wait"
         env = {**os.environ, "APPWORLD_EXPERIMENT": f"{os.environ.get('APPWORLD_EXPERIMENT', 'harnessgraph_smoke')}_p{slot}",
-               "PYTHONPATH": str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", "")}
+               "PYTHONPATH": str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""), "LLM_WAIT_MARK": str(mark)}
         t0 = time.time()
-        try:
-            p = subprocess.run([sys.executable, "-W", "ignore", "-m", "baselines.episode_proc", str(Path(d) / "req.json")],
-                               cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                               timeout=TIMEOUT_S)
-            err = p.stderr.decode("utf-8", "replace")[-600:] if p.returncode else ""
-        except subprocess.TimeoutExpired:
-            err = f"child process timed out after {TIMEOUT_S}s"
+        with open(Path(d) / "stderr.txt", "w+b") as ef:
+            p = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "baselines.episode_proc", str(Path(d) / "req.json")],
+                                 cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=ef)
+            killed = supervise(p, mark, TIMEOUT_S)
+            ef.seek(0)
+            err = ef.read().decode("utf-8", "replace")[-600:] if p.returncode else ""
+        if killed:
+            err = f"child process timed out after {TIMEOUT_S}s of work (time waiting for the quota not counted)"
         f = Path(rq["result"])
         if f.exists():
             return {**json.loads(f.read_text(encoding="utf-8")), "wall_s": round(time.time() - t0, 1)}
