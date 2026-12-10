@@ -1874,3 +1874,40 @@ Bộ từ trên BCP được học từ dữ liệu, không lấy từ danh sác
 **Giao thức (ghi trước khi có kết quả).**
 - Chỉ val quyết định. Nếu harness cuối đổi ở benchmark nào, pipeline chạy một lượt test, rồi thêm lượt test bằng `scripts/rerun_test.py` cho đủ số lượt mà baseline đã có (BCP 3 lượt ở §33.10; AppWorld và TB2 5 lượt ở §33.12). So với đúng các lượt baseline đó; không baseline nào chạy lại. Không sửa gì dựa trên test.
 - Nếu harness cuối không đổi ở benchmark nào, kết quả ở đó vẫn là harness trước v12.
+
+### 34.1 Kết quả v15 trên val (BCP, AppWorld)
+
+**Sửa thêm trước khi chạy: luật đối chứng không còn được vào chung kết bake-off (`B4_BAKE_CONTROLS=0`, mặc định).** Khi bước tỉa thử bỏ luật đối chứng viết tay trên BCP, điểm val giảm, nên pipeline sẽ giữ nó trong harness cuối. Điều đó trái quy tắc "harness cuối chỉ chứa những gì pipeline tự tìm ra". Từ giờ luật đối chứng chỉ dùng để đo (một cải thiện có phải chỉ do agent chạy lâu hơn), không bao giờ là ứng viên. BCP và TB2 phải phát lại bake-off; AppWorld không bị ảnh hưởng vì bake-off của nó chưa từng có luật đối chứng.
+
+**BCP.**
+- Bake-off (không còn luật đối chứng) chọn c1 (ghi chép bằng chứng) ở 36.7% trên 1 lượt val. Lượt chạy mới của harness đó chỉ được 26.7% (2 lượt), tức c1 thắng nhờ may.
+- Tỉa, vòng 1 (tham chiếu 26.7%): bỏ c6 → 25.0%, bỏ c1 → 40.0%, bỏ c5 → 36.7%. Pipeline bỏ c1.
+- Tỉa, vòng 2 (tham chiếu mới 30.0%): bỏ c6 → 30.0%, bỏ c5 → 38.3%. Pipeline bỏ c5.
+- Tỉa, vòng 3 (tham chiếu mới 35.0%): bỏ c6 → 25.0%. Pipeline giữ c6. Harness còn đúng một phần do pipeline tự tìm: `agent_loop/c6_continue_low_yield_runs`.
+- Boosting, vòng 1: 100 lượt train của harness này (24% đạt). 35 chữ ký qua kiểm định; giữ 3 sau khi gộp. Chữ ký mạnh nhất là con số tự khai: lời nộp bài ghi `confidence` dưới 90 (76 lượt của 40 bài; 97% trượt so với 8% ở phần còn lại; lặp lại trên cả hai nửa). Hai chữ ký còn lại chỉ nói "lượt chạy đã dài" (`since_error >= 21`, `new_so_far >= 22` lúc nộp bài).
+- Phản ứng: s1a (cho chạy tiếp khi độ tự tin thấp) 33.3% so với tham chiếu 35.0%; s1c 18.3%; s1b không dựng được (code không đổi gì trên lượt đã lưu). Không nhận gì, boosting dừng.
+- Test (1 lượt, harness chỉ có c6): **33.0%**. H0 trung bình 3 lượt là 23.7%.
+
+**AppWorld.**
+- Tỉa (tham chiếu 82.2% trên 90 lượt mới): bỏ c2 → 80.0%, bỏ văn bản bài học → 73.3%. Giữ cả hai.
+- Boosting, vòng 1: 100 lượt train, 87% đạt, chỉ 13 lượt trượt dồn vào 8 bài (5 bài lượt nào cũng trượt). Không chữ ký nào qua kiểm định. Harness cuối không đổi (79.5% trên 3 lượt test; lượt 4–5 đang chạy để so cùng 5 lượt với baseline).
+
+**Hai điểm yếu của v15 lộ ra từ đây.**
+- *Phần dư quá nhỏ.* Khi harness đã khớp train (AppWorld 87%), phần dư của chính nó quá ít để chữ ký nào qua kiểm định, dù kiểu trượt vẫn còn. Trộn thêm các lượt train của H0 thì chữ ký "fail"/"status" trong lời gọi kết thúc lại qua kiểm định: 17 lượt, 100% trượt so với 13%; 8 trong 13 lượt trượt của harness hiện tại mang nó.
+- *Chữ ký "lượt chạy đã dài".* Trên BCP, phần lớn chữ ký trạng thái chỉ nói lượt chạy đã dài (`since_error`, `new_so_far` hầu như tăng theo số bước). Không component nào cho một lượt sắp hết bước thêm bước được, nên phản ứng với chúng là phí.
+
+### 34.2 B4 v16: phần dư gộp theo dòng dõi harness (`B4_SIG_POOL`, mặc định bật)
+
+**Thay đổi (chỉ ở pipeline, `baselines/b4_comp.py`, `baselines/b4_signatures.py`).**
+1. **Gộp phần dư theo dòng dõi.** Bộ khai phá đọc các lượt train của mọi harness trong dòng dõi: H0, mỗi harness boosting đã nhận, và harness hiện tại. Một kiểu trượt còn tồn tại qua dòng dõi sẽ có mặt ở nhiều lượt hơn hẳn. Chỉ giữ chữ ký còn đánh dấu ít nhất một lượt trượt của harness hiện tại. Phản ứng vẫn dựng trên harness hiện tại, chạy lại khô trên lượt của nó, và chọn trên val so với lượt chạy mới của nó như v15. Prompt thiết kế nói rõ số liệu lấy từ đâu và chữ ký đánh dấu bao nhiêu lượt trượt của harness hiện tại.
+2. **Bỏ chữ ký "lượt chạy đã dài".** Một đặc trưng bước được coi là đo độ dài nếu nó là đặc trưng độ dài (số bước, tỉ lệ bước, số bước còn lại, độ dài lịch sử) hoặc có tương quan hạng với số bước, trên mọi bước, ít nhất 0.9 (`B4_SIG_PROXY_RHO`). Những đặc trưng này không được dùng ở "bất kỳ bước nào". Ở lúc nộp bài, chúng chỉ được dùng theo hướng "kết thúc sớm": một component giữ được lượt kết thúc sớm cho chạy tiếp, nhưng không cho được lượt kết thúc muộn thêm bước.
+3. Mã ứng viên v16 bắt đầu bằng `l` (`l1a`…), không trùng thư mục hay kết quả đã lưu của v15.
+
+**Kiểm tra trên dữ liệu train (không xem test).** Gộp H0 với harness hiện tại:
+- AppWorld: chữ ký "fail"/"status" như trên.
+- BCP: chữ ký từ ngữ bỏ cuộc mạnh nhất (192 lượt của 43 bài, 100% trượt so với 14%; 73 trong 76 lượt trượt của harness hiện tại mang nó).
+- TB2 (chỉ H0): `reply_chars >= 282`, `result_chars <= 36`, từ "created", `dup_result == 1`, `answer_len <= 75`.
+
+Đặc trưng bị coi là đo độ dài: `since_error` và `new_so_far` trên BCP; `same_tool_run` và `new_so_far` trên AppWorld; `new_so_far` trên TB2.
+
+**Giao thức giữ nguyên như §34** (chỉ val quyết định; nếu harness cuối đổi thì test 1 lượt và thêm lượt cho đủ số lượt của baseline; không sửa gì theo test). Kết quả v15 ở §34.1 là một phiên bản trung gian của pipeline. Bản so với baseline là v16, chạy lại cho cả ba benchmark: các bước trước boosting phát lại từ cache, boosting chạy lại.
