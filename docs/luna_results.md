@@ -1817,3 +1817,29 @@ B4 v13 có trung bình giải trọn cao nhất trên cả ba benchmark. Trên B
 - B4 v13 có trung bình giải trọn cao nhất và điểm từng phần cao nhất trên cả ba benchmark. Khoảng cách chắc chắn trên BCP. Trên AppWorld và TB2, hướng khác biệt nghiêng về B4 nhưng chưa đạt p<0.05 so với baseline mạnh nhất.
 - Hai lượt thêm cho cả hai benchmark đều giữ nguyên thứ hạng: B4 v13 đứng đầu ở trung bình 3 lượt, và cũng đứng đầu ở trung bình 5 lượt.
 - Không sửa phương pháp nào sau khi xem các lượt này, đúng như giao thức.
+
+## 34. B4 v14: kiểm soát lần chốt bằng "siêu nhận thức" (`B4_METACOG`, mặc định bật)
+
+**Bản dự phòng.** Bản v13 được đóng băng ở `frozen/b4_v13/` (commit `b58e49f`, tag cục bộ `b4-v13-backup`): ba harness cuối, `MANIFEST.sha256`, và cách chạy lại test. Mọi kết quả v13 ở §33 vẫn giữ nguyên.
+
+**Ý tưởng.** Đến v13, B4 có ba luật rời nhau ở lúc kết thúc: chặn lời bỏ cuộc (verifier), chặn lời gọi kết thúc mang chuỗi của lượt trượt (vòng lặp), và (v12) chặn lần kết thúc đầu để kiểm tra. v14 gộp chúng thành một cơ chế: agent tự biết khi nào nên nghi lần chốt của chính mình, và có một thang phản ứng tăng dần.
+1. **Tín hiệu nghi ngờ được học, không viết tay.** Ba loại tín hiệu đọc được từ chính lần chốt: chữ bỏ cuộc, mức tự tin agent tự ghi dưới một ngưỡng, và chuỗi của lời gọi kết thúc ở lượt trượt. Mỗi loại chỉ được bật khi nó đánh dấu đúng các lượt trượt trong các lượt train của H0, với cùng phép thử như v13: ít nhất 5 lượt bị đánh dấu, ít nhất 70% trong số đó trượt, cao hơn các lượt khác ít nhất 20 điểm. Ngưỡng tự tin là ngưỡng lớn nhất trong 10, 20, …, 90 mà dưới nó ít nhất 90% lần chốt trượt. Nó chỉ được tìm khi ít nhất nửa số lần chốt có ghi mức tự tin.
+2. **Thang phản ứng** (`baselines/b4_variants/agent_loop/metacog.py`), mỗi bậc chỉ dùng khi bậc trước chưa đủ:
+   - **Bậc 1, tự chẩn đoán.** Lần chốt bị nghi được trả lại một lần. Agent phải liệt kê từng yêu cầu của bài, chỉ ra kết quả công cụ nào chứng minh nó (hoặc ghi là chưa kiểm chứng), rồi dùng công cụ kiểm tra trực tiếp điểm dễ sai nhất hoặc giả định đang khiến nó dừng.
+   - **Bậc 2, làm lại với ngữ cảnh mới.** Nếu lần chốt sau vẫn bị nghi và còn đủ bước (ít nhất 8), lần chốt được giữ lại, không gửi đi. Một lượt mới bắt đầu với ngữ cảnh trống và một "ghi chú bàn giao": lượt trước đã chốt gì và vì sao bị nghi. Môi trường giữ nguyên trạng thái. Các lượt dùng chung ngân sách bước của bài, và các luật cũ của harness (ví dụ "ít nhất N bước") đếm bước trên cả bài.
+   - **Bậc 3, chọn lần chốt tốt nhất.** Nếu mọi lần chốt đều bị nghi, lần chốt có mức tự tin cao nhất (bằng nhau thì lần sau cùng) được gửi đi.
+3. **Vì sao làm lại với ngữ cảnh mới.** Khi đọc các lượt val trượt của v13, nhiều lượt trượt vì một giả định sai sớm mà agent cứ bám vào (ví dụ đọc sai một giá trị rồi kết luận không làm được). Bị từ chối thêm lần nữa không giúp, vì giả định vẫn nằm trong ngữ cảnh. Ngữ cảnh mới, cùng trạng thái môi trường và một ghi chú ngắn, cho agent nhìn lại từ đầu mà không mất việc đã làm.
+4. **Thay cho luật v13.** Harness v14 là harness cuối của v13, bỏ luật v13 (`giveup_gate`, `end_giveup`) và bọc vòng lặp bằng `metacog`. Nó được so trên val với lượt chạy mới của harness v13, với ít nhất 40 lượt mỗi bên. Nó thay harness cuối chỉ khi điểm val cao hơn và không giải trọn ít hơn. Không có gì viết tay theo benchmark.
+5. **Sửa một lỗi ẩn của v13.** Luật v13 tìm chữ bỏ cuộc trong JSON của lời kết thúc, nên một chữ đứng ngay sau xuống dòng (`\n`) bị bỏ sót. v14 đọc chuỗi thật. Bản dự phòng v13 giữ nguyên lỗi này để kết quả cũ tái lập được.
+
+**Tín hiệu học được** (trên các lượt train của H0; chỉ đếm số lượt):
+
+| Benchmark | Chữ bỏ cuộc | Mức tự tin | Chuỗi kết thúc của lượt trượt |
+|---|---|---|---|
+| BCP (150 lượt) | bật: 120 lượt, trượt 100% (các lượt khác 13%) | bật: dưới 90%, 119 lượt, trượt 99% (các lượt khác 19%) | không có lời gọi kết thúc |
+| AppWorld (150 lượt) | bật: 6 lượt, trượt 100% (các lượt khác 20%) | không ghi | bật: `fail`, 9 lượt, trượt 100% (các lượt khác 18%) |
+| TB2 (76 lượt) | bật: 15 lượt, trượt 93% (các lượt khác 44%) | không ghi | không có lời gọi kết thúc |
+
+**Giao thức (ghi trước khi có kết quả).**
+- Chỉ val quyết định. Nếu v14 được chọn ở benchmark nào, pipeline chạy một lượt test, rồi thêm lượt test bằng `scripts/rerun_test.py` cho đủ 5 lượt. So với đúng các lượt baseline và B4 v13 ở §33.12; không baseline nào chạy lại. Không sửa gì dựa trên test.
+- Nếu v14 không được chọn ở benchmark nào, harness cuối ở đó vẫn là v13.
