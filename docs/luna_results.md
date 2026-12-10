@@ -1818,28 +1818,45 @@ B4 v13 có trung bình giải trọn cao nhất trên cả ba benchmark. Trên B
 - Hai lượt thêm cho cả hai benchmark đều giữ nguyên thứ hạng: B4 v13 đứng đầu ở trung bình 3 lượt, và cũng đứng đầu ở trung bình 5 lượt.
 - Không sửa phương pháp nào sau khi xem các lượt này, đúng như giao thức.
 
-## 34. B4 v14: kiểm soát lần chốt bằng "siêu nhận thức" (`B4_METACOG`, mặc định bật)
+## 34. B4 v15: pipeline tự định vị chỗ harness còn trượt rồi mới thiết kế sửa ("residual signature boosting", `B4_SIGBOOST`, mặc định bật)
 
 **Bản dự phòng.** Bản v13 được đóng băng ở `frozen/b4_v13/` (commit `b58e49f`, tag cục bộ `b4-v13-backup`): ba harness cuối, `MANIFEST.sha256`, và cách chạy lại test. Mọi kết quả v13 ở §33 vẫn giữ nguyên.
 
-**Ý tưởng.** Đến v13, B4 có ba luật rời nhau ở lúc kết thúc: chặn lời bỏ cuộc (verifier), chặn lời gọi kết thúc mang chuỗi của lượt trượt (vòng lặp), và (v12) chặn lần kết thúc đầu để kiểm tra. v14 gộp chúng thành một cơ chế: agent tự biết khi nào nên nghi lần chốt của chính mình, và có một thang phản ứng tăng dần.
-1. **Tín hiệu nghi ngờ được học, không viết tay.** Ba loại tín hiệu đọc được từ chính lần chốt: chữ bỏ cuộc, mức tự tin agent tự ghi dưới một ngưỡng, và chuỗi của lời gọi kết thúc ở lượt trượt. Mỗi loại chỉ được bật khi nó đánh dấu đúng các lượt trượt trong các lượt train của H0, với cùng phép thử như v13: ít nhất 5 lượt bị đánh dấu, ít nhất 70% trong số đó trượt, cao hơn các lượt khác ít nhất 20 điểm. Ngưỡng tự tin là ngưỡng lớn nhất trong 10, 20, …, 90 mà dưới nó ít nhất 90% lần chốt trượt. Nó chỉ được tìm khi ít nhất nửa số lần chốt có ghi mức tự tin.
-2. **Thang phản ứng** (`baselines/b4_variants/agent_loop/metacog.py`), mỗi bậc chỉ dùng khi bậc trước chưa đủ:
-   - **Bậc 1, tự chẩn đoán.** Lần chốt bị nghi được trả lại một lần. Agent phải liệt kê từng yêu cầu của bài, chỉ ra kết quả công cụ nào chứng minh nó (hoặc ghi là chưa kiểm chứng), rồi dùng công cụ kiểm tra trực tiếp điểm dễ sai nhất hoặc giả định đang khiến nó dừng.
-   - **Bậc 2, làm lại với ngữ cảnh mới.** Nếu lần chốt sau vẫn bị nghi và còn đủ bước (ít nhất 8), lần chốt được giữ lại, không gửi đi. Một lượt mới bắt đầu với ngữ cảnh trống và một "ghi chú bàn giao": lượt trước đã chốt gì và vì sao bị nghi. Môi trường giữ nguyên trạng thái. Các lượt dùng chung ngân sách bước của bài, và các luật cũ của harness (ví dụ "ít nhất N bước") đếm bước trên cả bài.
-   - **Bậc 3, chọn lần chốt tốt nhất.** Nếu mọi lần chốt đều bị nghi, lần chốt có mức tự tin cao nhất (bằng nhau thì lần sau cùng) được gửi đi.
-3. **Vì sao làm lại với ngữ cảnh mới.** Khi đọc các lượt val trượt của v13, nhiều lượt trượt vì một giả định sai sớm mà agent cứ bám vào (ví dụ đọc sai một giá trị rồi kết luận không làm được). Bị từ chối thêm lần nữa không giúp, vì giả định vẫn nằm trong ngữ cảnh. Ngữ cảnh mới, cùng trạng thái môi trường và một ghi chú ngắn, cho agent nhìn lại từ đầu mà không mất việc đã làm.
-4. **Thay cho luật v13.** Harness v14 là harness cuối của v13, bỏ luật v13 (`giveup_gate`, `end_giveup`) và bọc vòng lặp bằng `metacog`. Nó được so trên val với lượt chạy mới của harness v13, với ít nhất 40 lượt mỗi bên. Nó thay harness cuối chỉ khi điểm val cao hơn và không giải trọn ít hơn. Không có gì viết tay theo benchmark.
-5. **Sửa một lỗi ẩn của v13.** Luật v13 tìm chữ bỏ cuộc trong JSON của lời kết thúc, nên một chữ đứng ngay sau xuống dòng (`\n`) bị bỏ sót. v14 đọc chuỗi thật. Bản dự phòng v13 giữ nguyên lỗi này để kết quả cũ tái lập được.
+**Về v14.** Bản v14 ("kiểm soát lần chốt", `agent_loop/metacog.py`) là một cơ chế harness viết tay. Nó bị dừng trước khi có kết quả val, vì mục tiêu là cải tiến *pipeline* cải tiến harness, không phải tự tay cải tiến harness. Mã của nó vẫn còn nhưng tắt (`B4_METACOG=0`).
 
-**Tín hiệu học được** (trên các lượt train của H0; chỉ đếm số lượt):
+**Vấn đề của pipeline cũ (đọc từ sổ thí nghiệm của ba lượt chạy, chỉ train/val).**
+- Phễu ứng viên rất hẹp. BCP: 18 ứng viên, 2 được merge. AppWorld: 20 ứng viên, 1 được merge. TB2: 10 ứng viên, 1 được merge. Khoảng một nửa số ứng viên chết vì code không đổi được hành vi (INEFFECTIVE, DEAD CODE, NOT BUILT).
+- Các thay đổi thắng lớn nhất ở v12–v13 (giữ lời gọi kết thúc lại để kiểm tra, chặn lời bỏ cuộc, chuỗi `fail`, số bước tối thiểu) đều do người đọc các lượt trượt, thấy một dấu hiệu thống kê, rồi viết luật tay. Pipeline không tự tìm ra chúng.
+- Lý do: ở pipeline cũ, LLM phải tự đoán cả *chỗ* agent trượt lẫn *cách* sửa. Điều kiện `when` do LLM đề xuất và chỉ được đo sau đó.
 
-| Benchmark | Chữ bỏ cuộc | Mức tự tin | Chuỗi kết thúc của lượt trượt |
-|---|---|---|---|
-| BCP (150 lượt) | bật: 120 lượt, trượt 100% (các lượt khác 13%) | bật: dưới 90%, 119 lượt, trượt 99% (các lượt khác 19%) | không có lời gọi kết thúc |
-| AppWorld (150 lượt) | bật: 6 lượt, trượt 100% (các lượt khác 20%) | không ghi | bật: `fail`, 9 lượt, trượt 100% (các lượt khác 18%) |
-| TB2 (76 lượt) | bật: 15 lượt, trượt 93% (các lượt khác 44%) | không ghi | không có lời gọi kết thúc |
+**Ý tưởng v15.** Tách hai việc ra, như sửa chương trình tự động (định vị lỗi trước, sinh bản vá sau) và như boosting (mỗi vòng học trên phần dư của mô hình hiện tại):
+1. **Phần dư.** Harness hiện tại chạy trên các bài train (2 lượt mỗi bài). Các lượt trượt của nó là phần dư cần sửa.
+2. **Định vị bằng thống kê, không dùng LLM** (`baselines/b4_signatures.py`). Pipeline khai phá các *chữ ký lỗi*: điều kiện mà một component kiểm tra được trên trajectory đang chạy, và đúng ở lượt trượt nhiều hơn hẳn lượt đạt. Có ba họ điều kiện:
+   - trạng thái bước: một đặc trưng bước (`STEP_FEATURES`) so với ngưỡng, ở bất kỳ bước nào hoặc ngay lúc chốt;
+   - con số tự khai: số agent tự ghi cạnh một nhãn trong lời chốt (`<nhãn>: <số>`), dưới hoặc trên ngưỡng;
+   - từ ngữ: các cụm 1–2 từ trong lời chốt. Pipeline chỉ học những cụm xuất hiện ở ít nhất 15% số bài và không chứa từ nào của chính đề bài, nên không mang nội dung bài. Cụm chỉ gồm từ chức năng bị bỏ.
+   
+   Một chữ ký được giữ khi qua đủ bốn điều kiện:
+   - (a) qua phép thử của v13 trên toàn bộ lượt: ít nhất 5 lượt của 3 bài, ít nhất 70% trượt, cao hơn phần còn lại 20 điểm, và không đúng ở gần như mọi lượt;
+   - (b) **lặp lại được trên cả hai nửa rời nhau của tập bài train**;
+   - (c) làm được gì đó: ở đa số lượt trượt, nó đúng lần đầu khi còn ít nhất 3 bước;
+   - (d) không trùng (Jaccard dưới 0.6 trên các lượt trượt nó đánh dấu) với một chữ ký mạnh hơn.
+3. **LLM chỉ thiết kế phản ứng.** Với mỗi chữ ký trong 3 chữ ký mạnh nhất, LLM nhận điều kiện dưới dạng code, số liệu, và đoạn cuối của các lượt trượt có chữ ký (kèm một lượt đạt của cùng bài nếu có). Nó chỉ viết component làm gì khi chữ ký đúng. Bản dựng đi qua đúng các cổng của vòng chính: cổng tĩnh, cổng khái quát hoá, chạy lại khô trên các lượt đã lưu.
+4. **Chọn trên val.** Mỗi phản ứng dựng được sẽ chạy trọn val, so với lượt chạy mới của harness hiện tại, ít nhất 40 lượt mỗi bên. Phản ứng tốt nhất thay harness chỉ khi điểm cao hơn và số lượt giải trọn không ít hơn.
+5. **Lặp lại.** Nếu có thay đổi được nhận, vòng sau khai phá lại trên phần dư của harness mới (tối đa 2 vòng). Vòng nào không nhận gì thì dừng.
+
+**Kiểm tra: pipeline tự tìm lại các luật trước đây viết tay.** Chạy bộ khai phá trên các lượt train của H0 (đếm số lượt; trên BCP chỉ in các từ học được, không in câu hỏi):
+
+| Benchmark | Chữ ký mạnh nhất tìm được | Lượt bị đánh dấu | Trượt (đánh dấu / còn lại) | So với luật viết tay |
+|---|---|---|---|---|
+| BCP | từ ngữ: "could", "couldn", "did not", "determine", "establish", "reliably", "found", "the evidence"… | 119 / 150 | 100% / 16% | trùng cổng bỏ cuộc v13 (120 lượt, 100% / 13%) |
+| AppWorld | từ ngữ: "fail", "status" trong lời gọi kết thúc | 9 / 150 | 100% / 18% | trùng chuỗi `fail` của v13 (9 lượt) |
+| TB2 | trạng thái: `dup_result == 1` (một kết quả lặp lại y hệt); `result_chars <= 36` (kết quả gần như rỗng); câu trả lời cuối ngắn (`answer_len <= 75`) | 13, 32, 8 / 76 | 92%, 75%, 88% / 46%, 39%, 50% | mới: không có luật tay tương ứng |
+
+Bộ từ trên BCP được học từ dữ liệu, không lấy từ danh sách viết tay của v13. Trên BCP còn có chữ ký "tự khai `confidence` thấp", nhưng nó bị gộp vào chữ ký từ ngữ vì đánh dấu gần như cùng các lượt trượt.
+
+**Đặt trong pipeline.** v15 chạy sau các bước v9–v13 đã có (phát lại từ cache), trên harness cuối hiện tại (v13). Phần dư vì vậy là các lượt trượt *còn lại* của v13.
 
 **Giao thức (ghi trước khi có kết quả).**
-- Chỉ val quyết định. Nếu v14 được chọn ở benchmark nào, pipeline chạy một lượt test, rồi thêm lượt test bằng `scripts/rerun_test.py` cho đủ 5 lượt. So với đúng các lượt baseline và B4 v13 ở §33.12; không baseline nào chạy lại. Không sửa gì dựa trên test.
-- Nếu v14 không được chọn ở benchmark nào, harness cuối ở đó vẫn là v13.
+- Chỉ val quyết định. Nếu harness cuối đổi ở benchmark nào, pipeline chạy một lượt test, rồi thêm lượt test bằng `scripts/rerun_test.py` cho đủ 5 lượt. So với đúng các lượt baseline và B4 v13 ở §33.12; không baseline nào chạy lại. Không sửa gì dựa trên test.
+- Nếu không thay đổi nào được nhận ở benchmark nào, harness cuối ở đó vẫn là v13.

@@ -68,7 +68,7 @@ environment's ending action (end_signature, as in v12), in the agent loop (b4_va
 an ending call whose words say the task was not done is not run. Besides the give-up words, the ending call may carry
 a short string literal that, in the saved training runs, appeared only in ending calls of failed runs, of at least
 three tasks (fail_literals); such literals count as giving up too. Same signal test, same held-out comparison.
-B4 v14 (B4_METACOG, 1): metacognitive commit control. The v13 gate reads one hand-written signal (give-up words) and
+B4 v14 (B4_METACOG, 0: off, superseded by v15): metacognitive commit control. The v13 gate reads one hand-written signal (give-up words) and
 has one answer (refuse twice). v14 learns which doubt signals hold for the benchmark and answers them with a ladder.
 doubt_profile measures, on the saved training runs, three signals read from the commit itself: the give-up words,
 a stated confidence below a threshold (the threshold is learned: the largest one under which nearly every commit
@@ -80,6 +80,16 @@ a fresh context with a hand-off note while budget remains (the environment keeps
 step budget), and (3) when no rung is left, the most confident commit seen is made. As in v13, the result is run in
 full on the held-out tasks against fresh runs of the final harness (at least GIVEUP_MIN_RUNS per side) and replaces
 it only when its mean is higher and it fully solves no fewer runs.
+B4 v15 (B4_SIGBOOST, 1): residual signature boosting. v12-v14 each added one hand-designed rule found by reading
+failed runs. v15 moves that reading into the pipeline, as boosting fits the residuals of the model so far. Each round
+(up to B4_SIG_ROUNDS): (1) the current harness runs on the training tasks (B4_SIG_TRAIN_ROLLS times); (2) failure
+signatures are mined from those runs by statistics alone (b4_signatures.py: step-state thresholds, numbers the agent
+states in its commit, words of its commit; each must pass the signal test on all runs, replicate on both halves of
+the training tasks, and be actionable); (3) for each of the B4_SIG_K strongest, an LLM designs only the response
+(the signature is given as code; it writes what a component does when it holds), and the core loop's build gates it
+(static gate, generalisation lint, dry replay); (4) every built response runs in full on the held-out tasks against
+fresh runs of the current harness, and the best replaces it only when its mean is higher and, with the guard, it
+fully solves no fewer runs. A round that adopts nothing ends the boosting.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
 answers, long literals and the benchmark's name may not.
 """
@@ -105,6 +115,7 @@ from baselines import b4_lessons as LS
 from baselines import b4_modes as G
 from baselines import b4_repertoire as B
 from baselines import b4_v8 as X
+from baselines import b4_signatures as S
 from baselines import common as C
 from baselines.hg import runtime as R
 from baselines.proposer_io import apply_files, extract_json, gate_hint, reply_files
@@ -152,10 +163,14 @@ GIVEUP_SRC = Path(__file__).resolve().parent / "b4_variants" / "verifier" / "giv
 GIVEUP_MIN_RUNS = int(os.environ.get("B4_GIVEUP_MIN_RUNS", "40"))  # held-out runs per side, at least
 END_GIVEUP = os.environ.get("B4_END_GIVEUP", "1") == "1"  # v13 on an ending action, where there is no finish tool
 END_GIVEUP_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "end_giveup.py"
-METACOG = os.environ.get("B4_METACOG", "1") == "1"  # v14: learned doubt signals, diagnose -> restart -> best commit
+METACOG = os.environ.get("B4_METACOG", "0") == "1"  # v14 (harness-level, off): doubt signals -> diagnose/restart
 METACOG_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "metacog.py"
 METACOG_RESTARTS = int(os.environ.get("B4_METACOG_RESTARTS", "1"))  # fresh-context restarts per task
 CONF_MIN_FAIL = float(os.environ.get("B4_CONF_MIN_FAIL", "0.9"))  # failure share under a learned confidence threshold
+SIGBOOST = os.environ.get("B4_SIGBOOST", "1") == "1"  # v15: residual signature boosting (b4_signatures.py)
+SIG_ROUNDS = int(os.environ.get("B4_SIG_ROUNDS", "2"))  # boosting rounds (each: residual runs, mine, design, test)
+SIG_K = int(os.environ.get("B4_SIG_K", "3"))  # signatures given an edit per round
+SIG_TRAIN_ROLLS = int(os.environ.get("B4_SIG_TRAIN_ROLLS", "2"))  # runs per training task of the current harness
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -1377,13 +1392,14 @@ def implement(client, bench: str, cand: dict, parent: Path, dest: Path, feedback
     proto = proto[proto.find("@dataclass"):proto.find("SLOTS =")]
     prompt = IMPL.format(slot=slot, hypothesis=cand["hypothesis"], behaviour=beh_text(cand["behaviour"]),
                          direction=cand["direction"], mechanism=cand["mechanism"], protocols=proto, code=code,
-                         when=("precondition, measured on saved runs of the current harness: "
-                               + when_view(cand["when"], cand["when_obs"]) + ". The condition in your code must hold "
-                               "in that situation, tested on what the component itself receives. How the pipeline "
-                               "measures it:\n" + when_defs(cand["when"]) + "\n")
-                         + (("Where reviewers who rehearsed the idea on real failed runs say it must act:\n- "
-                             + "\n- ".join(cand["sim"]["notes"]) + "\n") if (cand.get("sim") or {}).get("notes") else "")
-                         if cand.get("when_obs") else "",
+                         when=(cand.get("sig_block") or "") + (
+                             ("precondition, measured on saved runs of the current harness: "
+                              + when_view(cand["when"], cand["when_obs"]) + ". The condition in your code must hold "
+                              "in that situation, tested on what the component itself receives. How the pipeline "
+                              "measures it:\n" + when_defs(cand["when"]) + "\n")
+                             + (("Where reviewers who rehearsed the idea on real failed runs say it must act:\n- "
+                                 + "\n- ".join(cand["sim"]["notes"]) + "\n") if (cand.get("sim") or {}).get("notes") else "")
+                             if cand.get("when_obs") else ""),
                          vname=vname, base=cur["name"], base_cfg=json.dumps(cur.get("config") or {}),
                          imports=", ".join(sorted(IMPORTS - {"__future__"})), max_literal=MAX_LITERAL,
                          shapes=("\n## What tool results look like on saved runs (structure only; read fields by these "
@@ -2026,6 +2042,71 @@ def metacog_root(inc_root: Path, dest: Path, doubt: dict, sig: dict | None) -> P
     return dest if C.static_gate(dest)[0] else None
 
 
+# ---------------------------------------------------------------- v15: residual signature boosting (b4_signatures.py)
+def sig_infos(recs: list[dict], fin: str | None, sig: dict | None, srows) -> list[dict]:
+    """What the signature miner reads of each saved run (outcome, step rows, the commit's words)."""
+    out = []
+    for r in recs:
+        try:
+            ev = V.load_events(r["trajectory_path"])
+        except (OSError, ValueError):
+            continue
+        out.append(S.run_info(r, ev, srows(r["trajectory_path"]), lambda st: _ends_with(st, fin, sig)))
+    return out
+
+
+def sig_excerpts(sg: dict, recs: list[dict], n: int = 3, max_chars: int = 9000) -> str:
+    """Raw ends of flagged failed runs (one per task, up to `n`), each followed by a successful run of the same task
+    when one exists: what the agent did where the signature held, and what it did when it got the task right."""
+    by = {x["trajectory_path"]: x for x in recs}
+    fails, seen = [], set()
+    for p in sg["runs"]:
+        x = by.get(p)
+        if x is not None and not x["success"] and x["task_id"] not in seen:
+            fails.append(x)
+            seen.add(x["task_id"])
+    out = []
+    for i, x in enumerate(fails[:n]):
+        out.append(f"### Failed run {i + 1} (the signature holds)\n" + raw_excerpt(x["trajectory_path"]))
+        ok = next((y for y in recs if y["task_id"] == x["task_id"] and y["success"]), None)
+        if ok is not None:
+            out.append(f"### A successful run of the same task\n" + raw_excerpt(ok["trajectory_path"]))
+    return _cut("\n\n".join(out), max_chars)
+
+
+def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: list[dict], ws: Path,
+               srows) -> dict:
+    """One LLM call: the response to a verified failure signature, as a candidate the core loop can build.
+    Raises ValueError when the answer is unusable."""
+    prompt = S.design_prompt(sg, len(recs), sum(not x["success"] for x in recs), sig_excerpts(sg, recs),
+                             C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")))
+    (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
+    resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:sigdesign", max_tokens=4000,
+                       fallback_no_reasoning=True)
+    (ws / f"{cid}_design_reply.txt").write_text(resp.content or "", encoding="utf-8")
+    d = extract_json(resp.content or "", key="mechanism")
+    if not isinstance(d, dict):
+        raise ValueError("no JSON object with a mechanism")
+    slot = str(d.get("slot") or "").strip()
+    kind = norm_kind(d.get("edit_type")) or "control"
+    if kind in ("composite tool", "harness tool"):
+        slot = "agent_loop"
+    if slot not in SLOTS:
+        raise ValueError(f"slot {slot!r} is not one of {SLOTS}")
+    for k in ("hypothesis", "mechanism"):
+        if len(str(d.get(k) or "").strip()) < 20:
+            raise ValueError(f"{k} is missing")
+    name = re.sub(r"[^a-z0-9_]", "_", str(d.get("name") or "").strip().lower())[:24].strip("_") or "response"
+    cand = {"id": cid, "name": name, "slot": slot, "vname": f"{cid}_{name}", "edit_type": kind,
+            "hypothesis": str(d["hypothesis"]).strip()[:600], "mechanism": str(d["mechanism"]).strip()[:900],
+            "behaviour": "the share of runs where the failure signature holds that end in failure",
+            "direction": "down", "when": sg.get("when") or "", "failure_mode": sg["text"][:80],
+            "sig_block": S.sig_block(sg)}
+    if cand["when"]:
+        cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
+    return cand
+
+
 def finish_share(out: Path, root: Path) -> float | None:
     """Share of `root`'s saved non-test runs (in `out`) that ended with an accepted finish; None when none saved."""
     ends = []
@@ -2391,7 +2472,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS], "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2732,6 +2813,62 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         inc_root, bk["chosen"] = mroot, f"{bk.get('chosen')}+metacog"
             bk["metacog"] = mlog
             print(f"  [b4 {bench}] metacognitive commit control: {mlog}", flush=True)
+        if SIGBOOST:  # B4 v15: residual signature boosting (localise -> design -> test, on the current residuals)
+            slog: dict = {"rounds": []}
+            esig = None if fin else end_signature(usable(shared["h0_train"]))
+            nv = max(1, len(tasks["val"][1]))
+            srolls = max(bk.get("rolls", 1), -(-GIVEUP_MIN_RUNS // nv))
+            for sr in range(1, SIG_ROUNDS + 1):
+                C.budget_check(f"b4[{bench}] signature round {sr}")
+                rlog: dict = {"round": sr, "harness": Path(inc_root).name}
+                rtr: list[dict] = []
+                for k in range(SIG_TRAIN_ROLLS):  # the residuals: the current harness on the training tasks
+                    rtr += B._evaluate(bench, tr_split, list(tasks["train"][1]), inc_root, client,
+                                       f"{B.TAG}_{bench}_{Path(inc_root).name}_sigtrain{k}", out,
+                                       workers=cfg["workers"],
+                                       label={"method": "b4", "phase": "sig_train", "round": f"s{sr}"})
+                rtr = usable(rtr)
+                rlog["train"] = {"runs": len(rtr), "score": round(C.score(rtr), 4)}
+                mined = S.mine(sig_infos(rtr, fin, esig, srows), STEP_FEATURES, bool(fin), k=SIG_K)
+                rlog["mined"] = {k: v for k, v in mined.items() if k != "kept"}
+                rlog["signatures"] = [S.public(x) for x in mined["kept"]]
+                print(f"  [b4 {bench}] signature round {sr}: {rlog['train']} {rlog['mined']}; kept "
+                      f"{[(x['family'], x['score']) for x in mined['kept']]}", flush=True)
+                built = []
+                for j, sg in enumerate(mined["kept"]):
+                    cid = f"s{sr}{chr(97 + j)}"
+                    try:
+                        cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows)
+                        got = build(client, bench, tr_split, cand, inc_root, rtr, ws, linter, cfg)
+                        built.append((cand, got["root"]))
+                        rlog.setdefault("built", []).append(
+                            {"id": cid, "slot": cand["slot"], "kind": cand["edit_type"], "name": cand["name"],
+                             "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"]})
+                    except (ValueError, Reject) as e:
+                        rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
+                if built:
+                    # the current harness won a selection on these tasks: fresh runs of it are the reference
+                    rs, ro, rn = held_out(bench, val_split, tasks["val"][1], inc_root, client, out, cfg, srolls,
+                                          f"{bk.get('chosen')}:fresh", fresh="_fresh")
+                    rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": srolls}
+                    best = None
+                    for cand, root in built:
+                        sc, so, n = held_out(bench, val_split, tasks["val"][1], root, client, out, cfg, srolls,
+                                             cand["id"])
+                        row = {"id": cand["id"], "score": round(sc, 4), "solve": round(so, 4), "n": n}
+                        if X.BAKE_GUARD and so < ro:
+                            row["guard"] = "fewer full solves than the current harness"
+                        elif sc > rs + X.BAKE_MIN and (best is None or sc > best[0]):
+                            best = (sc, root, cand)
+                        rlog.setdefault("val", []).append(row)
+                    if best is not None:
+                        rlog["chosen"] = best[2]["id"]
+                        inc_root, bk["chosen"] = best[1], f"{bk.get('chosen')}+{best[2]['id']}"
+                slog["rounds"].append(rlog)
+                print(f"  [b4 {bench}] signature round {sr}: {json.dumps(rlog, default=str)[:1500]}", flush=True)
+                if not rlog.get("chosen"):
+                    break  # nothing adopted: the residuals stay the same
+            bk["sigboost"] = slog
         log["bakeoff"] = bk
         if bk.get("chosen") not in (None, "incumbent"):
             merged_ids.append(f"{bk['chosen']}(bakeoff)")
