@@ -68,6 +68,18 @@ environment's ending action (end_signature, as in v12), in the agent loop (b4_va
 an ending call whose words say the task was not done is not run. Besides the give-up words, the ending call may carry
 a short string literal that, in the saved training runs, appeared only in ending calls of failed runs, of at least
 three tasks (fail_literals); such literals count as giving up too. Same signal test, same held-out comparison.
+B4 v14 (B4_METACOG, 1): metacognitive commit control. The v13 gate reads one hand-written signal (give-up words) and
+has one answer (refuse twice). v14 learns which doubt signals hold for the benchmark and answers them with a ladder.
+doubt_profile measures, on the saved training runs, three signals read from the commit itself: the give-up words,
+a stated confidence below a threshold (the threshold is learned: the largest one under which nearly every commit
+failed), and the literals of failed commits (fail_literals). Each is kept only when it marks failures as the v13
+signal test asks. The final harness, with its v13 gate taken out, gets agent_loop/metacog in front of its commit
+(finish tool or ending action): a doubted commit is (1) refused once with a request for a self-diagnosis (list the
+requirements, cite the evidence of each, check the weakest directly), then (2) held back and the attempt restarted in
+a fresh context with a hand-off note while budget remains (the environment keeps its state, the attempts share the
+step budget), and (3) when no rung is left, the most confident commit seen is made. As in v13, the result is run in
+full on the held-out tasks against fresh runs of the final harness (at least GIVEUP_MIN_RUNS per side) and replaces
+it only when its mean is higher and it fully solves no fewer runs.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
 answers, long literals and the benchmark's name may not.
 """
@@ -140,6 +152,10 @@ GIVEUP_SRC = Path(__file__).resolve().parent / "b4_variants" / "verifier" / "giv
 GIVEUP_MIN_RUNS = int(os.environ.get("B4_GIVEUP_MIN_RUNS", "40"))  # held-out runs per side, at least
 END_GIVEUP = os.environ.get("B4_END_GIVEUP", "1") == "1"  # v13 on an ending action, where there is no finish tool
 END_GIVEUP_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "end_giveup.py"
+METACOG = os.environ.get("B4_METACOG", "1") == "1"  # v14: learned doubt signals, diagnose -> restart -> best commit
+METACOG_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "metacog.py"
+METACOG_RESTARTS = int(os.environ.get("B4_METACOG_RESTARTS", "1"))  # fresh-context restarts per task
+CONF_MIN_FAIL = float(os.environ.get("B4_CONF_MIN_FAIL", "0.9"))  # failure share under a learned confidence threshold
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -1923,6 +1939,93 @@ def giveup_signal(recs, fin: str | None, min_flagged: int = 5, min_fail: float =
             "enabled": bool(fin or sig) and nf >= min_flagged and ff >= min_fail and ff - fp >= min_lift}
 
 
+def _metacog_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("b4_metacog", METACOG_SRC)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _admit(rows: list[tuple[bool, bool]], min_flagged: int, min_fail: float, min_lift: float) -> dict:
+    """rows: (flagged, success). The v13 signal test: enough flagged runs, nearly all failed, far above the rest."""
+    fl = [ok for f, ok in rows if f]
+    pl = [ok for f, ok in rows if not f]
+    ff = sum(1 for ok in fl if not ok) / len(fl) if fl else 0.0
+    fp = sum(1 for ok in pl if not ok) / len(pl) if pl else 0.0
+    return {"flagged": len(fl), "plain": len(pl), "fail_flagged": round(ff, 3), "fail_plain": round(fp, 3),
+            "admitted": len(fl) >= min_flagged and ff >= min_fail and ff - fp >= min_lift}
+
+
+def doubt_profile(recs, fin: str | None, sig: dict | None = None, lits=(), min_flagged: int = 5,
+                  min_fail: float = 0.7, min_lift: float = 0.2, conf_min_fail: float | None = None) -> dict:
+    """Which doubt signals mark failed runs on the saved runs `recs` that end with a commit (the finish tool `fin`,
+    or else the ending call `sig`): the give-up words (on the commit and the agent's last two messages), a stated
+    confidence below a threshold, and the literals `lits` of failed commits. Read with the rule's own code
+    (agent_loop/metacog.doubt_hit). The threshold is the largest of 10, 20, ..., 90 under which at least
+    `conf_min_fail` of the commits failed (and the test above holds); it is only looked for when at least half of
+    the commits state a confidence. `doubt` is what agent_loop/metacog gets; `on` when any signal is admitted."""
+    MC = _metacog_module()
+    cmf = CONF_MIN_FAIL if conf_min_fail is None else conf_min_fail
+    rows = []
+    for r in recs:
+        try:
+            d = json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        ev = d.get("events") or []
+        steps = [e for e in ev if e.get("type") == "step"]
+        if not steps or not _ends_with(steps[-1], fin, sig):
+            continue
+        args = steps[-1].get("args")
+        said = [str(e.get("content") or "") for e in ev if e.get("type") == "llm"][-2:]
+        rows.append((args, said, bool(r.get("success"))))
+    out: dict = {"runs": len(rows)}
+    g = _admit([(MC.doubt_hit(a, s, {"giveup": True}) is not None, ok) for a, s, ok in rows], min_flagged, min_fail,
+               min_lift)
+    out["giveup"] = g
+    lit = _admit([(MC.doubt_hit(a, [], {"literals": list(lits)}) is not None, ok) for a, s, ok in rows],
+                 min_flagged, min_fail, min_lift) if lits else {"admitted": False}
+    out["literals"] = {**lit, "values": list(lits)}
+    confs = [(MC.confidence(a), ok) for a, s, ok in rows]
+    stated = [(c, ok) for c, ok in confs if c is not None]
+    out["confidence"] = {"stated": len(stated), "threshold": None}
+    if rows and len(stated) >= 0.5 * len(rows):
+        for th in range(90, 0, -10):
+            t = _admit([(c is not None and c < th, ok) for c, ok in confs], min_flagged, max(min_fail, cmf), min_lift)
+            if t["admitted"]:
+                out["confidence"] = {"stated": len(stated), "threshold": th, **t}
+                break
+    out["doubt"] = {"giveup": bool(g["admitted"]), "conf_below": out["confidence"]["threshold"],
+                    "literals": list(lits) if lit.get("admitted") else []}
+    out["on"] = bool(out["doubt"]["giveup"] or out["doubt"]["conf_below"] is not None or out["doubt"]["literals"])
+    return out
+
+
+def metacog_root(inc_root: Path, dest: Path, doubt: dict, sig: dict | None) -> Path | None:
+    """The final harness with its v13 gate taken out (verifier giveup_gate or agent loop end_giveup, replaced by what
+    they wrap) and its agent loop wrapped by agent_loop/metacog. None when the result fails the static gate."""
+    if not (dest / "bundle.json").exists():
+        C.new_candidate(dest, inc_root, {"method": "b4", "cand": "metacog"})
+        (dest / "variants" / "agent_loop").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(METACOG_SRC, dest / "variants" / "agent_loop" / METACOG_SRC.name)
+        bundle = root_bundle_raw(inc_root)
+        v = bundle.get("verifier")
+        if v and v.get("name") == "giveup_gate":
+            cfg = v.get("config") or {}
+            bundle["verifier"] = {"name": cfg.get("base", "default"), "config": cfg.get("base_config") or {}}
+        al = bundle.get("agent_loop") or {"name": "default", "config": {}}
+        if al.get("name") == "end_giveup":
+            cfg = al.get("config") or {}
+            al = {"name": cfg.get("base", "default"), "config": cfg.get("base_config") or {}}
+        bundle["agent_loop"] = {"name": "metacog", "config": {
+            "base": al["name"], "base_config": al.get("config") or {}, "doubt": doubt,
+            "signature": {"tool": sig["tool"], "token": sig["token"]} if sig else None,
+            "diagnose": 1, "restarts": METACOG_RESTARTS}}
+        (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    return dest if C.static_gate(dest)[0] else None
+
+
 def finish_share(out: Path, root: Path) -> float | None:
     """Share of `root`'s saved non-test runs (in `out`) that ended with an accepted finish; None when none saved."""
     ends = []
@@ -2288,7 +2391,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2602,6 +2705,33 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         inc_root, bk["chosen"] = groot, f"{bk.get('chosen')}+giveup_gate"
             bk["giveup_gate"] = glog
             print(f"  [b4 {bench}] give-up gate: {glog}", flush=True)
+        if METACOG:  # B4 v14: learned doubt signals at the commit, answered by diagnose -> restart -> best commit
+            h0tr = usable(shared["h0_train"])
+            msig = None if fin else end_signature(h0tr)
+            mlits = fail_literals(h0tr, msig) if msig else []
+            prof = doubt_profile(h0tr, fin, msig, mlits) if (fin or msig) else {"on": False, "runs": 0}
+            mlog: dict = {"profile": prof}
+            if prof["on"]:
+                mroot = metacog_root(inc_root, ws / "roots" / f"metacog_on_{C.tree_hash(Path(inc_root))[:8]}",
+                                     prof["doubt"], msig)
+                if mroot is None:
+                    mlog["skipped"] = "fails the static gate"
+                else:
+                    nv = max(1, len(tasks["val"][1]))
+                    rolls = max(bk.get("rolls", 1), -(-GIVEUP_MIN_RUNS // nv))
+                    # the final harness won a selection on these tasks: fresh runs of it are the reference
+                    rs, ro, rn = held_out(bench, val_split, tasks["val"][1], inc_root, client, out, cfg, rolls,
+                                          f"{bk.get('chosen')}:fresh", fresh="_fresh")
+                    sc, so, n = held_out(bench, val_split, tasks["val"][1], mroot, client, out, cfg, rolls, "metacog")
+                    mlog.update(score=round(sc, 4), solve=round(so, 4), n=n, rolls=rolls, vs=bk.get("chosen"),
+                                vs_fresh={"score": round(rs, 4), "solve": round(ro, 4), "n": rn})
+                    if X.BAKE_GUARD and so < ro:
+                        mlog["guard"] = "fewer full solves than the harness it wraps"
+                    elif sc > rs + X.BAKE_MIN:
+                        mlog["chosen"] = True
+                        inc_root, bk["chosen"] = mroot, f"{bk.get('chosen')}+metacog"
+            bk["metacog"] = mlog
+            print(f"  [b4 {bench}] metacognitive commit control: {mlog}", flush=True)
         log["bakeoff"] = bk
         if bk.get("chosen") not in (None, "incumbent"):
             merged_ids.append(f"{bk['chosen']}(bakeoff)")
