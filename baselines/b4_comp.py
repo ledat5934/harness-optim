@@ -90,6 +90,13 @@ the training tasks, and be actionable); (3) for each of the B4_SIG_K strongest, 
 (static gate, generalisation lint, dry replay); (4) every built response runs in full on the held-out tasks against
 fresh runs of the current harness, and the best replaces it only when its mean is higher and, with the guard, it
 fully solves no fewer runs. A round that adopts nothing ends the boosting.
+B4 v15 backfitting (B4_PRUNE, 1): before the boosting, and again after it when it adopted something, every piece of
+the final harness (a slot's variant, each variant it wraps, a system-prompt text) is taken out in turn and the result
+run in full on the held-out tasks against fresh runs of the harness; the best removal that scores at least as well
+(and fully solves no fewer runs) is applied, and the pass repeats on what is left. Pieces that won their merge by
+chance, or that a later piece made redundant, are dropped (backward elimination, as in backfitting).
+v12-v14 (END_REVIEW, GIVEUP_GATE, END_GIVEUP, METACOG) put rules written by hand into the harness; they are run
+off (B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0) whenever B4 is compared with the other methods.
 The environment's tool names may appear in a component (they are its public interface); task ids, task text,
 answers, long literals and the benchmark's name may not.
 """
@@ -167,6 +174,7 @@ METACOG = os.environ.get("B4_METACOG", "0") == "1"  # v14 (harness-level, off): 
 METACOG_SRC = Path(__file__).resolve().parent / "b4_variants" / "agent_loop" / "metacog.py"
 METACOG_RESTARTS = int(os.environ.get("B4_METACOG_RESTARTS", "1"))  # fresh-context restarts per task
 CONF_MIN_FAIL = float(os.environ.get("B4_CONF_MIN_FAIL", "0.9"))  # failure share under a learned confidence threshold
+PRUNE = os.environ.get("B4_PRUNE", "1") == "1"  # v15: leave-one-out backfitting of the final harness on fresh runs
 SIGBOOST = os.environ.get("B4_SIGBOOST", "1") == "1"  # v15: residual signature boosting (b4_signatures.py)
 SIG_ROUNDS = int(os.environ.get("B4_SIG_ROUNDS", "2"))  # boosting rounds (each: residual runs, mine, design, test)
 SIG_K = int(os.environ.get("B4_SIG_K", "3"))  # signatures given an edit per round
@@ -2042,6 +2050,111 @@ def metacog_root(inc_root: Path, dest: Path, doubt: dict, sig: dict | None) -> P
     return dest if C.static_gate(dest)[0] else None
 
 
+# ---------------------------------------------------------------- v15: leave-one-out backfitting of the final harness
+def harness_layers(bundle: dict) -> list[tuple[str, int]]:
+    """Every piece the pipeline added to H0 (which selects `default` in every slot), as (slot, depth): the variant
+    selected in a slot is depth 0, the variant it wraps (`config.base`) depth 1, and so on; a text added to the
+    system prompt (`config.extra_system`, the lessons) is (slot, -1)."""
+    out = []
+    for slot, sel in sorted(bundle.items()):
+        if not isinstance(sel, dict):
+            continue
+        cfg = sel.get("config") or {}
+        if cfg.get("extra_system"):
+            out.append((slot, -1))
+        d, cur = 0, sel
+        while isinstance(cur, dict) and cur.get("name"):
+            if cur["name"] != "default":
+                out.append((slot, d))
+            c = cur.get("config") or {}
+            cur = {"name": c["base"], "config": c.get("base_config") or {}} if c.get("base") else None
+            d += 1
+    return out
+
+
+def without_layer(bundle: dict, slot: str, depth: int) -> dict:
+    """`bundle` with one piece taken out: a wrapper is replaced by what it wraps, an innermost variant by H0's
+    `default`, a system-prompt text dropped. A slot left at H0's selection is removed from the bundle."""
+    b = json.loads(json.dumps(bundle))
+    sel = b[slot]
+    if depth == -1:
+        sel.setdefault("config", {}).pop("extra_system", None)
+    else:
+        chain = []
+        cur = sel
+        while isinstance(cur, dict) and cur.get("name"):
+            c = dict(cur.get("config") or {})
+            chain.append((cur["name"], {k: v for k, v in c.items() if k not in ("base", "base_config", "extra_system")}))
+            cur = {"name": c["base"], "config": c.get("base_config") or {}} if c.get("base") else None
+        keep_extra = (sel.get("config") or {}).get("extra_system")  # the lessons stay with the slot
+        if depth == len(chain) - 1:
+            chain[depth] = ("default", {})  # the innermost variant: H0's takes its place under the wrappers
+        else:
+            del chain[depth]
+        node = {"name": chain[-1][0], "config": chain[-1][1]}
+        for name, c in reversed(chain[:-1]):  # rebuild the wrappers around what is left
+            node = {"name": name, "config": {**c, "base": node["name"], "base_config": node["config"]}}
+        if keep_extra:
+            node["config"] = {**node["config"], "extra_system": keep_extra}
+        b[slot] = node
+    if b[slot].get("name") == "default" and not (b[slot].get("config") or {}):
+        del b[slot]
+    return b
+
+
+def layer_name(bundle: dict, slot: str, depth: int) -> str:
+    if depth == -1:
+        return f"{slot}:system text"
+    cur = bundle[slot]
+    for _ in range(depth):
+        c = cur.get("config") or {}
+        cur = {"name": c.get("base"), "config": c.get("base_config") or {}}
+    return f"{slot}:{cur.get('name')}"
+
+
+def backfit(bench, val_split, val_ids, inc_root: Path, client, ws: Path, out, cfg, rolls: int, label: str
+            ) -> tuple[Path, dict]:
+    """Leave-one-out backfitting: every piece of the harness must earn its place on fresh held-out runs. Each piece
+    is taken out in turn (the rest kept) and run in full on the held-out tasks, against fresh runs of the harness.
+    The removal that scores best is applied when it scores at least as well and, with the guard, fully solves no
+    fewer runs (a piece that does not help is dropped: simpler harness on a tie). Repeated on what is left until no
+    removal qualifies. Pieces merged by a selection on these tasks can have won it by chance; this undoes that."""
+    blog: dict = {"passes": []}
+    while True:
+        bundle = root_bundle_raw(inc_root)
+        layers = harness_layers(bundle)
+        if not layers:
+            break
+        rs, ro, rn = held_out(bench, val_split, val_ids, inc_root, client, out, cfg, rolls, f"{label}:fresh",
+                              fresh="_fresh")
+        p = {"harness": Path(inc_root).name, "fresh": {"score": round(rs, 4), "solve": round(ro, 4), "n": rn},
+             "without": []}
+        best = None
+        for slot, depth in layers:
+            nb = without_layer(bundle, slot, depth)
+            tag = f"{slot}{depth if depth >= 0 else 's'}"
+            dest = ws / "roots" / f"prune_{tag}_on_{C.tree_hash(Path(inc_root))[:8]}_{_lid(json.dumps(bundle, sort_keys=True))}"
+            if not (dest / "bundle.json").exists() or json.loads((dest / "bundle.json").read_text()) != nb:
+                C.new_candidate(dest, inc_root, {"method": "b4", "cand": f"prune:{tag}"})
+                (dest / "bundle.json").write_text(json.dumps(nb, indent=1), encoding="utf-8")
+            if not C.static_gate(dest)[0]:
+                p["without"].append({"piece": layer_name(bundle, slot, depth), "skipped": "fails the static gate"})
+                continue
+            sc, so, n = held_out(bench, val_split, val_ids, dest, client, out, cfg, rolls,
+                                 f"prune:{layer_name(bundle, slot, depth)}")
+            row = {"piece": layer_name(bundle, slot, depth), "score": round(sc, 4), "solve": round(so, 4), "n": n}
+            p["without"].append(row)
+            if sc >= rs and not (X.BAKE_GUARD and so < ro) and (best is None or sc > best[0]):
+                best = (sc, dest, row["piece"])
+        blog["passes"].append(p)
+        print(f"  [b4 {bench}] backfit: {json.dumps(p, default=str)[:1200]}", flush=True)
+        if best is None:
+            break
+        p["dropped"] = best[2]
+        inc_root = best[1]
+    return inc_root, blog
+
+
 # ---------------------------------------------------------------- v15: residual signature boosting (b4_signatures.py)
 def sig_infos(recs: list[dict], fin: str | None, sig: dict | None, srows) -> list[dict]:
     """What the signature miner reads of each saved run (outcome, step rows, the commit's words)."""
@@ -2472,7 +2585,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS], "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -2813,6 +2926,15 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         inc_root, bk["chosen"] = mroot, f"{bk.get('chosen')}+metacog"
             bk["metacog"] = mlog
             print(f"  [b4 {bench}] metacognitive commit control: {mlog}", flush=True)
+        if PRUNE:  # B4 v15: every piece of the final harness must earn its place on fresh held-out runs
+            nv = max(1, len(tasks["val"][1]))
+            prolls = max(bk.get("rolls", 1), -(-GIVEUP_MIN_RUNS // nv))
+            pruned, plog = backfit(bench, val_split, tasks["val"][1], inc_root, client, ws, out, cfg, prolls,
+                                   str(bk.get("chosen")))
+            if Path(pruned) != Path(inc_root):
+                inc_root, bk["chosen"] = pruned, f"{bk.get('chosen')}-" + "-".join(
+                    x["dropped"] for x in plog["passes"] if x.get("dropped"))
+            bk["backfit"] = plog
         if SIGBOOST:  # B4 v15: residual signature boosting (localise -> design -> test, on the current residuals)
             slog: dict = {"rounds": []}
             esig = None if fin else end_signature(usable(shared["h0_train"]))
@@ -2869,6 +2991,13 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                 if not rlog.get("chosen"):
                     break  # nothing adopted: the residuals stay the same
             bk["sigboost"] = slog
+            if PRUNE and any(r.get("chosen") for r in slog["rounds"]):  # pieces made redundant by the new ones
+                pruned, plog = backfit(bench, val_split, tasks["val"][1], inc_root, client, ws, out, cfg, srolls,
+                                       str(bk.get("chosen")))
+                if Path(pruned) != Path(inc_root):
+                    inc_root, bk["chosen"] = pruned, f"{bk.get('chosen')}-" + "-".join(
+                        x["dropped"] for x in plog["passes"] if x.get("dropped"))
+                bk["backfit_final"] = plog
         log["bakeoff"] = bk
         if bk.get("chosen") not in (None, "incumbent"):
             merged_ids.append(f"{bk['chosen']}(bakeoff)")

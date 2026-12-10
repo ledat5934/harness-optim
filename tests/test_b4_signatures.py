@@ -171,3 +171,55 @@ def test_implementer_sees_the_signature_without_a_measured_precondition(tmp_path
             "behaviour": "b", "direction": "down", "when": "", "sig_block": "failure signature the edit responds to: X.\n"}
     ok, why = M.implement(_C(), "b", cand, M.C.H0_ROOT, tmp_path / "s1a_a0")
     assert not ok and "failure signature the edit responds to: X." in seen[0]
+
+
+# ---- leave-one-out backfitting: every piece must earn its place
+
+def test_layers_and_removal_of_a_wrapper_chain_and_lessons():
+    b = {"verifier": {"name": "control_min_steps_finish",
+                      "config": {"min_step": 13, "base": "c5_x", "base_config": {}}},
+         "agent_loop": {"name": "c6_y", "config": {}},
+         "context_mgmt": {"name": "default", "config": {"extra_system": "lessons"}}}
+    ls = M.harness_layers(b)
+    assert set(ls) == {("verifier", 0), ("verifier", 1), ("agent_loop", 0), ("context_mgmt", -1)}
+    assert M.without_layer(b, "verifier", 0)["verifier"] == {"name": "c5_x", "config": {}}
+    w1 = M.without_layer(b, "verifier", 1)["verifier"]
+    assert w1 == {"name": "control_min_steps_finish", "config": {"min_step": 13, "base": "default", "base_config": {}}}
+    assert "agent_loop" not in M.without_layer(b, "agent_loop", 0)  # back to H0's selection
+    assert "context_mgmt" not in M.without_layer(b, "context_mgmt", -1)
+    assert M.layer_name(b, "verifier", 1) == "verifier:c5_x" and M.layer_name(b, "context_mgmt", -1).endswith("text")
+    assert b["verifier"]["config"]["base"] == "c5_x"  # the input is not changed
+
+
+def test_removing_a_variant_keeps_the_lessons_of_its_slot():
+    b = {"context_mgmt": {"name": "c3_z", "config": {"extra_system": "lessons", "keep": 4}}}
+    assert set(M.harness_layers(b)) == {("context_mgmt", -1), ("context_mgmt", 0)}
+    assert M.without_layer(b, "context_mgmt", 0)["context_mgmt"] == {"name": "default",
+                                                                     "config": {"extra_system": "lessons"}}
+
+
+def test_backfit_drops_a_piece_that_does_not_help(tmp_path, monkeypatch):
+    inc = tmp_path / "inc"
+    M.C.new_candidate(inc, M.C.H0_ROOT)
+    (inc / "bundle.json").write_text(json.dumps({"verifier": {"name": "control_min_steps_finish",
+                                                              "config": {"min_step": 5, "base": "default",
+                                                                         "base_config": {}}}}))
+    monkeypatch.setattr(M.C, "static_gate", lambda root: (True, ""))
+    scores = {}
+
+    def fake_held_out(bench, split, ids, root, client, out, cfg, rolls, cid, fresh=""):
+        b = json.loads((root / "bundle.json").read_text())
+        scores.setdefault(cid, 0)
+        return (0.6, 0.6, 40) if not b else (0.5, 0.5, 40)  # without the rule it does better
+
+    monkeypatch.setattr(M, "held_out", fake_held_out)
+    root, log = M.backfit("b", "val", ["t"], inc, None, tmp_path, None, {"workers": 1}, 2, "inc")
+    assert json.loads((root / "bundle.json").read_text()) == {}
+    assert log["passes"][0]["dropped"] == "verifier:control_min_steps_finish"
+    # a piece that helps stays
+    def helps(bench, split, ids, root, client, out, cfg, rolls, cid, fresh=""):
+        b = json.loads((root / "bundle.json").read_text())
+        return (0.4, 0.4, 40) if not b else (0.5, 0.5, 40)
+    monkeypatch.setattr(M, "held_out", helps)
+    root2, log2 = M.backfit("b", "val", ["t"], inc, None, tmp_path, None, {"workers": 1}, 2, "inc")
+    assert root2 == inc and "dropped" not in log2["passes"][0]

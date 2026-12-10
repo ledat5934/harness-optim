@@ -1855,8 +1855,22 @@ B4 v13 có trung bình giải trọn cao nhất trên cả ba benchmark. Trên B
 
 Bộ từ trên BCP được học từ dữ liệu, không lấy từ danh sách viết tay của v13. Trên BCP còn có chữ ký "tự khai `confidence` thấp", nhưng nó bị gộp vào chữ ký từ ngữ vì đánh dấu gần như cùng các lượt trượt.
 
-**Đặt trong pipeline.** v15 chạy sau các bước v9–v13 đã có (phát lại từ cache), trên harness cuối hiện tại (v13). Phần dư vì vậy là các lượt trượt *còn lại* của v13.
+**Quy tắc so sánh (từ người dùng, áp dụng từ đây).** Chỉ cải tiến *pipeline*, không sửa trực tiếp harness; mọi pipeline (B1–B4) bắt đầu từ cùng H0. Vì vậy:
+- Các bước v12–v14 bị tắt (`B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0`). Luật và câu chữ của chúng do tôi viết tay sau khi đọc lượt trượt, nên kết quả v13 ở §33.11–§33.12 không được tính là kết quả của pipeline. B4 v13 chỉ còn là bản dự phòng.
+- Kết quả hợp lệ của B4 trước v15 là harness cuối trước v12 (3 lượt test, §33.9–§33.10):
+
+  | Benchmark | B4 | Baseline tốt nhất | So từng bài |
+  |---|---|---|---|
+  | BCP | 32.0% | 23.7% (H0) | hơn, p<0.01 |
+  | AppWorld | 79.5% | 78.1% (B3) | hoà 11/11 |
+  | TB2 | 38.4% | 38.4% (B1) | hoà |
+
+- Một điểm phải nói rõ: harness BCP và TB2 ở trên có luật "từ chối mọi lần nộp bài trước bước N" (`control_min_steps_finish`). Luật này viết tay từ v7t, dùng làm phép đối chứng ("cải thiện có phải chỉ do agent chạy lâu hơn?"). Từ v9 nó lọt vào harness cuối qua bake-off. N do pipeline tự đo, nhưng luật thì viết sẵn. Ở v15, bước tỉa dưới đây sẽ thử bỏ nó như mọi thành phần khác.
+
+**Thêm một bước của pipeline: tỉa bằng bỏ-từng-phần (backfitting, `B4_PRUNE`, mặc định bật).** Trước khi boosting, và chạy lại sau boosting nếu boosting có nhận thêm gì, pipeline thử bỏ lần lượt từng thành phần của harness cuối. Một thành phần có thể là variant của một slot, từng lớp variant nó bọc, hoặc đoạn văn bản bài học thêm vào system prompt. Mỗi bản bỏ-một-phần chạy trọn val và được so với lượt chạy mới của harness, ít nhất 40 lượt mỗi bên. Phép bỏ cho điểm cao nhất sẽ được áp dụng nếu nó không kém hơn và không giải trọn ít hơn: khi hoà thì chọn harness đơn giản hơn. Sau đó lặp lại trên phần còn lại. Bước này gỡ những thành phần đã thắng merge nhờ may mắn, như c6 trên TB2: c6 không cho lần nộp bài tới được verifier. Trước đây chính tôi phát hiện lỗi này và sửa tay ở v13.
+
+**Đặt trong pipeline.** v15 (tỉa, rồi boosting, rồi tỉa lại) chạy sau các bước v9–v11 tự động (phát lại từ cache), trên harness cuối do pipeline tự làm từ H0.
 
 **Giao thức (ghi trước khi có kết quả).**
-- Chỉ val quyết định. Nếu harness cuối đổi ở benchmark nào, pipeline chạy một lượt test, rồi thêm lượt test bằng `scripts/rerun_test.py` cho đủ 5 lượt. So với đúng các lượt baseline và B4 v13 ở §33.12; không baseline nào chạy lại. Không sửa gì dựa trên test.
-- Nếu không thay đổi nào được nhận ở benchmark nào, harness cuối ở đó vẫn là v13.
+- Chỉ val quyết định. Nếu harness cuối đổi ở benchmark nào, pipeline chạy một lượt test, rồi thêm lượt test bằng `scripts/rerun_test.py` cho đủ số lượt mà baseline đã có (BCP 3 lượt ở §33.10; AppWorld và TB2 5 lượt ở §33.12). So với đúng các lượt baseline đó; không baseline nào chạy lại. Không sửa gì dựa trên test.
+- Nếu harness cuối không đổi ở benchmark nào, kết quả ở đó vẫn là harness trước v12.
