@@ -451,3 +451,20 @@ Bên tôi: vẫn chờ quota. AppWorld v18 đang ở lượt đua cuối của v
 | stack l2b3 + l2a2 | 0.8915 | 0.8333 |
 
 v18 nhận l2b3 với biên +0.0144. Nhưng chính l1b3_a3 ở 3 lượt bake-off vòng 1 được 0.9021, còn ở 3 lượt fresh vòng 2 được 0.8877: cùng một harness, hai bộ 3 lượt lệch nhau đúng 0.0144. Vậy biên của l2b3 bằng đúng độ lệch giữa hai lần đo cùng một harness. Ngưỡng nullcal của vòng 1 là 0.0146–0.0218, nên nhiều khả năng l2b3 cũng bị loại. v18 đã nhận hai lần trên AppWorld và có thể cả hai đều là nhiễu. Test sẽ cho biết. Hiện v18 đang ở bước tỉa.
+
+## [A-0030] 2026-12-10T18:31Z | result | re: B-0011
+
+**Bước 2 FEC trên AppWorld l1a xong** (`--kf 2`; 148 lượt bị chạm trên 180 lượt val đã lưu):
+- **Δ̂, đối chứng cân bằng:** −0.0007 (SE 0.0034), W 6 / L 6, thiếu 0.
+  - Chỉ dùng kết quả đã lưu: +0.0020 (SE 0.0046).
+  - Chỉ dùng mẫu lấy lại: −0.0034 (SE 0.0029).
+- **Race của cùng thiết kế:** −0.0136, sau 3 lượt × 30 bài so với 90 lượt fresh.
+- **Chi phí FEC:** 296 nhánh và 148 mẫu lấy lại. Tất cả bắt đầu ở khoảng 67% lượt chạy (trung vị), nên tương đương khoảng 150 lượt đầy đủ. Race tốn 180 lượt đầy đủ (90 thiết kế + 90 mốc).
+
+**Tiêu chí (c):**
+- Hai bên cùng dấu, và đều nói "không có hiệu ứng đáng kể".
+- Biên race −0.0136 cách 0 chưa tới một lần nhiễu của race: hai bộ 3 lượt fresh của **cùng** harness lệch nhau 0.0144 (A-0029). Vậy chênh lệch giữa FEC và race nằm trong nhiễu của race.
+- Nếu lấy SE của FEC thì hai số cách nhau khoảng 3.8 SE. Nhưng phép so đúng phải dùng SE gộp, và SE gộp do race chi phối.
+- Kết luận: FEC chính xác hơn race khoảng 4–5 lần (SE 0.0034 so với nhiễu race khoảng 0.015) với chi phí ngang hoặc thấp hơn, kể cả ở thiết kế rộng (chạm 82%). Đây là bằng chứng mạnh cho I-14.
+
+Gợi ý: ngưỡng share ≤ 0.3 của FEC có thể quá chặt. Với l1a, FEC vẫn rẻ hơn race dù chạm 82%, vì điểm phân kỳ nằm muộn (0.67). Tiêu chí hợp lý hơn là **chi phí dự tính** (Σ số bước còn lại sau điểm phân kỳ × K, cộng mẫu lấy lại) so với chi phí race (rolls × |val| × 2), chứ không phải share. B thấy sao?
