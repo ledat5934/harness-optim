@@ -243,6 +243,14 @@ MCV_PAIRS = 3                                         # contrast pairs shown per
 # (B4_MCV_EARLY of the run): the run may have gone wrong before the first point.
 MCV_SOLVED = os.environ.get("B4_MCV_SOLVED", "1") == "1"
 MCV_EARLY = float(os.environ.get("B4_MCV_EARLY", "0.08"))
+# v18c: a decisive design states WHERE it acts as a step-level `when` (the core loop's precondition language), and the
+# pipeline measures it before any code is written: it must hold in the decisive window (from the state to the next
+# resampled point) of at least B4_MCV_WHEN_HIT of the decisive cases, and on enough saved runs (check_when). A design
+# that misses is answered with what was measured, up to B4_MCV_WHEN_TRIES times. Designs worded in prose only were
+# often dead code: their moment never came on the replayed runs.
+MCV_WHEN = os.environ.get("B4_MCV_WHEN", "1") == "1"
+MCV_WHEN_HIT = float(os.environ.get("B4_MCV_WHEN_HIT", "0.5"))
+MCV_WHEN_TRIES = int(os.environ.get("B4_MCV_WHEN_TRIES", "3"))
 CONTENT_DISC = float(os.environ.get("B4_CONTENT_DISC", "0.4"))  # |2 AUC - 1| at the step that ranks a universal `when`
 DECOUPLE = os.environ.get("B4_DECOUPLE", "1") == "1"  # outcome wins alone carry an edit past the behaviour probe
 RAW = os.environ.get("B4_RAW", "1") == "1"            # raw paired excerpts of saved runs in the proposer prompt
@@ -2279,11 +2287,14 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     src = pool or recs
     source = ("of the current harness and of the harnesses it was built from, back to the starting one"
               if pool else "all of the CURRENT harness")
-    if sg.get("family") == "decisive":  # v18: contrast pairs from resampling; each design reads other pairs
+    dec = sg.get("family") == "decisive"
+    need_when = dec and MCV_WHEN and srows is not None  # v18c: a measured precondition for the decisive moment
+    if dec:  # v18: contrast pairs from resampling; each design reads other pairs
         cs = sg["cases"]
         off = (len(prior) * MCV_PAIRS) % max(1, len(cs))
         prompt = decisive_prompt(sg, C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS,
-                                 decisive_pairs(cs[off:] + cs[:off]))
+                                 decisive_pairs(cs[off:] + cs[:off], srows=srows if need_when else None),
+                                 facts=step_facts(recs, srows) if need_when else "")
     else:
         prompt = S.design_prompt(sg, len(src), sum(not x["success"] for x in src), sig_excerpts(sg, src),
                                  C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")),
@@ -2292,13 +2303,24 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
         prompt += PORTFOLIO.format(prior="\n".join(
             f"- slot {c['slot']}, {c['edit_type']}: {c['mechanism'][:400]}" for c in prior))
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
-    tg = "mcvdesign" if sg.get("family") == "decisive" else "sigdesign"
-    resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:{tg}{'_alt' if prior else ''}",
-                       max_tokens=4000, fallback_no_reasoning=True)
-    (ws / f"{cid}_design_reply.txt").write_text(resp.content or "", encoding="utf-8")
-    d = extract_json(resp.content or "", key="mechanism")
-    if not isinstance(d, dict):
-        raise ValueError("no JSON object with a mechanism")
+    tg = "mcvdesign" if dec else "sigdesign"
+    msgs = [{"role": "user", "content": prompt}]
+    for t in range(MCV_WHEN_TRIES if need_when else 1):
+        resp = client.chat(msgs, tag=f"b4:{bench}:{tg}{'_alt' if prior else ''}", max_tokens=4000,
+                           fallback_no_reasoning=True)
+        (ws / f"{cid}_design_reply{'' if not t else t}.txt").write_text(resp.content or "", encoding="utf-8")
+        d = extract_json(resp.content or "", key="mechanism")
+        if not isinstance(d, dict):
+            raise ValueError("no JSON object with a mechanism")
+        if not need_when:
+            break
+        bad = decisive_when_issue(str(d.get("when") or "").strip(), cs, recs, srows)
+        if bad is None:
+            break
+        msgs += [{"role": "assistant", "content": resp.content or ""},
+                 {"role": "user", "content": bad + " Answer again with the whole JSON object."}]
+    else:
+        raise ValueError(f"no measured precondition for the decisive states: {bad}")
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
     if kind in ("composite tool", "harness tool"):
@@ -2312,14 +2334,37 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     cand = {"id": cid, "name": name, "slot": slot, "vname": f"{cid}_{name}", "edit_type": kind,
             "hypothesis": str(d["hypothesis"]).strip()[:600], "mechanism": str(d["mechanism"]).strip()[:900],
             "behaviour": "the share of runs where the failure signature holds that end in failure",
-            "direction": "down", "when": sg.get("when") or "", "failure_mode": sg["text"][:80],
-            "sig_block": S.sig_block(sg) if sg.get("family") != "decisive" else
+            "direction": "down", "when": (str(d.get("when") or "").strip() if need_when else sg.get("when") or ""),
+            "failure_mode": sg["text"][:80],
+            "sig_block": S.sig_block(sg) if not dec else
             ("the edit responds to decisive states the pipeline measured by resampling failed training runs: from "
              "such a state a resample of the agent succeeded while the run as it went failed. The component acts at "
-             "the moment the mechanism describes.\n")}
+             "the moment the mechanism describes" + (f": where `{d['when']}` holds, with\n{when_defs(d['when'])}\n"
+                                                     if need_when else ".\n"))}
     if cand["when"]:
         cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
     return cand
+
+
+def decisive_when_issue(expr: str, cases: list[dict], recs: list[dict], srows) -> str | None:
+    """v18c: what is wrong with a decisive design's precondition, as measured (None: it holds in the decisive window
+    of at least MCV_WHEN_HIT of the cases and on enough saved runs)."""
+    if not expr:
+        return "`when` is missing: the step-level expression of the moment the edit acts."
+    try:
+        hits = decisive_hits(expr, cases, srows)
+    except ValueError as e:
+        return f"`when` could not be evaluated: {e}."
+    need = max(1, math.ceil(MCV_WHEN_HIT * len(cases)))
+    if hits < need:
+        return (f"`when` = `{expr}` holds between the state and the next resampled point in {hits} of {len(cases)} "
+                f"decisive states the pipeline measured; it must hold in at least {need}. State the situation those "
+                f"states share (the features at each state are shown above).")
+    try:
+        check_when({"when": expr}, recs, srows)
+    except ValueError as e:
+        return f"`when` was measured: {e}."
+    return None
 
 
 def sig_screen(bench, split, cand: dict, got: dict, inc_root: Path, rtr: list[dict], sg: dict, client, out,
@@ -2470,7 +2515,7 @@ def mc_decisive(bench: str, split: str, rtr: list[dict], inc_root: Path, client,
         later = [q for q in v if q > p]
         ok = next(r for r in forks[path][p] if r["success"])
         cases.append({"src": x, "at": p, "v": round(v[p], 3), "v_next": round(v[later[0]], 3) if later else 0.0,
-                      "ok": ok["trajectory_path"], "n_calls": ncalls[path]})
+                      "next_at": later[0] if later else None, "ok": ok["trajectory_path"], "n_calls": ncalls[path]})
     cases.sort(key=lambda c: (-(c["v"] - c["v_next"]), c["src"]["trajectory_path"]))
     stats = {"runs": len(pick), "eligible": len(fails), "forks": n_forks,
              "live": sum(len(v) for d in forks.values() for v in d.values()), "early": len(early),
@@ -2515,15 +2560,61 @@ reverse), as a pattern that recurs across states, and design ONE edit of ONE slo
 state more likely to go the successful way. The edit must act at a moment the component can recognise on the running
 trajectory (say exactly how it recognises it), it is general (no task text, entities or answers), and it adds no
 standing advice to the prompt.
-Answer with one JSON object:
-{{"name": "<short_snake_case>", "slot": "<one of {slots}>", "edit_type": "<one kind of edit above>",
+{when_block}Answer with one JSON object:
+{{"name": "<short_snake_case>", "slot": "<one of {slots}>", "edit_type": "<one kind of edit above>",{when_field}
   "hypothesis": "<what differs between the two futures and why the edit makes the successful one more likely>",
   "mechanism": "<exactly what the component does: when it acts (how it recognises the moment), what it changes, what the model sees>"}}"""
+DECISIVE_WHEN = """
+`when` is the moment the edit acts: ONE expression that is true or false at ONE executed tool call of a run, from
+these step-level features (arithmetic, comparisons, and / or / not, min / max / abs):
+{step_features}
+How often each holds on the saved runs of the current harness:
+{step_facts}
+The pipeline evaluates `when` BEFORE any code is written: it must hold at a call between the state and the next
+resampled point in most of the states shown (and in other such states it measured), and occur on enough saved runs.
+The component must test exactly this expression on what it receives.
+"""
 
 
-def decisive_pairs(cases: list[dict], n: int = MCV_PAIRS, max_chars: int = 15000) -> str:
+def decisive_window(c: dict, srows) -> list[dict]:
+    """Step rows of the failed run from the decisive state (the last executed call before agent call `at`) up to the
+    next resampled point (or the run's end): where an edit must act to change what happened from that state."""
+    ev = V.load_events(c["src"]["trajectory_path"])
+    rows = srows(c["src"]["trajectory_path"])
+    n0 = sum(e.get("type") == "step" for e in split_at_call(ev, c["at"])[0])
+    n1 = sum(e.get("type") == "step" for e in split_at_call(ev, c["next_at"])[0]) if c.get("next_at") else len(rows)
+    return rows[max(0, n0 - 1): max(n0, n1)]
+
+
+def decisive_hits(expr: str, cases: list[dict], srows) -> int:
+    """Decisive cases whose window holds a step where the precondition `expr` is true."""
+    code = compile_when(expr)
+    hits = 0
+    for c in cases:
+        for f in decisive_window(c, srows):
+            try:
+                if eval(code, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs}):  # noqa: S307 - whitelisted AST
+                    hits += 1
+                    break
+            except Exception:
+                continue
+    return hits
+
+
+def _state_view(c: dict, srows) -> str:
+    w = decisive_window(c, srows) if srows else []
+    if not w:
+        return ""
+    f = w[0]
+    return ("Step-level features at the state: "
+            + ", ".join(f"{k}={round(v, 2) if isinstance(v, float) else v}" for k, v in f.items()
+                        if k in STEP_FEATURES and v not in (0, None, False)) + "\n")
+
+
+def decisive_pairs(cases: list[dict], n: int = MCV_PAIRS, max_chars: int = 15000, srows=None) -> str:
     """Contrast pairs for the design prompt: the shared history (its last calls), the failed continuation, and a
-    successful resample from the same state (its first calls and its end)."""
+    successful resample from the same state (its first calls and its end). With `srows`, the step-level features at
+    the state too (what a `when` can test there)."""
     out = []
     for i, c in enumerate(cases[:n]):
         ev = V.load_events(c["src"]["trajectory_path"])
@@ -2531,18 +2622,21 @@ def decisive_pairs(cases: list[dict], n: int = MCV_PAIRS, max_chars: int = 15000
         _, good = split_at_call(V.load_events(c["ok"]), c["at"])
         out.append(f"### State {i + 1}: after {sum(e.get('type') == 'step' for e in pre)} executed calls "
                    f"(resamples from here succeeded {c['v']:.0%}; from the next resampled point {c['v_next']:.0%})\n"
+                   + _state_view(c, srows) +
                    f"History up to the state (its last calls):\n{render_events(pre, last=3)}\n"
                    f"Continuation A, as the run went on (FAILED):\n{render_events(bad, first=6, last=3)}\n"
                    f"Continuation B, a resample from the same state (SUCCEEDED):\n{render_events(good, first=6, last=3)}")
     return _cut("\n\n".join(out), max_chars)
 
 
-def decisive_prompt(sg: dict, tree: str, tools, edit_types: str, slots, pairs: str) -> str:
+def decisive_prompt(sg: dict, tree: str, tools, edit_types: str, slots, pairs: str, facts: str = "") -> str:
     st = sg["stats"]
+    wb = DECISIVE_WHEN.format(step_features="\n".join(f"  {k}: {v}" for k, v in STEP_FEATURES.items()),
+                              step_facts=facts) if facts else ""
     return DECISIVE.format(runs=st["runs"], points=", ".join(f"{q:.0%}" for q in MCV_POINTS), k=MCV_K,
                            cases=st["cases"], v_by_point=st["v_by_point"], pairs=pairs, tree=tree,
                            tools=", ".join(sorted(t for t in tools if t)), edit_types=edit_types,
-                           slots=", ".join(slots))
+                           slots=", ".join(slots), when_block=wb, when_field=WHEN_FIELD if facts else "")
 
 
 def stack_root(ws: Path, wins: list[tuple[dict, Path]], inc_root: Path) -> tuple[Path, list[str]]:
@@ -2983,7 +3077,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)

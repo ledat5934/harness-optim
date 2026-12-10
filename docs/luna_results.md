@@ -1978,3 +1978,13 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
 - **v18b (cải tiến khâu lấy mẫu, vẫn là thay đổi pipeline).**
   1. Chỉ lấy mẫu lại lượt trượt của những bài mà ít nhất một lượt trong dòng dõi harness đã giải được (`B4_MCV_SOLVED`). Bài chưa lượt nào giải được thì V = 0 ở mọi điểm, không có gì để định vị.
   2. Lượt nào có V = 0 ở mọi điểm thì được lấy mẫu thêm một lần ở điểm sớm 8% lượt (`B4_MCV_EARLY`), vì lượt có thể đã hỏng trước điểm đầu tiên.
+- **Kết quả v18b trên BCP.**
+  - Chỉ 6 lượt trượt đủ điều kiện (bài từng giải được). 3 lượt trong số đó được lấy mẫu thêm ở điểm sớm 8%. Tìm được **4** trạng thái then chốt, nằm ở 8%, 25%, 50% và 75% lượt; v18 chỉ tìm được 1.
+  - Ba thiết kế từ nguồn này: `l1c` (khi các truy vấn liên tiếp trùng nhau thì nhắc agent) bị sàng lọc loại (sửa 0 / hỏng 1). `l1c2` và `l1c3` là code chết: điều kiện của chúng không lần nào đúng trên 100 lượt đã lưu.
+  - Harness không đổi, test 33%.
+- **AppWorld v18 (đang chạy).** 7 trạng thái then chốt. Trong 3 thiết kế từ nguồn này có 2 là code chết. Cái còn lại, `l1b3` (khi kết quả bị cắt thì thêm bản tóm tắt tiến trình vào ngữ cảnh), qua sàng lọc 3/1 và đang đua trên val.
+- **v18c (khâu đề xuất của pipeline).** Thiết kế từ cặp đối chứng chỉ mô tả "thời điểm hành động" bằng lời thì thường là code chết. Giờ thiết kế phải nêu thời điểm đó bằng một biểu thức `when` trên đặc trưng bước, cùng ngôn ngữ điều kiện tiên quyết như vòng lõi. Pipeline đo nó trước khi có dòng code nào:
+  - Biểu thức phải đúng trong cửa sổ then chốt (từ trạng thái tới điểm lấy mẫu kế tiếp) của ít nhất một nửa số trường hợp (`B4_MCV_WHEN_HIT`).
+  - Nó cũng phải xuất hiện trên đủ số lượt đã lưu (`check_when`).
+  - Nếu trượt, LLM nhận lại con số đo được và trả lời lại, tối đa 3 lần (`B4_MCV_WHEN_TRIES`).
+  - Prompt cho thấy giá trị đặc trưng bước tại mỗi trạng thái, và người viết code nhận đúng biểu thức đó.

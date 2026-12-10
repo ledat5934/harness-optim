@@ -116,3 +116,45 @@ def test_decisive_design_reads_both_futures_and_later_designs_read_other_pairs(t
     M.sig_design(Client(), "toy", sg, "l1d2", tmp_path, [], tmp_path, None, prior=[first])
     tag, text = sent[-1]
     assert tag == "b4:toy:mcvdesign_alt" and "s3x thought 3" in text and "works differently" in text
+
+
+def test_a_decisive_design_must_state_a_precondition_that_holds_at_the_decisive_states(tmp_path, monkeypatch):
+    replies = iter([{"when": "is_error == 1"}, {"when": "step >= 3"}])
+    sent = []
+
+    class Client:
+        def chat(self, msgs, tag="", **kw):
+            sent.append([m["content"] for m in msgs])
+            return SimpleNamespace(content=json.dumps({
+                "name": "check", "slot": "verifier", "edit_type": "acceptance", **next(replies),
+                "hypothesis": "the failed futures commit before looking at what they found",
+                "mechanism": "at that moment the next request shows the last result again with its size"}))
+    monkeypatch.setattr(M.C, "tree_text", lambda *a, **k: "")
+
+    def rows(path):
+        r = []
+        for i in range(1, 7):
+            f = {k: 0 for k in M.STEP_FEATURES}
+            f.update(step=i, step_frac=i / 10, steps_left=10 - i)
+            r.append(f)
+        return r
+    cases, recs = [], []
+    for i in range(3):
+        src = {"task_id": f"t{i}", "success": False, "trajectory_path": _traj(tmp_path, f"f{i}", 6, False)}
+        recs.append(src)
+        cases.append({"src": src, "at": 3, "v": 0.5, "v_next": 0.0, "next_at": None, "n_calls": 6,
+                      "ok": _traj(tmp_path, f"ok{i}", 6, True, tag="s")})
+    assert len(M.decisive_window(cases[0], rows)) == 4  # from the state (after 3 calls) to the run's end
+    assert M.decisive_hits("step >= 3", cases, rows) == 3 and M.decisive_hits("step >= 9", cases, rows) == 0
+    sg = M.decisive_sig({"cases": cases, "stats": {"runs": 3, "cases": 3, "v_by_point": {}}})
+    cand = M.sig_design(Client(), "toy", sg, "l1d", tmp_path, recs, tmp_path, rows)
+    assert len(sent) == 2 and "Step-level features at the state: step=3" in sent[0][0]
+    assert "holds between the state and the next resampled point in 0 of 3" in sent[1][-1]
+    assert cand["when"] == "step >= 3" and "`step >= 3`" in cand["sig_block"] and cand["when_obs"]["runs"] == 3
+    never = iter([{"when": "is_error == 1"}] * 5)
+    replies = never
+    try:
+        M.sig_design(Client(), "toy", sg, "l1e", tmp_path, recs, tmp_path, rows)
+        raise AssertionError("a design whose moment never comes at the decisive states must not be built")
+    except ValueError as e:
+        assert "no measured precondition" in str(e)
