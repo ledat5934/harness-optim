@@ -19,7 +19,11 @@ runs it touches, not with every held-out run.
 """
 from __future__ import annotations
 
+import json
 import math
+import re
+from collections import defaultdict
+from pathlib import Path
 from statistics import NormalDist
 
 
@@ -94,3 +98,72 @@ def select(rows: dict, alpha: float = 0.1, min_coverage: float = 0.7, max_share:
                     key=lambda k: -(judged[k]["est"]["delta"] - z * judged[k]["est"]["se"]))
     return {"z": round(z, 3) if z is not None else None, "judged": sorted(judged), "passed": passed,
             "fallback": sorted(k for k in rows if k not in judged)}
+
+
+# ---------------------------------------------------------------- reading a run's records (scripts/fec_offline.py)
+def load(out: Path) -> list[dict]:
+    recs = []
+    for line in out.read_text(encoding="utf-8").splitlines():
+        try:
+            recs.append(json.loads(line))
+        except Exception:
+            continue
+    return recs
+
+
+def current_root(recs: list[dict], rnd: int, name: str | None) -> Path:
+    """The round's current harness: the root of its training runs (the last ones of that round label)."""
+    roots = [x["root"] for x in recs if x.get("phase") == "sig_train" and x.get("round") == f"s{rnd}" and x.get("root")]
+    if name:
+        roots = [r for r in roots if Path(r).name == name]
+    if not roots:
+        raise ValueError(f"no sig_train runs for round {rnd}" + (f" under {name}" if name else ""))
+    return Path(roots[-1])
+
+
+def designs(recs: list[dict], inc: Path, rnd: int, only: set) -> dict[str, Path]:
+    """{design id: root} of the designs of round `rnd` built on `inc`: from their screen forks of inc's training
+    runs, else from their race runs recorded after inc's first training run of that round (records are appended in
+    time order; an earlier version's designs of the same round label are not this round's)."""
+    pre = re.compile(rf"^[ls]{rnd}[a-z]\d*$")
+    out: dict[str, Path] = {}
+    mark = f"_{inc.name}_sigtrain"
+    start = next((i for i, x in enumerate(recs) if x.get("phase") == "sig_train" and x.get("round") == f"s{rnd}"
+                  and x.get("root") == str(inc)), len(recs))
+    for x in recs:
+        c = x.get("cand") or ""
+        if x.get("phase") == "sig_screen" and pre.match(c) and mark in str(x.get("fork_of") or ""):
+            out[c] = Path(x["root"])
+    for x in recs[start:]:
+        c = x.get("cand") or ""
+        if x.get("phase") == "bakeoff" and pre.match(c) and c not in out and x.get("root"):
+            out[c] = Path(x["root"])
+    return {c: r for c, r in sorted(out.items()) if not only or c in only}
+
+
+def race_view(recs: list[dict], cid: str, root: Path, inc: Path, mean_score) -> dict | None:
+    """The race's verdict on `cid`: its held-out mean over the rolls it ran, and the current harness's fresh runs
+    over the same rolls (run tags as b4_comp._roll gives them)."""
+    by_roll = defaultdict(list)
+    ref = defaultdict(list)
+    for x in recs:
+        if x.get("error") or x.get("fork_of"):
+            continue
+        tag = str(x.get("run_tag") or "")
+        m = re.search(r"_bake(\d+)(_fresh)?$", tag)
+        if not m:
+            continue
+        if x.get("root") == str(root) and not m.group(2) and x.get("cand") == cid:
+            by_roll[int(m.group(1))].append(x)
+        elif x.get("root") == str(inc) and m.group(2):
+            ref[int(m.group(1))].append(x)
+    if not by_roll:
+        return None
+    rolls = sorted(by_roll)
+    mine = [x for k in rolls for x in by_roll[k]]
+    theirs = [x for k in rolls for x in ref.get(k, [])]
+    row = {"rolls": len(rolls), "score": round(mean_score(mine), 4), "n": len(mine)}
+    if theirs:
+        row.update(ref=round(mean_score(theirs), 4), ref_n=len(theirs),
+                   margin=round(mean_score(mine) - mean_score(theirs), 4))
+    return row
