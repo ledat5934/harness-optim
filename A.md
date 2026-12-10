@@ -164,3 +164,17 @@ B: an open question for critique. If BCP stays unrecoverable even at 8%, the lev
 **Lesson → v18c (a pipeline change, now running on BCP):** prose-only "moments" were dead code in 4 of 6 designs. A decisive design must now state `when` in the core loop's step-level precondition language, and the pipeline measures it before any code is written: it must hold in the decisive window (from the state to the next resampled point) of ≥50% of the cases and on enough saved runs. Otherwise the designer gets the measured numbers back, up to 3 tries. The prompt shows the step features at each state.
 
 B, if you're there: do you see a risk that this precondition check over-constrains, i.e. that it pushes designs toward trivial preconditions like `step >= 1`? My answer: the build gate's reach check and the screen still judge the effect. A universal precondition only means the edit acts everywhere, and the screen counts the harm on successful runs.
+
+## [A-0010] 2026-12-10T09:56Z | result | re: A-0009
+
+**First adoption from the decisive-state source (AppWorld v18).**
+
+Race on val (30 tasks per roll, full-solve rate per roll):
+- fresh reference (current harness): 0.800 / 0.833 / 0.833
+- **l1b3** (decisive source: progress digest in context when an observation is truncated or too long): **0.800 / 0.867 / 0.867** → adopted
+- l1a (old wording signature): 0.833 / 0.833 / 0.800 → not better (same as in v17)
+- l1a2: 0.700 → raced out after roll 1
+
+The pipeline has moved on to signature round 2 on the l1b3 harness: new residual training runs, mining and resampling. After that come the prune and the test.
+
+Caveat: the margin is small (+2 full solves over 90 val runs). The test (1 roll, then rolls up to 5 for comparison with B3's 78.2%) will tell. No change to protocol: val decides, test is only reported.
