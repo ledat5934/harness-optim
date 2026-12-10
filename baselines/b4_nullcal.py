@@ -18,6 +18,14 @@ grows with K and with the noise of the reference's runs, and is 0 when the refer
 AppWorld it lowers the false adoption from 0.68 to 0.10 (K=3) while a contender that truly fixes one held-out task
 is still adopted 9 times in 10.
 
+B4_NULLCAL_PERM (1 with B4_NULLCAL): the per-task pools also hold every run of the K contenders in this selection.
+Under the null the reference and the contenders are exchangeable, so their runs are draws of one per-task
+distribution (a permutation null, as for a max-statistic permutation test). Without this, a reference with one run
+per task and no saved pool (the BrowseComp-Plus bake-off, one roll) has pools of one outcome each: the null has no
+spread and the threshold falls to 0 exactly when the data are fewest (collab A-0019). With few runs per task the
+reference alone also understates the spread (a bootstrap from n runs has (n-1)/n of the variance). Under a true
+improvement the pooled null is slightly conservative.
+
 B4_NULLCAL_CONFIRM (n, 0: off): after a selection, the winner and the reference each run n more held-out rolls under
 run tags of their own; only those runs decide (the winner's selection rolls carry the luck that made it win), against
 the K=1 null of n rolls.
@@ -40,6 +48,7 @@ Q = float(os.environ.get("B4_NULLCAL_Q", "0.9"))          # quantile of the null
 SIMS = int(os.environ.get("B4_NULLCAL_SIMS", "2000"))     # simulated selections per threshold
 POOL = os.environ.get("B4_NULLCAL_POOL", "1") == "1"      # bootstrap from every saved held-out run of the reference
 CONFIRM = int(os.environ.get("B4_NULLCAL_CONFIRM", "0"))  # fresh confirmation rolls per side (0: off)
+PERM = os.environ.get("B4_NULLCAL_PERM", "1") == "1"      # pool the contenders' runs too (permutation null)
 
 
 def outcome(x: dict) -> tuple[float, bool]:
@@ -123,14 +132,15 @@ def simulate(pts: list[dict], ref_pt: dict, rolls: int, rng: random.Random, keep
 
 
 def threshold(ref_recs, k: int, rolls: int, keep: float = 0.5, halving: bool = True, fixed_ref: bool = False,
-              extra=(), q: float | None = None, sims: int | None = None, seed: int = 0) -> float:
+              extra=(), q: float | None = None, sims: int | None = None, seed: int = 0, arms=()) -> float:
     """Score margin over the reference that the selection's winner must exceed: the q-quantile of the best margin
     of K contenders that are the reference itself (never below B4_BAKE_MIN). `ref_recs`: the reference's runs in
     this selection; `extra`: more saved held-out runs of the same harness (they widen the per-task bootstrap pools,
-    not the reference's score). `fixed_ref`: the reference's score is the observed one (the bake-off's incumbent)."""
+    not the reference's score). `fixed_ref`: the reference's score is the observed one (the bake-off's incumbent).
+    `arms`: the contenders' runs in this selection, pooled in with B4_NULLCAL_PERM (permutation null)."""
     q = Q if q is None else q
     sims = SIMS if sims is None else sims
-    pt = per_task(list(ref_recs) + list(extra))
+    pt = per_task(list(ref_recs) + list(extra) + (list(arms) if PERM else []))
     pt = {t: v for t, v in pt.items() if v}
     if k < 1 or rolls < 1 or not pt:
         return X.BAKE_MIN
@@ -145,11 +155,12 @@ def threshold(ref_recs, k: int, rolls: int, keep: float = 0.5, halving: bool = T
 
 
 def margin_needed(ref_recs, k: int, rolls: int, keep: float = 0.5, halving: bool = True, fixed_ref: bool = False,
-                  extra=()) -> float:
-    """The adoption margin of a held-out selection: the calibrated threshold with B4_NULLCAL, else B4_BAKE_MIN."""
+                  extra=(), arms=()) -> float:
+    """The adoption margin of a held-out selection: the calibrated threshold with B4_NULLCAL, else B4_BAKE_MIN.
+    `arms`: every run of the contenders in this selection (B4_NULLCAL_PERM)."""
     if not NULLCAL:
         return X.BAKE_MIN
-    return threshold(ref_recs, k, rolls, keep, halving, fixed_ref, extra if POOL else ())
+    return threshold(ref_recs, k, rolls, keep, halving, fixed_ref, extra if POOL else (), arms=arms)
 
 
 def confirm(roll, n: int, extra_ref=()) -> dict:
@@ -161,7 +172,7 @@ def confirm(roll, n: int, extra_ref=()) -> dict:
     for k in range(n):
         w += roll("winner", k)
         r += roll("ref", k)
-    need = threshold(r, 1, n, halving=False, extra=extra_ref)
+    need = threshold(r, 1, n, halving=False, extra=extra_ref, arms=w)
     ow = [outcome(x) for x in w if not x.get("error")]
     orf = [outcome(x) for x in r if not x.get("error")]
     ws, wo = round(_mean(ow, 0), 4), round(_mean(ow, 1), 4)
