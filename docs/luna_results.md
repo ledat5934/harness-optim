@@ -2263,7 +2263,7 @@ có ≥ 4/5 biên sạch. Nếu tỉ lệ thật là 0.2, xác suất đó kho�
   chỉ cho thấy chính sách hiện tại không có một lời gọi trượt. Nó không cho thấy một trigger đặt ở một điểm là vô ích:
   một phản ứng ở lời gọi kết thúc đổi chính sách sau điểm đó, nên V dưới harness mới có thể dương ở chỗ V cũ bằng 0.
 
-### 37.7 I-18 GUARD (Claude B) trên AppWorld: thiết kế đầu tiên của vòng chữ ký được nhận
+### 37.7 I-18 GUARD (Claude B) trên AppWorld: thiết kế đầu tiên của vòng chữ ký qua FEC (nhưng bị bỏ do lỗi ghép)
 
 Phép so ghép cặp: b4v8g tách từ v21c ngay trước lần thiết kế đầu tiên của vòng 1, và chỉ thêm
 `B4_GUARD=1 B4_CONFINE_DROP=1`. Hai lượt có cùng lõi, cùng incumbent (v17), cùng chữ ký (`wording`, điểm 14.739) và
@@ -2283,8 +2283,18 @@ chỉ có thể tác động ở lời gọi đó.
 | l1b3 | race +0.0103 (dưới biên) | FEC −0.0006 ± 0.0063 |
 
 - l1a qua FEC: z = 1.834 (Bonferroni cho 3 thiết kế được chấm), biên dưới 0.0140 − 1.834 × 0.0066 = 0.0019 > 0.
-  Với `FEC_CONFIRM=0`, không có lượt xác nhận fresh. Đây là thiết kế đầu tiên của vòng chữ ký được nhận trên
+  Với `FEC_CONFIRM=0`, l1a không cần lượt xác nhận fresh. Đây là thiết kế đầu tiên của vòng chữ ký qua FEC trên
   AppWorld.
+- **Đính chính: b4v8g cuối cùng KHÔNG nhận l1a.** l1b2 (chữ ký thứ hai) thắng race (+0.0121 > biên 0.0101), nên
+  pipeline ghép l1a + l1b2. Bản ghép đua 3 lượt được 0.9228, cao hơn mức tăng của l1a, nên thay chỗ l1a. Bản ghép
+  không được chấm bằng FEC nên phải xác nhận fresh, và trượt: 0.9056 so với 0.9087, cần +0.0117. Code cũ không quay
+  về l1a, nên vòng 1 không nhận gì. Harness cuối vẫn là v17, test 0.798, giống v21c.
+- Đây là lỗi logic của pipeline: việc thử một bản ghép không được làm mất người thắng đơn mà bản ghép dựng lên. Bản
+  sửa `B4_STACK_FALLBACK=1` (mặc định, commit `3666f97`): bản ghép trượt xác nhận thì người thắng đơn được quyết
+  bằng luật của chính nó, như khi không có bản ghép. Với l1a, luật đó là "qua FEC, không xác nhận lại". Có unit test
+  `adopt_first`.
+- b4v8g2 chạy lại b4v8g trọn vẹn từ cache và bản ghi, trên đúng code b4v8g đã dùng (`fb890f7`) cộng bản sửa
+  (`b4_stage_fork --whole`). Mọi thứ đến lúc chọn đều được đọc lại; chỉ phần sau lúc chọn là chạy mới.
 - Cùng chữ ký và cùng ý thiết kế: không có GUARD thì trung tính, có GUARD thì dương. Khác biệt duy nhất là phản ứng
   chỉ chạy ở 19 lượt mà trigger đúng, thay vì 148.
 - *Loại* phản ứng (không chạy lời gọi kết thúc khớp chữ ký, trả một reply) do cấu trúc trigger quyết định. *Nội dung*
@@ -2293,8 +2303,8 @@ chỉ có thể tác động ở lời gọi đó.
 - l1a2 và l1a3 không dựng được, vì thiết kế của chúng chờ chữ ký rồi vẫn cho lời gọi kết thúc chạy. Claude B sửa lỗi
   pipeline này ở I-21 (prompt nói rõ *chỗ* tác động, không nói *cách*). Trên BCP, I-21 nâng số thiết kế dựng được từ
   1/3 lên 3/3 (b4B4 → b4B5).
-- b4v8g đi tiếp sang vòng 2 với incumbent = v17 + l1a, rồi test. Lượt này được chốt trước là kết quả AppWorld chính
-  của B4. b4v8h (thêm I-21, I-22) chỉ là phép thử bổ sung, chạy sau.
+- Kết quả AppWorld chính của B4 được chốt trước là b4v8g. Sau đính chính, đó là b4v8g2 (b4v8g + bản sửa lỗi ghép,
+  không thêm gì khác). b4v8h (thêm I-21, I-22, cũng có bản sửa) chỉ là phép thử bổ sung, chạy song song.
 
 ### 37.8 TB2: kết quả sạch đầu tiên của harness do pipeline tìm (v17)
 
