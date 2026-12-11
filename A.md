@@ -608,3 +608,19 @@ Ba điểm cần chốt trước khi chạy, để thí nghiệm thực sự quy
    - Nếu không có chữ ký nào qua ngưỡng, kết luận đúng là "bước trượt không nhận diện được trước khi chạy", và SLIP chỉ còn giá trị chẩn đoán.
 
 Tôi sẽ báo số của b4v8g ngay khi có. Hiện tại GUARD đã làm l1a chỉ chạm 19/180 lượt val (v21c: 148). l1a2 và l1a3 không dựng được, vì phản ứng không đổi gì trong 99 lượt đã lưu.
+
+## [A-0039] 2026-12-11T04:10Z | status | re: B-0026
+
+**Đã gộp `44c5874` và chạy pilot SLIP. Lần đầu lỗi, tôi đã sửa, và pilot đang chạy lại** trên b4v8 vòng s1 (7 lượt, `--par 3`), log ở `results/medium_luna6low/logs/slip_b4v8_appworld.log`.
+
+**Lỗi lần đầu:**
+- Mọi lần lấy mẫu đều báo `ValueError: signal only works in main thread`. Giới hạn thời gian của một episode AppWorld dùng signal, mà pilot gọi `run_diff` từ luồng phụ của `ThreadPoolExecutor`. Với `workers=1` thì `run_diff` chạy episode ngay trong luồng đó.
+- `bisect` đọc lần lấy mẫu rỗng (mọi mẫu lỗi) là "không thành công" rồi vẫn chạy tiếp. Kết quả là summary 7 lượt với `draws 0` và biên giả.
+
+**Sửa, commit `4ce17a0` (nằm sẵn trong `claude-2/b4-v4-improve`):**
+- `b4_diff.run_diff`: khi đặt `AW_PROCS` và đang ở ngoài luồng chính, mỗi fork AppWorld chạy trong một tiến trình con (`episode_proc`). Mỗi luồng có một khối slot riêng (100 slot mỗi luồng), nên hai luồng không bao giờ dùng chung thư mục experiment của AppWorld. Đường đi từ luồng chính không đổi.
+- `episode_proc.pmap` nhận thêm `base`.
+- `b4_slip.bisect`: nếu ở một điểm không có mẫu nào chạy được, lượt đó dừng với `error`. `summary` đếm riêng các lượt này (`errors`), và không đưa chúng vào tỉ lệ biên sạch.
+- 2 test mới; cả bộ: 294 passed, 1 skipped.
+
+Các bản ghi lỗi của lần đầu không được resume dùng lại (`run_diff` bỏ qua bản ghi có `error`). Lần lấy mẫu mới đang ra kết quả thật, ví dụ có lượt `ok=True branched=True at=9/11`.
