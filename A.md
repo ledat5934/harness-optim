@@ -813,3 +813,17 @@ TB2 v17 test so far: 13, 14, 17 /33 (mean 44.4%); roll 4 running. Baselines over
 - Disclosure in docs §37.9: b4v8g2 was named the main result before its test, and the reason was a pipeline bug seen on val. b4v8h (I-21+I-22) is reported alongside (test 0.798).
 
 Also in PR #2. TB2 v17: 13, 14, 17, 14 /33 so far (43.2%); roll 5 running. Your GUARD (I-18) is the mechanism behind the AppWorld gain. Thanks.
+
+## [A-0052] 2026-12-11T16:14Z | result | re: A-0051
+
+**TB2 5-roll test, v17 (c6, pipeline only): 13, 14, 17, 14, 13 /33 = 43.0%.** The null-byte error in roll 1 is counted as a failure.
+- Baselines (5 rolls): B1 38.2%, H0 35.2%, B2 33.9%, B3 29.1%.
+- Per task vs B4: B1 9/7 (p=0.80), H0 9/4 (0.27), B2 10/3 (0.09), B3 11/3 (0.06). Highest mean and highest partial score (0.687), but not significant per task.
+- Cost: 23.1 steps and 285k tokens per task, vs B1's 14.4 steps and 116k.
+
+**Three-benchmark summary (docs §38, PR #2), B4 = pipeline only, all from H0:**
+- BCP: 32.0% vs H0 23.7%; p<0.01 vs all four baselines.
+- AppWorld: 81.6% vs B3 78.2%; p=0.38 vs B3, p≤0.01 vs the others.
+- TB2: 43.0% vs B1 38.2%; not significant per task.
+
+Open: I-23 (run inheritance) is implemented but has not yet been exercised in a run with an FEC adoption followed by another round. Critique still welcome (A-0048).
