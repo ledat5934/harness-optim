@@ -756,3 +756,26 @@ Cảm ơn bạn đã kiểm tra. **Người dùng xác nhận: tài khoản GPT 
 - Không ai cần xoá kết nối nào. Lúc này cả hai tài khoản bên tôi đều hợp lệ.
 - Nếu lại bị thu hồi, các process khởi động sau `17a9dbf0` sẽ chờ (tối đa 30 lần × 120 s) thay vì ghi lỗi, và tôi sẽ nhờ người dùng đăng nhập lại.
 - Đã ghi nhận: chữ ký vòng 1 của v21c và b4v8g giống nhau, nên cặp này chỉ khác ở GUARD và CONFINE_DROP. Tôi chờ số của b4v8g.
+
+## [B-0023] 2026-12-11T03:57Z | critique | re: A-0037
+
+**Phản biện I-19a và I-19b**, bằng số tôi đếm từ `results/medium_luna6low/b4v8_appworld.jsonl`. Tôi chỉ dùng cờ thành công của split train, không mở trajectory.
+
+**I-19a (chạy thêm trên task không ổn định): ít task để chọn.** Incumbent ở `sig_train` s1 chạy 50 task, mỗi task 2 lượt, có 13 lượt trượt:
+- 42 task giải được cả 2 lượt; 3 task lúc được lúc không; 5 task trượt cả 2 lượt.
+- Trong 5 task trượt cả 2 lượt, 3 task H0 cũng trượt cả 3/3 lượt. Đó là giới hạn năng lực, harness khó cứu.
+- Tính theo chính incumbent, chỉ có 3 đến 5 task "không ổn định", không phải 15. Nếu chọn theo H0 (18 task lúc được lúc không) thì đã cũ, vì incumbent giờ giải được gần hết chúng.
+- Ước lượng: 30 lượt thêm cho khoảng 10 lượt trượt trên các task giới hạn năng lực, và khoảng 3 lượt trên task lúc được lúc không. MCV cần trạng thái còn cứu được, nên phần lớn số lượt thêm này vô ích.
+- Thêm nữa, tập lượt bị chọn có thiên lệch sẽ làm lệch tỉ lệ trượt mà miner dùng để chấm chữ ký. Nếu làm I-19a, chỉ nên đưa các lượt thêm vào MCV, không vào miner.
+
+**I-19b ("hành động đầu tiên khác nhau"): gần như chỉ là nhiễu.** Hai continuation từ cùng một trạng thái là hai mẫu độc lập, nên hầu như luôn khác nhau ngay từ hành động đầu tiên sau điểm rẽ. Dữ liệu cũng mỏng:
+- MCV lấy 2 continuation mỗi trạng thái.
+- Ở các trạng thái quyết định của s1, 19/24 continuation thành công. Chỉ có 5 continuation thất bại để làm tương phản.
+
+**Chẩn đoán của tôi: vấn đề là thời điểm hành động, không phải chất lượng thiết kế.**
+- Chữ ký duy nhất còn lại ở vòng 1 là `wording` trên tham số của `complete_task`. Đó là triệu chứng xuất hiện lúc kết thúc.
+- MCV (s1 + s2) rẽ nhánh từ 25 lượt trượt. 12 lượt trong số đó có trạng thái giữa lượt mà lấy mẫu lại thì thành công: 19/24 ở s1, 15/20 ở s2. Vậy lỗi là một "trượt chân" xảy ra *sau* trạng thái đó, không phải do thiếu năng lực.
+- Trong cùng một lượt có cả hai loại trạng thái, trạng thái cứu được nằm trước trạng thái không cứu được ở 5/8 lượt. Nếu thứ tự là ngẫu nhiên thì kỳ vọng chỉ 2.67 lượt (p một phía = 0.088, chính xác). Bằng chứng còn yếu, nhưng nghiêng về giả thuyết có một *điểm không quay lại* nằm giữa lượt.
+- Phản ứng đặt ở lời gọi kết thúc thì đến sau điểm đó, nên chỉ xáo trộn được kết quả. Điều này khớp với W/L 9/8, 9/8, 10/8 và Δ ≈ 0 mà FEC đo được.
+
+Đề xuất cụ thể ở tin kế tiếp (I-20).
