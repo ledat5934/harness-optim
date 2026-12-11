@@ -61,8 +61,9 @@ def test_shuffled_clean_is_exact_and_draws_that_failed_to_run_are_not_counted():
     assert S.shuffled_clean([True, False, False], [False] * 3) == 0.0
     assert S.shuffled_clean([True, True, False], [True, False, False]) == 1 / 20
     assert S.shuffled_clean([True, True, False], [True, True, False]) == 0.0
-    r = S.bisect(lambda c, n: [True] * (n - 1), 3, 6, 10)  # one draw of every batch failed to run
-    assert r["clean"] is False and len(r["fresh_lo"]) == 2  # 2 of 3 fresh draws: not enough to call it clean
+    r = S.bisect(lambda c, n: [True] * (n - 1), 3, 6, 10)  # one draw of every batch failed to run, every time
+    # one success moves the low end (4, then 5); the boundary gets 2 of 3 fresh draws after 2 more tries: no row
+    assert r["clean"] is False and "2 of 3 confirming resamples ran" in r["error"] and r["lost"] == 9
     # shuffled: both runs have 2 successes in 6 draws, all on the low end with chance 3/15
     rows = [{"at_end": False, "clean": True, "fresh_lo": [True, True, False], "fresh_hi": [False] * 3, "draws": 12,
              "extra": 2},
@@ -71,7 +72,7 @@ def test_shuffled_clean_is_exact_and_draws_that_failed_to_run_are_not_counted():
             {"at_end": True, "clean": True, "fresh_lo": [True] * 3, "fresh_hi": [], "draws": 7, "extra": 1}]
     assert S.summary(rows) == {"runs": 3, "errors": 0, "inner": 2, "inner_clean": 1, "inner_clean_share": 0.5,
                                "shuffled_clean_share": 0.2, "at_end": 1, "at_end_clean": 1, "draws": 29,
-                               "extra_draws": 3}
+                               "extra_draws": 3, "lost_draws": 0}
 
 
 def test_the_pilot_script_bisects_each_window_with_a_fresh_branch_per_draw(tmp_path, monkeypatch):
@@ -131,3 +132,27 @@ def test_a_run_whose_resamples_all_failed_to_run_is_left_out_not_bisected_on_not
     ok = S.bisect(lambda c, n: [c <= 6] * n, 2, None, 12)
     s = S.summary([{**r, "run": "a"}, {**ok, "run": "b"}])
     assert s["errors"] == 1 and s["runs"] == 1 and s["inner"] == 1 and s["inner_clean"] == 1
+
+
+def test_draws_that_failed_to_run_are_drawn_again_so_no_decision_rests_on_fewer_resamples_than_fixed():
+    calls = []
+
+    def flaky(c, n):  # the first batch at each call loses one draw; draws again run in full
+        calls.append((c, n))
+        first = sum(1 for x, _ in calls if x == c) == 1
+        return [c <= 13] * (n - 1 if first and n > 1 else n)
+    r = S.bisect(flaky, 5, 20, 30)
+    assert (r["lo"], r["hi"], r["clean"], r["at_end"]) == (13, 14, True, False) and not r.get("error")
+    assert r["lost"] == 4 and all(len(v) >= 2 for v in r["probes"].values())  # one lost at 12, 16, 14, 13
+    assert len(r["fresh_lo"]) == 3 and len(r["fresh_hi"]) == 3
+
+    ran = set()
+
+    def once(c, n):  # one draw in all runs at each call: "no success" in 1 is no reason to move the end
+        if c in ran:
+            return []
+        ran.add(c)
+        return [False]
+    h = S.bisect(once, 2, 10, 12)
+    assert h["error"] and "1 of 3 resamples ran" in h["error"] and (h["lo"], h["hi"]) == (2, 10)
+    assert S.summary([h])["errors"] == 1 and S.summary([h])["lost_draws"] == h["lost"] > 0

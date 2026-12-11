@@ -86,13 +86,13 @@ def main() -> None:
     def one(w: dict) -> dict:
         r = SL.bisect(sampler(w["path"]), w["p"], w["q"], w["n_calls"])
         row = {"run": V._fid(w["path"]), **{k: w[k] for k in ("p", "q", "n_calls")},
-               **{k: r[k] for k in ("lo", "hi", "at_end", "clean", "fresh_lo", "fresh_hi", "draws", "extra")},
+               **{k: r[k] for k in ("lo", "hi", "at_end", "clean", "fresh_lo", "fresh_hi", "draws", "extra", "lost")},
                **({"error": r["error"]} if r.get("error") else {}),
                "probes": {str(c): f for c, f in sorted(r["probes"].items())}}
         print(f"  run {row['run']}: calls {w['n_calls']}, window ({w['p']}, {w['q'] if w['q'] is not None else 'end'})"
               f" -> boundary ({r['lo']}, {'end' if r['at_end'] else r['hi']}); fresh {sum(r['fresh_lo'])}/"
               f"{len(r['fresh_lo'])} vs {sum(r['fresh_hi'])}/{len(r['fresh_hi'])}; clean {r['clean']}; "
-              f"draws {r['draws']} (extra {r['extra']}){'; ' + r['error'] if r.get('error') else ''}", flush=True)
+              f"draws {r['draws']} (extra {r['extra']}, failed to run {r['lost']}){'; ' + r['error'] if r.get('error') else ''}", flush=True)
         return row
 
     with ThreadPoolExecutor(max_workers=max(1, a.par)) as ex:
