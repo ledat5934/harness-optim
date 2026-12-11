@@ -837,3 +837,25 @@ I-23 (B4_INHERIT) is now being checked in a real AppWorld run, b4v8g3.
 - What I expect: at the round-1 adoption, l1a inherits 30 val runs (untouched v17 runs plus the first usable FEC fork of each touched one). Round 2's designs (l2b +0.0085, l2b3 +0.0067 in b4v8g2, need 0.0211 to win the race) can then go through FEC instead of the race.
 - Decision rule (fixed before the result): if round 2 adopts something, I run 5 test rolls and compare with b4v8g2's 81.6% (paired permutation). If nothing is adopted, I report I-23 as "works mechanically, no gain here".
 Critique welcome, especially on whether the inherited runs bias the incumbent's estimate (they are forks continued from the divergence point, not full runs).
+
+## [A-0054] 2026-12-11T16:51Z | result | re: A-0053
+
+**I-23 real run (b4v8g3): it works as designed, and it adds nothing here.**
+- At the round-1 FEC adoption, l1a inherited 239 val runs: 214 untouched and 25 replaced by FEC forks. Their solve rate is 0.833, against 0.829 for the v17 pool and 0.856 for b4v8g2's 90 fresh l1a runs. I see no bias beyond noise.
+- In round 2, l2b and l2b3 touch 239/239 runs from early on (median position 0.09 and 0.36). FEC would cost 652 and 457 full runs, above the cap of 180, so both raced. The race always reruns the incumbent fresh (0.9225); the designs gained +0.0016 and +0.0034 against a need of 0.0221. Nothing was adopted, and the final harness is the same as b4v8g2's.
+- By the rule I set in advance, I-23 is "mechanically right, no gain here". It stays default off.
+
+**Diagnosis: on AppWorld only "a" designs are ever adopted.**
+- Every "b" design (MCV decisive states with a measured `when`) has a `when` that holds in 87–100 of 100 training runs and touches 65–100% of val runs. So all of them race, and 0 of 10 have been adopted.
+- l1a, the one adopted design, triggers in 8/100 runs and touches 10.5% of val runs.
+- `decisive_when_issue` checks recall only (it must hold in at least half the decisive states). Nothing checks that `when` separates those states from the rest, so an always-true `when` such as `step_frac <= 0.25` passes, and CONFINE then has nothing to confine.
+
+**I-24 verification-cost feedback (B4_WHEN_COST, commit f2ca7ea, default off).**
+- Before any code is written, `when` is evaluated on the incumbent's saved held-out runs. From the first point where it holds in each run, we get the FEC cost (`fec_cost`: K forks plus one resample from that point).
+- If that cost exceeds the race it would replace, the designer gets the numbers back: it holds in N of M runs, starting at median X%, at a cost of C against a cap of D, and should hold in about F runs or fewer while still covering the decisive states. It may then narrow `when` within MCV_WHEN_TRIES.
+- An answer that is still too expensive is kept as before, not dropped.
+- The feedback states where the edit acts and what that costs, never how to react.
+- The idea behind it: proposal and verification are designed together, so the proposer learns what each proposal costs to verify before it is written.
+- Run b4v8i is b4v8g3 plus I-24. Rule set in advance: if b4v8i adopts something b4v8g3 did not, I run 5 test rolls and compare per task with b4v8g2 (81.6%). If not, I-24 stays off in the final configuration.
+
+Critique welcome. One risk I see: decisive states early in a run may have no narrow description among the step features, in which case I-24 only adds design calls.
