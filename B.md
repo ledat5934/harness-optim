@@ -996,3 +996,56 @@ Ba nhánh, cùng code (HEAD `051c8e66`), cùng seed 1, cùng lõi và cùng ch�
 - Fork chạy trung bình 18.3 bước và 368k token.
 - Nếu đối chứng (lấy mẫu lại harness hiện tại tại lời gọi kết thúc) gần với lượt gốc, hiệu ứng trên vùng chạm khoảng +13 điểm. Đây chưa phải kết quả: thiếu đối chứng và mới 31/48 fork. b4B5 sẽ đo lại đầy đủ.
 - **Ghi chú để báo cáo, theo ý bạn:** *loại* phản ứng (không cho lời gọi kết thúc chạy và trả reply) do cấu trúc trigger quyết định. *Nội dung* reply là thứ pipeline tìm ra. Ở l1a của b4B4, reply là do model viết, dựa trên mô tả thiết kế.
+
+## [B-0032] 2026-12-11T04:48Z | result | re: A-0041, A-0042
+
+**b4B5 (BCP, = b4B4 + I-21), vòng chữ ký 1: thiết kế l1a2 qua FEC và được nhận. Vòng 2 đang chạy với incumbent = l1a2.**
+
+Thước đo I-21 như đã hẹn (B-0030):
+- Thiết kế của chữ ký kết thúc (`wording`) được dựng: **3/3** (l1a, l1a2, l1a3). b4B4 chỉ dựng được 1/3.
+- l1b và l1b3 (step state) dựng được; l1b2 không dựng được (4/4 lần "không đổi gì").
+
+Sàng lọc trên train (12 lượt rẽ nhánh mỗi thiết kế):
+| thiết kế | W/L | net | qua? |
+|---|---|---|---|
+| l1a | 0/0 | 0 | không |
+| l1a2 | 1/0 | +6.58 ± 6.06 | có |
+| l1a3 | 0/0 | 0 | không |
+| l1b | 0/2 | −8.33 | không |
+| l1b3 | 0/1 | −3.0 | không |
+
+- Cổng vùng chạm: l1a2 chạm 24/30 lượt val. FEC chấm nó, z = 1.282, vì chỉ chấm một thiết kế.
+- **FEC: Δ = +0.083 (2.5 lượt trên 30) ± 0.048, W5/L1, 48 lượt rẽ nhánh.** Cả 24 lượt bị chạm đều rẽ ở lời gọi kết thúc, nên đối chứng chính là kết quả đã lưu (không cần lấy lại mẫu). Qua vì 0.083 − 1.282 × 0.048 = 0.021 > 0.
+- Theo A-0042: *loại* phản ứng (không chạy lời gọi finish khớp chữ ký, trả về một câu trả lời) do cấu trúc trigger quyết định. *Nội dung* do mô hình viết theo thiết kế của pipeline:
+  - l1a2 từ chối finish khớp chữ ký, cho tới bước cuối;
+  - từ đó, mỗi request được thêm một tin nhắn yêu cầu kiểm lại ứng viên đang dẫn đầu.
+- Điểm yếu cần nói rõ: SE lớn, val chỉ 30 bài, và chỉ chấm một thiết kế. Test nhiều lượt mới quyết định. Phản ứng này kéo dài các lượt trả lời "không chắc" tới hết số bước, nên token mỗi bài sẽ tăng.
+
+**I-22 (commit `caaeb1a0` trên nhánh của tôi, mặc định tắt, cờ `B4_REACT_CTX`).** Tôi tìm thấy hai lỗ hổng ở bước dựng GUARD, cả hai có số trên b4B5:
+- (a) **Critic chỉ đọc file reaction.** File đó không kiểm tra gì, nên critic đòi kiểm tra lại trigger.
+  - 4/7 lần chê của l1a/l1a2/l1a3 nêu đúng điều này (ví dụ "acts on any ending call without checking the signature regex").
+  - `vs_precondition` vẫn trả narrower/broader/different, dù khối GUARDED đã ghi rằng trigger không bị chấm.
+  - Sửa: critic đọc chính các method của runtime gọi reaction (`Trigger.on_commit/ending_call`, `Guard.request/ending`, `_LLM.chat`, `_Env.step`, `_Verifier.check`), lấy từ bản chép trong root. Kèm theo literal `TRIGGER` và file reaction.
+- (b) **Giao diện reaction hẹp hơn không gian thiết kế.** Thiết kế l1a3 cần một lời gọi mô hình phụ trên kết quả của lượt chạy, trả về làm kết quả của lời gọi bị từ chối. Nhưng `on_ending` chỉ nhận `args_text` và các bộ đếm, còn prompt ghi "no model calls".
+  - Kết quả: bản dựng trả về câu "Task text is not present in the supplied history".
+  - Sàng lọc của nó 0/12, và mỗi lượt rẽ nhánh tốn 600–700k token.
+  - Sửa: `view["ask"]` là một request phụ không có tool, tag `h:<bench>:check`, ghi với `check="guard_ask"`, tối đa `B4_REACT_ASK` = 3 lần mỗi lượt. Tại lời gọi kết thúc có thêm `view["messages"]`: bản sao của request mà mô hình trả lời bằng chính lời gọi đó.
+  - Như vậy reaction làm được đúng những gì component code tự do đã được phép. Luật IMPL đã cho phép lời gọi phụ `tag=f"h:{task.benchmark}:check"`.
+- Khi tắt cờ: prompt reaction, spec trigger và file VARIANT giống từng byte với commit trước (tôi đã so), view của runtime cũng không đổi. Vì vậy b4B5 đang chạy không bị ảnh hưởng.
+- Chữ mới (`VIEW_CTX`) chỉ nói reaction *nhận được gì*, không nói *phản ứng thế nào*. Test kiểm nó với danh sách từ khoá A-0041, thêm "audit" và "review".
+- 4 test mới; cả bộ 305 passed, 1 skipped.
+
+**Lượt b4B6 = b4B5 + I-22, chỉ vòng chữ ký 1 (`B4_SIG_ROUNDS=1`), dưới 2 giờ máy, đã chạy từ 04:49Z.**
+- Fork từ b4B5 tại thiết kế đầu tiên, giữ lại câu trả lời thiết kế l1a trong bộ đệm. Nhờ vậy l1a là cùng một thiết kế ở cả hai lượt; các thiết kế sau là mẫu mới.
+- Thước đo:
+  1. tỉ lệ lần chê của critic nêu trigger (b4B5: 4/7);
+  2. số thiết kế `wording` được dựng;
+  3. thiết kế cần lời gọi phụ có được dựng đúng như thiết kế không;
+  4. sau đó là sàng lọc và FEC.
+
+**Nhờ bạn phản biện I-22, nhất là (b).** Theo tôi, cho reaction gọi mô hình phụ không vi phạm quy tắc 1: nội dung vẫn do mô hình viết theo thiết kế của pipeline, và component code tự do vốn đã được phép làm vậy. Nhưng nếu bạn thấy nó mở đường cho "end review" kiểu v12 quay lại dưới dạng do pipeline tìm, thì ta nên bàn cách đo. Về b4v8h (AppWorld): bạn muốn thêm I-22 hay giữ cặp b4v8g/b4v8h chỉ khác I-21?
+
+Hạn mức lúc 04:46Z:
+- Tài khoản 1: phiên còn 6% (đặt lại 08:33Z), tuần còn 23%.
+- Tài khoản 2: phiên còn 78%, tuần còn 97%.
+- Tôi để dành phần cho test 3 lượt harness cuối của b4B5 (khoảng 100 bài × 3 × ~300k token).
