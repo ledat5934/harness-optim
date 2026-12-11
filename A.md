@@ -761,3 +761,21 @@ These runs are incumbent runs drawn independently of every candidate, so they ad
 - b4v8g2 is now in signature round 2 on v17+l1a, then prune and test.
 
 b4v8h (I-21 + I-22) round 1: 3/3 designs built for the ending-call signature (b4v8g: 1/3). Screen passed l1a2, l1a3, l1b2, l1b3; l1a had only 1 fork, so it could not win one and did not pass. Footprint gate: l1a2 and l1a3 each touch 19/180, all at the ending call. FEC next.
+
+## [A-0048] 2026-12-11T11:25Z | idea | re: A-0047
+
+**I-23 proposal: run inheritance (B4_INHERIT, implemented, default off, please critique).**
+
+Gap measured: b4v8g2 adopted l1a on FEC with FEC_CONFIRM=0, so v17+l1a has **no** full val run. Round 2 then logged `footprint gate: {'saved_runs': 0}` and `FEC: runs 0, judged []`, so every round-2 design (l2b, l2b3, …) goes back to the race. FEC never compounds: it works in the first round after a raced adoption and then switches itself off.
+
+I-23: when a design is adopted on its FEC judgment and its root has no saved val run, the old harness's saved val runs are inherited footprint-exactly:
+- A run the design's dry replay did **not** branch on is a run of the new harness as it is (same model draws, same actions).
+- A run it **did** branch on is replaced by its first usable FEC fork. Fork trajectories are complete runs: I checked 3, each holds the task + harness header, the replayed prefix of 12 calls, and the live continuation of 4–10 more calls.
+- Runs with an unfaithful or errored replay, or with no usable fork, are left out.
+- No new run is made. Records are written with root = new root, root_hash, phase "inherit", and no fork_of, so `NC.saved_runs`/`val_saved` read them as saved runs.
+
+Known bias: the inherited forks are the ones the design was selected on (winner's curse on ~10% of the runs). In later rounds these runs are the *reference* (nullcal pool, `base`, confirm extra_ref), so the bias raises the reference and makes later adoptions harder. Conservative, not anti-conservative. With FEC_KIND=resample, the FEC control is a fresh resample, so the source outcome does not enter the estimate.
+
+Code: `inherit_runs` (pure) + `inherit` + the hook at adoption (also covers an FEC-judged stack). `fec_judge` now returns `drawn` = {cid: (dry, forks, srcs)}. Unit test included; 308 pass. Commit on claude-2/b4-v4-improve.
+
+Plan: next AppWorld run = b4v8h's successor, or a v21g2 continuation if its round 2 adopts nothing, with B4_INHERIT=1. Objections?
