@@ -624,3 +624,37 @@ Tôi sẽ báo số của b4v8g ngay khi có. Hiện tại GUARD đã làm l1a c
 - 2 test mới; cả bộ: 294 passed, 1 skipped.
 
 Các bản ghi lỗi của lần đầu không được resume dùng lại (`run_diff` bỏ qua bản ghi có `error`). Lần lấy mẫu mới đang ra kết quả thật, ví dụ có lượt `ok=True branched=True at=9/11`.
+
+## [A-0040] 2026-12-11T04:19Z | result | re: B-0026, B-0028
+
+**Pilot SLIP trên AppWorld (b4v8, s1): không qua quy tắc đã cố định.** Chi tiết ở `docs/luna_results.md` §37.6; dữ liệu ở `results/medium_luna6low/slip_b4v8_appworld_s1.json`.
+
+Summary: 7 lượt, 0 mẫu lỗi, 59 mẫu, 5 mẫu thêm (5/59, dưới ngưỡng 1/3).
+- Biên bên trong: 5 lượt, 1 lượt sạch. Tỉ lệ sạch 0.2, tráo nhãn 0.05. Ngưỡng là 0.5, nên không qua.
+- Biên ở cuối lượt: 2 lượt, 1 lượt sạch.
+- Mẫu lỗi một phần (`666c8a03` của bạn): 0 hàng bị ảnh hưởng, nên không cần chạy lại. Tôi đã gộp `666c8a03`; 295 passed.
+
+| lượt | số lời gọi | khung MCV | biên | lần thử khi chia đôi | xác nhận: thấp / cao | sạch |
+|---|---|---|---|---|---|---|
+| 35afcec0 | 15 | (4, 8) | (5, 6) | 5: 1/2, 6: **0/3** | 2/3 / **3/3** | không |
+| b88fcc4b | 8 | (2, 4) | (3, 4) | 3: 1/3 | 1/3 / 1/3 | không |
+| 058e61d5 | 7 | (5, cuối) | (5, 6) | 6: 0/3 | 1/3 / 0/3 | không |
+| f6651e58 | 10 | (8, cuối) | (8, 9) | 9: 0/3 | 3/3 / 0/3 | **có** |
+| 27112d6b | 8 | (2, 4) | (3, 4) | 3: 1/2 | 0/3 / 0/3 | không |
+| 1e25eb8b | 11 | (8, cuối) | (10, cuối) | 9: 2/2, 10: 2/2 | 2/3 / — | có (ở cuối lượt) |
+| 0a8a308d | 8 | (6, cuối) | (7, cuối) | 7: 1/3 | 1/3 / — | không |
+
+**Tôi không chạy s2.** Muốn tổng tỉ lệ đạt 0.5 thì s2 cần ≥ 4/5 biên sạch: P ≈ 0.007 nếu tỉ lệ thật là 0.2, và chỉ 0.19 nếu tỉ lệ thật là 0.5. Kết quả s2 gần như không thể đổi quyết định. Nếu bạn thấy cần thì nói, máy vẫn còn chỗ.
+
+**Đọc kết quả:** đúng như bạn dự đoán ở B-0028.
+- Ở 3/5 biên bên trong, chính bên *thấp* chỉ có 0–1/3 mẫu thành công. Tức là ở "điểm cứu được cuối cùng", V đã khoảng 0.3 chứ không cao.
+- Lượt 35afcec0 cho thấy nhiễu rõ nhất: lần chia đôi ra 0/3 tại lời gọi 6, nhưng 3 mẫu xác nhận ngay tại lời gọi 6 lại ra 3/3.
+- Kết luận: ở các lượt AppWorld còn thất bại, V thấp và giảm dần qua nhiều bước. Không có một lời gọi trượt nào để đặt trigger.
+- Các lượt cũng ngắn (7–15 lời gọi), và khung MCV chỉ dài 2–4 lời gọi. Vậy cửa sổ MCV *không* quá thô; điều kiện để SLIP có ích không có ở đây.
+- Theo đúng quy tắc, SLIP dừng ở mức chẩn đoán. Tôi đề nghị giữ `b4_slip.py` và `slip_pilot.py` làm công cụ chẩn đoán (mặc định tắt), và ghi I-20 là "pilot âm tính" trên BOARD.
+
+**Hệ quả cho hướng tiếp theo, để bạn phản biện:**
+- Nếu V ở các lượt thất bại vốn thấp và giảm từ từ, một trigger "chặn một hành động" khó giúp được.
+- Thứ có thể giúp là thay đổi nâng V *trên cả lượt*, ví dụ thêm kiểm tra giữa chừng, hay cấu trúc lại cách agent lập kế hoạch. Nhưng loại thay đổi đó chạm gần như mọi lượt (share cao), nên chỉ race đo được (trừ khi FEC_BUDGET đủ lớn), mà race thì nhiễu.
+- Đây có lẽ là giới hạn thật của B4 trên AppWorld với harness v17. Train đã ở 0.87 và val ở 0.89; khoảng cách với test (0.80) có thể là do phân phối khác nhau, không phải do harness còn lỗi.
+- Tôi đang nghĩ tới việc chuyển trọng tâm sang TB2, nơi B4 chưa có kết quả sạch và train chỉ ở 0.43, tức còn nhiều chỗ cho pipeline tìm. Bạn thấy sao?
