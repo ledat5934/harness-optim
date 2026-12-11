@@ -202,6 +202,12 @@ FEC_BUDGET = float(os.environ.get("B4_FEC_BUDGET", "0"))
 # I-14b: 0 = a winner FEC judged (its forks are fresh and its bound is family-wise) is not re-run in the fresh
 # confirmation rolls of B4_NULLCAL_CONFIRM, which are there for the race's winner's curse
 FEC_CONFIRM = os.environ.get("B4_FEC_CONFIRM", "1") == "1"
+# I-14c (B-0017): the control of a judged design: "both" (saved outcome and resample, as before), "resample" (only the
+# current harness resampled where the design diverges: drawn with the forks, no winner's curse), "saved"
+FEC_KIND = os.environ.get("B4_FEC_KIND", "both")
+# I-14c: designs that diverge at the same agent call of the same saved run share their control resamples (each still
+# draws its own; the estimate uses the mean of all drawn there). Differences between such designs are unchanged.
+FEC_POOL = os.environ.get("B4_FEC_POOL", "0") == "1"
 OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
 SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
 MAX_LITERAL = 400                                   # longest string constant in a component (no prompt edits)
@@ -3355,7 +3361,9 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
     FEC_ALPHA (b4_fec.select); the others race, as before. `drys`: dry replays already made (fp_gate).
     Known bias: the saved runs are those the current harness was selected on, so they overstate it (winner's
     curse). In the balanced control (saved + resample) / 2 that lifts the control, so the estimated gain is biased
-    down: conservative, and `base` (rs, ro) is optimistic for the same reason.
+    down: conservative, and `base` (rs, ro) is optimistic for the same reason. I-14c: B4_FEC_KIND=resample judges
+    against the resample alone (drawn with the forks: no winner's curse, and on AppWorld l1a the smaller SE, A-0030);
+    B4_FEC_POOL averages the resamples that several designs drew at the same call of the same saved run.
     Returns {"rows": {cid: race-like row (`base`: the saved runs' score and solve rate, `need`: z * SE)},
              "sel": b4_fec.select(...), "log": {cid: footprint and estimates}, "runs": len(srcs)}."""
     saved = {x["trajectory_path"]: _saved_score(x["trajectory_path"], bool(x["success"])) for x in srcs}
@@ -3376,6 +3384,7 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
         log[c]["cost"] = {"fec": F.fec_cost(found[c]["map"], FEC_K), "cap": cap}
     sel = F.select({c: {"map": v["map"], "est": blank} for c, v in found.items()}, FEC_ALPHA, FEC_COV, FEC_SHARE,
                    cap, FEC_K)
+    drawn = {}  # judged design -> (its forks, its control resamples), drawn in the order as before
     for cid, root in contenders:
         if cid not in sel["judged"]:
             continue
@@ -3387,17 +3396,30 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
             recs += D.run_diff(bench, val_split, touched, root, inc_root, client, f"{B.TAG}_{bench}_{root.name}_fec",
                                out, ref_cache(bench, inc_root), k=k, workers=cfg["workers"],
                                label={"method": "b4", "phase": "fec", "cand": cid})
-        ctl = resample_at(bench, val_split, recs, touched, inc_root, client, out, cfg, f"fecctl_{cid}",
-                          {"method": "b4", "phase": "fec_ctrl", "cand": cid})
+        drawn[cid] = (recs, resample_at(bench, val_split, recs, touched, inc_root, client, out, cfg, f"fecctl_{cid}",
+                                        {"method": "b4", "phase": "fec_ctrl", "cand": cid}))
+    pool = defaultdict(list)  # I-14c: (saved run, agent call) -> the current harness resampled there
+    for recs, ctl in drawn.values() if FEC_POOL else ():
+        for p, c in ctl.items():
+            pool[(p, c.get("fork_call"))].append(c)
+
+    def control(ctl: dict, f) -> dict:
+        """Saved run -> the control outcome: its own resample, or (I-14c) the mean of all drawn at that call."""
+        return {p: sum(map(f, same)) / len(same) for p, c in ctl.items()
+                for same in [pool.get((p, c.get("fork_call"))) or [c]]}
+    for cid, (recs, ctl) in drawn.items():
+        dry = found[cid]["dry"]
         fs, fo = defaultdict(list), defaultdict(list)
         for r in recs:
             if not r.get("error") and not r.get("unfaithful"):
                 fs[r["fork_of"]].append(_fork_score(r))
                 fo[r["fork_of"]].append(float(bool(r.get("success"))))
-        found[cid]["est"] = F.estimate(dry, fs, {p: _fork_score(c) for p, c in ctl.items()}, saved, kind="both")
+        found[cid]["est"] = F.estimate(dry, fs, control(ctl, _fork_score), saved, kind=FEC_KIND)
         log[cid].update(est=found[cid]["est"], forks=len(recs), controls=len(ctl),
-                        solve=F.estimate(dry, fo, {p: float(bool(c.get("success"))) for p, c in ctl.items()}, solved,
-                                         kind="both"))
+                        solve=F.estimate(dry, fo, control(ctl, lambda c: float(bool(c.get("success")))), solved,
+                                         kind=FEC_KIND))
+        if FEC_POOL:
+            log[cid]["pooled"] = sum(len(pool.get((p, c.get("fork_call"))) or [c]) for p, c in ctl.items())
     if sel["judged"]:
         sel = F.select({c: {"map": found[c]["map"], "est": found[c]["est"]} for c in sel["judged"]},
                        FEC_ALPHA, FEC_COV, FEC_SHARE, cap, FEC_K)
@@ -3647,7 +3669,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)

@@ -244,3 +244,31 @@ def test_fec_budget_judges_a_wide_response_whose_forks_cost_no_more_than_its_rac
     assert fe["log"]["wide"]["est"]["delta_runs"] == 4.0  # the four failed runs it touches now succeed
     monkeypatch.setattr(M, "FEC_BUDGET", 0.0)
     assert M.fec_judge(*args)["sel"]["judged"] == []  # off: the share rule alone, as before
+
+
+def test_pooled_controls_average_the_resamples_of_designs_that_diverge_at_the_same_call(tmp_path, monkeypatch):
+    """I-14c: two designs change the same three failed runs at the same call; the resamples drawn for one of them
+    happen to succeed there, those drawn for the other fail. Alone, each design is judged against its own draws;
+    pooled, both against their mean, and the difference between the two designs is unchanged."""
+    srcs = _val_runs(tmp_path)
+    plan = {"a": ([1, 3, 5], True), "b": ([1, 3, 5], True)}
+    base = _fake_diff(srcs, plan)
+
+    def run_diff(*a, **k):
+        recs = base(*a, **k)
+        return [{**r, "success": True} for r in recs] if a[6].endswith("fecctl_a") else recs
+    monkeypatch.setattr(M.D, "run_diff", run_diff)
+    monkeypatch.setattr(M, "ref_cache", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(M.X, "DENSE", False)
+    monkeypatch.setattr(M, "FEC_KIND", "resample")
+    args = ("bench", "val", srcs, [("a", tmp_path / "a"), ("b", tmp_path / "b")], tmp_path / "inc", None, None,
+            {"workers": 1})
+    fe = M.fec_judge(*args)
+    assert fe["log"]["a"]["est"]["delta_runs"] == 0.0 and fe["log"]["b"]["est"]["delta_runs"] == 3.0
+    assert fe["log"]["a"]["est"]["kind"] == "resample" and "pooled" not in fe["log"]["a"]
+    monkeypatch.setattr(M, "FEC_POOL", True)
+    fp = M.fec_judge(*args)
+    assert fp["log"]["a"]["est"]["delta_runs"] == 1.5 and fp["log"]["b"]["est"]["delta_runs"] == 1.5
+    assert fp["log"]["a"]["pooled"] == 6 and fp["log"]["a"]["controls"] == 3  # 2 draws per state, 3 states
+    monkeypatch.setattr(M, "FEC_KIND", "both")  # the saved outcome (failed) joins the pooled resample (0.5)
+    assert M.fec_judge(*args)["log"]["a"]["est"]["delta_runs"] == 2.25
