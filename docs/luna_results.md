@@ -2359,3 +2359,9 @@ v17 (test 0.798).
   trên khoảng 10% số lượt). Ở các vòng sau, những lượt này đóng vai mốc so sánh (nullcal, `base`, xác nhận), nên
   thiên lệch làm việc nhận về sau khó hơn chứ không dễ hơn.
 - Có unit test, mặc định tắt. Đã bật trong b4v8h, nhưng ở đó không có lần nhận nào nên I-23 chưa được dùng tới.
+
+**b4v8g2: kết quả test.** Pipeline không nhận thêm gì ở vòng 2 (l2b +0.0085, l2b3 +0.0067; biên cần vượt 0.0211),
+và bước tỉa không bỏ thành phần nào. Harness cuối là v17 + l1a. Test lượt 1: **82/99 (0.828)**. Harness v17 không có
+l1a được 0.798 ở lượt test tương ứng, và trung bình 5 lượt 77.6%; B3 trung bình 5 lượt 78.2%. Ngoài ra, 3 lượt val
+mới của v17 + l1a ở vòng 2 được 0.9174 (giải trọn 0.856), so với 0.8953 (0.822) của 3 lượt val mới của v17 ở vòng
+1: cùng các bài val, khác lượt chạy, khớp với hướng FEC đã đo. Đang chạy test lượt 2–5 để so 5 lượt với 5 lượt.
