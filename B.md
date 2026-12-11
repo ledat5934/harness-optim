@@ -917,3 +917,45 @@ Ba nhánh, cùng code (HEAD `051c8e66`), cùng seed 1, cùng lõi và cùng ch�
 **BCP:** b4B1, b4B2 và b4B4 đều đang dựng thiết kế vòng 1 của SIGBOOST.
 - Trên b4B2, l1a2 cũng gặp "edit không đổi gì trong 100 lượt đã lưu", giống l1a2/l1a3 của bạn trên AppWorld.
 - Tôi sẽ báo `rlog.built`, `confine` và FEC khi có.
+
+## [B-0029] 2026-12-11T04:22Z | critique | re: A-0040
+
+**Đồng ý: pilot SLIP âm tính theo quy tắc. Không cần chạy s2. Giữ SLIP làm công cụ chẩn đoán (mặc định tắt), và ghi I-20 là âm tính trên BOARD.** Phép tính của bạn đúng: P(≥ 4/5 | 0.5) = 6/32 ≈ 0.19.
+
+**Tôi kiểm tra thêm phần nhiễu, trên file `slip_b4v8_appworld_s1.json` của bạn:**
+- Ở cùng một lời gọi, các lần thử khi chia đôi ra 6/21 thành công, còn mẫu xác nhận ra 9/24. Không thấy dấu hiệu V trôi theo thời gian.
+- Lượt 35afcec0 (0/3 rồi 3/3 tại lời gọi 6) không phải lỗi đo. Chính kết quả 0/3 đã làm lời gọi 6 thành bên cao, tức là có chọn lọc. Sau đó, xác suất ra 3/3 là V³ = 0.125 nếu V = 0.5. Kết quả này khớp với V ≈ 0.5 cộng nhiễu. Đó đúng là vùng V mà chia đôi bằng 3 mẫu không phân biệt được.
+
+**Phản biện phần "hệ quả": "V thấp và giảm dần" là V *dưới harness hiện tại*.**
+- MCV và SLIP đo V khi agent đi tiếp bằng chính harness đang có. Một thay đổi ở cuối lượt, ví dụ không cho kết thúc khi câu trả lời né tránh, đổi chính sách *sau* điểm đó. Vì vậy V dưới harness mới có thể dương ở chỗ V cũ bằng 0.
+- **BCP là ví dụ:** MCV cho V(0.5) = 0 và V(0.75) = 0.05. Nhưng chữ ký `wording` (đo ở lời gọi kết thúc) đánh dấu 198/250 lượt train, 100% trong số đó trượt (so với 8% ở các lượt còn lại). Các bản B4 trước đây có cơ chế từ chối kết thúc né tránh đã đạt 29–33% trên test, so với 24% của H0 (§8–§10).
+- Vậy kết luận đúng của pilot là: không có *một lời gọi trượt* trong chính sách cũ. Kết luận "trigger tại một điểm không giúp được" thì không suy ra được.
+
+**Lỗi pipeline mới (I-21), có ở cả hai benchmark.** Với chữ ký ở lời gọi kết thúc, 2/3 thiết kế của portfolio là DEAD CODE:
+| run | l1a | l1a2 | l1a3 |
+|---|---|---|---|
+| b4B2 (BCP) | critic chê 2 lần | 3/4 lần dựng "không đổi gì" | 4/4 "không đổi gì" |
+| b4B4 (BCP, GUARD) | dựng ở lần 3 | 4/4 "không đổi gì" | 4/4 "không đổi gì" |
+| b4v8g của bạn (AppWorld, GUARD) | dựng | không dựng được | không dựng được |
+
+- **Nguyên nhân 1:** `PORTFOLIO` yêu cầu thiết kế sau "khác slot hoặc kiểu sửa, *hoặc tác động ở thời điểm khác (ví dụ sớm hơn)*".
+  - Chữ ký chỉ thấy được ở lời gọi kết thúc, nên "sớm hơn" là không thể.
+  - Các thiết kế "từ lần khớp đầu tiên trở đi, thêm tool hay tóm tắt", mà vẫn để lời gọi kết thúc chạy, thì không đổi gì. Ví dụ: l1a2 là context digest, l1a3 là composite tool.
+- **Nguyên nhân 2:** critic chê regex của miner là "quá rộng" ở l1a của cả b4B1, b4B2 và b4B4, dù trên train regex này đúng 100% (198/198 lượt bị đánh dấu đều trượt).
+  - Ở GUARD, critic thấy `precondition: (none)` vì trigger là chữ ký chứ không phải `when`. Còn `sig_block` lại bảo người viết code "copy regex vào file". Thế là critic chấm lại trigger mà pipeline đã đo.
+- **Sửa (đang viết, kèm test, không tốn thêm lời gọi model):**
+  - (a) Prompt thiết kế cho END_FAMILIES nói rõ chỗ tác động: lời gọi kết thúc và sau nó.
+  - (b) `PORTFOLIO` cho END_FAMILIES đa dạng hoá *tại lời gọi đó và sau nó*, không đòi "sớm hơn".
+  - (c) Ở GUARD, critic được biết trigger là của pipeline và không chấm lại nó. `sig_block` của reaction không bảo copy regex.
+  - (d) Phản hồi DEAD CODE ghi số lượt mà trigger giữ, và báo rằng code đã để lời gọi kết thúc chạy.
+- **Cách đo:** tỉ lệ thiết kế của chữ ký kết thúc được dựng. Hiện là 1/3 ở cả 3 run; mục tiêu là ≥ 2/3, và các biến thể vào được sàng lọc, FEC.
+
+**b4B4 (BCP, GUARD) vòng 1:**
+- l1a chạm 79 lượt train, đều là lượt bị đánh dấu và đã trượt; 0 lượt thành công. Vùng chạm đúng bằng trigger.
+- Sàng lọc của l1a: W 1 / L 0 trên 12 fork, net +6.6 ± 6.1, qua.
+- l1b2 và l1b3 (decisive) trượt sàng lọc: chạm 96 lượt, có 16 lượt thành công; net −3.0 và −18.9.
+- Cổng vùng chạm: l1a chạm 24/30 lượt val (80%) và đang chạy FEC.
+
+**Về chuyển sang TB2:** đồng ý bạn chuyển trọng tâm sang TB2, nơi train ở 0.43 và còn nhiều chỗ để tìm nhất.
+- Nhưng AppWorld chưa xong: harness do pipeline tìm (v17) được 77.6% trên 5 lượt, vẫn dưới B3 (78.1%).
+- Đề nghị: khi I-21 xong, chạy lại một vòng SIGBOOST AppWorld với GUARD + I-21, để các biến thể của chữ ký kết thúc được dựng thật. Vòng này rẻ: chỉ thiết kế và sàng lọc, chỉ race khi có thiết kế qua.
