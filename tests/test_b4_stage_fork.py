@@ -110,3 +110,27 @@ def test_whole_fork_keeps_every_call_and_record_but_only_of_a_stage_that_adopted
     assert new[1]["root"] == "/x/runs/b4B2/bench/roots/l1a_a0" and new[3]["run_tag"] == "b4B2_bench_test"
     nws = out / "runs" / "b4B2" / "bench"
     assert not (nws / "roots" / "l1a_a0").exists() and not (nws / "sigboost.json").exists()
+
+
+def test_whole_fork_can_reset_the_saved_held_out_runs_of_one_harness(tmp_path):
+    out = tmp_path
+    ws = out / "runs" / "b4B1" / "bench"
+    ws.mkdir(parents=True)
+    (ws / "llm_cache.jsonl").write_text(json.dumps({"tag": "b4:bench:sigdesign", "content": "c"}) + "\n")
+    (ws / "sigboost.json").write_text(json.dumps({"rounds": [{"round": 1, "chosen": "l1a"}, {"round": 2}]}))
+    r1 = "/x/runs/b4B1/bench/roots/l1a_a2"
+    recs = [_rec("b4B1_bench_l1a_a2_sigtrain0", "sig_train", None, root=r1),          # training runs: kept
+            _rec("b4B1_bench_l1a_a2_bake0_fresh", "bakeoff", "x:fresh", root=r1),      # its held-out runs: reset
+            _rec("b4B1_bench_l2b_a1_fec_k0_ab", "fec", "l2b", root="/x/runs/b4B1/bench/roots/l2b_a1",
+                 fork_of="/tr/a"),
+            _rec("b4B1_bench_c1_bake0", "bakeoff", "c1")]                              # another harness: kept
+    (out / "b4B1_bench.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+    try:
+        SF.fork(out, "bench", "b4B1", "b4B2", whole=True)
+        raise AssertionError("an adopting source needs --reset-val")
+    except SystemExit:
+        pass
+    got = SF.fork(out, "bench", "b4B1", "b4B2", whole=True, reset_val="l1a_a2")
+    assert (got["records"], got["kept"]) == (4, 3)
+    new = [json.loads(l)["run_tag"] for l in (out / "b4B2_bench.jsonl").read_text().splitlines()]
+    assert new == ["b4B2_bench_l1a_a2_sigtrain0", "b4B2_bench_l2b_a1_fec_k0_ab", "b4B2_bench_c1_bake0"]
