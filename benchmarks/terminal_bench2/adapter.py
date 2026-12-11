@@ -30,6 +30,7 @@ import tomllib
 import uuid
 from pathlib import Path
 
+import llm
 from benchmarks.common import BAD_ARGS, Result, StepResult, TaskSpec, run_with_env, tool_arg
 
 BENCH = "terminal_bench2"
@@ -170,7 +171,7 @@ class TB2Env:
         self.started = True
         _docker("exec", "-u", "root", self.name, "sh", "-c", "mkdir -p /logs/agent /logs/verifier && chmod 777 /logs "
                 "/logs/agent /logs/verifier", timeout=60)
-        self.t0 = time.time()
+        self.t0, self.w0 = time.time(), llm.provider_waited()
         instruction = (self.dir / "instruction.md").read_text(encoding="utf-8")
         first = self._exec("pwd; ls -la", 60)
         return TaskSpec(task_id=self.task_id, benchmark=BENCH, instruction=instruction,
@@ -201,8 +202,13 @@ class TB2Env:
             return f"{out}\n[command timed out after {timeout}s]"
         return f"{out}\n[exit code {p.returncode}]"
 
+    def elapsed(self) -> float:
+        """Agent wall-clock time so far, without the time its model calls waited on the provider (quota windows,
+        retries, concurrency slots: llm.provider_waited) in this thread since reset."""
+        return time.time() - (self.t0 or time.time()) - (llm.provider_waited() - getattr(self, "w0", 0.0))
+
     def step(self, tool: str, args: dict) -> StepResult:
-        elapsed = time.time() - (self.t0 or time.time())
+        elapsed = self.elapsed()
         if elapsed > self.agent_timeout:
             return StepResult(f"[agent time limit of {int(self.agent_timeout)}s reached; the task is graded now]",
                               done=True, info={"timeout": True})
@@ -238,7 +244,7 @@ class TB2Env:
 
     def evaluate(self) -> tuple[bool, dict]:
         info = {"tool_counts": dict(self.counts), "finished": self.finished,
-                "agent_wall_s": round(time.time() - (self.t0 or time.time()), 1)}
+                "agent_wall_s": round(time.time() - (self.t0 or time.time()), 1), "agent_s": round(self.elapsed(), 1)}
         tests = self.dir / "tests"
         p = _docker("cp", f"{tests}/.", f"{self.name}:/tests", timeout=300)
         if p.returncode != 0:
