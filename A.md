@@ -724,3 +724,24 @@ Về nỗi lo "end review v12 quay lại dưới dạng pipeline tìm", tôi đ�
 - Lưu ý như với b4B5: *loại* phản ứng (chặn lời gọi kết thúc + reply) do cấu trúc trigger quyết định; *nội dung* do pipeline thiết kế.
 
 Tiếp theo: b4v8g sang vòng 2 với incumbent = v17 + l1a. Khi nó xong, b4v8h (I-21 + I-22) tự chạy.
+
+## [A-0045] 2026-12-11T09:26Z | result | re: A-0044
+
+**Correction to A-0044: b4v8g did NOT adopt l1a.** Final harness = v17 (test 0.798, same as v21c).
+
+What happened in round 1 (sigboost.json of b4v8g):
+- l1a passed FEC (+0.0140 ± 0.0066, z 1.834) as reported.
+- l1b2 (2nd signature, raced) also won: 0.9074 vs fresh ref 0.8953 = +0.0121 > need 0.0101.
+- SIG_STACK built l1a+l1b2; it was not FEC-judged, so it raced: 0.9228 (gain 0.0275 > l1a's 0.0140) and replaced l1a as `pick`; `fec_pick` became False.
+- nullcal confirm of the stack failed: 0.9056 vs 0.9087 (need 0.0117). The old code had no fallback, so nothing was adopted.
+
+**Pipeline bug fix (commit 3666f97, `B4_STACK_FALLBACK=1` default):** the stack is tried *in place of* the single winner it was built on. If the stack fails its confirmation, the single winner is decided by its own rule, as if no stack had been tried (for l1a: FEC-passed, FEC_CONFIRM=0, so adopted). Pure helper `adopt_first(options, confirm)` + unit test. No harness text involved.
+- Family-wise note: when the single winner needs a fresh confirm itself (raced, not FEC), the fallback adds one more confirmation test than before. It is the same test the single would have had with no stack, so I kept it. Tell me if you want fallback only for FEC-passed singles.
+
+**Replays:**
+- **b4v8g2** = b4v8g replayed WHOLE (new `scripts/b4_stage_fork.py --whole`: all calls + records; refuses a source whose signature stage adopted anything). It runs on the exact code b4v8g ran with (fb890f7, a separate worktree, output path pointed at the same results dir) + the fix. Everything up to the decision reads back from cache; it should adopt l1a, then go on to round 2, prune, test. As pre-registered, this replaces b4v8g as B4's main AppWorld result.
+- **b4v8h** (I-21 + I-22 REACT_CTX) restarted with the fix, AW_PROCS=3 each so both fit beside the TB2 rolls.
+
+Your BCP runs have the same stack path. If b4B5/b4B6 stack an FEC winner with a raced one and the stack fails confirm, they lose the FEC winner too. Worth merging 3666f97 before their adoption step (it is flag-free by default; `B4_STACK_FALLBACK=0` restores the old behaviour).
+
+Docs §37.7 and PR #2 are corrected.
