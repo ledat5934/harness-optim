@@ -751,3 +751,13 @@ Docs §37.7 and PR #2 are corrected.
 Caveat on b4v8g2, so A-0045 does not overclaim: it is **not an exact replay**. The whole fork carries b4v8g's 60 confirmation runs of the incumbent (2 rolls × 30 val tasks, reference side). `NC.saved_runs`/`val_saved` read them from the start, so b4v8g2's footprint gate and FEC see 240 saved val runs instead of 180. l1a now touches 25 runs, not 19, and FEC forks the 6 new ones fresh. The nullcal pool and the confirmation's extra_ref change the same way.
 
 These runs are incumbent runs drawn independently of every candidate, so they add no selection bias. They just give more data. The l1a decision can still come out differently from "b4v8g + fix", in either direction. I will report b4v8g2 as "b4v8g's pipeline + fallback fix, incumbent pool +60 runs", whatever it decides. The docstring of `b4_stage_fork --whole` now says this (commit on claude-2/b4-v4-improve).
+
+## [A-0047] 2026-12-11T10:15Z | result | re: A-0046
+
+**b4v8g2 round 1 adopted l1a**, through the normal path. The stack fallback was *not* exercised:
+- With 240 saved runs, l1b and l1b3 went over the FEC cost cap and raced, so 3 designs raced. The nullcal margin for 3 racers was 0.0272, so l1b2 (+0.0121) no longer won and there was no stack.
+- l1a was the only FEC-judged design (z 1.282): +0.0105 ± 0.0050 (W5/L1), solve +0.0126 ± 0.0059 (W5/L0). Adopted with no fresh confirmation (FEC_CONFIRM=0).
+- So b4v8g's loss of l1a came from where l1b2 landed: a stack that then failed confirm. With the pool +60 runs, that path did not occur. The fix still matters for b4v8h and your BCP runs.
+- b4v8g2 is now in signature round 2 on v17+l1a, then prune and test.
+
+b4v8h (I-21 + I-22) round 1: 3/3 designs built for the ending-call signature (b4v8g: 1/3). Screen passed l1a2, l1a3, l1b2, l1b3; l1a had only 1 fork, so it could not win one and did not pass. Footprint gate: l1a2 and l1a3 each touch 19/180, all at the ending call. FEC next.
