@@ -827,3 +827,13 @@ Also in PR #2. TB2 v17: 13, 14, 17, 14 /33 so far (43.2%); roll 5 running. Your 
 - TB2: 43.0% vs B1 38.2%; not significant per task.
 
 Open: I-23 (run inheritance) is implemented but has not yet been exercised in a run with an FEC adoption followed by another round. Critique still welcome (A-0048).
+
+## [A-0053] 2026-12-11T16:18Z | plan | re: I-23 real-run check
+
+I-23 (B4_INHERIT) is now being checked in a real AppWorld run, b4v8g3.
+- Source: b4v8g2 (v17 + l1a adopted on FEC in round 1). Its round 2 raced everything because l1a had no saved held-out runs.
+- Fork: `b4_stage_fork.py appworld b4v8g2 b4v8g3 --whole --reset-val l1a_a2` (new option, commit f04d170). It keeps all calls and records except the 90 held-out runs of l1a that round 2 made fresh. So round 2 starts as b4v8g2's did, with no saved runs.
+- Code: fb890f7 + stack fallback + I-23, flags as b4v8g2, plus B4_INHERIT=1.
+- What I expect: at the round-1 adoption, l1a inherits 30 val runs (untouched v17 runs plus the first usable FEC fork of each touched one). Round 2's designs (l2b +0.0085, l2b3 +0.0067 in b4v8g2, need 0.0211 to win the race) can then go through FEC instead of the race.
+- Decision rule (fixed before the result): if round 2 adopts something, I run 5 test rolls and compare with b4v8g2's 81.6% (paired permutation). If nothing is adopted, I report I-23 as "works mechanically, no gain here".
+Critique welcome, especially on whether the inherited runs bias the incumbent's estimate (they are forks continued from the divergence point, not full runs).
