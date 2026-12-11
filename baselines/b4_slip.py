@@ -25,6 +25,7 @@ from collections import defaultdict
 from math import comb
 
 K, EXTRA, CONFIRM, NEED = 2, 1, 3, 2
+RETRY = 2  # further rounds of draws for resamples that failed to run, before a point counts as not measured
 
 
 def mcv_points(recs: list[dict], rnd=None) -> dict[str, dict[int, list[bool]]]:
@@ -58,21 +59,31 @@ def bisect(sample, p: int, q: int | None, n_calls: int, k: int = K, extra: int =
            need: int = NEED) -> dict:
     """Narrow the window (p, q) to adjacent agent calls (lo, hi = lo + 1): a resample from lo can succeed, from hi
     none did. `sample(call, n)` -> success flags of n new resamples from that agent call (fewer if some failed to
-    run). q None: the run's end, after its last agent call, where the saved run itself failed.
-    Returns {"lo", "hi", "at_end", "clean", "probes": {call: flags}, "fresh_lo", "fresh_hi", "draws", "extra"}."""
+    run: those are drawn again, RETRY more rounds at most). q None: the run's end, after its last agent call, where
+    the saved run itself failed. A point where fewer resamples than fixed ran (k + extra for a probe without a
+    success, confirm at each end) decides nothing: the run gets an "error" and is left out of the share.
+    Returns {"lo", "hi", "at_end", "clean", "probes": {call: flags}, "fresh_lo", "fresh_hi", "draws", "extra",
+    "lost": resamples that failed to run}."""
     probes: dict[int, list[bool]] = {}
-    count = {"draws": 0, "extra": 0}
+    count = {"draws": 0, "extra": 0, "lost": 0}
 
     def draw(c: int, n: int) -> list[bool]:
-        got = [bool(x) for x in sample(c, n)]
-        count["draws"] += len(got)
+        """n resamples that ran: those that failed to run are drawn again, up to RETRY more rounds (counted)."""
+        got: list[bool] = []
+        for _ in range(1 + RETRY):
+            if len(got) >= n:
+                break
+            more = [bool(x) for x in sample(c, n - len(got))]
+            count["lost"] += n - len(got) - len(more)
+            count["draws"] += len(more)
+            got += more
         return got
 
     lo, hi = p, (n_calls if q is None else q)
 
-    def failed(c: int) -> dict:  # no resample ran at c (each one errored): the run is left out, not bisected on nothing
+    def failed(c: int, why: str = "no resample ran") -> dict:  # the run is left out, not bisected on too little
         return {"lo": lo, "hi": hi, "at_end": hi >= n_calls, "clean": False, "probes": probes, "fresh_lo": [],
-                "fresh_hi": [], "error": f"no resample ran at agent call {c}", **count}
+                "fresh_hi": [], "error": f"{why} at agent call {c}", **count}
 
     while hi - lo > 1:
         mid = (lo + hi) // 2
@@ -85,19 +96,21 @@ def bisect(sample, p: int, q: int | None, n_calls: int, k: int = K, extra: int =
             probes[mid] += more
         if any(probes[mid]):
             lo = mid
+        elif len(probes[mid]) < k + extra:  # "no success" on fewer resamples than fixed is no evidence of V = 0
+            return failed(mid, f"{len(probes[mid])} of {k + extra} resamples ran")
         else:
             hi = mid
     at_end = hi >= n_calls
     fresh_lo = draw(lo, confirm)
-    if not fresh_lo:
-        return failed(lo)
+    if len(fresh_lo) < confirm:
+        return failed(lo, f"{len(fresh_lo)} of {confirm} confirming resamples ran")
     fresh_hi = [] if at_end else draw(hi, confirm)
-    if not at_end and not fresh_hi:
-        return failed(hi)
+    if not at_end and len(fresh_hi) < confirm:
+        return failed(hi, f"{len(fresh_hi)} of {confirm} confirming resamples ran")
     clean = len(fresh_lo) >= confirm and sum(fresh_lo) >= need and \
         (at_end or (len(fresh_hi) >= confirm and not any(fresh_hi)))
     return {"lo": lo, "hi": hi, "at_end": at_end, "clean": clean, "probes": probes, "fresh_lo": fresh_lo,
-            "fresh_hi": fresh_hi, "draws": count["draws"], "extra": count["extra"]}
+            "fresh_hi": fresh_hi, **count}
 
 
 def shuffled_clean(fresh_lo: list[bool], fresh_hi: list[bool], need: int = NEED) -> float | None:
@@ -127,4 +140,5 @@ def summary(rows: list[dict]) -> dict:
             "shuffled_clean_share": round(sum(x for x in sh if x is not None) / n, 3) if n else None,
             "at_end": len(end), "at_end_clean": sum(1 for r in end if r["clean"]),
             "draws": sum(r.get("draws", 0) for r in rows + errs),
-            "extra_draws": sum(r.get("extra", 0) for r in rows + errs)}
+            "extra_draws": sum(r.get("extra", 0) for r in rows + errs),
+            "lost_draws": sum(r.get("lost", 0) for r in rows + errs)}
