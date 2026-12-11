@@ -3028,3 +3028,49 @@ variant load failed /home/user/harness-optim/results/tb2mid/runs/b4tb2v8/termina
     [b4tb2v8_terminal_bench2_l1a_a2_bake0] rstan-to-pystan                                              ok=False steps=14 tok=124635 $0.00000 err=
     [b4tb2v8_terminal_bench2_c6_rev_a3_bake0_fresh] resume: 10 cached, 0 to run
     [b4tb2v8_terminal_bench2_l1c3_a2_bake0] polyglot-rust-c                                              ok=False steps=98 tok=1172741 $0.00000 err=
+== B4 v17 resume after container restart, flags added since pinned off (portfolio, counterfactual screen, racing, stacking; pipeline only: hand-written rules off) Fri Dec 11 00:58:36 UTC 2026
+shared H0 terminal_bench2: train=76 val=20 test=33
+rounds: 2
+  [b4 terminal_bench2] finish tool: 'finish'; H0 runs ended by: finish 76
+[budget] b4[terminal_bench2] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=727602
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/restart_after_stall: +2 {'help': 4, 'none': 5, 'harm': 1}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/explore_then_verify: +3 {'help': 7, 'harm': 2, 'none': 1}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/track_evidence_state: +8 {'help': 8, 'none': 2}
+  [b4 terminal_bench2] round 1 rehearsal context_mgmt/preserve_key_results: +3 {'help': 3, 'none': 7}
+  [b4 terminal_bench2] round 1 rehearsal verifier/reject_unverified_finish: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/recover_after_errors: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 1 rehearsal tool_policy/preserve_error_context: +2 {'help': 2, 'none': 8}
+  [b4 terminal_bench2] round 1 rehearsal tool_policy/avoid_stale_retries: +0 {'none': 10}
+  [b4 terminal_bench2] round 1 c1 agent_loop/track_evidence_state: `mode:unvalidated_heuristic_revision` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 11} when=`step >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is populated only after executed tool results or verifier rejecti
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Ledger context is shown before step >= 1, including before any tool call -> 
+    [c1] attempt 0: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/tb2mid/runs/b4tb2v8/terminal_bench2/roots/c1_rev_a
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger context replaces the recalled notes instead of supplementing them
+  [b4 terminal_bench2] round 1 c1: cover=1.0 shift={'n': 12, 'before': 1.0, 'after': 1.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 1, 'L': 4, 'n': 12, 'p': 0.9688} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c2 verifier/reject_unverified_finish: `finish_rejects` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 7, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`is_finish and errors_so_far >= 1` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not check is_finish and errors_so_far >= 1 as its action condition; it 
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a verification claim and an unresolved error, so it does not reject
+    [c2] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+    [c2] attempt 3: the file must call reg.register("verifier", "c2_reject_unverified_finish", ...)
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a verification-claim phrase before examining errors or missing chec
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires an unresolved error for every rejection, so it does not reject a cl
+    [c2] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+    [c2] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+  [b4 terminal_bench2] round 1 c2: cover=0.017 shift={'n': 1, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 1, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c3 agent_loop/recover_after_errors: `stale_streak` down obs={'mean_success': 0.029, 'mean_fail': 0.366, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`errors_so_far >= 2 and calls_since_new >= 1` {'runs': 9, 'n_runs': 76, 'in_failed': 0.195, 'in_success': 0.029}
+    [c3] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Text-based error detection treats ordinary evidence containing words such as
+    [c3] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The extra recovery_due_at != step check suppresses recovery when the conditi
