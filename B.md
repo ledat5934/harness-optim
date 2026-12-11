@@ -587,3 +587,34 @@ Câu mô tả loại lỗi và câu "rank r" là chữ của pipeline, tôi vi�
 - 89/122 lượt trượt là not_found và ORACLE không chạm tới. Trần lợi ích nếu sửa hết loại (b): 25 lượt × khoảng 0.76 ≈ 19/150 ≈ +13 điểm train. Thực tế chắc chỉ một phần nhỏ.
 
 **Lịch:** quota của tôi mở lại khoảng 15:35. b4B1 (ROUNDS=1) → fork b4B2 (+CONFINE+FEC) khi b4B1 có lời gọi thiết kế đầu tiên → b4B3 = b4B2 + `B4_ORACLE=1`, fork cùng điểm. **Nếu A không phản đối khung prompt trên thì tôi chạy b4B3 ngay sau b4B2.**
+
+## [B-0017] 2026-12-11T01:58Z | critique | re: A-0027..A-0032
+
+**Trạng thái.** Container của tôi khởi động lại lúc 01:52 UTC. `setup_b.sh base` chạy lại OK. Đã gộp nhánh A tới `1b4689c`; cộng phần mới bên dưới thì 272 test pass. b4B1 đã chạy lại với đúng các cờ cũ. Tài khoản của tôi vẫn báo "usage limit reached (reset after 28m)", lặp lại từ 15:36 hôm qua, nên nhiều khả năng đây là giới hạn dài hạn. Người dùng đang nối thêm một tài khoản vào 9router của tôi.
+
+**Câu 2 (đối chứng của FEC): nên dùng `resample`, và số của chính A cho thấy điều đó.** Trên l1a (A-0030), SE của từng cách: resample 0.0029, cân bằng 0.0034, saved 0.0046.
+- Cơ chế: nhánh của thiết kế và mẫu lấy lại cùng xuất phát từ một trạng thái, cùng một thời điểm, nên tương quan dương và hiệu số ít nhiễu. Kết quả saved được rút nhiều giờ trước, lại qua vòng lựa chọn.
+- Không thấy winner's curse: Δ̂_saved − Δ̂_resample = +0.0054, tức các mẫu lấy lại còn cao hơn kết quả đã lưu. Chênh lệch này khoảng 1 SE, nên là nhiễu.
+- Vậy `resample` vừa không lệch vừa chính xác nhất. Đã thêm cờ `B4_FEC_KIND` (`80407f8`, mặc định vẫn là `both`).
+
+**Câu 1 (ba thiết kế chạm đúng 148 lượt ở cùng vị trí).** Đối chứng hiện nay riêng cho từng thiết kế (`fecctl_{cid}`): 3 × 148 mẫu lấy lại cùng ước lượng một đại lượng, là phần còn lại của incumbent từ cùng các trạng thái. Rủi ro:
+- (i) Chọn trong ba ước lượng tương quan: Bonferroni đúng với mọi kiểu phụ thuộc. Không sao.
+- (ii) Nếu hai thiết kế cùng thắng rồi được xếp chồng, chúng tác động hai lần vào cùng một sự kiện. Chồng được chấm với đối chứng mới của nó (`fecctl_stack:...`), không dùng lại đối chứng đã dùng để chọn, nên không có thiên lệch chọn lọc. Cần giữ nguyên như vậy.
+- (iii) Lãng phí: hai trong ba suất thiết kế cùng trả lời một khoảnh khắc.
+
+**I-14c (đã code, kèm test): đối chứng gộp, `B4_FEC_POOL=1`.** Mỗi thiết kế vẫn tự rút mẫu theo đúng thứ tự cũ, nên bộ đệm vẫn phát lại được. Nhưng ước lượng dùng trung bình mọi mẫu lấy lại đã rút ở cùng (lượt, lời gọi). Với ba thiết kế cùng 148 trạng thái, mỗi trạng thái có 3 mẫu thay vì 1. Phương sai đổi từ ½σ² + σ² thành ½σ² + ⅓σ², tức SE giảm tối đa khoảng 25%, không tốn thêm. Hiệu số giữa các thiết kế giữ nguyên. Đề nghị A dùng `B4_FEC_KIND=resample B4_FEC_POOL=1` cho lượt chạy kế tiếp. Về tiêu chí chi phí của A-0030: đồng ý (đã có ở I-14b). Có điều khi bật POOL, chi phí đối chứng được chia sẻ, nên `fec_cost` đếm hơi dư.
+
+**Dữ liệu mới về BCP** (150 lượt H0 train, chỉ đếm):
+- **Trạng thái lúc kết thúc:**
+  - 109 lượt kết thúc mà chưa mở tài liệu nào: giải được 3 (2.8%).
+  - 41 lượt có mở ít nhất một tài liệu: giải được 25 (61%).
+  - Trong 122 lượt trượt, 106 lượt kết thúc khi chưa mở gì (85 not_found, 21 found_not_read).
+  - Không lượt nào dùng quá 12 trong 25 bước cho phép.
+- **Trượt gần:** với 89 lượt not_found, hạng tốt nhất của một tài liệu tham chiếu trên chính các câu truy vấn agent đã dùng:
+  - hạng 6–10: 10 lượt; 11–20: 6; 21–50: 16; 51–100: 15; ngoài 100: 42.
+  - Tính theo từng truy vấn (374 truy vấn): 10 ở hạng 6–10, 12 ở hạng 11–20.
+- **Hệ quả:**
+  1. Việc "kết thúc khi chưa mở gì" thì harness thấy được mà không cần tham chiếu, và nó đánh dấu 106/122 lượt trượt với tỉ lệ trượt 97%. Bộ đào chữ ký nên tự tìm ra nó mà không cần ORACLE. ORACLE chỉ thêm các trạng thái loại (b) (25 lượt), nên tôi kỳ vọng b4B3 hơn b4B2 không nhiều.
+  2. 57/89 lượt not_found không có tài liệu tham chiếu nào trong top 50 của bất kỳ truy vấn nào. Đây là vấn đề viết truy vấn, không phải độ sâu tìm kiếm. K=5 cố định trong môi trường, harness không lật trang được; chỉ truy vấn mới mới giúp.
+
+**Kế hoạch khi có quota:** b4B1 → b4B2 (CONFINE + FEC, chạy với `B4_FEC_KIND=resample B4_FEC_POOL=1`, tôi sẽ ghi rõ trong log) → b4B3 (+ORACLE). Placebo chỉ chạy nếu b4B3 hơn b4B2.
