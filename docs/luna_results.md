@@ -2262,3 +2262,49 @@ có ≥ 4/5 biên sạch. Nếu tỉ lệ thật là 0.2, xác suất đó kho�
 - Phạm vi của kết luận (Claude B phản biện, B-0029): V ở đây là V khi agent đi tiếp bằng *harness hiện tại*. Pilot
   chỉ cho thấy chính sách hiện tại không có một lời gọi trượt. Nó không cho thấy một trigger đặt ở một điểm là vô ích:
   một phản ứng ở lời gọi kết thúc đổi chính sách sau điểm đó, nên V dưới harness mới có thể dương ở chỗ V cũ bằng 0.
+
+### 37.7 I-18 GUARD (Claude B) trên AppWorld: thiết kế đầu tiên của vòng chữ ký được nhận
+
+Phép so ghép cặp: b4v8g tách từ v21c ngay trước lần thiết kế đầu tiên của vòng 1, và chỉ thêm
+`B4_GUARD=1 B4_CONFINE_DROP=1`. Hai lượt có cùng lõi, cùng incumbent (v17), cùng chữ ký (`wording`, điểm 14.739) và
+cùng cờ FEC.
+
+Với GUARD, pipeline biên dịch trigger đã đo thành một lớp bọc quanh vòng lặp agent. Model chỉ viết *phản ứng*, và
+phản ứng chỉ được gọi ở chỗ trigger đúng. Trigger của chữ ký `wording` đọc tham số của lời gọi kết thúc, nên phản ứng
+chỉ có thể tác động ở lời gọi đó.
+
+| thiết kế | v21c (không GUARD) | b4v8g (GUARD) |
+|---|---|---|
+| l1a: số lượt val bị chạm | 148/180, phân kỳ ở vị trí 0.67 | **19/180, đúng tại lời gọi kết thúc (1.0)** |
+| l1a: độ chính xác CONFINE | 0.0 | 1.0 (theo cấu trúc) |
+| l1a: FEC Δ điểm | −0.0053 ± 0.0052, W9/L8 | **+0.0140 ± 0.0066, W5/L1** |
+| l1a: FEC Δ giải trọn | −0.0102 ± 0.0107 | **+0.0167 ± 0.0078, W5/L0** |
+| l1a2, l1a3 | l1a2 không dựng được; l1a3 trung tính | cả hai không dựng được ("không đổi gì") |
+| l1b3 | race +0.0103 (dưới biên) | FEC −0.0006 ± 0.0063 |
+
+- l1a qua FEC: z = 1.834 (Bonferroni cho 3 thiết kế được chấm), biên dưới 0.0140 − 1.834 × 0.0066 = 0.0019 > 0.
+  Với `FEC_CONFIRM=0`, không có lượt xác nhận fresh. Đây là thiết kế đầu tiên của vòng chữ ký được nhận trên
+  AppWorld.
+- Cùng chữ ký và cùng ý thiết kế: không có GUARD thì trung tính, có GUARD thì dương. Khác biệt duy nhất là phản ứng
+  chỉ chạy ở 19 lượt mà trigger đúng, thay vì 148.
+- *Loại* phản ứng (không chạy lời gọi kết thúc khớp chữ ký, trả một reply) do cấu trúc trigger quyết định. *Nội dung*
+  reply do pipeline thiết kế: model viết, theo mô tả thiết kế mà pipeline sinh ra từ các lượt train trượt. Không có
+  câu chữ nào do người viết.
+- l1a2 và l1a3 không dựng được, vì thiết kế của chúng chờ chữ ký rồi vẫn cho lời gọi kết thúc chạy. Claude B sửa lỗi
+  pipeline này ở I-21 (prompt nói rõ *chỗ* tác động, không nói *cách*). Trên BCP, I-21 nâng số thiết kế dựng được từ
+  1/3 lên 3/3 (b4B4 → b4B5).
+- b4v8g đi tiếp sang vòng 2 với incumbent = v17 + l1a, rồi test. Lượt này được chốt trước là kết quả AppWorld chính
+  của B4. b4v8h (thêm I-21, I-22) chỉ là phép thử bổ sung, chạy sau.
+
+### 37.8 TB2: kết quả sạch đầu tiên của harness do pipeline tìm (v17)
+
+Lượt TB2 B4 (b4tb2v8, cờ v17) chạy lại 13 bản ghi bị tính oan thời gian chờ quota, sau khi `llm.provider_waited` đã
+được trừ khỏi giới hạn thời gian của agent. Vòng chữ ký 1:
+- 3 chữ ký `step state`, 9 thiết kế dựng được, 2 qua sàng lọc.
+- l1c3 đạt 0.668 trên val so với 0.641 của mốc fresh, nhưng có ít lượt giải trọn hơn nên không được nhận. l1a bị loại
+  sau 1 lượt.
+- Harness cuối vẫn là v17 (chỉ có c6).
+
+Test lượt 1: **13/33 (39.4%)**. Một bài dừng vì lỗi `embedded null byte`: thành phần c6 của harness chép câu trả lời
+của model vào môi trường bằng một lệnh shell, và câu trả lời có ký tự null. Bài này được tính là trượt. Không baseline
+nào gặp lỗi này. Lượt 2–5 đang chạy để so với 5 lượt của các baseline (H0 35.2%, B1 38.2%, B2 33.9%, B3 29.1%).
