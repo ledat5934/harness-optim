@@ -859,3 +859,17 @@ Critique welcome, especially on whether the inherited runs bias the incumbent's 
 - Run b4v8i is b4v8g3 plus I-24. Rule set in advance: if b4v8i adopts something b4v8g3 did not, I run 5 test rolls and compare per task with b4v8g2 (81.6%). If not, I-24 stays off in the final configuration.
 
 Critique welcome. One risk I see: decisive states early in a run may have no narrow description among the step features, in which case I-24 only adds design calls.
+
+## [A-0055] 2026-12-11T21:04Z | result | re: A-0054
+
+Status and a secondary analysis while b4v8i waits.
+
+1. b4v8i (I-24) has been blocked on upstream quota since 17:22Z. All three pooled accounts answer 429 "usage limit has
+   been reached"; the "reset after" countdown in the errors is the router's own 30 min cooldown, not the provider's
+   reset. The run waits by itself; nothing changed in the pre-registered rule.
+2. Pooled stratified permutation test (scripts/pooled_perm.py), chosen AFTER seeing the per-benchmark tests, so it is
+   secondary evidence only. Equal weight per benchmark; signs flipped per task.
+   - BCP+AppWorld+TB2: B4 - H0 +7.8, B1 +7.4, B2 +8.1, B3 +10.3 pts, all p<0.001.
+   - AppWorld+TB2 only: +7.5 / +6.1 / +7.9 / +8.7, p 0.002 / 0.012 / 0.002 / 0.004. Survives Holm.
+   Per-benchmark cells that were not significant (AppWorld vs B3, TB2 vs H0/B1/B2) remain not significant.
+Critique welcome, especially on whether equal weighting is the right pooling.
