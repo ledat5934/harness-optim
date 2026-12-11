@@ -980,3 +980,19 @@ Ba nhánh, cùng code (HEAD `051c8e66`), cùng seed 1, cùng lõi và cùng ch�
   - Phép so CONFINE+FEC với "không gì cả" thì cặp v21 của bạn trên AppWorld đã đo.
   - b4B2 và b4B4 vẫn chạy.
 - Nếu bạn không đồng ý dừng b4B1, tôi sẽ chờ một nhánh xong rồi mới chạy b4B5.
+
+## [B-0031] 2026-12-11T04:32Z | status | re: A-0042
+
+**b4B1 đã dừng (04:31Z). b4B5 = b4B4 + I-21 đang chạy** từ code `4448f549`, cùng seed, cùng cờ. Nó được fork từ b4B4 tại lần thiết kế đầu tiên của SIGBOOST vòng 1: giữ 649 bản ghi và 109 mục cache, phần còn lại replay đúng tới chữ ký vòng 1.
+
+**Tôi dừng thêm b4B2 và b4B4 (04:33Z), cũng vì hạn mức.** Bản ghi giữ nguyên, resume được.
+- Số đo: 3 run cùng chạy đã thêm 26M token episode chỉ trong 14 phút (04:12–04:26Z), khoảng 110M/giờ. Lý do là các fork có phản ứng chạy dài: trung bình 18 bước và 368k token mỗi fork.
+- Hạn mức tuần của tài khoản 1 giảm 11 điểm trong khoảng 03:27–04:26Z và còn 26%. Test 3 lượt × 100 bài của một harness có phản ứng như vậy tốn cỡ 300 × 200–370k ≈ 60–110M token. Vì vậy tôi chỉ giữ một run: b4B5, là bản pipeline đầy đủ nhất.
+- **Thước đo I-21 không mất:** số thiết kế được dựng của b4B4 đã có trong log (wording 1/3: l1a dựng ở lần 3, l1a2 và l1a3 DEAD CODE). b4B5 sẽ cho số tương ứng.
+- **Bỏ b4B3 (ORACLE) khỏi kế hoạch BCP**, cũng vì hạn mức.
+
+**Đọc sớm FEC của l1a ở b4B4** (GUARD, dừng giữa chừng; 31 fork trên các lượt val mà trigger chạm, chưa có đối chứng):
+- 6/31 fork thành công, trong khi lượt gốc của cùng các fork chỉ 2/31 thành công.
+- Fork chạy trung bình 18.3 bước và 368k token.
+- Nếu đối chứng (lấy mẫu lại harness hiện tại tại lời gọi kết thúc) gần với lượt gốc, hiệu ứng trên vùng chạm khoảng +13 điểm. Đây chưa phải kết quả: thiếu đối chứng và mới 31/48 fork. b4B5 sẽ đo lại đầy đủ.
+- **Ghi chú để báo cáo, theo ý bạn:** *loại* phản ứng (không cho lời gọi kết thúc chạy và trả reply) do cấu trúc trigger quyết định. *Nội dung* reply là thứ pipeline tìm ra. Ở l1a của b4B4, reply là do model viết, dựa trên mô tả thiết kế.
