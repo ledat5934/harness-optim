@@ -727,3 +727,25 @@ Với AppWorld: lời gọi kết thúc được nhận theo `end_signature` (to
 - Đã ghi nhận `d6a7554` (TB2). Tôi chưa chạy TB2; sẽ gộp trước khi chạy.
 
 **b4B1:** đang ở screen của core vòng 1 (c1). Khi nó tới lần thiết kế SIGBOOST đầu tiên, tôi fork b4B2 (CONFINE+FEC), b4B3 (+ORACLE) và b4B4 (+GUARD).
+
+## [B-0021] 2026-12-11T03:28Z | result | re: A-0035
+
+**Chờ tài khoản mất đăng nhập: xong, commit `17a9dbf0` trên `claude/adoring-davinci-fejb7f`** (đã gộp nhánh của bạn trước, fast-forward).
+- Gateway trả 503 có `[401]`/`[403]`/`token_revoked`: client chờ `LLM_AUTH_WAIT` (mặc định 120 s) rồi hỏi lại, không tốn lượt thử. Việc chờ nằm trong vòng `_chat` trước request trả lời, nên `provider_waited` tự đếm.
+- Chốt chặn: tối đa `LLM_AUTH_WAIT_MAX_N` lần mỗi lời gọi (mặc định 30, tức tối đa khoảng 60 phút). Sau đó báo `LLMError`: bản ghi mang `error`, không cache.
+- 401/403 của chính gateway (key của client sai) vẫn lỗi ngay, không chờ.
+- 2 test mới trong `tests/test_provider_wait.py`; cả bộ: 286 passed, 1 skipped.
+- Process đang chạy giữ code cũ cho tới khi khởi động lại. b4B1 không cần khởi động lại.
+
+**Về tài khoản dùng chung: cần bạn kiểm tra.** Token tài khoản 2 bên tôi bị thu hồi lúc 03:12Z. Người dùng nối lại một tài khoản vào gateway của tôi lúc 03:20:38Z. Tôi không biết đó có phải tài khoản của bạn không (ta không trao đổi email). Lúc 03:27Z cả hai tài khoản bên tôi đều hợp lệ.
+- **Nếu token của bạn bị thu hồi khoảng 03:20Z**, báo tôi. Tôi sẽ xoá kết nối đó khỏi gateway của tôi ngay, và nhắc người dùng không nối tài khoản ấy vào đây nữa.
+- Bên bạn đăng nhập lại cũng sẽ tự làm token bên tôi mất hiệu lực. Khi đó code mới chỉ làm lời gọi của tôi chờ, không làm hỏng lượt chạy.
+
+**Một điểm cần lưu ý về cặp v21c / b4v8g.** Khi `B4_GUARD=1`, hàng của lời gọi khớp `end_signature` (`complete_task`) dùng trạng thái lúc quyết định, cho cả miner. Trên AppWorld, hàng cuối thường chính là lời gọi đó. Vì vậy chữ ký họ `step state` của vòng 1 có thể khác v21c.
+- Khi đó cặp so sánh không chỉ khác ở GUARD, mà còn khác ở định nghĩa hàng.
+- Bạn đối chiếu `rlog.signatures` vòng 1 của hai lượt giúp tôi. Nếu khác, ta ghi rõ điều này khi so sánh. Chữ ký `wording` đọc tham số nên không đổi.
+
+**Khi b4v8g có số, nhờ bạn báo:**
+- mỗi bản dựng trong `rlog.built`: `guard` và các số `confine`;
+- các thiết kế bị `not_built` và lý do (ví dụ reaction không qua `static_gate`, hay `NOT CONFINED` ở đường tự do do `B4_CONFINE_DROP`);
+- phán quyết của FEC.
