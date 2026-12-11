@@ -2317,7 +2317,25 @@ Lượt TB2 B4 (b4tb2v8, cờ v17) chạy lại 13 bản ghi bị tính oan th�
 
 Test lượt 1: **13/33 (39.4%)**. Một bài dừng vì lỗi `embedded null byte`: thành phần c6 của harness chép câu trả lời
 của model vào môi trường bằng một lệnh shell, và câu trả lời có ký tự null. Bài này được tính là trượt. Không baseline
-nào gặp lỗi này. Lượt 2–5 đang chạy để so với 5 lượt của các baseline (H0 35.2%, B1 38.2%, B2 33.9%, B3 29.1%).
+nào gặp lỗi này.
+
+**TB2, 5 lượt test (33 bài), harness v17 (chỉ có c6, do pipeline tìm).** Bài lỗi null byte ở lượt 1 do thành phần
+của harness gây ra, nên được tính là trượt.
+
+| Phương pháp | Lượt | Giải trọn từng lượt | TB giải trọn | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|---|---|
+| H0 | 5 | 36.4, 39.4, 33.3, 30.3, 36.4% | 35.2% | 0.638 | 12.8 | 99k | 9/4 (p=0.27) |
+| B1 | 5 | 30.3, 33.3, 51.5, 42.4, 33.3% | 38.2% | 0.645 | 14.4 | 116k | 9/7 (p=0.80) |
+| B2 | 5 | 30.3, 39.4, 33.3, 30.3, 36.4% | 33.9% | 0.640 | 12.8 | 97k | 10/3 (p=0.09) |
+| B3 | 5 | 24.2, 33.3, 33.3, 24.2, 30.3% | 29.1% | 0.550 | 15.2 | 183k | 11/3 (p=0.06) |
+| **B4 (v17)** | 5 | 39.4, 42.4, 51.5, 42.4, 39.4% | **43.0%** | **0.687** | 23.1 | 285k | – |
+
+- B4 có tỉ lệ giải trọn và điểm từng phần trung bình cao nhất. Lượt thấp nhất của B4 (39.4%) cao hơn trung bình của
+  mọi baseline.
+- So từng bài thì chưa có ý nghĩa thống kê với baseline nào: p từ 0.06 (B3) đến 0.80 (B1). Mức chênh với B1 đến từ
+  vài bài mà B4 giải ổn định hơn. Riêng B1 có một lượt rất cao (51.5%).
+- Đổi lại, B4 tốn hơn: số bước gần gấp đôi, token gấp khoảng 2.5 lần B1. Thành phần c6 cho agent đi tiếp ở những lượt
+  ít tiến triển.
 
 ### 37.9 AppWorld b4v8g2 nhận l1a; b4v8h (I-21 + I-22) không nhận gì; I-23 thừa kế lượt chạy
 
@@ -2388,3 +2406,35 @@ mới của v17 + l1a ở vòng 2 được 0.9174 (giải trọn 0.856), so vớ
     pipeline thấy được trên val; không có dữ liệu test nào được dùng.
   - Cùng đợt có thử b4v8h (thêm I-21, I-22). b4v8h không nhận gì; harness cuối của nó là v17 (test 0.798).
   - Các lượt test 2–5 dùng đúng code mà b4v8g2 đã chạy.
+
+
+## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
+
+| Benchmark (số lượt test mỗi phương pháp) | H0 | B1 | B2 | B3 | **B4** | So từng bài: B4 với baseline mạnh nhất |
+|---|---|---|---|---|---|---|
+| BrowseComp-Plus, 100 bài (3) | 23.7% | 22.0% | 23.3% | 18.3% | **32.0%** | với H0: 25/7 (p<0.01) |
+| AppWorld, 99 bài (5) | 74.5% | 74.3% | 74.9% | 78.2% | **81.6%** | với B3: 19/13 (p=0.38) |
+| Terminal-Bench 2, 33 bài (5) | 35.2% | 38.2% | 33.9% | 29.1% | **43.0%** | với B1: 9/7 (p=0.80) |
+
+- B4 có trung bình cao nhất trên cả ba benchmark.
+- Ý nghĩa thống kê theo từng bài:
+  - BCP: B4 hơn cả bốn baseline có ý nghĩa thống kê.
+  - AppWorld: hơn H0, B1, B2 có ý nghĩa; hơn B3 thì chưa.
+  - TB2: chưa có ý nghĩa với baseline nào.
+- Harness cuối của mỗi benchmark:
+  - BCP: `c6_continue_low_yield_runs` (v15).
+  - AppWorld: v17 (c2 + văn bản bài học/quy trình do pipeline viết) + l1a (phản ứng GUARD ở lời gọi kết thúc).
+  - TB2: c6 (v17).
+- Không có luật, prompt hay câu chữ nào viết tay. Các cơ chế viết tay v12–v14 và `control_min_steps_finish` đều tắt
+  hoặc không có mặt. Mọi pipeline xuất phát từ cùng H0.
+- Chi phí: trên BCP và TB2, harness của B4 chạy dài hơn và tốn token hơn baseline nhiều (BCP: 289k so với 25k
+  token/bài của H0; TB2: 285k so với 116k của B1). Trên AppWorld, B4 dùng ít bước nhất (12.7) và token ngang B3.
+- Các cơ chế pipeline mới trong đợt này:
+  - FEC: đánh giá đúng theo vùng chạm, với đối chứng lấy mẫu lại.
+  - GUARD: trigger đã đo được biên dịch thành lớp bọc; model chỉ viết phản ứng.
+  - MCV: định vị trạng thái then chốt bằng lấy mẫu lại.
+  - nullcal: hiệu chỉnh ngưỡng nhận bằng phân phối null.
+  - I-21: prompt nói *chỗ* tác động, không nói *cách*.
+  - Sửa lỗi ghép: bản ghép trượt xác nhận thì quay về thiết kế đơn.
+  - I-23: thừa kế lượt chạy để FEC dùng được qua nhiều vòng.
+- Các ý bị bác sau pilot: I-19, I-20 SLIP.
