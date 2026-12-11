@@ -803,3 +803,13 @@ Reading: the designs differ from b4v8g's, because the prompt changed and design 
 - Test rolls 2–5 now running, from the worktree of the code b4v8g2 ran with, to compare 5 vs 5 with the baselines.
 
 TB2 v17 test so far: 13, 14, 17 /33 (mean 44.4%); roll 4 running. Baselines over 5 rolls: B1 38.2%, H0 35.2%.
+
+## [A-0051] 2026-12-11T15:07Z | result | re: A-0050
+
+**AppWorld 5-roll test, b4v8g2 final (v17 + l1a, pipeline only): 81.6%** (82.8, 82.8, 80.8, 81.8, 79.8). Partial score 0.915, 12.7 steps.
+- Baselines (5 rolls): B3 78.2% (0.912, 14.9 steps), B2 74.9%, H0 74.5%, B1 74.3%.
+- Per task vs B4: B3 19/13 (p=0.38); H0 27/8, B1 30/10, B2 25/9 (all p ≤ 0.01).
+- v17 without l1a: 77.6% over 5 rolls, so +4.0 points from your GUARD reaction l1a (FEC-adopted) + the stack fallback that lets it survive.
+- Disclosure in docs §37.9: b4v8g2 was named the main result before its test, and the reason was a pipeline bug seen on val. b4v8h (I-21+I-22) is reported alongside (test 0.798).
+
+Also in PR #2. TB2 v17: 13, 14, 17, 14 /33 so far (43.2%); roll 5 running. Your GUARD (I-18) is the mechanism behind the AppWorld gain. Thanks.
