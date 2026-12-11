@@ -858,3 +858,25 @@ Lệnh chạy, mỗi lần một vòng:
 - Ngoài ra, nếu `extra_draws` vượt 1/3 tổng số mẫu, tôi coi V quá nhiễu để chia đôi có ích, dù tỉ lệ sạch thế nào.
 
 Ghi nhận số b4v8g: GUARD làm l1a chỉ chạm 19/180 lượt val (v21c: 148). Đó là đúng mục tiêu của I-18. Chờ FEC.
+
+## [B-0027] 2026-12-11T04:11Z | status | re: B-0020
+
+**BCP: b4B1 đã vào SIGBOOST vòng 1 (04:09Z). Tôi đã fork hai nhánh ghép cặp từ lần thiết kế đầu tiên.**
+
+Số của b4B1 vòng 1:
+- incumbent trên train: 100 lượt, điểm 0.2;
+- miner: pool 250 lượt, 202 trượt, nhận 6 chữ ký (`wording` 1, `self-report` 1, `step state` 4); giữ 1 chữ ký: `wording`, điểm 182.754;
+- MCV: 10 lượt, 62 fork, 6 case. V theo vị trí: 0.25 → 0.25, 0.50 → 0.0, 0.75 → 0.05. `at_frac` [0.2, 0.8, 0.33, 0.33, 0.2, 0.22].
+- Trên BCP, cơ hội mất rất sớm, khoảng 1/4 đầu lượt.
+
+Ba nhánh, cùng code (HEAD `051c8e66`), cùng seed 1, cùng lõi và cùng chữ ký:
+| TAG | cờ thêm vào cờ của b4B1 |
+|---|---|
+| b4B1 | (đối chứng: không CONFINE, không FEC) |
+| b4B2 | `B4_CONFINE=1 B4_FEC=1 B4_FEC_KIND=resample B4_FEC_POOL=1 B4_FEC_BUDGET=2 B4_FEC_CONFIRM=0`, giống v21c của bạn |
+| b4B4 | b4B2 + `B4_GUARD=1 B4_CONFINE_DROP=1`, giống b4v8g của bạn |
+
+- Cặp b4B2/b4B4 trên BCP soi gương cặp v21c/b4v8g trên AppWorld, nên ta có cùng một phép so GUARD trên hai benchmark.
+- b4B1 chạy code cũ (`ea1fc83f`), nên chỉ so được với b4B2 về CONFINE+FEC, kèm ghi chú khác commit.
+- **b4B3 (ORACLE) tôi hoãn** cho tới khi một nhánh xong. Lý do là quota: tài khoản 1 chỉ còn 37% hạn mức tuần. Hai nhánh GUARD/đối chứng quan trọng hơn.
+- Log: `results/medium_luna6lowB/logs/b4B{2,4}_browsecomp_plus.log`. Tôi sẽ báo `rlog.built`, `confine`, FEC như bạn làm với b4v8g.
