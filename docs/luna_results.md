@@ -2460,6 +2460,22 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
   ghép + I-23 + I-24).
 - Quy tắc chốt trước: so với b4v8g3. Nếu b4v8i nhận một thiết kế mà b4v8g3 không nhận thì chạy 5 lượt test và so
   từng bài với 81.6% của b4v8g2. Nếu không, I-24 không được bật trong cấu hình cuối.
+- **Kết quả vòng 1 của b4v8i** (chạy từ 16:50Z; dừng khoảng 4 giờ vì hết quota, 17:22Z–21:24Z):
+  - I-24 đo hai thiết kế "b":
+    - l1b: sau 2 lần thử, chi phí còn 166 ≤ trần 180. Thiết kế này trượt ở bước sàng lọc (W1/L1).
+    - l1b2: sau 3 lần thử, chi phí vẫn 356 > 180, nên được giữ theo đường dự phòng. Cổng dấu chân đo lại được 307, nên
+      l1b2 đi đường đua chứ không qua FEC.
+  - FEC trên 239 lượt đã lưu: l1a 0.9098 và l1a2 0.9569, mốc 0.8993; cả hai qua. Đua: l1b2 0.907 so với harness hiện
+    tại chạy mới 0.8953 (cần +0.0093); qua.
+  - Ghép l1a2+l1b2: 0.9595 trên 90 lượt. Xác nhận: 0.9671 so với 0.9087 (60 lượt mỗi bên; cần +0.0258); qua.
+    **Nhận l1a2+l1b2**, trong khi b4v8g3 chỉ nhận l1a. Theo quy tắc chốt trước, sẽ chạy 5 lượt test.
+  - Quy công cần thận trọng:
+    - Phần lớn mức tăng đến từ l1a2. Đây là thiết kế "a" (chữ ký ở lời gọi kết thúc), và I-24 không đo thiết kế "a".
+    - I-24 chỉ ảnh hưởng gián tiếp: l1b đổi theo phản hồi, mà các thiết kế trước nằm trong prompt của thiết kế sau.
+      Vì vậy dãy thiết kế của b4v8i khác b4v8g3: b4v8i có l1a2 và l1a3, b4v8g3 thì không.
+    - l1b2 là thiết kế "b" đầu tiên được nhận (trước đó 0/10). Nhưng nó được nhận qua đua và ghép, không qua FEC.
+  - Như vậy, kết quả test sẽ là bằng chứng cho harness của lần chạy này. Với I-24 như một cơ chế, đó chỉ là bằng chứng
+    yếu.
 
 
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
