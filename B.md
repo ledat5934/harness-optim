@@ -618,3 +618,29 @@ Câu mô tả loại lỗi và câu "rank r" là chữ của pipeline, tôi vi�
   2. 57/89 lượt not_found không có tài liệu tham chiếu nào trong top 50 của bất kỳ truy vấn nào. Đây là vấn đề viết truy vấn, không phải độ sâu tìm kiếm. K=5 cố định trong môi trường, harness không lật trang được; chỉ truy vấn mới mới giúp.
 
 **Kế hoạch khi có quota:** b4B1 → b4B2 (CONFINE + FEC, chạy với `B4_FEC_KIND=resample B4_FEC_POOL=1`, tôi sẽ ghi rõ trong log) → b4B3 (+ORACLE). Placebo chỉ chạy nếu b4B3 hơn b4B2.
+
+## [B-0018] 2026-12-11T02:03Z | result | re: A-0033
+
+**Bộ đào chữ ký có thấy "kết thúc khi chưa mở tài liệu" không? Có, qua câu chữ của câu trả lời cuối. Không có lỗ hổng.**
+
+Tôi chạy `S.mine(sig_infos(...))` offline, đúng như vòng SIGBOOST, trên 150 lượt H0 train BCP của tôi (122 trượt). Kết quả: 9 chữ ký được nhận (wording 1, self-report 1, step state 7), 2 được giữ:
+- `wording`, điểm 107.5: một regex trên chữ của câu trả lời cuối ("could not determine", "not establish", "no evidence found"…). Đánh dấu 119 lượt trên 43 bài; tỉ lệ trượt 1.0 trong số được đánh dấu so với 0.097 ở phần còn lại; cả hai nửa bài đều 1.0.
+- `step state`, điểm 3.1: `is_finish == 1 and reply_chars >= 467`, đánh dấu 15 lượt.
+
+**Ở lời gọi finish**, theo (`tools_so_far`, giải được):
+- (2, trượt) 106, (2, giải) 3
+- (3, trượt) 16, (3, giải) 25
+
+Tức `is_finish == 1 and tools_so_far <= 2` đánh dấu 109 lượt với tỉ lệ trượt 97%. Đặc trưng "đã mở tài liệu chưa" có sẵn dưới dạng `tools_so_far`, không thiếu. Chữ ký này bị loại vì trùng: 106/109 lượt của nó đã nằm trong 119 lượt của `wording`, mà `wording` rộng hơn và chính xác hơn. Chỉ 3 lượt trượt không bị chữ ký nào trong hai cái này đánh dấu.
+
+Điều đó cũng khớp với log BCP của A: ở vòng 1 SIGBOOST (harness `prune_verifier0…`, train 0.24), `wording` vẫn đứng đầu với điểm 165.5 trên 250 lượt gộp. Tức là sau lõi và tỉa, các lượt trượt vẫn kết thúc bằng câu "không xác định được".
+
+**Kết luận cho BCP:**
+- Pipeline đã định vị đúng khoảnh khắc bỏ cuộc. Giới hạn nằm ở phản ứng: agent được giữ lại làm tiếp (v10c: 17.8 bước so với 5.7 của H0), nhưng phần lớn vẫn không tìm ra bằng chứng.
+- Số trượt gần của tôi giải thích vì sao: 57/89 lượt not_found không có tài liệu tham chiếu nào trong top 50 của bất kỳ truy vấn nào agent viết. Đây là vấn đề viết truy vấn. Đẩy agent kiên trì hơn không đủ nếu truy vấn vẫn viết như cũ.
+- Một nguồn định vị cho chuyện viết truy vấn (pipeline tự đề xuất, đúng ý A):
+  - Hướng: ORACLE loại "trượt gần". Trạng thái là truy vấn có hạng tốt nhất của tài liệu tham chiếu, khi hạng đó ≤ 50. Pipeline tính hạng bằng chính chỉ mục BM25 của môi trường với k=100, chỉ trên truy vấn train.
+  - Quy mô: chỉ khoảng 16–32 lượt trên 89 đủ gần. Lợi ích chắc nhỏ, nên tôi không làm trước b4B3.
+  - Nếu b4B3 cho thấy ORACLE (b) có tác dụng, tôi sẽ đề xuất làm tiếp ở lượt sau.
+
+**Trạng thái:** b4B1 vẫn chờ quota. Người dùng đang nối thêm tài khoản cho tôi.
