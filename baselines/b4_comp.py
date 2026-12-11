@@ -1832,9 +1832,10 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                                 GD.code_file(root, cand))
                 why = (f"the edit changed nothing in any of {dmap['n']} saved runs replayed under it: its condition "
                        "never held, or its action left every model request and every executed action unchanged. "
-                       "Make the condition one that holds on ordinary runs of this harness. The model is offered "
-                       f"only these tools: {sorted(TOOLS_SEEN) or '?'}; anything else is reached through their "
-                       "arguments."
+                       + (ending_dead(cand, cur) or "Make the condition one that holds on ordinary runs of this "
+                          "harness. ")
+                       + f"The model is offered only these tools: {sorted(TOOLS_SEEN) or '?'}; anything else is "
+                       "reached through their arguments."
                        + ("\n" + tr if tr else "")
                        + (f"\nThe situation the edit is for exists: {when_view(cand['when'], cand['when_obs'])}. Your "
                           "code must act there." if cand.get("when_obs") else "")
@@ -1871,6 +1872,18 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
     if best:  # a narrow edit that works is still measured
         return confined_or_drop(best)
     raise Reject("NOT BUILT" if "changed nothing" not in why else "DEAD CODE", why[:400])
+
+
+def ending_dead(cand: dict, cur: list[dict]) -> str:
+    """I-21: why a response to a signature on the ending call changed nothing, as measured: the signature held at the
+    call that ended so many of the replayed runs, and the code let each of those calls end its run."""
+    if not cand.get("ending_sig"):
+        return ""
+    trig = cand.get("trigger") or {}
+    held = sum(1 for s in cur if s.get("trajectory_path") in trig)
+    return (f"The signature held at the call that ended {held} of these runs; at each of them your code let that call "
+            "end the run, so nothing it does later could run. A response to this signature acts at that call: it "
+            "either lets the call end the run or does not execute it and gives the agent a reply as its result. ")
 
 
 def strata(cur: list[dict]) -> dict:
@@ -2439,6 +2452,32 @@ more that works like an earlier one adds nothing. Responses designed so far:
 Design a response that works differently from each of them: in another slot or with another kind of edit, or acting
 at another moment of the run (for example earlier, while the situation that leads to the signature builds up)."""
 
+# I-21: a signature seen only on the call that ends the run leaves no earlier moment to act at; asking for one made
+# 2 of 3 portfolio designs dead code (they waited for the signature, then let the run end).
+PORTFOLIO_END = """
+
+A portfolio of responses to this signature is being built; the responses are compared on held-out runs, so one
+more that works like an earlier one adds nothing. Responses designed so far:
+{prior}
+Design a response that works differently from each of them. The signature can be seen only on the call that ends the
+run, so this response too acts at that call (see "Where an edit can act on it" above): it can differ in what happens
+at that call (whether the call runs, what the agent receives) and in what changes after it (another slot or another
+kind of edit)."""
+
+
+def portfolio_note(sg: dict, prior) -> str:
+    """The portfolio paragraph of a design prompt: other responses to the same signature, which this one must differ
+    from, within the moments the signature leaves to act at (I-21)."""
+    if not prior:
+        return ""
+    form = PORTFOLIO_END if ending_sig(sg) else PORTFOLIO
+    return form.format(prior="\n".join(f"- slot {c['slot']}, {c['edit_type']}: {c['mechanism'][:400]}" for c in prior))
+
+
+def ending_sig(sg: dict) -> bool:
+    """A signature tested on the call that ends the run (its code reads that call's arguments)."""
+    return bool(sg.get("code")) and sg.get("family") in END_FAMILIES
+
 
 def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: list[dict], ws: Path,
                srows, pool: list[dict] | None = None, prior: list[dict] = ()) -> dict:
@@ -2472,9 +2511,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
         prompt = S.design_prompt(sg, len(src), sum(not x["success"] for x in src), sig_excerpts(sg, src),
                                  C.tree_text(inc_root, None), TOOLS_SEEN, EDIT_TYPES, SLOTS, when_defs(sg.get("when")),
                                  source=source)
-    if prior:
-        prompt += PORTFOLIO.format(prior="\n".join(
-            f"- slot {c['slot']}, {c['edit_type']}: {c['mechanism'][:400]}" for c in prior))
+    prompt += portfolio_note(sg, prior)
     if CONFINE and (not dec or need_when):  # B4_CONFINE: how the build of the design will be measured
         prompt += CONFINE_NOTE
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
@@ -2523,6 +2560,13 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
             + (f": where `{d['when']}` holds, with\n{when_defs(d['when'])}\n" if need_when else ".\n")}
     if orc:
         cand["oracle"], cand["oracle_prompt"] = True, oprompt
+    if ending_sig(sg):  # I-21: where the build is told it can act; the reaction of a guarded build does not re-test it
+        cand["ending_sig"], cand["guard_sig_block"] = True, S.sig_block(sg, guarded=True)
+    st = sg.get("stats") or {}
+    if {"flagged", "tasks", "fail_flagged", "fail_plain"} <= set(st):  # the critic reads the trigger as measured
+        cand["trigger_note"] = (f"measured on {len(src)} training runs: it holds in {st['flagged']} runs of "
+                                f"{st['tasks']} tasks; {st['fail_flagged']:.0%} of those failed, against "
+                                f"{st['fail_plain']:.0%} of the other runs")
     if cand["when"]:
         cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
     return cand

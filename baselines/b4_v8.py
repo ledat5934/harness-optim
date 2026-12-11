@@ -176,18 +176,34 @@ def firings(dry: list[dict], cur: list[dict], k: int = 6) -> str:
     return "\n".join(out) or "(no view recorded)"
 
 
+GUARDED = """The code is a reaction (I-18 GUARD): the pipeline calls it only where this trigger holds, and tests the
+trigger itself:
+{trigger}
+{measured}The trigger was measured by the pipeline and is not under review: judge only what the code does where it is
+called, and answer vs_precondition "same"."""
+
+
 def critic(client, bench: str, cand: dict, code: str, dry: list[dict], cur: list[dict], dmap: dict, when_defs: str,
            ask) -> dict:
     w = cand.get("when_obs") or {}
+    when, runs = cand.get("when") or "(none)", w.get("runs", "?")
+    g = cand.get("guard")
+    if g:  # I-21: a guarded reaction never tests its trigger; the critic reads it as measured, not as code to judge
+        from baselines import b4_guard as GD
+        when = "(the trigger below)"
+        when_defs = GUARDED.format(trigger=GD.trigger_text(g, when_view=""), measured=(
+            f"As measured: {cand['trigger_note']}.\n" if cand.get("trigger_note") else ""))
+        trig = cand.get("trigger") or {}
+        runs = sum(1 for s in cur if s.get("trajectory_path") in trig) if trig else runs
     d = ask(client, CRITIC_PROMPT.format(
-        slot=cand["slot"], hypothesis=cand["hypothesis"], mechanism=cand["mechanism"], when=cand.get("when") or "(none)",
-        when_defs=when_defs, when_runs=w.get("runs", "?"), n_runs=w.get("n_runs", len(cur)), touched=dmap.get("touched"),
+        slot=cand["slot"], hypothesis=cand["hypothesis"], mechanism=cand["mechanism"], when=when,
+        when_defs=when_defs, when_runs=runs, n_runs=w.get("n_runs", len(cur)), touched=dmap.get("touched"),
         n_dry=dmap.get("n"), k=6, firings=firings(dry, cur), code=code[:14000]), f"b4:{bench}:critic", max_tokens=6000)
     if not d or d.get("_error"):  # no usable review: the build is not held back by a missing answer
         return {"ok": True, "defects": [], "fields": {}, "unanswered": str(d.get("_error") or "empty")[:200]}
     defects = [str(x)[:400] for x in (d.get("defects") or []) if str(x).strip()][:5]
     # the fields decide, not the reviewer's overall mood: each failed field is a defect even if not listed
-    rules = [(str(d.get("vs_precondition", "same")).lower() not in ("same", ""),
+    rules = [(not g and str(d.get("vs_precondition", "same")).lower() not in ("same", ""),
               f"the code acts when `{str(d.get('condition_in_code'))[:200]}`, which is {d.get('vs_precondition')} than "
               "the precondition: make it act exactly where the precondition holds"),
              (str(d.get("after_first_action", "")).lower() == "every_step" and d.get("meant_to_repeat") is False,
