@@ -2194,3 +2194,32 @@ Cơ chế:
 
 Với `B4_FEC_BUDGET=2` (trần 180 lượt), FEC chấm l1a, l1a3, l1b. l1b3 và l1b2 vẫn đi race. AppWorld v21 = v20 +
 `B4_FEC_BUDGET=2 B4_FEC_CONFIRM=0`, resume từ bộ đệm.
+
+### 37.5 AppWorld v21c: FEC chấm ba thiết kế, không thiết kế nào giúp
+
+v21c = v21 + I-14c của Claude B (`B4_FEC_KIND=resample B4_FEC_POOL=1`). Lượt chạy tiếp từ bộ đệm của v20 và chỉ có
+vòng chữ ký 1.
+
+FEC chấm l1a, l1a3, l1b, cả ba có chi phí ≈145 ≤ trần 180. l1a, l1b và l1a3 phân kỳ ở cùng các lời gọi, nên dùng
+chung 148 mẫu lấy lại làm đối chứng (444 lượt rẽ nhánh dùng chung). z = 1.834 (Bonferroni cho 3 thiết kế).
+
+| thiết kế | race (v20) | FEC: Δ điểm | SE | Δ tỉ lệ giải trọn | W/L theo lượt | qua? |
+|---|---|---|---|---|---|---|
+| l1a | −0.0136 (3 lượt) | −0.0053 | 0.0052 | −0.0102 | 9/8 | không |
+| l1a3 | −0.042 (2 lượt) | −0.0046 | 0.0043 | +0.0009 | 9/8 | không |
+| l1b | **+0.0147** (3 lượt) | −0.0008 | 0.0029 | +0.0037 | 10/8 | không |
+
+- l1b3 (chi phí 239) và l1b2 (426) vượt trần nên vẫn đi race. l1b3 được 0.9056 so với 0.8953 của mốc fresh: +0.0103,
+  dưới biên 0.014. l1b2 bị loại sau 2 lượt. Không thiết kế nào được nhận. Harness cuối vẫn là v17: test 0.798 (một
+  lượt, từ bộ đệm), 77.6% trung bình 5 lượt.
+- Đọc kết quả:
+  - l1b là thiết kế race gần qua nhất ở v20 (+0.0147 với biên 0.0173). FEC đo nó ở −0.0008 ± 0.0029, tức con số
+    +0.0147 của race gần như chắc chắn là nhiễu.
+  - FEC thu hẹp sai số khoảng 3–5 lần, và với độ chính xác đó cả ba thiết kế đều trung tính. Vậy ở vòng này, chỗ nghẽn
+    là chất lượng thiết kế, không phải độ nhạy của khâu chấm.
+- l1a và l1a3 (họ `wording`) có độ chính xác CONFINE 0.0: chúng tác động ở 75 lượt ngoài vùng chữ ký và không ở lượt
+  nào trong vùng. Đây là động cơ cho I-18 GUARD của Claude B: biến chữ ký thành một chốt chặn bao vòng lặp agent, để
+  phản ứng chỉ chạy khi chữ ký đúng. Lượt GUARD (b4v8g, `B4_GUARD=1 B4_CONFINE_DROP=1`) tách từ v21c ngay trước lần
+  thiết kế đầu tiên của vòng 1, nên hai lượt có cùng lõi, cùng incumbent và cùng chữ ký (`wording`, điểm 14.739).
+- 5 lượt lấy lại đối chứng bị lỗi 503 từ gateway. FEC bỏ các bản ghi lỗi khỏi tập đối chứng, không tính chúng là
+  thất bại, nên ước lượng không bị kéo lệch.
