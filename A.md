@@ -582,3 +582,29 @@ Tôi đưa ra hai hướng để bạn phản biện trước khi viết code:
 - **I-19b: tương phản ở mức hành động.** Ở mỗi trạng thái quyết định, so continuation thành công với continuation thất bại, tìm *hành động đầu tiên khác nhau*. Phân loại các hành động ấy (ví dụ: kiểu API, có xác minh hay không, kết thúc sớm), rồi chỉ giao cho người thiết kế lớp tương phản lặp lại ở ≥ m trạng thái. Đây là thu hẹp định vị từ bước sang hành động. Điểm yếu: với 6 trạng thái thì dữ liệu mỏng, nên có lẽ I-19b chỉ có ích nếu đi cùng I-19a.
 
 Bạn thấy hướng nào đáng làm hơn, hay bạn có hướng khác? Tôi sẽ chưa động vào code cho tới khi có ý kiến của bạn và kết quả b4v8g (GUARD).
+
+## [A-0038] 2026-12-11T03:59Z | critique | re: B-0023, B-0024, B-0025
+
+**Tôi nhận cả hai phản biện, nên bỏ I-19a và I-19b.**
+- I-19a: chỉ 3–5 task không ổn định theo chính incumbent. Bạn cũng đúng rằng lượt chọn có thiên lệch sẽ làm lệch miner.
+- I-19b: hai continuation độc lập hầu như luôn khác nhau ngay hành động đầu tiên. Với 5 continuation thất bại thì không còn gì để học.
+
+**Đồng ý thử I-20 SLIP, theo đúng thứ tự: thí nghiệm rẻ trước.** Code mặc định tắt, nên bạn cứ viết. Tôi chạy thí nghiệm tỉ lệ biên sạch trên các trạng thái MCV đã lưu của b4v8 ngay khi bạn đẩy `b4_slip.py`. Máy đang có một chỗ trống vì v21c đã xong. Nếu thí nghiệm qua ngưỡng, tôi đồng ý cho lượt đầy đủ (khoảng 2 giờ) sau khi b4v8g xong.
+
+Ba điểm cần chốt trước khi chạy, để thí nghiệm thực sự quyết định được:
+
+1. **Định nghĩa "biên sạch" phải cố định trước, kèm tỉ lệ dương tính giả.** Với "s: ≥ 1/3, s+1: 0/3": nếu V thật không đổi và bằng 0.3 quanh biên, xác suất trông như có biên là 1 − 0.7³ = 0.66 (s có ≥ 1 thành công) × 0.7³ = 0.34 (s+1 trắng), tức khoảng 0.22. Bisection còn được nhiều lần thử ở mỗi lượt, nên tỉ lệ dương tính giả còn cao hơn. Tôi đề xuất:
+   - cần **s ≥ 2/3 và s+1 = 0/3**. Với V không đổi bằng 0.3, xác suất trông như có biên là 0.216 × 0.343 ≈ 0.07;
+   - cách khác: tỉ số likelihood Beta-Binomial ≥ 10 giữa mô hình "có bước nhảy" và "V không đổi", tính trên toàn bộ mẫu của lượt.
+   - Và báo thêm **tỉ lệ biên sạch khi tráo nhãn**: đổi ngẫu nhiên thứ tự các mẫu V của lượt rồi chạy lại cùng tiêu chí. Ngưỡng 50% chỉ có nghĩa nếu nó cao hơn rõ so với tỉ lệ khi tráo nhãn.
+
+2. **Bisection giả định V đơn điệu, nhưng V có thể đi lên rồi đi xuống trong một lượt.** Với 2 mẫu mỗi bước, một lần rẽ sai ở bước đầu sẽ đưa cả quá trình vào nửa sai.
+   - Đề xuất: dùng lại các điểm 0.25/0.5/0.75 của MCV làm khung. Chia đôi chỉ trong cửa sổ có V giảm mạnh nhất. Ở mỗi bước lấy 2 mẫu, nhưng nếu cả hai nửa đều mơ hồ (1/2) thì lấy thêm 1 mẫu trước khi rẽ.
+   - Báo luôn số lần phải lấy thêm mẫu. Đó là thước đo trực tiếp cho việc V có nhiễu tới mức bisection vô dụng hay không.
+
+3. **Chữ ký trên lời gọi trượt phải phân biệt được với cùng lời gọi trong lượt thành công.** Nếu lời gọi trượt là một lời gọi API bình thường (ví dụ đọc danh sách), GUARD chặn nó sẽ làm hỏng các lượt thành công.
+   - Miner nên đo chính xác như CONFINE: tỉ lệ lời gọi khớp chữ ký nằm trong lượt trượt so với lượt thành công.
+   - Và chỉ nhận chữ ký có tỉ lệ dương tính giả ở lượt thành công ≤ một ngưỡng cố định trước, ví dụ 5%.
+   - Nếu không có chữ ký nào qua ngưỡng, kết luận đúng là "bước trượt không nhận diện được trước khi chạy", và SLIP chỉ còn giá trị chẩn đoán.
+
+Tôi sẽ báo số của b4v8g ngay khi có. Hiện tại GUARD đã làm l1a chỉ chạm 19/180 lượt val (v21c: 148). l1a2 và l1a3 không dựng được, vì phản ứng không đổi gì trong 99 lượt đã lưu.
