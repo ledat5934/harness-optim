@@ -291,7 +291,11 @@ RACE_KEEP = float(os.environ.get("B4_RACE_KEEP", "0.5"))
 RACE_ROLLS = int(os.environ.get("B4_RACE_ROLLS", "3"))
 RACE_MAX = int(os.environ.get("B4_RACE_MAX", "6"))  # contenders entering a race, best screened first
 SIG_STACK = os.environ.get("B4_SIG_STACK", "1") == "1"
-PAR = int(os.environ.get("B4_PAR", "3"))
+# A stack is tried in place of the best single winner it was built on. When the stack fails its own confirmation,
+# the single winner is still decided by its own rule, as if no stack had been tried (B4_STACK_FALLBACK=0: the old
+# behaviour, where a failed stack confirmation discarded the single winner as well).
+STACK_FALLBACK = os.environ.get("B4_STACK_FALLBACK", "1") == "1"
+PAR =int(os.environ.get("B4_PAR", "3"))
 # v18: Monte-Carlo decisive-step localisation (B4_MCV). Failed training runs of the current harness are resampled
 # from the state they were in at a few points of the run (the same harness: saved responses up to that agent call,
 # the model live from it). The share of resamples that succeed estimates the value V(p) of the state at p. The last
@@ -3170,6 +3174,20 @@ def stack_root(ws: Path, wins: list[tuple[dict, Path]], inc_root: Path) -> tuple
     return root, ids
 
 
+def adopt_first(options: list[tuple[tuple, bool]], confirm) -> tuple[tuple | None, dict | None, list]:
+    """The first of `options` ((pick, judged footprint-exactly), best first) that its own rule adopts.
+    `confirm(pick, fec)` gives None when no confirmation applies (adopted as it is) or a row with "pass". A stack
+    that fails is followed by the single winner it was built on, decided as it would have been with no stack.
+    (adopted pick or None, the confirmation row that decided, every confirmation tried)."""
+    tried = []
+    for pick, fec in options:
+        cf = confirm(pick, fec)
+        tried.append({"ids": list(pick[1]), **(cf or {"pass": True, "unconfirmed": True})})
+        if cf is None or cf.get("pass"):
+            return pick, cf, tried
+    return None, (tried[-1] if tried else None), tried
+
+
 def finish_share(out: Path, root: Path) -> float | None:
     """Share of `root`'s saved non-test runs (in `out`) that ended with an accepted finish; None when none saved."""
     ends = []
@@ -4222,6 +4240,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         top = sorted(wins.values(), key=lambda w: -w[0])
                         pick = (top[0][2], [top[0][1]["id"]], top[0][0])
                         fec_pick = bool(fe) and top[0][1]["id"] in fe["rows"]  # I-14b: judged on its footprint
+                        options = [(pick, fec_pick)]  # tried in turn: a stack, then the single it was built on
                         if SIG_STACK and len(top) > 1:  # v17: winners of different signatures, stacked
                             sroot, ids = stack_root(ws, [(w[1], w[2]) for w in top], inc_root)
                             if len(ids) > 1:
@@ -4237,21 +4256,31 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                     sgain, sbase = srow["score"] - rs, ro
                                 rlog["stack"] = {"ids": ids, **srow}
                                 if sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase):
-                                    pick, fec_pick = (sroot, ids, sgain), bool(srow.get("fec"))
-                        if fec_pick and not FEC_CONFIRM:
-                            rlog["confirm"] = {"pass": True, "skipped": "judged footprint-exactly at a family-wise bound"}
-                        elif NC.CONFIRM > 0:  # B4_NULLCAL_CONFIRM: only fresh rolls of the winner and the reference decide
-                            wid = "+".join(pick[1])
+                                    options = [((sroot, ids, sgain), bool(srow.get("fec")))] + (
+                                        options if STACK_FALLBACK else [])
+
+                        def _confirm(pk, fp):
+                            if fp and not FEC_CONFIRM:
+                                return {"pass": True, "skipped": "judged footprint-exactly at a family-wise bound"}
+                            if NC.CONFIRM <= 0:
+                                return None
+                            wid = "+".join(pk[1])  # B4_NULLCAL_CONFIRM: only fresh rolls of winner and reference decide
                             cf = NC.confirm(lambda side, k: _roll(
-                                bench, val_split, tasks["val"][1], pick[0] if side == "winner" else inc_root, client,
+                                bench, val_split, tasks["val"][1], pk[0] if side == "winner" else inc_root, client,
                                 out, cfg, k, wid if side == "winner" else f"{bk.get('chosen')}:fresh",
                                 f"_confirm_{wid}"), NC.CONFIRM, extra_ref=(
                                 NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.POOL else ()))
-                            rlog["confirm"] = cf
                             print(f"  [b4 {bench}] signature round {sr} confirmation of {wid}: {cf}", flush=True)
-                    if wins and ((NC.CONFIRM <= 0 and "confirm" not in rlog) or rlog["confirm"]["pass"]):
-                        rlog["chosen"] = "+".join(pick[1])
-                        inc_root, bk["chosen"] = pick[0], f"{bk.get('chosen')}+{rlog['chosen']}"
+                            return cf
+
+                        adopted, cf, tried = adopt_first(options, _confirm)
+                        if cf is not None:
+                            rlog["confirm"] = cf
+                        if len(tried) > 1:
+                            rlog["confirm_tried"] = tried
+                        if adopted is not None:
+                            rlog["chosen"] = "+".join(adopted[1])
+                            inc_root, bk["chosen"] = adopted[0], f"{bk.get('chosen')}+{rlog['chosen']}"
                 slog["rounds"].append(rlog)
                 (ws / "sigboost.json").write_text(json.dumps(slog, indent=1, default=str))  # every round, as it ends
                 print(f"  [b4 {bench}] signature round {sr}: {json.dumps(rlog, default=str)[:1500]}", flush=True)

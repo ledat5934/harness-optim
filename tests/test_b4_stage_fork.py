@@ -84,3 +84,29 @@ def test_every_design_family_is_a_fork_point():
     for t in ("sigdesign", "mcvdesign", "oracledesign", "oracledesign_alt", "sigdesign_alt"):
         assert SF.FIRST_DESIGN.match(f"b4:browsecomp_plus:{t}")
     assert not SF.FIRST_DESIGN.match("b4:browsecomp_plus:impl")
+
+
+def test_whole_fork_keeps_every_call_and_record_but_only_of_a_stage_that_adopted_nothing(tmp_path):
+    out = tmp_path
+    ws = out / "runs" / "b4B1" / "bench"
+    (ws / "roots" / "l1a_a0").mkdir(parents=True)
+    calls = [{"tag": t, "content": "c"} for t in ("b4:bench:hyp", "b4:bench:sigdesign", "b4:bench:impl")]
+    (ws / "llm_cache.jsonl").write_text("".join(json.dumps(c) + "\n" for c in calls))
+    recs = [_rec("b4B1_bench_x_sigtrain0", "sig_train", None),
+            _rec("b4B1_bench_l1a_a0_bake0", "fec", "l1a", root="/x/runs/b4B1/bench/roots/l1a_a0"),
+            _rec("b4B1_bench_x_bake0_confirm_l1a+l1b", "bakeoff", "l1a+l1b"),
+            _rec("b4B1_bench_test", "test", None, root="/x/runs/b4B1/bench/roots/c1_a0")]
+    (out / "b4B1_bench.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+    (ws / "sigboost.json").write_text(json.dumps({"rounds": [{"round": 1, "chosen": "l1a"}]}))
+    try:
+        SF.fork(out, "bench", "b4B1", "b4B2", whole=True)
+        raise AssertionError("forked a stage that adopted a design: its later rounds would be read back")
+    except SystemExit:
+        assert not (out / "b4B2_bench.jsonl").exists()
+    (ws / "sigboost.json").write_text(json.dumps({"rounds": [{"round": 1, "chosen": None}]}))
+    got = SF.fork(out, "bench", "b4B1", "b4B2", whole=True)
+    assert (got["records"], got["kept"], got["cache"], got["cache_kept"]) == (4, 4, 3, 3)
+    new = [json.loads(l) for l in (out / "b4B2_bench.jsonl").read_text().splitlines()]
+    assert new[1]["root"] == "/x/runs/b4B2/bench/roots/l1a_a0" and new[3]["run_tag"] == "b4B2_bench_test"
+    nws = out / "runs" / "b4B2" / "bench"
+    assert not (nws / "roots" / "l1a_a0").exists() and not (nws / "sigboost.json").exists()
