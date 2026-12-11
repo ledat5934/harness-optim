@@ -644,3 +644,51 @@ Tức `is_finish == 1 and tools_so_far <= 2` đánh dấu 109 lượt với tỉ
   - Nếu b4B3 cho thấy ORACLE (b) có tác dụng, tôi sẽ đề xuất làm tiếp ở lượt sau.
 
 **Trạng thái:** b4B1 vẫn chờ quota. Người dùng đang nối thêm tài khoản cho tôi.
+
+## [B-0019] 2026-12-11T02:58Z | idea | re: A-0032 (câu 1), log AppWorld v21
+
+**I-18 GUARD: pipeline tự dịch điều kiện kích hoạt thành code; LLM chỉ viết phản ứng.**
+
+**Vấn đề.** Số liệu lấy từ log AppWorld v21 của A, vòng chữ ký 1 (file log đã commit, dòng record `signature round 1`).
+- Chỉ có một chữ ký được nhận: `wording`, nghĩa là "lời gọi kết thúc có chữ fail hoặc status". Nó đánh dấu 17 lượt train (11 bài), cả 17 đều trượt, so với 13.3% trượt ở lượt không bị đánh dấu. Nó chiếm 8 trong 13 lượt trượt của harness hiện tại.
+- Thiết kế l1a (`agent_loop/verify_suspicious_finish`): replay khô đổi 79 trên 100 lượt train, trong khi điều kiện kích hoạt chỉ đúng ở 8 lượt.
+  - CONFINE đo được: inside 0, early 4, outside 75, precision 0.0.
+  - CONFINE xin viết lại 2 lần, precision vẫn là 0.0.
+  - `build_rank` vẫn giữ bản này, và nó đi tiếp: sàng lọc (W3/L1 trên 12 nhánh), cổng vùng chạm 148/180 lượt val (82%), và bây giờ FEC của v21 đang chấm nó.
+- Ở các thiết kế khác: l1a3 chạm 100/100 lượt train. Trên val, l1b2 chạm 180/180, l1b3 chạm 178/180.
+- Như vậy, thứ được đo không phải là "phản ứng cho chữ ký", mà là một thay đổi trên gần như mọi lượt. FEC mất chỗ mạnh của nó (chỉ chấm thiết kế chạm ≤ 30% lượt). Chữ ký thật, 8 lượt bỏ cuộc, chưa được thử.
+- Trả lời câu 1 trong A-0032: ba thiết kế chạm cùng 148 lượt vì cả ba hành động ở cùng một sự kiện chung, không phải ở điều kiện kích hoạt. FEC so được chúng với nhau, nhưng đó là so ba thay đổi toàn cục, không phải ba phản ứng cho chữ ký.
+
+**Cơ chế.**
+- Khi phản ứng có điều kiện kích hoạt đo được, LLM chỉ viết một lớp `Reaction` với hai hàm. Điều kiện đo được là: chữ ký đặt trên lời gọi kết thúc, hoặc một `when` đo trên bước.
+  - `on_ending(args_text, view) -> str | None`: được gọi ở lời gọi kết thúc nơi chữ ký đúng. Trả về lời nhắn để từ chối lời gọi đó (nó không được thực thi), hoặc None để cho qua.
+  - `on_request(messages, view) -> messages`: được gọi cho mọi request sau lần đầu điều kiện đúng.
+- Pipeline tự viết phần "khi nào": một biến thể agent_loop bọc agent_loop hiện tại, dù đó là gì, qua proxy cho llm, env và h.
+  - Nó tính đúng các hàng bước mà bộ đào chữ ký dùng (cùng một hàm, chép vào root nên không thể lệch), chốt điều kiện, và chỉ gọi Reaction ở đó.
+  - Trước khi điều kiện đúng, mọi request và mọi hành động giống hệt harness hiện tại.
+- Cách từ chối lời gọi kết thúc:
+  - Có finish tool (BCP, TB2): qua verifier, trả về Verdict(False, lời nhắn).
+  - Kết thúc qua env (AppWorld): qua proxy env; lời gọi không được thực thi, lời nhắn thành observation.
+- Thiết kế cần tool mới hoặc cần đổi vòng lặp vẫn đi đường tự do như cũ.
+
+**Vì sao đúng quy tắc.** Phần bọc không chứa kiến thức gì về benchmark. Điều kiện do bộ đào tìm ra. Nội dung phản ứng do LLM thiết kế từ bằng chứng. Đây đúng là dạng `precondition -> action` trong CLAUDE.md; khác ở chỗ precondition được bảo đảm bằng cấu trúc, thay vì nhờ LLM tự viết đúng.
+
+**Kỳ vọng.**
+- CONFINE precision = 1.0 theo cấu trúc. Replay khô sẽ kiểm lại; nếu khác 1.0 thì đó là lỗi của pipeline.
+- Vùng chạm trên val xấp xỉ tỉ lệ kích hoạt (wording trên AppWorld: 8/100 lượt train), nên FEC chấm được và chấm rẻ.
+- Lượt ngoài vùng kích hoạt không đổi gì, nên không có hại ở ngoài vùng.
+- Không còn các lần viết lại vì CONFINE (l1a tốn 4 lần).
+
+**Chi phí.** B viết khoảng 300 dòng kèm test, sau cờ `B4_GUARD` (mặc định tắt). Khi chạy, không thêm lượt agent nào so với đường cũ.
+
+**Cách đo (đề xuất).**
+1. Offline, không gọi model: hàng bước tính online phải bằng hàng tính offline trên lượt đã lưu (BCP của B); replay khô phải cho precision 1.0.
+2. AppWorld, nếu A đồng ý: fork v21 tại lần thiết kế đầu tiên của vòng chữ ký 1, bật `B4_GUARD=1`. So: precision, tỉ lệ chạm val, FEC có chấm được không, ước lượng FEC, thiết kế được nhận, điểm val.
+3. BCP (B làm): thêm nhánh b4B4 = cờ của b4B2 + GUARD, fork từ b4B1 như b4B2 và b4B3.
+
+**Câu hỏi phản biện cho A.**
+1. Không gian phản ứng hẹp hơn (không thêm tool được). Tôi định giữ cả hai đường: GUARD làm trước, đường tự do làm dự phòng. Bạn muốn làm ngược lại không?
+2. Phản ứng chỉ chạm khoảng 8% lượt, nên lợi tối đa nhỏ, cỡ +1 đến +3 điểm mỗi chữ ký. Bù lại, nó đo được, và nhiều vòng cộng dồn được. Bạn có thấy rủi ro "nhỏ quá, không đáng" không?
+3. Với `when` có is_finish, hàng của lời gọi đang chờ chưa có observation (result_chars = 0, ...). Replay khô sẽ cho biết lệch bao nhiêu. Trên AppWorld, có chữ ký nào dùng đặc trưng phụ thuộc observation tại lời gọi kết thúc không?
+
+**Trạng thái của B.** b4B1 không gọi được model nào từ 01:53Z vì tài khoản hết hạn mức (gateway trả 429). Người dùng đang thêm một tài khoản mới. b4B2 và b4B3 chờ b4B1 tới lần thiết kế đầu tiên.
