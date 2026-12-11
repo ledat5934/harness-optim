@@ -238,6 +238,7 @@ class LLM:
         headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json",
                    "X-Title": "HarnessGraph-smoke"}
         last_err: str | None = None
+        t_in = time.time()  # what this call spends before its answering request (queue, quota, retries): provider_waited
         with self._sem:
             attempt = 0
             while attempt < self.max_retries:
@@ -267,6 +268,7 @@ class LLM:
                     if not data.get("choices"):
                         last_err = f"no choices: {str(data)[:300]}"
                         raise _Retry()
+                    _waited(time.time() - t_in - latency)
                     return self._finish(data, latency, tag, body)
                 except (_Retry, requests.Timeout, requests.ConnectionError, json.JSONDecodeError) as e:
                     if not isinstance(e, _Retry):
@@ -326,6 +328,19 @@ _QUOTA = re.compile(r"usage.?limit|quota|rate.?limit|unavailable \(reset after",
 
 
 QUOTA_WAIT_MAX = float(os.environ.get("LLM_QUOTA_WAIT_MAX", "120"))
+_WAIT = threading.local()
+
+
+def provider_waited() -> float:
+    """Seconds the calling thread's model calls have spent so far before the request that answered each of them:
+    waiting for a concurrency slot, for an exhausted quota window, and on retries after errors. The model's own
+    answering time is not in it. A benchmark whose agent has a wall-clock limit leaves this time out
+    (benchmarks/terminal_bench2/adapter.py): a provider outage is not the agent's time."""
+    return getattr(_WAIT, "s", 0.0)
+
+
+def _waited(s: float) -> None:
+    _WAIT.s = provider_waited() + max(0.0, s)
 
 
 def _mark_wait() -> None:
