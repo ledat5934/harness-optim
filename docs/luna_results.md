@@ -2408,6 +2408,60 @@ mới của v17 + l1a ở vòng 2 được 0.9174 (giải trọn 0.856), so vớ
   - Các lượt test 2–5 dùng đúng code mà b4v8g2 đã chạy.
 
 
+### 37.10 I-23 chạy thật (b4v8g3): thừa kế đúng, nhưng không thêm gì; chẩn đoán dẫn tới I-24
+
+**b4v8g3** = b4v8g2 chạy lại toàn bộ, bật `B4_INHERIT=1`. Trước khi chạy, script fork bỏ 90 lượt val mới của l1a mà
+vòng 2 của b4v8g2 đã chạy (`b4_stage_fork.py --whole --reset-val l1a_a2`), để vòng 2 bắt đầu giống hệt b4v8g2: chưa
+có lượt val nào của v17 + l1a. Code: fb890f7 + sửa lỗi ghép + I-23. Quy tắc quyết định được chốt trước (A-0053):
+nếu vòng 2 nhận thêm thiết kế thì chạy 5 lượt test; nếu không thì ghi nhận "I-23 chạy đúng nhưng không thêm gì ở đây".
+
+- Vòng 1 đọc lại từ bộ đệm và lại nhận l1a qua FEC. Lần này I-23 có tác dụng: v17 + l1a thừa kế **239 lượt val**
+  (214 lượt không bị chạm, 25 lượt được thay bằng nhánh FEC), không tốn lượt chạy mới. Tỉ lệ giải trọn của các lượt
+  thừa kế là 0.833. Để so sánh: kho lượt của v17 là 0.829, và 90 lượt mới của l1a ở b4v8g2 là 0.856. Không thấy lệch
+  ngoài mức nhiễu.
+- Vòng 2: hai thiết kế l2b và l2b3 chạm **239/239** lượt, từ rất sớm (vị trí trung vị 0.09 và 0.36). Chi phí FEC là
+  652 và 457 lượt đầy đủ, vượt trần 180 (chi phí một vòng đua), nên cả hai phải đua. Vòng đua luôn chạy lại harness
+  hiện tại bằng lượt mới (0.9225). Thiết kế cần hơn 0.0221 nhưng chỉ hơn +0.0016 và +0.0034.
+- Kết quả: không nhận gì. Harness cuối giống b4v8g2 (test đọc lại: 0.828). **Theo quy tắc đã chốt, I-23 chạy đúng
+  cơ chế nhưng không thêm gì trên AppWorld ở lượt này.**
+
+**Chẩn đoán: vì sao vòng chữ ký chỉ nhận được thiết kế "a".** Trên mọi lượt chạy AppWorld có dữ liệu, các thiết kế
+"b" (phản ứng với trạng thái then chốt do MCV đo, có điều kiện `when` đo được) có điều kiện đúng trên **87–100/100**
+lượt train. Chúng chạm 65–100% lượt val, nên luôn phải đua, và **0/10** được nhận. Thiết kế duy nhất được nhận, l1a,
+có trigger đúng trên 8/100 lượt và chạm 10.5% lượt val.
+
+| Lượt | Thiết kế "b" (trigger đúng trên số lượt train /100; tỉ lệ chạm val) | Được nhận |
+|---|---|---|
+| b4v8 | l1b (92; 0.82), l1b2 (95; 1.0), l1b3 (100; 0.99) | không |
+| b4v8g/g2 | l1b (92; 0.82), l1b2 (100; 1.0), l1b3 (92; 0.82) | không (l1a được nhận) |
+| b4v8g3 vòng 2 | l2b (100; 1.0), l2b3 (100; 1.0) | không |
+| b4v8h | l1b2 (87; 0.65), l1b3 (100; 1.0) | không |
+
+Kiểm tra điều kiện hiện tại chỉ có một vế: `when` phải đúng ở ít nhất một nửa số trạng thái then chốt, và có mặt trên
+đủ số lượt. Không có vế nào đòi điều kiện phải *tách* trạng thái then chốt khỏi các trạng thái khác. Vì vậy một điều
+kiện luôn đúng (ví dụ `step_frac <= 0.25`) qua được kiểm tra; khi đó việc kiểm tra "thiết kế chỉ tác động trong phạm
+vi trigger" (B4_CONFINE) cũng mất tác dụng.
+
+**I-24 phản hồi chi phí kiểm chứng (`B4_WHEN_COST`, A đề xuất, mặc định tắt).** Trước khi viết code, pipeline đo
+điều kiện `when` của một thiết kế "b" (hoặc oracle) trên các lượt val đã lưu của harness hiện tại:
+- đếm số lượt mà điều kiện từng đúng;
+- tính phần còn lại của mỗi lượt kể từ chỗ điều kiện đúng lần đầu;
+- suy ra chi phí FEC: K nhánh cộng một lần lấy mẫu lại cho mỗi lượt, tính từ điểm đó (`b4_fec.fec_cost`).
+
+Nếu chi phí này vượt chi phí của vòng đua mà nó thay thế, pipeline trả lại cho người thiết kế các con số đo được:
+điều kiện đúng trên bao nhiêu lượt, từ vị trí nào, tốn bao nhiêu, và cần thu lại còn khoảng bao nhiêu lượt. Người
+thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN_TRIES`. Câu trả lời vẫn quá đắt sau số lần thử thì vẫn
+được giữ như trước, không bị bỏ.
+- Phản hồi chỉ nói *chỗ* (điều kiện đúng ở đâu và việc đó tốn bao nhiêu), không nói *cách* phản ứng.
+- Ý tưởng: đề xuất và kiểm chứng được thiết kế cùng nhau. Pipeline chỉ nhận được những thay đổi mà nó đo được đúng,
+  nên nó cho người đề xuất biết chi phí kiểm chứng của từng đề xuất trước khi đề xuất được viết thành code.
+- Có unit test.
+- Chạy thử **b4v8i** = b4v8g3 + `B4_WHEN_COST=1` (fork b4v8g2 `--whole --reset-val l1a_a2`, code fb890f7 + sửa lỗi
+  ghép + I-23 + I-24).
+- Quy tắc chốt trước: so với b4v8g3. Nếu b4v8i nhận một thiết kế mà b4v8g3 không nhận thì chạy 5 lượt test và so
+  từng bài với 81.6% của b4v8g2. Nếu không, I-24 không được bật trong cấu hình cuối.
+
+
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
 | Benchmark (số lượt test mỗi phương pháp) | H0 | B1 | B2 | B3 | **B4** | So từng bài: B4 với baseline mạnh nhất |
@@ -2421,6 +2475,18 @@ mới của v17 + l1a ở vòng 2 được 0.9174 (giải trọn 0.856), so vớ
   - BCP: B4 hơn cả bốn baseline có ý nghĩa thống kê.
   - AppWorld: hơn H0, B1, B2 có ý nghĩa; hơn B3 thì chưa.
   - TB2: chưa có ý nghĩa với baseline nào.
+- Kiểm định hoán vị theo cặp trên tỉ lệ giải trọn của từng bài (trung bình qua các lượt; khoảng tin cậy bootstrap
+  95%). Đây là kiểm định có lực hơn kiểm định dấu ở cột cuối, vì nó dùng cả các bài mà hai phương pháp chỉ khác nhau
+  một phần số lượt. Mỗi ô ghi hiệu B4 trừ baseline, tính bằng điểm %, và p:
+
+  | Benchmark | với H0 | với B1 | với B2 | với B3 |
+  |---|---|---|---|---|
+  | BCP | +8.3 (p<0.001) | +10.0 (p<0.001) | +8.7 (p<0.001) | +13.7 (p<0.001) |
+  | AppWorld | +7.1 (p=0.003) | +7.3 (p=0.005) | +6.7 (p=0.004) | +3.4 (p=0.165; CI −0.8…+8.1) |
+  | TB2 | +7.9 (p=0.106) | +4.8 (p=0.316) | +9.1 (p=0.072) | +13.9 (p=0.017) |
+
+  Theo kiểm định này: BCP có ý nghĩa với cả bốn baseline; AppWorld với H0, B1, B2; TB2 chỉ với B3. Các ô còn lại
+  nghiêng về B4 nhưng chưa có ý nghĩa.
 - Harness cuối của mỗi benchmark:
   - BCP: `c6_continue_low_yield_runs` (v15).
   - AppWorld: v17 (c2 + văn bản bài học/quy trình do pipeline viết) + l1a (phản ứng GUARD ở lời gọi kết thúc).
