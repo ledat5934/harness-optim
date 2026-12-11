@@ -2364,4 +2364,27 @@ v17 (test 0.798).
 và bước tỉa không bỏ thành phần nào. Harness cuối là v17 + l1a. Test lượt 1: **82/99 (0.828)**. Harness v17 không có
 l1a được 0.798 ở lượt test tương ứng, và trung bình 5 lượt 77.6%; B3 trung bình 5 lượt 78.2%. Ngoài ra, 3 lượt val
 mới của v17 + l1a ở vòng 2 được 0.9174 (giải trọn 0.856), so với 0.8953 (0.822) của 3 lượt val mới của v17 ở vòng
-1: cùng các bài val, khác lượt chạy, khớp với hướng FEC đã đo. Đang chạy test lượt 2–5 để so 5 lượt với 5 lượt.
+1: cùng các bài val, khác lượt chạy, khớp với hướng FEC đã đo.
+
+**AppWorld, 5 lượt test (99 bài), harness cuối của b4v8g2 (v17 + l1a), chỉ gồm phần pipeline tự tìm:**
+
+| Phương pháp | Lượt | Giải trọn từng lượt | TB giải trọn | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|---|---|
+| H0 | 5 | 75.8, 77.8, 72.7, 71.7, 74.7% | 74.5% | 0.899 | 13.6 | 89k | 27/8 (p<0.01) |
+| B1 | 5 | 73.7, 74.7, 71.7, 73.7, 77.8% | 74.3% | 0.901 | 13.6 | 90k | 30/10 (p<0.01) |
+| B2 | 5 | 77.8, 77.8, 72.7, 71.7, 74.7% | 74.9% | 0.901 | 13.5 | 87k | 25/9 (p=0.01) |
+| B3 | 5 | 81.8, 76.8, 75.8, 79.8, 76.8% | 78.2% | 0.912 | 14.9 | 144k | 19/13 (p=0.38) |
+| **B4 (v17 + l1a)** | 5 | 82.8, 82.8, 80.8, 81.8, 79.8% | **81.6%** | **0.915** | **12.7** | 141k | – |
+
+- B4 có tỉ lệ giải trọn và điểm từng phần cao nhất, và dùng ít bước nhất. Lượt thấp nhất của B4 (79.8%) cao hơn
+  trung bình của B3. So với H0, B1 và B2, hiệu số từng bài có ý nghĩa thống kê (p ≤ 0.01). So với B3, hướng nghiêng
+  về B4 (19/13) nhưng chưa có ý nghĩa thống kê (p = 0.38).
+- So với harness v17 không có l1a (77.6%, 5 lượt): +4.0 điểm. l1a là phản ứng duy nhất mà vòng chữ ký thêm vào. Nó chỉ
+  chạy ở lời gọi kết thúc, ở khoảng 10% số lượt val.
+- Toàn bộ harness do pipeline tìm, xuất phát từ H0, không có luật hay câu chữ viết tay. Các cơ chế viết tay (v12–v14)
+  đều tắt. Mức 81.6% ngang với B4 v13 (82.2%), bản có luật viết tay nên đã bị loại.
+- *Nói rõ để tránh hiểu sai:*
+  - b4v8g2 được chốt là kết quả chính (A-0045, 09:26) trước khi có test của nó (13:30). Lý do chốt là sửa một lỗi
+    pipeline thấy được trên val; không có dữ liệu test nào được dùng.
+  - Cùng đợt có thử b4v8h (thêm I-21, I-22). b4v8h không nhận gì; harness cuối của nó là v17 (test 0.798).
+  - Các lượt test 2–5 dùng đúng code mà b4v8g2 đã chạy.
