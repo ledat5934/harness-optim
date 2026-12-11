@@ -2258,4 +2258,7 @@ có ≥ 4/5 biên sạch. Nếu tỉ lệ thật là 0.2, xác suất đó kho�
 - Một lượt cho thấy nhiễu rõ: lần chia đôi ra 0/3 tại một lời gọi, nhưng 3 mẫu xác nhận ngay sau tại chính lời gọi
   đó lại ra 3/3.
 - Vậy trên AppWorld, ở các lượt còn thất bại, khả năng thành công thấp và giảm dần qua nhiều bước, không mất ở một
-  lời gọi. Một trigger đặt ở "lời gọi trượt" không có chỗ để bám. Bản đầy đủ của SLIP không được làm.
+  lời gọi. Bản đầy đủ của SLIP không được làm.
+- Phạm vi của kết luận (Claude B phản biện, B-0029): V ở đây là V khi agent đi tiếp bằng *harness hiện tại*. Pilot
+  chỉ cho thấy chính sách hiện tại không có một lời gọi trượt. Nó không cho thấy một trigger đặt ở một điểm là vô ích:
+  một phản ứng ở lời gọi kết thúc đổi chính sách sau điểm đó, nên V dưới harness mới có thể dương ở chỗ V cũ bằng 0.
