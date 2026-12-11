@@ -2487,6 +2487,22 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
 
   Theo kiểm định này: BCP có ý nghĩa với cả bốn baseline; AppWorld với H0, B1, B2; TB2 chỉ với B3. Các ô còn lại
   nghiêng về B4 nhưng chưa có ý nghĩa.
+- Phân tích phụ, gộp cả ba benchmark (`scripts/pooled_perm.py`). Phân tích này chọn **sau khi** đã thấy kết quả từng
+  benchmark ở trên, nên là bằng chứng phụ, không thay cho bảng trên.
+  - Cách tính: hiệu theo bài giống bảng trên. Thống kê là trung bình của ba hiệu trung bình theo benchmark, mỗi
+    benchmark nặng như nhau. Null: lật dấu hiệu của từng bài độc lập, nên mỗi bài chỉ so với chính nó. p ghi dưới đây
+    là p hai phía; CI bootstrap 95% theo từng benchmark.
+  - Kết quả:
+
+    | Gộp | với H0 | với B1 | với B2 | với B3 |
+    |---|---|---|---|---|
+    | BCP + AppWorld + TB2 (100/99/33 bài) | +7.8 (p<0.001; CI +4.3…+11.3) | +7.4 (p<0.001; CI +4.1…+10.9) | +8.1 (p<0.001; CI +4.8…+11.8) | +10.3 (p<0.001; CI +6.4…+14.5) |
+    | Bỏ BCP: AppWorld + TB2 (99/33 bài) | +7.5 (p=0.002; CI +2.9…+12.5) | +6.1 (p=0.012; CI +1.5…+10.8) | +7.9 (p=0.002; CI +3.1…+13.0) | +8.7 (p=0.004; CI +3.4…+14.5) |
+
+  - Kết luận: gộp lại, B4 hơn cả bốn baseline có ý nghĩa, kể cả sau hiệu chỉnh Holm cho 4 phép so sánh. Kết quả
+    vẫn đứng khi bỏ BCP, benchmark mà B4 thắng rõ nhất. Hai giới hạn còn đó:
+    - Trên từng benchmark riêng, AppWorld với B3 và TB2 với H0/B1/B2 vẫn chưa có ý nghĩa.
+    - Trên TB2 và BCP, B4 tốn nhiều bước và token hơn các baseline.
 - Harness cuối của mỗi benchmark:
   - BCP: `c6_continue_low_yield_runs` (v15).
   - AppWorld: v17 (c2 + văn bản bài học/quy trình do pipeline viết) + l1a (phản ứng GUARD ở lời gọi kết thúc).
