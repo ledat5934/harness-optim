@@ -69,7 +69,7 @@ def test_shuffled_clean_is_exact_and_draws_that_failed_to_run_are_not_counted():
             {"at_end": False, "clean": False, "fresh_lo": [True, False, False], "fresh_hi": [True, False, False],
              "draws": 10, "extra": 0},
             {"at_end": True, "clean": True, "fresh_lo": [True] * 3, "fresh_hi": [], "draws": 7, "extra": 1}]
-    assert S.summary(rows) == {"runs": 3, "inner": 2, "inner_clean": 1, "inner_clean_share": 0.5,
+    assert S.summary(rows) == {"runs": 3, "errors": 0, "inner": 2, "inner_clean": 1, "inner_clean_share": 0.5,
                                "shuffled_clean_share": 0.2, "at_end": 1, "at_end_clean": 1, "draws": 29,
                                "extra_draws": 3}
 
@@ -123,3 +123,11 @@ def test_the_pilot_script_bisects_each_window_with_a_fresh_branch_per_draw(tmp_p
     keys = [(p, c, k) for p, c, _, k in seen]
     assert len(keys) == len(set(keys))  # every draw at a call is a new branch index: a fresh resample
     assert all(t.endswith(f"_slip{c}") for _, c, t, _ in seen)
+
+
+def test_a_run_whose_resamples_all_failed_to_run_is_left_out_not_bisected_on_nothing():
+    r = S.bisect(lambda c, n: [], 2, None, 12)
+    assert r["error"] and not r["clean"] and r["draws"] == 0
+    ok = S.bisect(lambda c, n: [c <= 6] * n, 2, None, 12)
+    s = S.summary([{**r, "run": "a"}, {**ok, "run": "b"}])
+    assert s["errors"] == 1 and s["runs"] == 1 and s["inner"] == 1 and s["inner_clean"] == 1

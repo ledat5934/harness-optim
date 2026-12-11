@@ -69,9 +69,16 @@ def bisect(sample, p: int, q: int | None, n_calls: int, k: int = K, extra: int =
         return got
 
     lo, hi = p, (n_calls if q is None else q)
+
+    def failed(c: int) -> dict:  # no resample ran at c (each one errored): the run is left out, not bisected on nothing
+        return {"lo": lo, "hi": hi, "at_end": hi >= n_calls, "clean": False, "probes": probes, "fresh_lo": [],
+                "fresh_hi": [], "error": f"no resample ran at agent call {c}", **count}
+
     while hi - lo > 1:
         mid = (lo + hi) // 2
         probes[mid] = draw(mid, k)
+        if not probes[mid]:
+            return failed(mid)
         if not any(probes[mid]) and extra:  # no success yet: not proof of V = 0, draw more before moving hi
             more = draw(mid, extra)
             count["extra"] += len(more)
@@ -82,7 +89,11 @@ def bisect(sample, p: int, q: int | None, n_calls: int, k: int = K, extra: int =
             hi = mid
     at_end = hi >= n_calls
     fresh_lo = draw(lo, confirm)
+    if not fresh_lo:
+        return failed(lo)
     fresh_hi = [] if at_end else draw(hi, confirm)
+    if not at_end and not fresh_hi:
+        return failed(hi)
     clean = len(fresh_lo) >= confirm and sum(fresh_lo) >= need and \
         (at_end or (len(fresh_hi) >= confirm and not any(fresh_hi)))
     return {"lo": lo, "hi": hi, "at_end": at_end, "clean": clean, "probes": probes, "fresh_lo": fresh_lo,
@@ -105,12 +116,15 @@ def shuffled_clean(fresh_lo: list[bool], fresh_hi: list[bool], need: int = NEED)
 def summary(rows: list[dict]) -> dict:
     """The pilot's answer: the clean share of the interior boundaries next to their shuffled clean share, the
     boundaries at the run's end apart, and what it cost (draws, and the extra draws that noise asked for)."""
+    errs = [r for r in rows if r.get("error")]
+    rows = [r for r in rows if not r.get("error")]
     inner = [r for r in rows if not r.get("at_end")]
     end = [r for r in rows if r.get("at_end")]
     sh = [shuffled_clean(r["fresh_lo"], r["fresh_hi"]) for r in inner]
     n = len(inner)
-    return {"runs": len(rows), "inner": n, "inner_clean": sum(1 for r in inner if r["clean"]),
+    return {"runs": len(rows), "errors": len(errs), "inner": n, "inner_clean": sum(1 for r in inner if r["clean"]),
             "inner_clean_share": round(sum(1 for r in inner if r["clean"]) / n, 3) if n else None,
             "shuffled_clean_share": round(sum(x for x in sh if x is not None) / n, 3) if n else None,
             "at_end": len(end), "at_end_clean": sum(1 for r in end if r["clean"]),
-            "draws": sum(r.get("draws", 0) for r in rows), "extra_draws": sum(r.get("extra", 0) for r in rows)}
+            "draws": sum(r.get("draws", 0) for r in rows + errs),
+            "extra_draws": sum(r.get("extra", 0) for r in rows + errs)}

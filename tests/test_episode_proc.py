@@ -53,3 +53,33 @@ def test_client_spec_carries_no_key():
     class Cl:
         model, base_url, temperature, max_tokens, api_key = "m", "u", 0.0, 10, "secret"
     assert P.client_spec(Cl()) == {"model": "m", "base_url": "u", "temperature": 0.0, "max_tokens": 10}
+
+
+def test_an_appworld_fork_off_the_main_thread_runs_in_a_child_process_on_slots_of_its_thread(monkeypatch):
+    """The AppWorld episode's time limit is a signal (main thread only): a fork asked for from a worker thread goes to
+    a child process, and two threads never share a slot (an AppWorld experiment directory)."""
+    from baselines import b4_diff as D
+    monkeypatch.setattr(C, "AW_PROCS", 3)
+    seen = []
+
+    def fake_pmap(reqs, procs, base=0):
+        seen.append((threading.current_thread().name, procs, base))
+        return [None for _ in reqs]
+    monkeypatch.setattr(P, "pmap", fake_pmap)
+    monkeypatch.setattr(D, "_thread_slot", D._thread_slot)
+    bases = []
+
+    def worker():
+        try:
+            D.run_diff("appworld", "train", [{"trajectory_path": "/nonexistent/x.json", "task_id": "t"}],
+                       "/r", "/r", None, "tag", None, "/c/cache.jsonl", workers=1)
+        except Exception:
+            pass  # the in-process fallback for a child that left no result needs a real run; only the routing matters
+        bases.append(D._thread_slot())
+    ts = [threading.Thread(target=worker) for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(seen) == 2 and all(p == 1 and b >= 100 for _, p, b in seen)
+    assert len({b for _, _, b in seen}) == 2 and sorted(bases) == sorted(b for _, _, b in seen)
