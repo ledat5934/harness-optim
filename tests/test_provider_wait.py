@@ -65,3 +65,52 @@ def test_terminal_bench_agent_time_leaves_out_provider_time(monkeypatch):
     env.t0, env.w0 = now - 1000.0, llm.provider_waited()
     llm._waited(900.0)  # 900 of those 1000 s were a quota window
     assert 99.0 < env.elapsed() < 102.0
+
+
+REVOKED = ('{"error":{"message":"[codex/m] [401]: {\\n  \\"error\\": {\\n    \\"message\\": \\"Encountered invalidated '
+           'oauth token for user, failing request\\",\\n    \\"code\\": \\"token_revoked\\"}}"}}')
+OK = {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+
+
+def _client(monkeypatch, seq):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy")
+    c = llm.LLM(model="m", base_url="http://gw")
+    clock, slept = {"t": 1000.0}, []
+
+    def post(*a, **k):
+        r = seq.pop(0)
+        clock["t"] += 2.0 if r.status_code == 200 else 0.5
+        return r
+    monkeypatch.setattr(c._session, "post", post)
+    monkeypatch.setattr(llm.time, "time", lambda: clock["t"])
+    monkeypatch.setattr(llm.time, "sleep", lambda s: (slept.append(s), clock.__setitem__("t", clock["t"] + s)))
+    monkeypatch.setattr(llm.random, "random", lambda: 0.0)
+    monkeypatch.setattr(c, "_finish", lambda data, latency, tag, body=None: latency)
+    monkeypatch.setattr(c, "_check_budget", lambda: None)
+    return c, slept
+
+
+def test_an_account_that_lost_its_sign_in_is_waited_for_like_a_quota_window(monkeypatch):
+    c, slept = _client(monkeypatch, [_Resp(503, REVOKED), _Resp(503, REVOKED), _Resp(200, OK)])
+    before = llm.provider_waited()
+    assert c._chat([{"role": "user", "content": "x"}], None, "t", None, None, None, None, None) == 2.0
+    assert slept == [llm.AUTH_WAIT, llm.AUTH_WAIT]  # no retry attempt spent: a plain 503 would back off 1, 2 s
+    assert abs(llm.provider_waited() - before - (2 * llm.AUTH_WAIT + 1.0)) < 1e-9  # provider time, not the agent's
+
+
+def test_accounts_that_keep_refusing_fail_the_call_and_the_gateways_own_401_is_no_wait(monkeypatch):
+    monkeypatch.setattr(llm, "AUTH_WAIT_MAX_N", 3)
+    c, slept = _client(monkeypatch, [_Resp(503, REVOKED) for _ in range(4)])
+    try:
+        c._chat([{"role": "user", "content": "x"}], None, "t", None, None, None, None, None)
+        raise AssertionError("expected LLMError")
+    except llm.LLMError as e:
+        assert "refused 3 times" in str(e)
+    assert slept == [llm.AUTH_WAIT] * 3
+    c, slept = _client(monkeypatch, [_Resp(401, '{"error": "invalid api key"}')])
+    try:
+        c._chat([{"role": "user", "content": "x"}], None, "t", None, None, None, None, None)
+        raise AssertionError("expected LLMError")
+    except llm.LLMError:
+        pass
+    assert slept == []

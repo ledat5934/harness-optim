@@ -240,7 +240,7 @@ class LLM:
         last_err: str | None = None
         t_in = time.time()  # what this call spends before its answering request (queue, quota, retries): provider_waited
         with self._sem:
-            attempt = 0
+            attempt = auth_waits = 0
             while attempt < self.max_retries:
                 t0 = time.time()
                 try:
@@ -255,6 +255,16 @@ class LLM:
                         _log({"event": "quota_wait", "tag": tag, "sleep": wait, "error": r.text[:300]})
                         _mark_wait()
                         time.sleep(wait)
+                        continue
+                    if _account_refused(r):  # the pool's account lost its sign-in: wait for another, keep the attempt
+                        auth_waits += 1
+                        if auth_waits > AUTH_WAIT_MAX_N:  # every account refuses for long: an error, never cached
+                            raise LLMError(f"the gateway's accounts refused {AUTH_WAIT_MAX_N} times in a row: "
+                                           f"HTTP {r.status_code}: {r.text[:300]}")
+                        _log({"event": "account_wait", "tag": tag, "sleep": AUTH_WAIT, "n": auth_waits,
+                              "error": r.text[:300]})
+                        _mark_wait()
+                        time.sleep(AUTH_WAIT)
                         continue
                     if r.status_code in (408, 429, 500, 502, 503, 504, 520, 522, 524):  # 52x: provider-side (Cloudflare) errors
                         last_err = f"HTTP {r.status_code}: {r.text[:300]}"
@@ -328,6 +338,13 @@ _QUOTA = re.compile(r"usage.?limit|quota|rate.?limit|unavailable \(reset after",
 
 
 QUOTA_WAIT_MAX = float(os.environ.get("LLM_QUOTA_WAIT_MAX", "120"))
+# A pooling gateway (9router) answers 503 "[401]: ... token_revoked" when the account it tried lost its sign-in
+# (e.g. the same account was signed in at another gateway). Another account, or a new sign-in, can serve the call:
+# wait LLM_AUTH_WAIT seconds and ask again, at most LLM_AUTH_WAIT_MAX_N times per call, then fail the call.
+_ACCOUNT = re.compile(r"\[(?:401|403)\]|token_revoked|invalidated oauth token|token (?:is )?(?:invalid|revoked|expired)",
+                      re.I)
+AUTH_WAIT = float(os.environ.get("LLM_AUTH_WAIT", "120"))
+AUTH_WAIT_MAX_N = int(os.environ.get("LLM_AUTH_WAIT_MAX_N", "30"))
 _WAIT = threading.local()
 
 
@@ -365,6 +382,12 @@ def _quota_reset_s(r) -> float | None:
     secs = float(m.group(1)) if m.group(1) else \
         3600 * int(m.group(2) or 0) + 60 * int(m.group(3) or 0) + int(m.group(4) or 0)
     return min(6 * 3600.0, secs + 5)
+
+
+def _account_refused(r) -> bool:
+    """A pooling gateway's 503 that names an account's lost sign-in (HTTP 401/403 of the provider behind it). A 401
+    or 403 of the gateway itself (this client's own key) is not one: it stays an error."""
+    return r.status_code == 503 and bool(_ACCOUNT.search(r.text or ""))
 
 
 def _valid_tool_args(messages: list[dict]) -> list[dict]:
