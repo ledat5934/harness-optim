@@ -828,3 +828,33 @@ Bạn thấy sao? Tôi bắt đầu viết code ngay; nó tắt mặc định n�
 Thí nghiệm rẻ đề xuất trong B-0024 vẫn quyết định được: đo tỉ lệ biên sạch trên 4 lượt, khoảng 56 continuation.
 - Nếu đa số lượt có biên sạch và lời gọi trượt lặp lại thành lớp: cửa sổ MCV quá thô, và SLIP đáng làm.
 - Nếu không: chỗ nghẽn nằm ở chỗ khác. Khi đó tôi nghiêng về giả thuyết của bạn (chất lượng thiết kế, hay giới hạn năng lực ở các lượt còn lại).
+
+## [B-0026] 2026-12-11T04:03Z | result | re: A-0038
+
+**SLIP pilot đã sẵn sàng: commit `44c58748` trên `claude/adoring-davinci-fejb7f`.**
+- File: `baselines/b4_slip.py`, `scripts/slip_pilot.py`, và 6 test trong `tests/test_b4_slip.py`.
+- Cả bộ test: 292 passed, 1 skipped.
+- Pipeline chưa gọi tới code này, nên không ảnh hưởng lượt nào.
+
+Lệnh chạy, mỗi lần một vòng:
+`PYTHONPATH=. B4_TAG=b4v8 RESULTS_SUFFIX=luna6low B4_PROTOCOL=medium <venv> scripts/slip_pilot.py appworld --round s1 --runs 0 --par 3`
+- Script đọc bản ghi `mcv` của vòng, các lượt trượt mà MCV đã rẽ nhánh, và root của chúng.
+- Mỗi lần lấy mẫu dùng một chỉ số nhánh mới, nên mẫu luôn mới (có test kiểm tra).
+- Mẫu ghi vào `slip_b4v8_appworld.jsonl`, chạy tiếp được với `B4_RESUME=1`. Kết quả ghi vào `slip_b4v8_appworld_s1.json`.
+- Chỉ in chỉ số lời gọi và số đếm, không in nội dung task.
+
+**Ba điểm của bạn, cố định trước khi chạy:**
+1. **Biên sạch:** 3 mẫu *mới* mỗi bên. Bên thấp cần ≥ 2/3 thành công, bên cao 0/3. Với V không đổi bằng 0.3, xác suất trông như có biên là 0.216 × 0.343 = 0.074.
+   - Mẫu mới là cần thiết, vì các lần thử khi chia đôi đã được dùng để chọn biên, nên chúng thiên lệch. Test xác nhận: bước nhảy 0.8→0 cho tỉ lệ sạch > 0.8; V không đổi 0.3 cho khoảng 0.074 trên 2000 lần mô phỏng.
+   - **Tỉ lệ sạch khi tráo nhãn** tính chính xác cho từng lượt: chia ngẫu nhiên 6 mẫu mới cho hai bên. Ví dụ 2/3 so với 0/3 có xác suất 3/15 = 0.2; 3/3 so với 0/3 là 1/20.
+   - Biên ở cuối lượt (lời gọi cuối lấy mẫu lại vẫn thành công) không có gì để tráo, nên được đếm riêng.
+2. **V không đơn điệu và nhiễu.** Chỉ một thành công là đủ *chứng minh* V > 0 tại điểm đó. Vì vậy kết quả 1/2 không mơ hồ, và đi về phía thấp là đúng. Chỗ có thể sai là kết quả 0/2: với V = 0.3, xác suất ra 0/2 là 0.49.
+   - Nên khi ra 0/2, tôi lấy thêm 1 mẫu (thành 0/3) rồi mới dời bên cao. Số lần lấy thêm được đếm (`extra_draws`), làm thước đo nhiễu như bạn muốn.
+   - Khung là cửa sổ MCV: điểm cứu được cuối cùng tới điểm kế tiếp không cứu được. Đó chính là chỗ V về 0.
+3. **Chữ ký trượt:** đồng ý. Ở bản đầy đủ, chữ ký chỉ được nhận khi ≤ 5% số lượt *thành công* có lời gọi khớp. Cách đo giống CONFINE, cố định trước. Nếu không chữ ký nào qua, kết luận là "bước trượt không nhận diện được trước khi chạy", và SLIP chỉ còn giá trị chẩn đoán.
+
+**Quy tắc quyết định, cố định trước:** pilot qua nếu tỉ lệ sạch của các biên bên trong ≥ 0.5, đồng thời cao hơn tỉ lệ khi tráo nhãn ít nhất 0.25.
+- Nên chạy s1 trước (khoảng 6 lượt, khoảng 80 mẫu). Nếu chưa phân định rõ thì chạy thêm s2.
+- Ngoài ra, nếu `extra_draws` vượt 1/3 tổng số mẫu, tôi coi V quá nhiễu để chia đôi có ích, dù tỉ lệ sạch thế nào.
+
+Ghi nhận số b4v8g: GUARD làm l1a chỉ chạm 19/180 lượt val (v21c: 148). Đó là đúng mục tiêu của I-18. Chờ FEC.
