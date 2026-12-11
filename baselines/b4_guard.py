@@ -17,6 +17,7 @@ Nothing here names a benchmark: the trigger, the finish tool and the ending acti
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -24,6 +25,10 @@ import shutil
 from pathlib import Path
 
 GUARD = os.environ.get("B4_GUARD", "0") == "1"
+# I-22: the reaction may read the run and make a helper model call where it acts, as a free-code component can; the
+# critic reads the runtime's own code that tests the trigger and calls the reaction (default off: the view of I-18)
+CTX = os.environ.get("B4_REACT_CTX", "0") == "1"
+ASK_MAX = int(os.environ.get("B4_REACT_ASK", "3"))  # helper calls a run may make for its reaction
 RUNTIME = Path(__file__).with_name("b4_guardrt.py")
 RUNTIME_NAME = "_guardrt.py"
 FREE_KINDS = ("composite tool", "harness tool")  # a reaction cannot add a tool: these keep the free-code path
@@ -41,7 +46,8 @@ def spec(cand: dict, sg: dict, fin: str | None, ending: dict | None, end_familie
     if sig and not fin and not (ending and ending.get("tool") and ending.get("token")):
         return None  # a signature on the ending call, but no way to tell that call while the run goes on
     return {"when": when, "signature": sig, "fin": fin or "",
-            "ending": {"tool": ending["tool"], "token": ending["token"]} if (ending and not fin) else None}
+            "ending": {"tool": ending["tool"], "token": ending["token"]} if (ending and not fin) else None,
+            **({"ctx": max(1, ASK_MAX)} if CTX else {})}
 
 
 def reaction_rel(vname: str) -> str:
@@ -152,7 +158,7 @@ The pipeline wraps the current agent loop, unchanged, and calls your reaction on
   that call's arguments as text (string values joined by newlines). Return a message to refuse the call (it is not
   executed; the agent reads your message as the call's result and goes on), or None to let it end the run.
 `view` = {{"row": the step features below, at that point, "first": the step where the trigger first held,
-"refused": ending calls refused so far in this run, "steps": calls executed so far, "steps_left": steps left}}.
+"refused": ending calls refused so far in this run, "steps": calls executed so far, "steps_left": steps left{view_ctx}}}.
 A run whose ending is refused every time runs out of steps and fails: decide when to let it end.
 
 ## Step features in view["row"]
@@ -166,15 +172,23 @@ mechanism: {mechanism}
 ## Rules
 - Answer with one file: `### FILE: {rel}`, defining `class Reaction` with `__init__(self)` (no arguments),
   `on_request` and `on_ending`. Keep the state of the run on the instance: each run gets a new one.
-- Import only from: {imports}. No file or network access, no randomness, no model calls.
+- Import only from: {imports}. No file or network access, no randomness, no model calls{ask_rule}.
 - String constants of at most {max_literal} characters. Write about situations of a run, never about particular
   tasks, documents, answers or entities of the training runs.
 {shapes}{history}{feedback}"""
 
 
+VIEW_CTX = (', "ask": a function, ask(messages) -> str, that sends `messages` (the chat format above) to the model '
+            'as\none extra request without tools and returns its text, at most {n} times per run (then it returns "" '
+            'and calls\nnothing); the agent sees that text only where your code puts it. At a call that would end the '
+            'run, `view` also\nholds "messages": a copy of the request the model answered with that call')
+
+
 def prompt(cand: dict, features: str, imports: str, max_literal: int, when_view: str = "", shapes: str = "",
            history: str = "", feedback: str = "") -> str:
+    n = int((cand.get("guard") or {}).get("ctx") or 0)  # I-22: what the runtime gives this reaction
     return REACT.format(
+        view_ctx=VIEW_CTX.format(n=n) if n else "", ask_rule=' other than view["ask"]' if n else "",
         trigger=trigger_text(cand["guard"], when_view), features=features,
         failure=cand.get("failure_mode") or "", hypothesis=cand.get("hypothesis") or "",
         mechanism=cand.get("mechanism") or "", rel=reaction_rel(cand["vname"]),
@@ -183,3 +197,36 @@ def prompt(cand: dict, features: str, imports: str, max_literal: int, when_view:
         shapes=("\n## What tool results look like on saved runs (structure only)\n" + shapes + "\n") if shapes else "",
         history=("\n## Earlier edits that aimed at the same behaviour and failed\n" + history + "\n") if history else "",
         feedback=("\n## Your previous attempt was rejected\n" + feedback + "\n") if feedback else "")
+
+
+CRITIC_PARTS = {"Trigger": ("on_commit", "ending_call"), "Guard": ("request", "ending"), "_LLM": ("chat",),
+                "_Env": ("step",), "_Verifier": ("check",)}
+
+
+def runtime_parts(src: str, want: dict = CRITIC_PARTS) -> str:
+    """The methods `want` ({class: method names}) of the runtime's source, as they are written there."""
+    out = []
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.ClassDef) and node.name in want:
+            ms = [ast.get_source_segment(src, f, padded=True) for f in node.body
+                  if isinstance(f, ast.FunctionDef) and f.name in want[node.name]]
+            if ms:
+                out.append(f"class {node.name}:\n" + "\n\n".join(ms))
+    return "\n\n".join(out)
+
+
+def critic_code(root: Path, cand: dict) -> str:
+    """I-22: the code that runs where a guarded response acts, as a reviewer must read it: the runtime's own lines
+    that test the trigger and call the reaction (the file the root holds, copied unchanged from the pipeline), the
+    trigger the pipeline wrote, and the reaction. Shown the reaction alone, a reviewer reads code that tests nothing
+    and asks it to test the trigger again (BCP b4B5 round 1: 4 of the 7 rejected builds of the responses to the
+    signature on the ending call)."""
+    rt = Path(root) / "variants" / "agent_loop" / RUNTIME_NAME
+    src = rt.read_text(encoding="utf-8") if rt.exists() else RUNTIME.read_text(encoding="utf-8")
+    react = code_file(root, cand)
+    return (f"### FILE: variants/agent_loop/{RUNTIME_NAME} (the pipeline's code, the same in every guarded harness: "
+            "the parts that test the trigger and call the reaction)\n" + runtime_parts(src)
+            + f"\n\n### FILE: variants/agent_loop/{cand['vname']}.py (written by the pipeline: the agent loop is "
+            f"GuardedLoop(the previous loop, Reaction, TRIGGER))\nTRIGGER = {cand['guard']!r}\n"
+            f"\n### FILE: {reaction_rel(cand['vname'])} (the reaction under review)\n"
+            + (react.read_text(encoding="utf-8") if react.exists() else ""))

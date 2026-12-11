@@ -1850,8 +1850,9 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                 cv = None
                 if X.CRITIC and criticised < X.CRITIC_TRIES and attempt + 1 < (tries or IMPL_TRIES):
                     vfile = GD.code_file(root, cand)
-                    cv = X.critic(client, bench, cand, vfile.read_text(encoding="utf-8"), dry, cur, dmap,
-                                  when_defs(cand.get("when")), B._ask_json)
+                    code = (GD.critic_code(root, cand) if cand.get("guard") and GD.CTX  # I-22: where it is called
+                            else vfile.read_text(encoding="utf-8"))
+                    cv = X.critic(client, bench, cand, code, dry, cur, dmap, when_defs(cand.get("when")), B._ask_json)
                     got["critic"] = cv
                 if best is None or (cv is None or cv["ok"]) and (not (best.get("critic") or {}).get("ok", True)
                                                                  or build_rank(got) > build_rank(best)):

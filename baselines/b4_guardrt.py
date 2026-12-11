@@ -13,6 +13,10 @@ action is the wrapped loop's own. Once it holds (from the request after that ste
 request; at a call that ends the run where the trigger holds, it may refuse the call with a message: with a finish
 tool, as the verifier's verdict; with an ending environment action, the call is not executed and the message is its
 result. Nothing here names a benchmark, a task or a tool.
+
+I-22 (spec "ctx" = n > 0, B4_REACT_CTX): the reaction may do what a free-code component can do where it acts. Its
+`view` holds "ask", one extra model call (no tools, recorded as a check call, at most n per run), and at an ending
+call "messages", a copy of the request the model answered with that call. Without "ctx" the view is as before.
 """
 from __future__ import annotations
 
@@ -31,6 +35,7 @@ HEDGE = re.compile(r"((?:can['’]?t|cannot|could(?: not|n['’]t)|unable to|not
                    r"|\bunknown\b|not known|insufficient|no (?:reliable |clear )?(?:information|evidence)|"
                    r"\bunclear\b|i don['’]t know|\bn/a\b|undetermined|not (?:be )?determined)", re.I)
 CALLS = {"min": min, "max": max, "abs": abs}
+ASK_TOKENS = 8000     # I-22: the most a helper call of a reaction may answer with
 SIG_BUILTINS = {"bool": bool, "float": float, "int": int, "str": str, "len": len, "min": min, "max": max,
                 "abs": abs, "any": any, "all": all}
 
@@ -151,6 +156,7 @@ class Trigger:
         self.sig = load_signature(spec["signature"]) if spec.get("signature") else None
         self.fin = spec.get("fin") or None
         self.ending = spec.get("ending") or None
+        self.ctx = max(0, int(spec.get("ctx") or 0))  # I-22: helper calls a run may make (0: the view of I-18)
 
     def on_row(self, row: dict) -> bool:
         if self.code is None or row is None:
@@ -175,11 +181,13 @@ class Trigger:
 class Guard:
     """The state of one run: where the trigger first held, how many ending calls were refused."""
 
-    def __init__(self, trigger: Trigger, reaction, rec, task):
-        self.t, self.reaction, self.rec, self.task = trigger, reaction, rec, task
+    def __init__(self, trigger: Trigger, reaction, rec, task, llm=None):
+        self.t, self.reaction, self.rec, self.task, self.llm = trigger, reaction, rec, task, llm
         self.first: int | None = None  # step (1-based) at which the trigger first held
         self.checked = 0               # executed rows already tested against `when`
         self.refused = 0
+        self.seen: list | None = None  # the last request the agent's model answered (I-22)
+        self.asked = 0                 # helper calls made for the reaction in this run (I-22)
 
     def _events(self) -> list[dict]:
         return list(getattr(self.rec, "events", None) or [])
@@ -206,10 +214,30 @@ class Guard:
         self.checked = len(rows)
         return rows
 
-    def view(self, row: dict | None, steps: int) -> dict:
+    def view(self, row: dict | None, steps: int, ending: bool = False) -> dict:
         budget = max(1, int(getattr(self.task, "max_steps", 0) or 30))
-        return {"row": dict(row or {}), "first": self.first, "refused": self.refused, "steps": steps,
-                "steps_left": max(0, budget - steps)}
+        v = {"row": dict(row or {}), "first": self.first, "refused": self.refused, "steps": steps,
+             "steps_left": max(0, budget - steps)}
+        if self.t.ctx:  # I-22
+            v["ask"] = self.ask
+            if ending:
+                v["messages"] = copy.deepcopy(list(self.seen or []))
+        return v
+
+    def ask(self, messages, max_tokens: int = 4000) -> str:
+        """I-22: one extra model call for the reaction (no tools). It is tagged and recorded as a check call, so the
+        step rows and the replay of saved runs read it as a helper call, not as an agent turn. At most `ctx` per run;
+        past that, and without a model, it returns "" and calls nothing."""
+        if self.llm is None or self.asked >= self.t.ctx:
+            return ""
+        self.asked += 1
+        resp = self.llm.chat(copy.deepcopy(list(messages or [])), tools=None,
+                             tag=f"h:{getattr(self.task, 'benchmark', '')}:check",
+                             max_tokens=max(1, min(int(max_tokens), ASK_TOKENS)))
+        rec_llm = getattr(self.rec, "llm", None)
+        if callable(rec_llm):
+            rec_llm(resp, step=len(self._executed()), check="guard_ask")
+        return str(getattr(resp, "content", "") or "")
 
     def _note(self, kind: str, **kw):
         note = getattr(self.rec, "note", None)
@@ -237,7 +265,7 @@ class Guard:
         if self.first is None:
             self.first = row["step"] if row else len(rows) + 1
             self._note("guard_trigger", step=self.first, at="ending")
-        msg = self.reaction.on_ending(args_text(args), self.view(row, len(rows)))
+        msg = self.reaction.on_ending(args_text(args), self.view(row, len(rows), ending=True))
         if not msg:
             return None
         self.refused += 1
@@ -252,6 +280,7 @@ class _LLM:
     def chat(self, msgs, tools=None, tag: str = "", **kw):
         if str(tag).startswith("h:") and not str(tag).endswith(":check"):  # the agent's own requests only
             msgs = self._g.request(msgs)
+            self._g.seen = msgs  # I-22: what the model saw when it made its next call
         return self._real.chat(msgs, tools=tools, tag=tag, **kw)
 
     def __getattr__(self, k):
@@ -305,5 +334,5 @@ class GuardedLoop:
         self.trigger = trigger if isinstance(trigger, Trigger) else Trigger(trigger)
 
     def run(self, task, env, h, llm, rec):
-        g = Guard(self.trigger, self.reaction(), rec, task)
+        g = Guard(self.trigger, self.reaction(), rec, task, llm)
         return self.inner.run(task, _Env(env, g), _Harness(h, g), _LLM(llm, g), rec)
