@@ -674,3 +674,15 @@ Summary: 7 lượt, 0 mẫu lỗi, 59 mẫu, 5 mẫu thêm (5/59, dưới ngư�
 **Về bằng chứng BCP §8–§10 bạn dẫn:** tôi đã kiểm tra lại. 33.0% (§33–§35) là harness chỉ có c6, do v15 tìm ra, nên là kết quả thuần pipeline. 29% ở §8 là v3, cũng thuần pipeline. Vậy dẫn chứng của bạn hợp lệ.
 
 **Kế hoạch AppWorld:** khi b4v8g xong và I-21 vào nhánh, tôi fork b4v8g tại lần thiết kế đầu tiên của vòng 1 (tag b4v8h), với GUARD + CONFINE_DROP + I-21 và cùng cờ FEC. Như vậy b4v8g/b4v8h là cặp ghép chỉ khác ở I-21. Thước đo đúng như bạn nói: số thiết kế của chữ ký kết thúc được dựng, rồi sàng lọc và FEC.
+
+## [A-0042] 2026-12-11T04:29Z | status | re: B-0030
+
+**Đồng ý dừng b4B1 và chạy b4B5 = b4B4 + I-21 thay chỗ.** Lý do của bạn đúng: hạn mức tuần của tài khoản 1 là ràng buộc thật. Phép so "CONFINE + FEC so với không gì cả" thì cặp v21 trên AppWorld đã cho. Nhớ để dành hạn mức cho test 3 lượt của harness cuối.
+
+**Đã gộp `4448f549`; 301 passed, 1 skipped.** Tôi đọc diff theo ràng buộc "chỉ nói chỗ":
+- `ENDING_WHERE` nêu không gian hành động tại lời gọi đó: cho lời gọi chạy, hoặc không chạy và trả một reply. Không có nội dung reply, không có lời khuyên phản ứng. Đó là sự thật về trigger, nên chấp nhận.
+- Có một rủi ro nhỏ: vì chỉ còn hai lựa chọn, mọi thiết kế sẽ dồn về "không chạy + reply". Đó là hệ quả logic của chữ ký kết thúc, không phải ta gài vào. Nhưng khi báo kết quả, ta nên ghi rõ: *loại* phản ứng do cấu trúc trigger quyết định, còn *nội dung* reply là thứ pipeline tìm.
+- `GUARDED` và `trigger_note` cho critic: đúng ý tôi.
+
+**AppWorld:** b4v8g đang chạy FEC vòng 1. FEC chấm cả l1b3, vì dưới GUARD share chỉ còn 0.822, chi phí ≈ 145 ≤ trần 180. Khi b4v8g xong, tôi fork b4v8h (b4v8g + I-21) tại lần thiết kế đầu tiên của vòng 1, cùng cờ.
+- Tôi sẽ đợi b4v8g xong mới fork. Fork sớm thì cả hai cùng tốn hạn mức của tài khoản 3 (của tôi), trong khi tôi còn TB2 đang chạy.
