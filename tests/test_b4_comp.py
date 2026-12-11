@@ -286,3 +286,31 @@ def test_a_failed_stack_confirmation_falls_back_to_the_single_winner_it_was_buil
     # no confirmation applies: the first option is adopted as it is
     got, cf, _ = M.adopt_first([(stack, False), (single, False)], lambda p, f: None)
     assert got == stack and cf is None
+
+
+def test_inherited_runs_keep_untouched_saved_runs_and_replace_touched_ones_by_a_fork(tmp_path, monkeypatch):
+    srcs = [{"task_id": t, "success": s, "trajectory_path": f"/tr/{t}", "split": "dev"}
+            for t, s in (("a", True), ("b", False), ("c", False), ("d", True), ("e", True))]
+    dry = [{"fork_of": "/tr/a", "branched": False}, {"fork_of": "/tr/b", "branched": True},
+           {"fork_of": "/tr/c", "branched": True}, {"fork_of": "/tr/d", "unfaithful": True},
+           {"fork_of": "/tr/e", "branched": True}]
+    forks = [{"fork_of": "/tr/b", "k": 1, "branched": True, "success": False, "trajectory_path": "/f/b1",
+              "task_id": "b", "split": "dev"},
+             {"fork_of": "/tr/b", "k": 0, "branched": True, "success": True, "trajectory_path": "/f/b0",
+              "task_id": "b", "split": "dev"},
+             {"fork_of": "/tr/c", "k": 0, "branched": True, "error": "boom", "trajectory_path": "/f/c0"}]
+    got = M.inherit_runs(srcs, dry, forks)
+    assert [(r["task_id"], r["trajectory_path"], r["success"], r["via"]) for r in got] == \
+        [("a", "/tr/a", True, "untouched"), ("b", "/f/b0", True, "fork")]  # c: no usable fork; d: unfaithful; e: none
+    assert all("fork_of" not in r for r in got)
+    # written as saved held-out runs of the new root: the pooled reference reads them
+    root = tmp_path / "root"
+    (root / "variants").mkdir(parents=True)
+    (root / "variants" / "x.py").write_text("X = 1\n")
+    out = tmp_path / "out.jsonl"
+    monkeypatch.setattr(M.B, "TAG", "b4T", raising=False)
+    assert M.inherit(out, "bench", root, got) == 2
+    from baselines import b4_nullcal as NC
+    saved = NC.saved_runs(out, root, "dev", ["a", "b", "c"])
+    assert sorted(r["trajectory_path"] for r in saved) == ["/f/b0", "/tr/a"]
+    assert NC.saved_runs(out, tmp_path / "other", "dev", ["a", "b"]) == []
