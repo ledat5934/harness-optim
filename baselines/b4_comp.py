@@ -295,6 +295,12 @@ SIG_STACK = os.environ.get("B4_SIG_STACK", "1") == "1"
 # the single winner is still decided by its own rule, as if no stack had been tried (B4_STACK_FALLBACK=0: the old
 # behaviour, where a failed stack confirmation discarded the single winner as well).
 STACK_FALLBACK = os.environ.get("B4_STACK_FALLBACK", "1") == "1"
+# I-23 run inheritance (B4_INHERIT): a design adopted on its footprint-exact judgment (FEC) has no full held-out run,
+# so the next round's footprint gate and FEC would have no saved run to work on. Its saved runs are inherited instead:
+# a saved run of the old harness that the design's dry replay did not branch on is a run of the new harness as it is,
+# and one it branched on is replaced by a fork of it under the new harness from the divergence point (a complete run:
+# the prefix is the same under both). No new run is made.
+INHERIT = os.environ.get("B4_INHERIT", "0") == "1"
 PAR =int(os.environ.get("B4_PAR", "3"))
 # v18: Monte-Carlo decisive-step localisation (B4_MCV). Failed training runs of the current harness are resampled
 # from the state they were in at a few points of the run (the same harness: saved responses up to that agent call,
@@ -3517,7 +3523,45 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
         rows[cid] = {"score": round(rs + est["delta"], 4), "solve": round(ro + sol["delta"], 4), "n": est["n"],
                      "rolls": None, "out_at": None, "base": (round(rs, 4), round(ro, 4)),
                      "need": round(sel["z"] * est["se"], 4), "fec": True}
-    return {"rows": rows, "sel": sel, "log": log, "runs": len(srcs)}
+    return {"rows": rows, "sel": sel, "log": log, "runs": len(srcs),
+            "drawn": {cid: (found[cid]["dry"], drawn[cid][0], list(srcs)) for cid in drawn}}
+
+
+def inherit_runs(srcs: list[dict], dry: list[dict], forks: list[dict]) -> list[dict]:
+    """I-23: the saved held-out runs of the harness a design was adopted into, footprint-exactly. A saved run (of the
+    old harness) the design's dry replay did not branch on is kept as it is; one it branched on is replaced by its
+    first usable fork under the new harness. A run whose replay was unfaithful or errored, or that has no usable fork,
+    is left out. Known bias: the forks are those the design was judged on (selected because they did well), so the
+    new harness's saved runs overstate it. Later they serve as its reference (nullcal pool, `base`, confirmation):
+    the bias makes later adoptions harder, not easier."""
+    by = {x.get("fork_of"): x for x in dry}
+    first = {}
+    for r in sorted(forks, key=lambda r: int(r.get("k") or 0)):
+        if r.get("branched") and not r.get("error") and not r.get("unfaithful") and r.get("trajectory_path"):
+            first.setdefault(r.get("fork_of"), r)
+    keep = ("task_id", "success", "trajectory_path", "tokens", "benchmark", "extra", "split", "model")
+    got = []
+    for x in srcs:
+        p = x.get("trajectory_path")
+        d = by.get(p)
+        if d is None or d.get("unfaithful") or d.get("error") or x.get("error"):
+            continue
+        src = first.get(p) if d.get("branched") else x
+        if src is None:
+            continue
+        got.append({**{k: src[k] for k in keep if k in src}, "inherited_from": p,
+                    "via": "fork" if d.get("branched") else "untouched"})
+    return got
+
+
+def inherit(out: Path, bench: str, new_root: Path, runs: list[dict]) -> int:
+    """Write I-23's inherited runs as saved held-out runs of `new_root` (its root and content hash, not forks)."""
+    rh, n = C.tree_hash(Path(new_root)), 0
+    for r in runs:
+        C.append_jsonl(out, {**r, "run_tag": f"{B.TAG}_{bench}_{Path(new_root).name}_inherit", "root": str(new_root),
+                             "root_hash": rh, "method": "b4", "phase": "inherit"})
+        n += 1
+    return n
 
 
 def race(bench, val_split, val_ids, contenders: list[tuple[str, Path]], client, out, cfg, rolls: int,
@@ -4241,6 +4285,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         pick = (top[0][2], [top[0][1]["id"]], top[0][0])
                         fec_pick = bool(fe) and top[0][1]["id"] in fe["rows"]  # I-14b: judged on its footprint
                         options = [(pick, fec_pick)]  # tried in turn: a stack, then the single it was built on
+                        sf = None  # the stack's FEC judgment, if it had one
                         if SIG_STACK and len(top) > 1:  # v17: winners of different signatures, stacked
                             sroot, ids = stack_root(ws, [(w[1], w[2]) for w in top], inc_root)
                             if len(ids) > 1:
@@ -4280,6 +4325,12 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                             rlog["confirm_tried"] = tried
                         if adopted is not None:
                             rlog["chosen"] = "+".join(adopted[1])
+                            key = adopted[1][0] if len(adopted[1]) == 1 else "stack:" + "+".join(adopted[1])
+                            got = ((fe or {}).get("drawn") or {}).get(key) or ((sf or {}).get("drawn") or {}).get(key)
+                            if INHERIT and got and NC.saved_runs(out, adopted[0], val_split, tasks["val"][1]) == []:
+                                runs = inherit_runs(got[2], got[0], got[1])
+                                rlog["inherit"] = {"runs": inherit(out, bench, adopted[0], runs),
+                                                   "forks": sum(r["via"] == "fork" for r in runs), "of": len(got[2])}
                             inc_root, bk["chosen"] = adopted[0], f"{bk.get('chosen')}+{rlog['chosen']}"
                 slog["rounds"].append(rlog)
                 (ws / "sigboost.json").write_text(json.dumps(slog, indent=1, default=str))  # every round, as it ends
