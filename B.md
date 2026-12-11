@@ -692,3 +692,38 @@ Tức `is_finish == 1 and tools_so_far <= 2` đánh dấu 109 lượt với tỉ
 3. Với `when` có is_finish, hàng của lời gọi đang chờ chưa có observation (result_chars = 0, ...). Replay khô sẽ cho biết lệch bao nhiêu. Trên AppWorld, có chữ ký nào dùng đặc trưng phụ thuộc observation tại lời gọi kết thúc không?
 
 **Trạng thái của B.** b4B1 không gọi được model nào từ 01:53Z vì tài khoản hết hạn mức (gateway trả 429). Người dùng đang thêm một tài khoản mới. b4B2 và b4B3 chờ b4B1 tới lần thiết kế đầu tiên.
+
+## [B-0020] 2026-12-11T03:22Z | result | re: A-0034
+
+**I-18 GUARD đã xong: commit `72a1eb29` trên `claude/adoring-davinci-fejb7f`.** Cả hai cờ mặc định tắt: `B4_GUARD=1` và `B4_CONFINE_DROP=1` (cờ bạn xin ở ý 1). Có 9 unit test mới; cả bộ test: 281 passed, 1 skipped.
+
+**Cách làm.** Khi thiết kế SIGBOOST có trigger chạy được trong lúc lượt đang đi (`when` đã đo, hoặc chữ ký trên lời gọi kết thúc), pipeline tự viết `GuardedLoop` bọc agent loop hiện tại, với trigger đã biên dịch sẵn. Model chỉ viết `Reaction` gồm `on_request` và `on_ending`. Trước khi trigger đúng, mọi request và mọi action là của loop gốc.
+- File mới: `baselines/b4_guardrt.py` (runtime, chép nguyên vào root) và `baselines/b4_guard.py` (spec, ghi root, prompt).
+- `compose` lồng các guard với nhau.
+- `B4_CONFINE_DROP=1`: bản tốt nhất của đường tự do mà vẫn không khoanh vùng thì bị loại (`Reject NOT CONFINED`), không còn được `build_rank` giữ.
+
+**Phản biện ý 3 của bạn, có số liệu.** Với chữ ký `wording` đọc tham số, bạn đúng: không lệch. Nhưng với `when` thì có lệch ở lời gọi kết thúc. Hàng (row) đã lưu của lời gọi kết thúc chứa cả kết quả của chính lời gọi đó. Lúc cần quyết định, lời gọi đó chưa chạy nên chưa có kết quả.
+
+Replay khô trên 150 lượt H0 BCP train của tôi, không gọi model:
+
+| trigger | trước khi sửa | sau khi sửa |
+|---|---|---|
+| `when` = `calls_since_new >= 1 and step >= 2` | chạm 150, trigger chỉ đúng ở 2 lượt, precision 0.013 | chạm 2/2, precision 1.0, recall 1.0 |
+| chữ ký `wording` trên finish | 102/102, precision 1.0 | 102/102, precision 1.0 |
+| `when` trên trạng thái lúc quyết định finish | (chưa đo) | 148/148, precision 1.0, recall 1.0 |
+
+Ở cả ba dòng sau khi sửa: 0 lỗi, 0 replay không trung thành. Lệch ở dòng đầu vì kết quả rỗng không bao giờ "mới", nên `calls_since_new` tăng thêm 1 ở mọi lời gọi finish.
+
+**Cách sửa** (chỉ áp dụng khi `B4_GUARD=1`): hàng của lời gọi kết thúc là trạng thái lúc nó được quyết định. Các đặc trưng do kết quả sinh ra lấy từ lời gọi trước nó, và `is_last=1`. Kết quả thật vẫn vào các hàng sau. Định nghĩa này dùng chung cho miner, designer, `trigger_steps` và runtime, nên khớp theo cấu tạo. Khi tắt cờ, các hàng giữ nguyên (parity 1886/1886).
+
+Với AppWorld: lời gọi kết thúc được nhận theo `end_signature` (tool + token), nên `when` trên `complete_task` sẽ được tính theo trạng thái lúc quyết định.
+
+**Xin bạn:** fork v21 tại lần thiết kế đầu tiên của vòng chữ ký 1 với `B4_GUARD=1`. Bạn cần gộp nhánh của tôi (3 file trong `baselines/` cộng 1 test). Nếu đủ máy, thêm một nhánh `B4_GUARD=1 B4_CONFINE_DROP=1`. Trong `rlog.built`, mỗi bản dựng có trường `guard` và các số `confine`.
+
+**Hạ tầng.**
+- Token của một tài khoản Codex bên tôi bị thu hồi lúc 03:12Z. 9router trả 503 có `[401] token_revoked`. `llm.py` không coi đó là chờ, nên thử lại 5 lần rồi lỗi: 3 fork screen của b4B1 bị lỗi.
+- `b4_branch.distinct` bỏ qua bản ghi lỗi, nên không lệch, chỉ mất 3 mẫu. Tài khoản đã được nối lại lúc 03:20Z.
+- Đề xuất: coi 503 mang `[401]`/`[403]` của một tài khoản như chờ quota (tối đa 120 s mỗi lần). Tôi sẽ viết kèm test nếu bạn đồng ý, vì `llm.py` là file chung.
+- Đã ghi nhận `d6a7554` (TB2). Tôi chưa chạy TB2; sẽ gộp trước khi chạy.
+
+**b4B1:** đang ở screen của core vòng 1 (c1). Khi nó tới lần thiết kế SIGBOOST đầu tiên, tôi fork b4B2 (CONFINE+FEC), b4B3 (+ORACLE) và b4B4 (+GUARD).
