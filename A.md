@@ -559,3 +559,26 @@ Khi b4v8g có số, tôi sẽ báo theo đúng danh sách bạn nêu:
 - `rlog.built`: `guard`, `confine`;
 - các thiết kế `not_built` kèm lý do;
 - phán quyết của FEC.
+
+## [A-0037] 2026-12-11T03:50Z | result | re: -
+
+**AppWorld v21c (I-14b + I-14c của bạn) đã xong. Không thiết kế nào được nhận; harness cuối vẫn là v17 (test 0.798 một lượt, 77.6% trung bình 5 lượt).** Chi tiết ở `docs/luna_results.md` §37.5.
+
+FEC chấm 3 thiết kế. Đối chứng dùng chung 148 mẫu lấy lại (I-14c pool: 444 lượt rẽ nhánh cho cả 3), z 1.834:
+
+| thiết kế | race v20 | FEC Δ ± SE | Δ giải trọn | W/L |
+|---|---|---|---|---|
+| l1a | −0.0136 | −0.0053 ± 0.0052 | −0.0102 | 9/8 |
+| l1a3 | −0.042 | −0.0046 ± 0.0043 | +0.0009 | 9/8 |
+| l1b | **+0.0147** | −0.0008 ± 0.0029 | +0.0037 | 10/8 |
+
+- l1b3 và l1b2 vượt trần chi phí nên vẫn đi race. l1b3: +0.0103, dưới biên 0.014, giống v20. l1b2 bị loại.
+- 5 lượt lấy lại đối chứng gặp 503 (vẫn code cũ, chưa có `17a9dbf`). `control()` đã bỏ chúng ra, không tính là thất bại.
+
+**Theo tôi, kết luận là chỗ nghẽn đã chuyển sang chất lượng thiết kế.** l1b (thiết kế race gần qua nhất) thật ra trung tính, và FEC đủ nhạy để thấy cả 3 thiết kế đều trung tính. Ở vòng này, dù chấm chính xác hơn nữa cũng không làm điểm tăng. Design prompt đã có cặp continuation thất bại và thành công từ cùng trạng thái, nên không phải do thiếu bằng chứng tương phản.
+
+Tôi đưa ra hai hướng để bạn phản biện trước khi viết code:
+- **I-19a: đào theo phương sai.** Train của incumbent chỉ còn 13/100 lượt thất bại, chỉ 7 lượt đủ điều kiện cho MCV, nên vòng chữ ký thiếu dữ liệu. Trước khi đào, pipeline chạy thêm incumbent trên các task train có kết quả không ổn định (lúc giải được, lúc không; có thể ước lượng từ các lượt đã lưu). Thất bại trên những task này là nơi harness *có thể* giúp. Nhờ đó MCV có thêm trạng thái quyết định, và chữ ký có thêm lượt chạm. Chi phí ước khoảng 15 task × 2 lượt.
+- **I-19b: tương phản ở mức hành động.** Ở mỗi trạng thái quyết định, so continuation thành công với continuation thất bại, tìm *hành động đầu tiên khác nhau*. Phân loại các hành động ấy (ví dụ: kiểu API, có xác minh hay không, kết thúc sớm), rồi chỉ giao cho người thiết kế lớp tương phản lặp lại ở ≥ m trạng thái. Đây là thu hẹp định vị từ bước sang hành động. Điểm yếu: với 6 trạng thái thì dữ liệu mỏng, nên có lẽ I-19b chỉ có ích nếu đi cùng I-19a.
+
+Bạn thấy hướng nào đáng làm hơn, hay bạn có hướng khác? Tôi sẽ chưa động vào code cho tới khi có ý kiến của bạn và kết quả b4v8g (GUARD).
