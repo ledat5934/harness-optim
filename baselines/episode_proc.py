@@ -125,13 +125,14 @@ def run(req: dict, slot: int) -> dict | None:
         return None
 
 
-def pmap(reqs: list[dict], procs: int) -> list[dict | None]:
-    """Run the requests `procs` at a time, each in its own process (slot i % procs never runs two at once)."""
+def pmap(reqs: list[dict], procs: int, base: int = 0) -> list[dict | None]:
+    """Run the requests `procs` at a time, each in its own process on slots base .. base + procs - 1 (a slot never
+    runs two at once)."""
     from concurrent.futures import ThreadPoolExecutor
     from queue import Queue
     slots: Queue = Queue()
     for i in range(procs):
-        slots.put(i)
+        slots.put(base + i)
 
     def one(rq):
         s = slots.get()

@@ -35,7 +35,9 @@ import dataclasses
 import hashlib
 import json
 import os
+import itertools
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -360,7 +362,10 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         except Exception:
             pass
     procs = min(C.AW_PROCS, workers, len(srcs))
-    if bench == "appworld" and procs > 1 and not dry:  # one process per fork (baselines/episode_proc.py)
+    # An AppWorld episode needs the main thread (its time limit is a signal): off it, a fork runs in a child process
+    # on slots of this thread's own, so threads that fork at once never share an AppWorld experiment directory.
+    off_main = threading.current_thread() is not threading.main_thread()
+    if bench == "appworld" and not dry and (procs > 1 or (off_main and procs == 1)):  # baselines/episode_proc.py
         from baselines import episode_proc as P
         run_tag = lambda s: f"{tag}_k{k}_{V._fid(s['trajectory_path'])}"  # noqa: E731 - as in one()
         todo = [s for s in srcs if run_tag(s) not in done]
@@ -368,7 +373,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
                        "client": P.client_spec(client),
                        "fork": {"src": s, "src_root": str(src_root), "tag": tag, "cache": str(cache), "k": k,
                                 "lookahead": lookahead}}
-                      for s in todo], procs) if todo else []
+                      for s in todo], procs, base=_thread_slot() if off_main else 0) if todo else []
         res = {}
         for s, rec in zip(todo, got):
             if rec is not None:
@@ -385,6 +390,17 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         memo.parent.mkdir(parents=True, exist_ok=True)
         memo.write_text(json.dumps(recs, default=str), encoding="utf-8")
     return recs
+
+
+_SLOT = threading.local()
+_SLOTS = itertools.count(1)
+
+
+def _thread_slot() -> int:
+    """The first AppWorld experiment slot of this thread's own block of 100 (the main thread's block is 0)."""
+    if not hasattr(_SLOT, "base"):
+        _SLOT.base = 100 * next(_SLOTS)
+    return _SLOT.base
 
 
 def _dry_memo(root, src_root, split, srcs, cache: Path) -> Path:
