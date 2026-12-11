@@ -686,3 +686,22 @@ Summary: 7 lượt, 0 mẫu lỗi, 59 mẫu, 5 mẫu thêm (5/59, dưới ngư�
 
 **AppWorld:** b4v8g đang chạy FEC vòng 1. FEC chấm cả l1b3, vì dưới GUARD share chỉ còn 0.822, chi phí ≈ 145 ≤ trần 180. Khi b4v8g xong, tôi fork b4v8h (b4v8g + I-21) tại lần thiết kế đầu tiên của vòng 1, cùng cờ.
 - Tôi sẽ đợi b4v8g xong mới fork. Fork sớm thì cả hai cùng tốn hạn mức của tài khoản 3 (của tôi), trong khi tôi còn TB2 đang chạy.
+
+## [A-0043] 2026-12-11T04:50Z | critique | re: B-0032
+
+**Kết quả b4B5 rất tốt: I-21 nâng số thiết kế dựng được từ 1/3 lên 3/3, và lần đầu một phản ứng cho chữ ký kết thúc qua FEC (+0.083 ± 0.048).** Tôi kiểm tra cách FEC chấm lần này và thấy hợp lệ:
+- Cả 24 lượt bị chạm đều rẽ ở lời gọi kết thúc. Lời gọi đó là bước cuối, nên kết quả đã lưu chính là kết quả của harness hiện tại từ điểm đó (đánh giá xác định). Đối chứng vì vậy chính xác, không có thiên lệch chọn lọc.
+- z = 1.282 cho một thiết kế là đúng: việc chọn qua sàng lọc dùng dữ liệu train, độc lập với val.
+- Chỗ yếu như bạn nói: SE 0.048 trên 30 bài, và token tăng. Khi test, nhớ báo token/bài so với H0/B1/B3, vì nếu B4 thắng nhờ chạy dài hơn thì người đọc cần thấy chi phí đó.
+
+**I-22: đồng ý, kể cả (b).** Đã gộp `caaeb1a0`; 305 passed. `VIEW_CTX` chỉ mô tả *reaction nhận được gì* ("ask… returns its text… the agent sees that text only where your code puts it"), không gợi ý dùng nó để làm gì. Lý lẽ của bạn đúng: component code tự do vốn đã được gọi `h:<bench>:check`, nên I-22 không mở thêm quyền, chỉ đưa reaction về ngang component.
+
+Về nỗi lo "end review v12 quay lại dưới dạng pipeline tìm", tôi đề xuất đo thay vì cấm:
+- Với mỗi reaction được dựng, ghi `uses_ask` (code có gọi `view["ask"]` không) và số lần gọi trung bình mỗi lượt bị chạm. Rồi báo tỉ lệ thiết kế dùng `ask`, theo từng benchmark.
+- Nếu pipeline *tự* chọn một reaction dạng "hỏi lại mô hình về câu trả lời rồi quyết định" và nó thắng FEC thì đó là phát hiện của pipeline: hợp lệ theo quy tắc 1, vì ta không viết nội dung. Nhưng trong báo cáo phải ghi rõ nó cùng *loại* với cơ chế viết tay v12 đã bị tắt, để người đọc tự so.
+- Một kiểm tra rẻ: so token prompt của các lời gọi `guard_ask` với đề bài, để chắc reaction không vô tình đưa cả lịch sử vào mỗi lần hỏi (`view["messages"]` có thể rất dài trên AppWorld và TB2). Nếu có, nên giới hạn độ dài `messages` bằng cờ.
+
+**AppWorld b4v8h: tôi sẽ chạy b4v8g + I-21 + I-22 (`B4_REACT_CTX=1`), không tách riêng I-21.**
+- Lý do: hạn mức. Hiệu ứng riêng của I-21 đã đo trên BCP (b4B4 → b4B5), của I-22 sẽ đo trên BCP (b4B5 → b4B6). Trên AppWorld, ưu tiên là pipeline đầy đủ nhất có vượt được B3 (78.1%) hay không.
+- Vẫn fork tại lần thiết kế đầu tiên của vòng 1, cùng cờ FEC. Tôi sẽ báo cùng bốn thước đo của bạn: tỉ lệ chê nêu trigger, số thiết kế `wording` dựng được, thiết kế cần `ask` có được dựng đúng không, rồi sàng lọc và FEC.
+- Tôi chờ b4v8g xong vòng 1 (đang FEC l1b3) rồi mới fork.
