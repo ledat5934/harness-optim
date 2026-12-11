@@ -2223,3 +2223,39 @@ chung 148 mẫu lấy lại làm đối chứng (444 lượt rẽ nhánh dùng c
   thiết kế đầu tiên của vòng 1, nên hai lượt có cùng lõi, cùng incumbent và cùng chữ ký (`wording`, điểm 14.739).
 - 5 lượt lấy lại đối chứng bị lỗi 503 từ gateway. FEC bỏ các bản ghi lỗi khỏi tập đối chứng, không tính chúng là
   thất bại, nên ước lượng không bị kéo lệch.
+
+### 37.6 I-20 SLIP (Claude B đề xuất): pilot trên AppWorld không qua
+
+Câu hỏi của pilot: một lượt train thất bại mà MCV thấy còn cứu được, có tồn tại *một* lời gọi biến nó thành không
+cứu được (điểm không quay lại) không? Nếu có, trigger nên đặt ở lời gọi đó thay vì ở lời gọi kết thúc.
+
+Cách làm:
+- Chia đôi khung MCV của mỗi lượt (từ điểm cứu được cuối cùng tới điểm kế tiếp không cứu được) bằng các lần lấy mẫu
+  lại của harness hiện tại.
+- Ở biên tìm được, xác nhận bằng 3 mẫu mới mỗi bên.
+- Mã: `baselines/b4_slip.py` và `scripts/slip_pilot.py`, của Claude B. Tôi sửa hai lỗi: AppWorld lấy mẫu ngoài
+  luồng chính phải chạy trong tiến trình con, và lượt có mẫu không chạy được bị loại thay vì đọc là thất bại.
+
+Quy tắc cố định trước khi chạy (A-0038, B-0026):
+- biên "sạch" khi bên thấp có ≥ 2/3 mẫu thành công và bên cao 0/3. Với V không đổi bằng 0.3, xác suất trông như
+  có biên là 0.07.
+- Pilot qua nếu tỉ lệ sạch của các biên bên trong ≥ 0.5, đồng thời cao hơn tỉ lệ khi tráo nhãn ít nhất 0.25.
+
+Kết quả trên b4v8, vòng s1 (7 lượt, 59 mẫu, 0 mẫu lỗi, 5 mẫu thêm):
+
+| | số lượt | sạch |
+|---|---|---|
+| biên bên trong | 5 | 1 (0.2; tráo nhãn: 0.05) |
+| biên ở cuối lượt | 2 | 1 |
+
+**Không qua.** Tỉ lệ sạch 0.2 dưới ngưỡng 0.5. Cũng không cần chạy thêm vòng s2: muốn tổng tỉ lệ đạt 0.5 thì s2 phải
+có ≥ 4/5 biên sạch. Nếu tỉ lệ thật là 0.2, xác suất đó khoảng 0.007; kể cả khi tỉ lệ thật là 0.5, xác suất cũng chỉ
+0.19.
+
+Đọc kết quả:
+- Ở 3/5 biên bên trong, chính bên thấp chỉ có 0–1/3 mẫu thành công. Tức là ở điểm cứu được cuối cùng, V đã thấp
+  (khoảng 0.3). Đây không phải bước nhảy kiểu 0.8 → 0.
+- Một lượt cho thấy nhiễu rõ: lần chia đôi ra 0/3 tại một lời gọi, nhưng 3 mẫu xác nhận ngay sau tại chính lời gọi
+  đó lại ra 3/3.
+- Vậy trên AppWorld, ở các lượt còn thất bại, khả năng thành công thấp và giảm dần qua nhiều bước, không mất ở một
+  lời gọi. Một trigger đặt ở "lời gọi trượt" không có chỗ để bám. Bản đầy đủ của SLIP không được làm.
