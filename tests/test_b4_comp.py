@@ -261,3 +261,28 @@ if __name__ == "__main__":
         f()
         print("ok", f.__name__)
     print(f"{len(fns)} passed")
+
+
+def test_a_failed_stack_confirmation_falls_back_to_the_single_winner_it_was_built_on():
+    stack, single = ("root_s", ["a", "b"], 0.03), ("root_a", ["a"], 0.014)
+    seen = []
+
+    def confirm(pick, fec):
+        seen.append(pick[1])
+        if fec:  # judged footprint-exactly, not re-confirmed
+            return {"pass": True, "skipped": "fec"}
+        return {"pass": False}
+
+    got, cf, tried = M.adopt_first([(stack, False), (single, True)], confirm)
+    assert got == single and cf["skipped"] == "fec" and seen == [["a", "b"], ["a"]]
+    assert [t["ids"] for t in tried] == [["a", "b"], ["a"]] and tried[0]["pass"] is False
+    # a stack that passes is adopted, the single is not tried
+    seen.clear()
+    got, _, tried = M.adopt_first([(stack, True), (single, True)], confirm)
+    assert got == stack and seen == [["a", "b"]] and len(tried) == 1
+    # nothing passes: nothing adopted, the last confirmation decides
+    got, cf, _ = M.adopt_first([(stack, False), (single, False)], confirm)
+    assert got is None and cf["pass"] is False
+    # no confirmation applies: the first option is adopted as it is
+    got, cf, _ = M.adopt_first([(stack, False), (single, False)], lambda p, f: None)
+    assert got == stack and cf is None

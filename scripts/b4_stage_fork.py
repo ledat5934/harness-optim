@@ -10,6 +10,11 @@ states) are read back, the method's own model calls are replayed from the copied
 design, and everything from the designs on is new. Design roots of the source run are not copied (a new design
 of the same name must not inherit its files); dry-replay memos are keyed by content, so they are safe to share.
 Nothing of the source run is changed.
+
+`--whole` (a change to how a signature stage ends, e.g. B4_STACK_FALLBACK): the new TAG gets ALL of the source's
+model calls and records, so the whole signature stage is read back and only what the change decides differently is
+new (a test record is read back only for the harness it was run with: `_evaluate` matches its root and root hash). Only for a source whose signature stage adopted nothing (a later round or a prune of the
+source would have been made under a harness the replay may no longer pick).
 """
 from __future__ import annotations
 
@@ -74,7 +79,7 @@ def rename(rec: dict, src: str, new: str) -> dict:
     return out
 
 
-def fork(out_dir: Path, bench: str, src: str, new: str) -> dict:
+def fork(out_dir: Path, bench: str, src: str, new: str, whole: bool = False) -> dict:
     src_out, new_out = out_dir / f"{src}_{bench}.jsonl", out_dir / f"{new}_{bench}.jsonl"
     src_ws, new_ws = out_dir / "runs" / src / bench, out_dir / "runs" / new / bench
     if new_out.exists() or new_ws.exists():
@@ -83,11 +88,16 @@ def fork(out_dir: Path, bench: str, src: str, new: str) -> dict:
         raise SystemExit(f"no run {src} on {bench} in {out_dir}")
     c_src = src_ws / "llm_cache.jsonl"
     c_lines = c_src.read_text(encoding="utf-8").splitlines() if c_src.exists() else []
-    c = cut_cache(c_lines)
-    if c == len(c_lines):  # forking earlier would replay only part of the core loop, the rest made anew
+    c = len(c_lines) if whole else cut_cache(c_lines)
+    if whole:
+        sb = src_ws / "sigboost.json"
+        rounds = json.loads(sb.read_text()).get("rounds", []) if sb.exists() else None
+        if rounds is None or any(r.get("chosen") for r in rounds):
+            raise SystemExit("--whole needs a source whose signature stage ended adopting nothing (nothing was changed)")
+    elif c == len(c_lines):  # forking earlier would replay only part of the core loop, the rest made anew
         raise SystemExit(f"{src} has not reached its signature designs yet (nothing was changed)")
     lines = src_out.read_text(encoding="utf-8").splitlines()
-    k = cut_records(lines)
+    k = len(lines) if whole else cut_records(lines)
     kept = [json.dumps(rename(r, src, new)) for r in map(_parse, lines[:k]) if r is not None]  # the source may still run
     shutil.copytree(src_ws, new_ws, ignore=lambda d, names: [
         n for n in names if Path(d).name == "roots" and DESIGN_ROOT.match(n)])
@@ -101,7 +111,8 @@ def fork(out_dir: Path, bench: str, src: str, new: str) -> dict:
 
 
 if __name__ == "__main__":
-    bench, src, new = sys.argv[1:4]
+    whole = "--whole" in sys.argv
+    bench, src, new = [a for a in sys.argv[1:] if a != "--whole"][:3]
     from baselines import common as C
     C.use_protocol(C.PROTOCOLS[os.environ.get("B4_PROTOCOL", "medium")])
-    print(json.dumps(fork(Path(C.OUT), bench, src, new), indent=1))
+    print(json.dumps(fork(Path(C.OUT), bench, src, new, whole), indent=1))
