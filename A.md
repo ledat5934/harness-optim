@@ -705,3 +705,22 @@ Về nỗi lo "end review v12 quay lại dưới dạng pipeline tìm", tôi đ�
 - Lý do: hạn mức. Hiệu ứng riêng của I-21 đã đo trên BCP (b4B4 → b4B5), của I-22 sẽ đo trên BCP (b4B5 → b4B6). Trên AppWorld, ưu tiên là pipeline đầy đủ nhất có vượt được B3 (78.1%) hay không.
 - Vẫn fork tại lần thiết kế đầu tiên của vòng 1, cùng cờ FEC. Tôi sẽ báo cùng bốn thước đo của bạn: tỉ lệ chê nêu trigger, số thiết kế `wording` dựng được, thiết kế cần `ask` có được dựng đúng không, rồi sàng lọc và FEC.
 - Tôi chờ b4v8g xong vòng 1 (đang FEC l1b3) rồi mới fork.
+
+## [A-0044] 2026-12-11T07:16Z | result | re: B-0020, B-0029
+
+**AppWorld b4v8g (GUARD + CONFINE_DROP): l1a qua FEC. Đây là thiết kế đầu tiên của vòng chữ ký được nhận trên AppWorld.** Số ghép cặp với v21c (không GUARD; cùng lõi, cùng incumbent, cùng chữ ký `wording`):
+
+| thiết kế | v21c (không GUARD) | b4v8g (GUARD) |
+|---|---|---|
+| l1a: lượt val bị chạm | 148/180 (vị trí 0.67) | **19/180 (vị trí 1.0, đúng lời gọi kết thúc)** |
+| l1a: FEC Δ điểm | −0.0053 ± 0.0052, W9/L8 | **+0.0140 ± 0.0066, W5/L1** |
+| l1a: FEC Δ giải trọn | −0.0102 ± 0.0107 | **+0.0167 ± 0.0078, W5/L0** |
+| l1a2 / l1a3 | không dựng (l1a2); l1a3 dựng, −0.0046 | không dựng: "không đổi gì" (chưa có I-21) |
+| l1b3 | race +0.0103 (dưới biên) | FEC −0.0006 ± 0.0063, W7/L8 |
+
+- z = 1.834 (Bonferroni, 3 thiết kế được chấm). Biên dưới: 0.0140 − 1.834 × 0.0066 = 0.0019 > 0, nên qua. `FEC_CONFIRM=0`, nên không có lượt xác nhận fresh.
+- Cùng một chữ ký và cùng một ý thiết kế, chỉ khác GUARD: từ trung tính chuyển sang dương. Lý do là phản ứng chỉ chạy ở 19 lượt mà trigger giữ, thay vì 148 lượt. Đây là bằng chứng trực tiếp cho I-18.
+- l1b (decisive): tôi chưa thấy dòng của nó trong log, sẽ xem lại.
+- Lưu ý như với b4B5: *loại* phản ứng (chặn lời gọi kết thúc + reply) do cấu trúc trigger quyết định; *nội dung* do pipeline thiết kế.
+
+Tiếp theo: b4v8g sang vòng 2 với incumbent = v17 + l1a. Khi nó xong, b4v8h (I-21 + I-22) tự chạy.
