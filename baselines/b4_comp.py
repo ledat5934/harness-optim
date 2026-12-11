@@ -301,6 +301,13 @@ STACK_FALLBACK = os.environ.get("B4_STACK_FALLBACK", "1") == "1"
 # and one it branched on is replaced by a fork of it under the new harness from the divergence point (a complete run:
 # the prefix is the same under both). No new run is made.
 INHERIT = os.environ.get("B4_INHERIT", "0") == "1"
+# I-24 verification-cost feedback (B4_WHEN_COST): before any code is written, a decisive (or oracle) design's measured
+# precondition is also measured on the current harness's saved held-out runs: an edit acting where it holds changes
+# those runs from there on, and its footprint-exact judgment (FEC) costs FEC_K forks and one resample of each from
+# that point. When that cost is above the race it would replace (FEC_BUDGET x RACE_ROLLS x held-out tasks), the
+# design could only be raced, where effects of a few runs are not seen: the designer gets the measurement and may
+# narrow the precondition (within B4_MCV_WHEN_TRIES). An answer that still costs too much is kept as before.
+WHEN_COST = os.environ.get("B4_WHEN_COST", "0") == "1"
 PAR =int(os.environ.get("B4_PAR", "3"))
 # v18: Monte-Carlo decisive-step localisation (B4_MCV). Failed training runs of the current harness are resampled
 # from the state they were in at a few points of the run (the same harness: saved responses up to that agent call,
@@ -2491,11 +2498,12 @@ def ending_sig(sg: dict) -> bool:
 
 
 def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: list[dict], ws: Path,
-               srows, pool: list[dict] | None = None, prior: list[dict] = ()) -> dict:
+               srows, pool: list[dict] | None = None, prior: list[dict] = (), held: list[dict] | None = None) -> dict:
     """One LLM call: the response to a verified failure signature, as a candidate the core loop can build.
     `recs`: the current harness's training runs; `pool`: the runs the signature was mined on, when they span the
     lineage (excerpts come from them); `prior` (v17): responses already designed for this signature, which this
-    one must differ from. Raises ValueError when the answer is unusable."""
+    one must differ from. `held` (I-24, B4_WHEN_COST): the current harness's saved held-out runs, on which a
+    measured precondition's verification cost is measured. Raises ValueError when the answer is unusable."""
     src = pool or recs
     source = ("of the current harness and of the harnesses it was built from, back to the starting one"
               if pool else "all of the CURRENT harness")
@@ -2530,6 +2538,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
                    "titles_masked": prompt.count("<title>")} if orc else None  # A-0026: the log can check the prompt
     tg = "mcvdesign" if dec else "oracledesign" if orc else "sigdesign"
     msgs = [{"role": "user", "content": prompt}]
+    kept, wcost = None, None  # I-24: an answer whose precondition was measured right but costs too much to judge
     for t in range(MCV_WHEN_TRIES if need_when else 1):
         resp = client.chat(msgs, tag=f"b4:{bench}:{tg}{'_alt' if prior else ''}", max_tokens=4000,
                            fallback_no_reasoning=True)
@@ -2540,12 +2549,19 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
         if not need_when:
             break
         bad = decisive_when_issue(str(d.get("when") or "").strip(), cs, recs, srows, held_out=orc)
+        if bad is None and WHEN_COST and held:
+            wcost = when_cost(str(d.get("when") or "").strip(), held, srows)
+            bad = when_cost_issue(str(d.get("when") or "").strip(), wcost)
+            if bad is not None:
+                kept = (d, wcost)
         if bad is None:
             break
         msgs += [{"role": "assistant", "content": resp.content or ""},
                  {"role": "user", "content": bad + " Answer again with the whole JSON object."}]
     else:
-        raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
+        if kept is None:
+            raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
+        d, wcost = kept
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
     if kind in ("composite tool", "harness tool"):
@@ -2580,7 +2596,47 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
                                 f"{st['fail_plain']:.0%} of the other runs")
     if cand["when"]:
         cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
+    if wcost is not None:
+        cand["when_cost"] = {**wcost, "tries": t + 1}
     return cand
+
+
+def when_cost(expr: str, held: list[dict], srows) -> dict:
+    """I-24: what judging an edit that acts where `expr` holds would cost on the saved held-out runs `held`: the runs
+    where it holds, the share of each run left from the first call where it holds, and FEC's cost from there
+    (b4_fec.fec_cost: FEC_K forks and one resample of each touched run), against the race it would replace."""
+    code, pos = compile_when(expr), []
+    for x in held:
+        rows = srows(x["trajectory_path"])
+        for i, f in enumerate(rows):
+            try:
+                hit = eval(code, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs})  # noqa: S307 - whitelisted AST
+            except Exception:
+                hit = False
+            if hit:
+                pos.append(i / max(1, len(rows)))
+                break
+    pos.sort()
+    rem = sum(max(0.0, 1.0 - q) for q in pos)
+    nv = len({x.get("task_id") for x in held}) or 1
+    return {"runs": len(pos), "n": len(held), "median_position": round(pos[len(pos) // 2], 2) if pos else None,
+            "cost": F.fec_cost({"remaining": rem}, FEC_K), "cap": FEC_BUDGET * RACE_ROLLS * nv if FEC_BUDGET > 0
+            else FEC_SHARE * len(held) * (FEC_K + 1), "per_run": round(rem / len(pos), 3) if pos else 0.0}
+
+
+def when_cost_issue(expr: str, w: dict) -> str | None:
+    """I-24: what to tell the designer when an edit acting where `expr` holds could not be judged footprint-exactly
+    (None: it can). Says where the precondition holds and what that costs, not what to do there."""
+    if not w["runs"] or w["cost"] <= w["cap"]:
+        return None
+    fit = int(w["cap"] / ((FEC_K + 1) * max(w["per_run"], 1e-6)))
+    return (f"`when` = `{expr}` holds in {w['runs']} of {w['n']} saved held-out runs of the current harness, first "
+            f"at a median {w['median_position']:.0%} of the run. An edit that acts where it holds changes those runs "
+            f"from that point on; judging it by forking them there costs about {w['cost']:.0f} full runs, more than "
+            f"the {w['cap']:.0f} a fresh comparison costs, so it would be compared on fresh runs only, where an "
+            f"effect of a few runs is not seen. The decisive states are a few states of failed runs: state the "
+            f"situation they share that few other states have (the features at each state are shown above), so "
+            f"that `when` holds in about {fit} of the {w['n']} runs or fewer, and still at the decisive states.")
 
 
 def decisive_when_issue(expr: str, cases: list[dict], recs: list[dict], srows, held_out: bool = False) -> str | None:
@@ -3801,7 +3857,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -4201,12 +4257,14 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     if osg is not None:
                         sigs.append(osg)
                 built, designs = [], {j: [] for j in range(len(sigs))}
+                held = (val_saved(out, inc_root, val_split, tasks["val"][1],  # I-24: where FEC would judge
+                                  curv if Path(inc_root) == Path(C.H0_ROOT) else ()) if WHEN_COST and FEC else None)
                 for d in range(max(1, SIG_DESIGNS)):  # one design per signature first: v16's saved calls replay
                     for j, sg in enumerate(sigs):
                         cid = f"{'l' if SIG_POOL else 's'}{sr}{chr(97 + j)}" + (str(d + 1) if d else "")
                         try:
                             cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, rows_s, pool=pool,
-                                              prior=designs[j])
+                                              prior=designs[j], held=held)
                             designs[j].append(cand)
                             if cand.get("oracle"):  # A-0025: what the precondition also fires on
                                 cand["oracle_precision"] = oracle_precision(cand.get("when"), rtr, rows_s)
@@ -4222,6 +4280,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                 {"id": cid, "slot": cand["slot"], "kind": cand["edit_type"], "name": cand["name"],
                                  "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"],
                                  "guard": bool(cand.get("guard")),
+                                 **({"when_cost": cand["when_cost"]} if cand.get("when_cost") else {}),
                                  **({"confine": {k: got["confine"][k] for k in (
                                      "target", "inside", "early", "outside", "precision", "recall")}}
                                     if got.get("confine") else {}),
