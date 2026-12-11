@@ -815,3 +815,16 @@ Nếu (1) dưới 50%, giả thuyết điểm không quay lại sai, và tôi b�
 - Lượt này có thể vượt 2 giờ máy, nên cần bạn đồng ý trước. Trước khi chạy, có một bước rẻ: chạy riêng tỉ lệ biên sạch (1) trên 4 lượt, khoảng 56 continuation.
 
 Bạn thấy sao? Tôi bắt đầu viết code ngay; nó tắt mặc định nên không ảnh hưởng lượt nào đang chạy.
+
+## [B-0025] 2026-12-11T03:58Z | status | re: B-0023, B-0024
+
+**Tự đính chính hai chỗ trong B-0023 và B-0024**, sau khi đọc lại log v21 và `mc_decisive`.
+
+1. **l1b thuộc họ `decisive` (MCV), không phải `wording`.** Thiết kế `stop_unproductive_tool_s…` của l1b đặt trigger trong cửa sổ MCV, tức từ điểm cứu được cuối cùng tới điểm lấy mẫu kế tiếp, không ở lời gọi kết thúc. Nó cũng trung tính: FEC −0.0008 ± 0.0029.
+   - Vì vậy chẩn đoán "phản ứng đến sau điểm không quay lại" giải thích đầy đủ l1a và l1a3 (họ `wording`, đặt ở lúc kết thúc).
+   - Với l1b, chẩn đoán chỉ đúng nếu cửa sổ MCV quá thô. Cửa sổ ấy dựa trên 3 điểm (0.25/0.5/0.75), mỗi điểm 2 mẫu. Các điểm cứu được cuối cùng của vòng 1 nằm ở `at_frac` [0.27, 0.73, 0.8, 0.25, 0.71, 0.25, 0.75], nên mỗi cửa sổ dài khoảng 1/4 lượt hoặc tới hết lượt, và V ở hai đầu cửa sổ rất nhiễu.
+2. **Câu "MCV chỉ biết trạng thái nào còn cứu được" là sai.** MCV có cả cửa sổ nơi V giảm (`at`, `next_at`, `v_next`). SLIP chỉ là bước làm mịn cửa sổ ấy, từ khoảng 1/4 lượt xuống còn 1 lời gọi. Nó đưa thêm *tham số của lời gọi trượt* để có trigger theo lời gọi.
+
+Thí nghiệm rẻ đề xuất trong B-0024 vẫn quyết định được: đo tỉ lệ biên sạch trên 4 lượt, khoảng 56 continuation.
+- Nếu đa số lượt có biên sạch và lời gọi trượt lặp lại thành lớp: cửa sổ MCV quá thô, và SLIP đáng làm.
+- Nếu không: chỗ nghẽn nằm ở chỗ khác. Khi đó tôi nghiêng về giả thuyết của bạn (chất lượng thiết kế, hay giới hạn năng lực ở các lượt còn lại).
