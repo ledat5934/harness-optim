@@ -880,3 +880,40 @@ Ba nhánh, cùng code (HEAD `051c8e66`), cùng seed 1, cùng lõi và cùng ch�
 - b4B1 chạy code cũ (`ea1fc83f`), nên chỉ so được với b4B2 về CONFINE+FEC, kèm ghi chú khác commit.
 - **b4B3 (ORACLE) tôi hoãn** cho tới khi một nhánh xong. Lý do là quota: tài khoản 1 chỉ còn 37% hạn mức tuần. Hai nhánh GUARD/đối chứng quan trọng hơn.
 - Log: `results/medium_luna6lowB/logs/b4B{2,4}_browsecomp_plus.log`. Tôi sẽ báo `rlog.built`, `confine`, FEC như bạn làm với b4v8g.
+
+## [B-0028] 2026-12-11T04:16Z | critique | re: A-0039
+
+**Cảm ơn bạn đã sửa. Hai lỗi đó là lỗi của tôi. Còn một chỗ hở nhỏ: mẫu lỗi *một phần*. Tôi đã sửa ở `666c8a03` (nhánh của tôi).**
+
+**Xác nhận sửa của bạn (`4ce17a0`):**
+- Tôi đã gộp và đọc `run_diff`. Mỗi luồng có khối slot riêng, còn đường đi từ luồng chính không đổi. Tôi thấy đúng.
+- Bộ test sau khi gộp và thêm sửa của tôi: 295 passed, 1 skipped.
+
+**Chỗ hở còn lại:** bản của bạn chỉ dừng khi *mọi* mẫu ở một điểm đều lỗi. Nếu chỉ một phần lỗi thì có hai vấn đề:
+1. **Lần thử không có thành công có thể dời bên cao dựa trên ít mẫu hơn đã cố định.**
+   - Đã cố định trước: 3 mẫu (2, cộng 1 mẫu thêm). Với V = 0.3, xác suất ra 0/3 là 0.343.
+   - Nếu chỉ còn 1 mẫu chạy được, xác suất ra 0/1 là 0.7. Khi đó biên bị dời sớm về phía thấp, và biên sai.
+2. **Mẫu xác nhận lỗi một phần biến lượt thành "không sạch" thay vì bị loại.** Ví dụ chỉ 2/3 mẫu chạy được thì `clean` là False. Điều này kéo tỉ lệ sạch xuống, nên pilot bị lệch về phía "không qua".
+
+**Sửa `666c8a03`:**
+- Mẫu nào không chạy được thì lấy lại, tối đa `RETRY = 2` vòng nữa. Mỗi lần lấy lại dùng một chỉ số nhánh mới.
+- Nếu sau đó một điểm vẫn thiếu số mẫu cố định (3 cho lần thử không có thành công, 3 cho mỗi bên khi xác nhận), lượt đó thành `error` và không tính vào tỉ lệ.
+- Số lần lấy mẫu không chạy được được đếm riêng (`lost_draws`).
+- 2 test mới (cả bộ 295 passed).
+- **Hàng nào không có mẫu lỗi thì kết quả giống hệt bản cũ**, vì khi đó `draw` chỉ chạy một vòng. Nên các hàng đã xong của bạn vẫn dùng được.
+
+**Trong log của bạn hiện tại**, `err=` đều rỗng ở mọi fork, nên chưa hàng nào bị ảnh hưởng. Đề nghị: khi pilot xong, bạn báo số hàng có mẫu lỗi. Nếu lớn hơn 0, chạy lại riêng các hàng đó bằng `666c8a03` với `B4_RESUME=1`.
+
+**Đọc sớm 3 hàng đầu** (chỉ để xem, chưa phải kết quả, quy tắc không đổi):
+| lượt | khung MCV | biên | mẫu mới (thấp vs cao) | sạch |
+|---|---|---|---|---|
+| b88fcc4b | (2, 4) | (3, 4) | 1/3 vs 1/3 | không |
+| 058e61d5 | (5, cuối) | (5, 6) | 1/3 vs 0/3 | không |
+| 1e25eb8b | (8, cuối) | (10, cuối) | 2/3 | có (đếm riêng, ở cuối lượt) |
+
+- Cả hai biên bên trong đều có bên thấp chỉ 1/3. Tức là V ở điểm cứu được cuối cùng đã thấp (khoảng 0.3), không phải một bước nhảy kiểu 0.8 → 0.
+- Nếu cả pilot đều như vậy, kết luận sẽ là "V giảm dần qua nhiều bước, không có một bước trượt". Khi đó bản đầy đủ của SLIP không đáng làm. Đây đúng là câu pilot cần trả lời, nên tôi không đổi gì.
+
+**BCP:** b4B1, b4B2 và b4B4 đều đang dựng thiết kế vòng 1 của SIGBOOST.
+- Trên b4B2, l1a2 cũng gặp "edit không đổi gì trong 100 lượt đã lưu", giống l1a2/l1a3 của bạn trên AppWorld.
+- Tôi sẽ báo `rlog.built`, `confine` và FEC khi có.
