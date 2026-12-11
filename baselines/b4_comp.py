@@ -158,6 +158,8 @@ from baselines import b4_cluster as K
 from baselines import b4_diff as D
 from baselines import b4_fec as F
 from baselines import b4_graph as GR
+from baselines import b4_guard as GD
+from baselines import b4_guardrt as GRT
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_oracle as O
@@ -191,6 +193,8 @@ REACH_TRIES = int(os.environ.get("B4_REACH_TRIES", "2"))  # rewrites asked for a
 CONFINE = os.environ.get("B4_CONFINE", "0") == "1"  # I-14: a signature response acts only where its trigger holds
 CONFINE_PREC = float(os.environ.get("B4_CONFINE_PREC", "0.5"))  # least share of the runs it changes that are inside
 CONFINE_TRIES = int(os.environ.get("B4_CONFINE_TRIES", "2"))  # rewrites asked for an edit that acts beyond it
+# A-0034: a build that still acts beyond its trigger after its rewrites is dropped (default: kept, the most precise)
+CONFINE_DROP = os.environ.get("B4_CONFINE_DROP", "0") == "1"
 END_FAMILIES = ("self-report", "wording")  # signatures tested on the call that ends the run (b4_signatures)
 FEC = os.environ.get("B4_FEC", "0") == "1"  # I-14: footprint-exact evaluation on held-out runs in place of the race
 FEC_K = int(os.environ.get("B4_FEC_K", "2"))  # forks of a response per held-out run it touches
@@ -477,53 +481,11 @@ STEP_FEATURES = {
 }
 
 
-def step_rows(path: str, fin: str | None) -> list[dict]:
-    """STEP_FEATURES at every executed call of a saved run: the state a component could test at that point."""
-    ev = V.load_events(path)
-    budget = max(1, int(next((e for e in ev if e.get("type") == "task"), {}).get("max_steps") or 30))
-    rows, calls, results, tools = [], set(), set(), []
-    hist = idle = bare = reply = since = errs = newn = 0
-    last_err = None
-    for e in ev:
-        if e.get("type") == "llm" and "check" not in e:
-            idle += 1
-            bare += not e.get("tool_calls")
-            reply = len(str(e.get("content") or ""))
-        if e.get("type") != "step":
-            continue
-        tool, obs = e.get("tool"), str(e.get("observation") or "")
-        key = (tool, json.dumps(e.get("args"), sort_keys=True, default=str))
-        is_fin = bool(fin and tool == fin)
-        ans = " ".join(str(v) for v in (e.get("args") or {}).values()) if is_fin and isinstance(e.get("args"), dict) else ""
-        run_len = 1
-        for t in reversed(tools):
-            if t != tool:
-                break
-            run_len += 1
-        hist += len(obs)
-        since = 0 if (obs and obs not in results) else since + 1
-        newn += int(bool(obs) and obs not in results)
-        n = len(rows) + 1
-        if _is_error(obs):
-            errs, last_err = errs + 1, n
-        rows.append({"step": n, "step_frac": n / budget, "steps_left": max(0, budget - n), "result_chars": len(obs),
-                     "is_error": int(_is_error(obs)), "is_repeat": int(key in calls),
-                     "dup_result": int(bool(obs) and obs in results), "calls_since_new": since,
-                     "same_tool_run": run_len,
-                     "new_tool": int(tool not in tools), "tools_so_far": len(set(tools) | {tool}),
-                     "history_chars": hist, "no_call_replies": bare,
-                     "refused_calls": max(0, idle - 1 - bare), "reply_chars": reply,
-                     "is_finish": int(is_fin), "answer_len": len(ans) if is_fin else 0,
-                     "answer_hedged": int(is_fin and (not ans.strip() or bool(R._HEDGE.search(ans[:400])))),
-                     "is_last": 0, "errors_so_far": errs, "since_error": n - last_err if last_err else n,
-                     "new_so_far": newn})
-        calls.add(key)
-        results.add(obs)
-        tools.append(tool)
-        idle = bare = reply = 0
-    if rows:
-        rows[-1]["is_last"] = 1
-    return rows
+def step_rows(path: str, fin: str | None, ending: dict | None = None, decide: bool = False) -> list[dict]:
+    """STEP_FEATURES at every executed call of a saved run: the state a component could test at that point. The code
+    is b4_guardrt.rows_from_events, which a guarded response (I-18) runs on its live run: one measurement for both.
+    decide (B4_GUARD): the row of a call that ends the run is the state that call is decided in (see there)."""
+    return GRT.rows_from_events(V.load_events(path), fin, ending, decide)
 
 
 def compile_when(expr: str):
@@ -1517,6 +1479,8 @@ def implement(client, bench: str, cand: dict, parent: Path, dest: Path, feedback
               shapes: str = "", history: str = "") -> tuple[bool, str]:
     """One proposer call that writes the variant file into a fresh copy of `parent`, selects it in bundle.json, and
     runs the static gate. Returns (ok, reason)."""
+    if cand.get("guard"):  # I-18: the model writes only the reaction; the pipeline writes where it acts
+        return implement_guard(client, bench, cand, parent, dest, feedback, shapes, history)
     slot, vname = cand["slot"], cand["vname"]
     cur = root_bundle_raw(parent).get(slot) or {"name": "default", "config": {}}
     files = [parent / "variants" / slot / f"{cur['name']}.py"]
@@ -1571,6 +1535,34 @@ def implement(client, bench: str, cand: dict, parent: Path, dest: Path, feedback
     return True, ""
 
 
+def implement_guard(client, bench: str, cand: dict, parent: Path, dest: Path, feedback: str = "",
+                    shapes: str = "", history: str = "") -> tuple[bool, str]:
+    """I-18 GUARD: one proposer call that writes the reaction of a guarded response; the pipeline writes the agent
+    loop variant around the parent's loop (b4_guard.write_root) and runs the static gate. Returns (ok, reason)."""
+    rel = GD.reaction_rel(cand["vname"])
+    feats = "\n".join(f"  {k}: {v}" for k, v in STEP_FEATURES.items())
+    wv = when_view(cand["when"], cand["when_obs"]) if cand.get("when") and cand.get("when_obs") else ""
+    prompt = GD.prompt(cand, feats, ", ".join(sorted(IMPORTS - {"__future__"})), MAX_LITERAL, wv, shapes, history,
+                       feedback)
+    C.new_candidate(dest, parent, {"method": "b4", "cand": cand["id"], "slot": "agent_loop", "variant": cand["vname"],
+                                   "guard": True})
+    resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:impl", max_tokens=12000,
+                       fallback_no_reasoning=True)
+    (dest.parent / f"{dest.name}_reply.txt").write_text(resp.content or "", encoding="utf-8")
+    got = reply_files(resp)
+    body = got.get(rel) or next((v for k, v in got.items() if k.endswith(".py")), None)
+    if not body:
+        return False, f"no `### FILE: {rel}` block in the answer"
+    GD.write_root(dest, root_bundle_raw(parent), cand, body)
+    bad = GD.reaction_issue(body)
+    if bad:
+        return False, bad
+    ok, glog = C.static_gate(dest)
+    if not ok:
+        return False, "validation failed (import / registry / offline toy run):\n" + glog[-1200:] + gate_hint(glog)
+    return True, ""
+
+
 # ---------------------------------------------------------------- evaluation helpers
 def ref_cache(bench: str, root) -> Path:
     base = C.RUNS / "diff_ref" / bench
@@ -1616,7 +1608,7 @@ class Reject(Exception):
 
 
 def prev_code(root: Path, cand: dict, cap: int = 9000) -> str:
-    f = Path(root) / "variants" / cand["slot"] / f"{cand['vname']}.py"
+    f = GD.code_file(Path(root), cand)
     if not f.exists():
         return ""
     return ("\nYour previous file (correct it; keep the parts that are right):\n```python\n"
@@ -1780,6 +1772,17 @@ def confine_gap(cand: dict, cf: dict | None) -> str:
             + ("\nWhere your code acted instead:\n" + "\n".join(ex) if ex else ""))
 
 
+def confined_or_drop(best: dict) -> dict:
+    """B4_CONFINE_DROP (A-0034): the build kept for a candidate must act where its trigger holds; one that still acts
+    beyond it after every rewrite is not measured (else the free-code path is a way around the trigger)."""
+    cf = best.get("confine")
+    if CONFINE and CONFINE_DROP and cf and cf["touched"] and cf["precision"] < CONFINE_PREC:
+        raise Reject("NOT CONFINED", f"after its rewrites the edit still acts beyond its trigger: it changed "
+                                     f"{cf['touched']} saved runs, {cf['inside']} of them where and after the trigger "
+                                     f"holds (precision {cf['precision']}, needed {CONFINE_PREC})")
+    return best
+
+
 def build_rank(got: dict) -> tuple:
     """Which of a candidate's builds to keep: the one that reaches the most saved runs; with B4_CONFINE one confined
     to its trigger first, then the most runs changed inside it (none confined: the most precise)."""
@@ -1806,7 +1809,7 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
         if ok:
             known = set().union(*(str_consts(f.read_text(encoding="utf-8"))
                                   for f in (Path(inc_root) / "variants").rglob("*.py")))
-            src = (root / "variants" / cand["slot"] / f"{cand['vname']}.py").read_text(encoding="utf-8")
+            src = GD.code_file(root, cand).read_text(encoding="utf-8")
             why = lint_code(src, linter, [bench, bench.split("_")[0]], known) or ""
             if not why and cand.get("oracle") and ORACLE_GATE.get("refs") \
                     and O.leaks(src, ORACLE_GATE["refs"], ORACLE_GATE.get("seen")):  # I-17: no data in the code
@@ -1826,7 +1829,7 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                 longest = [s for s, x in sorted(zip(cur, dry), key=lambda p: -(p[1].get("n_saved") or 0))
                            if not x.get("unfaithful")][:N_TRACE]
                 tr = line_trace(bench, split, longest, root, inc_root, client,
-                                root / "variants" / cand["slot"] / f"{cand['vname']}.py")
+                                GD.code_file(root, cand))
                 why = (f"the edit changed nothing in any of {dmap['n']} saved runs replayed under it: its condition "
                        "never held, or its action left every model request and every executed action unchanged. "
                        "Make the condition one that holds on ordinary runs of this harness. The model is offered "
@@ -1839,13 +1842,13 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
             else:
                 got = {"root": root, "dry": dry, "map": dmap, "attempts": attempt + 1}
                 cf = None
-                if CONFINE and cand.get("trigger") is not None:  # where it acts against where its trigger holds
+                if (CONFINE or cand.get("guard")) and cand.get("trigger") is not None:  # acts vs. where it holds
                     cf = got["confine"] = F.confine(dry, cur, cand["trigger"], V.load_events)
                 short = reach_gap(cand, dmap, cf["hit"] if cf else None)
-                wide = confine_gap(cand, cf)
+                wide = "" if cand.get("guard") else confine_gap(cand, cf)  # I-18: confined by construction
                 cv = None
                 if X.CRITIC and criticised < X.CRITIC_TRIES and attempt + 1 < (tries or IMPL_TRIES):
-                    vfile = root / "variants" / cand["slot"] / f"{cand['vname']}.py"
+                    vfile = GD.code_file(root, cand)
                     cv = X.critic(client, bench, cand, vfile.read_text(encoding="utf-8"), dry, cur, dmap,
                                   when_defs(cand.get("when")), B._ask_json)
                     got["critic"] = cv
@@ -1860,13 +1863,13 @@ def build(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
                 elif wide and confined < CONFINE_TRIES:
                     confined, why = confined + 1, wide + ("\nAlso: " + short if short else "")
                 elif not short or asked >= REACH_TRIES:
-                    return best
+                    return confined_or_drop(best)
                 else:
                     asked, why = asked + 1, short
         print(f"    [{cand['id']}] attempt {attempt}: {why[:160]}", flush=True)
         feedback = why + prev_code(root, cand)
     if best:  # a narrow edit that works is still measured
-        return best
+        return confined_or_drop(best)
     raise Reject("NOT BUILT" if "changed nothing" not in why else "DEAD CODE", why[:400])
 
 
@@ -3113,7 +3116,8 @@ def stack_root(ws: Path, wins: list[tuple[dict, Path]], inc_root: Path) -> tuple
     stack so far (`compose`); one whose slot the stack already changed is left out. (root, ids stacked)."""
     root, ids = wins[0][1], [wins[0][0]["id"]]
     for cand, r in wins[1:]:
-        row = {"slot": cand["slot"], "variant": cand["vname"], "_parent": inc_root, "id": cand["id"]}
+        row = {"slot": cand["slot"], "variant": cand["vname"], "_parent": inc_root, "id": cand["id"],
+               "guard": bool(cand.get("guard"))}
         got = compose(r, row, root, ws / "roots" / f"stack_{'_'.join(ids + [cand['id']])}_on_"
                                                    f"{C.tree_hash(Path(inc_root))[:8]}")
         if got is not None:
@@ -3225,6 +3229,8 @@ def compose(root: Path, row: dict, inc_root: Path, dest: Path) -> Path | None:
     its slot selection, everything else from `inc_root`. Only when the incumbent still runs, in that slot, the
     variant the candidate was built on. None when it cannot be composed or does not pass the static gate."""
     slot, vname = row["slot"], row["variant"]
+    if row.get("guard"):  # I-18: a guarded response wraps whatever agent loop the incumbent has
+        return compose_guard(root, row, inc_root, dest)
     src = Path(root) / "variants" / slot / f"{vname}.py"
     if not src.exists() or root_bundle_raw(inc_root).get(slot) != root_bundle_raw(row["_parent"]).get(slot):
         return None
@@ -3234,6 +3240,25 @@ def compose(root: Path, row: dict, inc_root: Path, dest: Path) -> Path | None:
     apply_files(dest, {f"variants/{slot}/{vname}.py": src.read_text(encoding="utf-8")})
     bundle = root_bundle_raw(inc_root)
     bundle[slot] = {"name": vname, "config": {}}
+    (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    return dest if C.static_gate(dest)[0] else None
+
+
+def compose_guard(root: Path, row: dict, inc_root: Path, dest: Path) -> Path | None:
+    """I-18: a guarded response placed on `inc_root`: its variant, reaction and runtime, wrapped around the incumbent's
+    agent loop (which may itself be a guarded response: they nest). None when it does not pass the static gate."""
+    vname = row["variant"]
+    files = (f"variants/agent_loop/{vname}.py", GD.reaction_rel(vname), f"variants/agent_loop/{GD.RUNTIME_NAME}")
+    if any(not (Path(root) / f).exists() for f in files):
+        return None
+    if dest.exists():
+        shutil.rmtree(dest)
+    C.new_candidate(dest, inc_root, {"method": "b4", "cand": row["id"], "slot": "agent_loop", "variant": vname,
+                                     "composed": True, "guard": True})
+    apply_files(dest, {f: (Path(root) / f).read_text(encoding="utf-8") for f in files})
+    bundle = root_bundle_raw(inc_root)
+    inner = bundle.get("agent_loop") or {"name": "default", "config": {}}
+    bundle["agent_loop"] = {"name": vname, "config": {"inner": inner["name"], "inner_config": inner.get("config") or {}}}
     (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
     return dest if C.static_gate(dest)[0] else None
 
@@ -3669,7 +3694,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES], "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3791,7 +3816,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                 fb = (f"An earlier version of this edit was measured on {row['outcome']['n']} runs. Clear effects: "
                       f"{effects_view(row['effects'])}. Success: {row['outcome']['W']} wins / {row['outcome']['L']} losses. "
                       f"The reviewer asks for this change: {row['review']['revision']}\nThe earlier code:\n```python\n"
-                      + (row["_root"] / "variants" / cand["slot"] / f"{cand['vname']}.py").read_text(encoding="utf-8")[:9000] + "\n```")
+                      + GD.code_file(row["_root"], cand).read_text(encoding="utf-8")[:9000] + "\n```")
                 row2 = trial(client, bench, tr_split, c2, inc_root, cur, ws, out, linter, cfg, rng, fin, feats, r,
                              ctx["facts"], fb=fb)
                 rows.append(row2)
@@ -4022,6 +4047,13 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         if SIGBOOST:  # B4 v15: residual signature boosting (localise -> design -> test, on the current residuals)
             slog: dict = {"rounds": []}
             esig = None if fin else end_signature(usable(shared["h0_train"]))
+            gcache: dict[str, list] = {}
+
+            def grows(path):  # I-18: the rows a guarded response tests, an ending call's row as it is decided
+                if path not in gcache:
+                    gcache[path] = step_rows(path, fin, esig, decide=True)
+                return gcache[path]
+            rows_s = grows if GD.GUARD else srows  # one row function for the miner, the designer and the trigger
             nv = max(1, len(tasks["val"][1]))
             srolls = max(bk.get("rolls", 1), -(-GIVEUP_MIN_RUNS // nv))
             lineage = usable(shared["h0_train"]) if SIG_POOL else []  # training runs of the harnesses so far
@@ -4040,11 +4072,11 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     seen = {x["trajectory_path"] for x in rtr}
                     pool = [x for x in lineage if x["trajectory_path"] not in seen] + rtr
                     lineage = pool
-                    mined = S.mine(sig_infos(pool, fin, esig, srows), STEP_FEATURES, bool(fin), k=SIG_K,
+                    mined = S.mine(sig_infos(pool, fin, esig, rows_s), STEP_FEATURES, bool(fin), k=SIG_K,
                                    current={x["trajectory_path"] for x in rtr if not x["success"]})
                 else:
                     pool = None
-                    mined = S.mine(sig_infos(rtr, fin, esig, srows), STEP_FEATURES, bool(fin), k=SIG_K)
+                    mined = S.mine(sig_infos(rtr, fin, esig, rows_s), STEP_FEATURES, bool(fin), k=SIG_K)
                 rlog["mined"] = {k: v for k, v in mined.items() if k != "kept"}
                 rlog["signatures"] = [S.public(x) for x in mined["kept"]]
                 print(f"  [b4 {bench}] signature round {sr}: {rlog['train']} {rlog['mined']}; kept "
@@ -4066,18 +4098,23 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     for j, sg in enumerate(sigs):
                         cid = f"{'l' if SIG_POOL else 's'}{sr}{chr(97 + j)}" + (str(d + 1) if d else "")
                         try:
-                            cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, srows, pool=pool,
+                            cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, rows_s, pool=pool,
                                               prior=designs[j])
                             designs[j].append(cand)
                             if cand.get("oracle"):  # A-0025: what the precondition also fires on
-                                cand["oracle_precision"] = oracle_precision(cand.get("when"), rtr, srows)
-                            if CONFINE:  # I-14: where the trigger of the response first holds on each training run
-                                cand["trigger"] = trigger_steps(cand, sg, rtr, srows)
+                                cand["oracle_precision"] = oracle_precision(cand.get("when"), rtr, rows_s)
+                            if CONFINE or GD.GUARD:  # I-14: where the trigger of the response first holds
+                                cand["trigger"] = trigger_steps(cand, sg, rtr, rows_s)
+                            if GD.GUARD and cand.get("trigger") is not None:  # I-18: the pipeline writes the "where"
+                                g = GD.spec(cand, sg, fin, esig, END_FAMILIES)
+                                if g is not None:
+                                    cand["guard"], cand["slot"] = g, "agent_loop"
                             got = build(client, bench, tr_split, cand, inc_root, rtr, ws, linter, cfg)
                             built.append((cand, got, j))
                             rlog.setdefault("built", []).append(
                                 {"id": cid, "slot": cand["slot"], "kind": cand["edit_type"], "name": cand["name"],
                                  "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"],
+                                 "guard": bool(cand.get("guard")),
                                  **({"confine": {k: got["confine"][k] for k in (
                                      "target", "inside", "early", "outside", "precision", "recall")}}
                                     if got.get("confine") else {}),
