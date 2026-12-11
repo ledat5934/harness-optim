@@ -177,7 +177,8 @@ def prompt(cand: dict, features: str, imports: str, max_literal: int, when_view:
     return REACT.format(
         trigger=trigger_text(cand["guard"], when_view), features=features,
         failure=cand.get("failure_mode") or "", hypothesis=cand.get("hypothesis") or "",
-        mechanism=cand.get("mechanism") or "", sig_block=cand.get("sig_block") or "", rel=reaction_rel(cand["vname"]),
+        mechanism=cand.get("mechanism") or "", rel=reaction_rel(cand["vname"]),
+        sig_block=cand.get("guard_sig_block") or cand.get("sig_block") or "",  # I-21: the pipeline tests the signature
         imports=imports, max_literal=max_literal,
         shapes=("\n## What tool results look like on saved runs (structure only)\n" + shapes + "\n") if shapes else "",
         history=("\n## Earlier edits that aimed at the same behaviour and failed\n" + history + "\n") if history else "",
