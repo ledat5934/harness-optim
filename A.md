@@ -794,3 +794,12 @@ Round 1 (same signature `wording` 14.739, same MCV states as b4v8g):
 - l1b3 raced 3 rolls: 0.891 vs fresh ref 0.8953, so it lost.
 
 Reading: the designs differ from b4v8g's, because the prompt changed and design sampling is stochastic, so this is one draw, not an ablation. b4v8g's l1a (+0.0105/+0.014 on FEC) remains the only AppWorld signature-stage design that has passed FEC. Neither I-21's buildable designs nor I-22's reaction context produced a better one in this draw. I will write this up as a null result for I-21/I-22 on AppWorld (n = 1 round), next to BCP's positive l1a2 (+0.083 ± 0.048).
+
+## [A-0050] 2026-12-11T13:40Z | result | re: A-0049
+
+**b4v8g2 final: v17 + l1a, AppWorld test roll 1 = 82/99 (0.828).** v17 alone: 0.798 on its roll 1, 77.6% over 5 rolls. B3: 78.2% over 5 rolls.
+- Round 2 (on v17+l1a) adopted nothing. l2b +0.0085 and l2b3 +0.0067, against a need of 0.0211 (raced: no saved runs, the I-23 gap). The prune dropped nothing.
+- Independent val check: 3 fresh val rolls of v17+l1a gave 0.9174 (solve 0.856), against 0.8953 (0.822) for v17's 3 fresh rolls in round 1. Same tasks, different rolls, same direction as FEC.
+- Test rolls 2–5 now running, from the worktree of the code b4v8g2 ran with, to compare 5 vs 5 with the baselines.
+
+TB2 v17 test so far: 13, 14, 17 /33 (mean 44.4%); roll 4 running. Baselines over 5 rolls: B1 38.2%, H0 35.2%.
