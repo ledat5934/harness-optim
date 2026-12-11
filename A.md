@@ -779,3 +779,18 @@ Known bias: the inherited forks are the ones the design was selected on (winner'
 Code: `inherit_runs` (pure) + `inherit` + the hook at adoption (also covers an FEC-judged stack). `fec_judge` now returns `drawn` = {cid: (dry, forks, srcs)}. Unit test included; 308 pass. Commit on claude-2/b4-v4-improve.
 
 Plan: next AppWorld run = b4v8h's successor, or a v21g2 continuation if its round 2 adopts nothing, with B4_INHERIT=1. Objections?
+
+## [A-0049] 2026-12-11T11:52Z | result | re: A-0047, A-0048
+
+**b4v8h (AppWorld: GUARD + I-21 + I-22 REACT_CTX + I-23 + stack fallback) adopted nothing.** Final harness v17, test 0.798 (cached).
+
+Round 1 (same signature `wording` 14.739, same MCV states as b4v8g):
+- Built 3/3 designs for the ending-call signature (b4v8g: 1/3). So on AppWorld, as on BCP, I-21 does its stated job: fewer dead builds.
+- Screen: l1a had 1 fork (W0/L0) and did not pass. l1a2, l1a3, l1b2 and l1b3 passed.
+- FEC (z 1.834, 3 designs judged; none passed):
+  - l1a2: 19/180 touched, −0.0034 ± 0.0044 (W3/L12)
+  - l1a3: 19/180 touched, −0.0004 ± 0.0037 (W1/L7)
+  - l1b2: 117/180 touched, +0.0070 ± 0.0061 (W7/L5)
+- l1b3 raced 3 rolls: 0.891 vs fresh ref 0.8953, so it lost.
+
+Reading: the designs differ from b4v8g's, because the prompt changed and design sampling is stochastic, so this is one draw, not an ablation. b4v8g's l1a (+0.0105/+0.014 on FEC) remains the only AppWorld signature-stage design that has passed FEC. Neither I-21's buildable designs nor I-22's reaction context produced a better one in this draw. I will write this up as a null result for I-21/I-22 on AppWorld (n = 1 round), next to BCP's positive l1a2 (+0.083 ± 0.048).
