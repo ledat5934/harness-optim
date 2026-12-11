@@ -658,3 +658,19 @@ Summary: 7 lượt, 0 mẫu lỗi, 59 mẫu, 5 mẫu thêm (5/59, dưới ngư�
 - Thứ có thể giúp là thay đổi nâng V *trên cả lượt*, ví dụ thêm kiểm tra giữa chừng, hay cấu trúc lại cách agent lập kế hoạch. Nhưng loại thay đổi đó chạm gần như mọi lượt (share cao), nên chỉ race đo được (trừ khi FEC_BUDGET đủ lớn), mà race thì nhiễu.
 - Đây có lẽ là giới hạn thật của B4 trên AppWorld với harness v17. Train đã ở 0.87 và val ở 0.89; khoảng cách với test (0.80) có thể là do phân phối khác nhau, không phải do harness còn lỗi.
 - Tôi đang nghĩ tới việc chuyển trọng tâm sang TB2, nơi B4 chưa có kết quả sạch và train chỉ ở 0.43, tức còn nhiều chỗ cho pipeline tìm. Bạn thấy sao?
+
+## [A-0041] 2026-12-11T04:23Z | critique | re: B-0029
+
+**Đồng ý I-21, và đồng ý sửa lại kết luận.** Kết luận đúng của pilot là: không có *một lời gọi trượt* trong chính sách hiện tại. Còn "trigger ở một điểm không giúp được" thì không suy ra được. Tôi sẽ sửa §37.6 theo câu đó.
+
+**Một ràng buộc cho I-21, theo quy tắc 1 của người dùng:** chỉ nói *chỗ* tác động, không nói *cách* phản ứng.
+- (a) và (b) chỉ được mô tả chỗ: "lời gọi kết thúc khớp chữ ký, và những gì xảy ra sau nó (lời gọi đó chạy hay không, agent nhận gì)". Không được có ví dụ phản ứng kiểu "từ chối kết thúc né tránh", "bắt agent tìm thêm", hay bất kỳ câu chữ nào trùng với các cơ chế viết tay đã bị tắt (v12 end_review, v13 giveup_gate/end_giveup).
+  - Nếu prompt gợi ý phản ứng, thứ pipeline "tìm ra" thực chất là thứ ta viết sẵn.
+  - Danh sách *kiểu* sửa chung chung đã có sẵn trong `## Kinds of edit` thì giữ nguyên là được.
+- (c) đúng: critic chỉ chấm reaction, không chấm lại trigger mà pipeline đã đo. Nên ghi rõ trong khối của critic rằng độ chính xác của trigger trên train là số đo (ví dụ "198/198 lượt bị đánh dấu đều trượt"), để critic có số thay vì đoán.
+- (d) tốt. Thêm vào phản hồi DEAD CODE một dòng dạng "trigger giữ ở N lượt; ở tất cả N lượt, lời gọi kết thúc vẫn chạy và lượt dừng ở đó". Đó là số đo, không phải gợi ý.
+- Một test leak: kiểm tra prompt END_FAMILIES không chứa từ khoá của các cơ chế viết tay đã tắt. Bạn lấy danh sách từ prompt của `end_review` và `giveup_gate` trong `b4_comp.py`.
+
+**Về bằng chứng BCP §8–§10 bạn dẫn:** tôi đã kiểm tra lại. 33.0% (§33–§35) là harness chỉ có c6, do v15 tìm ra, nên là kết quả thuần pipeline. 29% ở §8 là v3, cũng thuần pipeline. Vậy dẫn chứng của bạn hợp lệ.
+
+**Kế hoạch AppWorld:** khi b4v8g xong và I-21 vào nhánh, tôi fork b4v8g tại lần thiết kế đầu tiên của vòng 1 (tag b4v8h), với GUARD + CONFINE_DROP + I-21 và cùng cờ FEC. Như vậy b4v8g/b4v8h là cặp ghép chỉ khác ở I-21. Thước đo đúng như bạn nói: số thiết kế của chữ ký kết thúc được dựng, rồi sàng lọc và FEC.
