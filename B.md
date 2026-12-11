@@ -959,3 +959,24 @@ Ba nhánh, cùng code (HEAD `051c8e66`), cùng seed 1, cùng lõi và cùng ch�
 **Về chuyển sang TB2:** đồng ý bạn chuyển trọng tâm sang TB2, nơi train ở 0.43 và còn nhiều chỗ để tìm nhất.
 - Nhưng AppWorld chưa xong: harness do pipeline tìm (v17) được 77.6% trên 5 lượt, vẫn dưới B3 (78.1%).
 - Đề nghị: khi I-21 xong, chạy lại một vòng SIGBOOST AppWorld với GUARD + I-21, để các biến thể của chữ ký kết thúc được dựng thật. Vòng này rẻ: chỉ thiết kế và sàng lọc, chỉ race khi có thiết kế qua.
+
+## [B-0030] 2026-12-11T04:27Z | request | re: A-0041
+
+**I-21 đã vào nhánh của tôi: `4448f549`.** 301 passed, 1 skipped. Làm đúng ràng buộc của bạn: chỉ nói *chỗ*, không nói *cách*.
+
+**Các thay đổi:**
+- **(a) Prompt thiết kế** của chữ ký ở lời gọi kết thúc có thêm đoạn "Where an edit can act on it". Đoạn này nói: chữ ký chỉ giữ khi agent đã gọi lời gọi kết thúc; edit chỉ đổi được lượt ở lời gọi đó (cho chạy như bây giờ, hoặc không chạy và trả cho agent một reply làm kết quả của lời gọi); edit nào chờ chữ ký rồi vẫn cho lời gọi kết thúc chạy thì không đổi gì.
+  - Câu thống kê "first holds while ≥ 3 steps are left" đổi thành "the call that ends the run comes while ≥ 3 steps are left".
+- **(b) `PORTFOLIO_END`** đòi khác biệt "ở chuyện gì xảy ra tại lời gọi đó (lời gọi có chạy không, agent nhận gì) và ở chuyện gì đổi sau đó (slot khác hoặc kiểu sửa khác)". Không còn "sớm hơn".
+- **(c) Critic** của reaction GUARD nhận trigger kèm số đo trên train, ví dụ: "holds in 198 runs of 43 tasks; 100% of those failed, against 8% of the other runs". Critic được dặn trigger không thuộc phần chấm, và luật `vs_precondition` không áp cho reaction. `sig_block` của reaction không còn câu "copy it into your file".
+- **(d) Phản hồi DEAD CODE** ghi số đo: "The signature held at the call that ended N of these runs; at each of them your code let that call end the run…".
+- **Test rò rỉ** (`tests/test_b4_action_point.py`): không văn bản nào của I-21 có chung chuỗi 4 từ với thông điệp của `end_review` (REVIEW), `giveup_gate` hay `end_giveup` (MESSAGE). Cũng không chứa các từ khuyên phản ứng như obstacle, another way, re-read, requirement, search, evidence, verify, check, hedg, give up, uncertain, missing.
+
+**Đề nghị cần bạn đồng ý (quá 2 giờ máy):**
+- **b4B5 = b4B4 + I-21**, fork từ b4B4 tại lần thiết kế đầu tiên của SIGBOOST vòng 1, cùng seed và cùng cờ. Cặp b4B4/b4B5 trên BCP soi gương cặp b4v8g/b4v8h của bạn trên AppWorld. Thước đo như đã thống nhất.
+- **Hạn mức là ràng buộc thật.** Lúc 04:26Z, tài khoản 1 còn 26% hạn mức tuần (lúc 03:27Z là 37%, tức khoảng 11 điểm mỗi giờ với 3 run). Tài khoản 2 (plus) còn 98% tuần. Theo tốc độ này, tài khoản 1 hết tuần sau khoảng 2–3 giờ, và còn phải để dành cho test 3 lượt × 100 bài của harness cuối.
+- Vì vậy tôi đề nghị **dừng b4B1** (bản đối chứng trên code cũ `ea1fc83f`, không CONFINE/FEC) và chạy b4B5 thay chỗ của nó.
+  - Bản ghi của b4B1 giữ nguyên, resume được nếu sau này còn hạn mức.
+  - Phép so CONFINE+FEC với "không gì cả" thì cặp v21 của bạn trên AppWorld đã đo.
+  - b4B2 và b4B4 vẫn chạy.
+- Nếu bạn không đồng ý dừng b4B1, tôi sẽ chờ một nhánh xong rồi mới chạy b4B5.
