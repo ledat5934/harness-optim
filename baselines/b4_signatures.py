@@ -358,8 +358,8 @@ successful ones. It was found by statistics alone and verified on two disjoint h
 {text}
 Measured on {n_runs} training runs ({n_failed} failed): it holds in {flagged} runs of {tasks}
 tasks; {fail_flagged:.0%} of those failed, against {fail_plain:.0%} of the other runs. In {actionable:.0%} of the
-flagged failed runs it first holds while at least {min_left} steps are left.{current}
-{how}
+flagged failed runs {first} while at least {min_left} steps are left.{current}
+{how}{where}
 ## Runs where it holds (training runs; the end of each run as it happened)
 {excerpts}
 
@@ -382,6 +382,18 @@ Answer with one JSON object:
   "mechanism": "<exactly what the component does: when it acts (the signature), what it changes, what the model sees>"}}"""
 
 
+# I-21: a signature tested on the call that ends the run can be acted on only at that call. Without this, designs
+# "from the first matching call onward" that let the call end the run changed nothing (BCP b4B2/b4B4 and AppWorld
+# b4v8g: 2 of 3 portfolio designs for such a signature were dead code). A fact of the trigger, not advice.
+ENDING_WHERE = """Where an edit can act on it: the condition is tested on the arguments of the call that ends the run, so
+it holds only once the agent makes that call; before that call there is nothing to test. An edit for it can change a
+run only at that call: it lets the call end the run (as now), or it does not execute the call and gives the agent a
+reply as the call's result, so that the run goes on; whatever else it changes (requests, tools, context) reaches
+only runs it kept going that way. An edit that waits for the condition and then lets that call end the run changes
+nothing.
+"""
+
+
 def design_prompt(sig: dict, n_runs: int, n_failed: int, excerpts: str, tree: str, tools, edit_types: str,
                   slots, when_defs: str = "", source: str = "all of the CURRENT harness") -> str:
     st = sig["stats"]
@@ -391,15 +403,23 @@ def design_prompt(sig: dict, n_runs: int, n_failed: int, excerpts: str, tree: st
            "receives; copy this code or reimplement it exactly):\n```python\n" + sig["code"] + "```\n"
            if sig.get("code") else
            f"As the pipeline measured it, at each executed call: `{sig['when']}`, where\n{when_defs}\n")
+    ending = bool(sig.get("code"))  # signatures with code are tested on the call that ends the run
     return DESIGN.format(text=sig["text"], n_runs=n_runs, n_failed=n_failed, flagged=st["flagged"], tasks=st["tasks"],
                          fail_flagged=st["fail_flagged"], fail_plain=st["fail_plain"],
+                         first="the call that ends the run comes" if ending else "it first holds",
+                         where=ENDING_WHERE if ending else "",
                          actionable=st.get("actionable", 0.0), min_left=MIN_LEFT, how=how, excerpts=excerpts,
                          tree=tree, tools=", ".join(sorted(t for t in tools if t)), edit_types=edit_types,
                          slots=", ".join(slots), source=source, current=cur)
 
 
-def sig_block(sig: dict, when_defs: str = "") -> str:
-    """The signature as the implementer sees it: the component must act where it holds."""
+def sig_block(sig: dict, when_defs: str = "", guarded: bool = False) -> str:
+    """The signature as the implementer sees it: the component must act where it holds. `guarded` (I-18 GUARD, I-21):
+    the pipeline tests the signature and calls the reaction only where it holds, so the reaction must not test it."""
+    if sig.get("code") and guarded:
+        return ("failure signature the edit responds to (measured on training runs): " + sig["text"] + ". The "
+                "pipeline tests it on the call that would end the run and calls `on_ending` only where it holds: your "
+                "code does not test it again.\n")
     if sig.get("code"):
         return ("failure signature the edit responds to (measured on training runs): "
                 + sig["text"] + ". The component must act where it holds, tested on what the component receives "
