@@ -455,3 +455,54 @@ def test_early_stop_rounds_are_read_from_the_environment(monkeypatch):
         monkeypatch.delenv("B4_MIN_ROUNDS")
         importlib.reload(R)
     assert (R.STALL_ROUNDS, R.MIN_ROUNDS) == (2, 3)
+
+
+def test_a_precondition_too_costly_to_judge_by_forks_is_measured_back_to_the_designer(tmp_path, monkeypatch):
+    """I-24: where `when` holds on the saved held-out runs sets what judging the edit footprint-exactly costs."""
+    sent = []
+
+    def client(replies):
+        class Client:
+            def chat(self, msgs, tag="", **kw):
+                sent.append([m["content"] for m in msgs])
+                return SimpleNamespace(content=json.dumps({
+                    "name": "check", "slot": "verifier", "edit_type": "acceptance", **next(replies),
+                    "hypothesis": "the failed futures commit before looking at what they found",
+                    "mechanism": "at that moment the next request shows the last result again with its size"}))
+        return Client()
+    monkeypatch.setattr(M.C, "tree_text", lambda *a, **k: "")
+    monkeypatch.setattr(M, "WHEN_COST", True)
+    monkeypatch.setattr(M, "FEC_BUDGET", 2.0)
+    monkeypatch.setattr(M, "RACE_ROLLS", 3)
+    monkeypatch.setattr(M, "FEC_K", 2)
+    marked = {"h0", "h1"}  # the only held-out runs where the narrow situation comes
+
+    def rows(path):
+        name, r = Path(path).stem, []
+        for i in range(1, 7):
+            f = {k: 0 for k in M.STEP_FEATURES}
+            f.update(step=i, step_frac=i / 10, steps_left=10 - i,
+                     is_error=int(i >= 3 and (name.startswith("f") or name in marked)))
+            r.append(f)
+        return r
+    cases, recs = [], []
+    for i in range(3):
+        src = {"task_id": f"t{i}", "success": False, "trajectory_path": _traj(tmp_path, f"f{i}", 6, False)}
+        recs.append(src)
+        cases.append({"src": src, "at": 3, "v": 0.5, "v_next": 0.0, "next_at": None, "n_calls": 6,
+                      "ok": _traj(tmp_path, f"ok{i}", 6, True, tag="s")})
+    held = [{"task_id": f"v{i % 5}", "success": True, "trajectory_path": str(tmp_path / f"h{i}.json")}
+            for i in range(30)]
+    sg = M.decisive_sig({"cases": cases, "stats": {"runs": 3, "cases": 3, "v_by_point": {}}})
+    w = M.when_cost("step >= 3", held, rows)  # holds in every run, from a third of it: 30 x 2/3 x (2 + 1) = 60
+    assert (w["runs"], w["n"], w["cost"], w["cap"]) == (30, 30, 60.0, 30.0)
+    cand = M.sig_design(client(iter([{"when": "step >= 3"}, {"when": "is_error == 1"}])), "toy", sg, "l1d",
+                        tmp_path, recs, tmp_path, rows, held=held)
+    assert len(sent) == 2 and "holds in 30 of 30 saved held-out runs" in sent[1][-1] and "about 60 full runs" in sent[1][-1]
+    assert cand["when"] == "is_error == 1" and cand["when_cost"]["runs"] == 2 and cand["when_cost"]["tries"] == 2
+    cand = M.sig_design(client(iter([{"when": "step >= 3"}] * 3)), "toy", sg, "l1e", tmp_path, recs, tmp_path, rows,
+                        held=held)  # never narrowed: kept as before, with what it costs
+    assert cand["when"] == "step >= 3" and cand["when_cost"]["cost"] == 60.0
+    sent.clear()
+    cand = M.sig_design(client(iter([{"when": "step >= 3"}])), "toy", sg, "l1f", tmp_path, recs, tmp_path, rows)
+    assert len(sent) == 1 and "when_cost" not in cand  # no held-out runs: nothing to measure, as before
