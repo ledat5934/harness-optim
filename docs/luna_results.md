@@ -2318,3 +2318,44 @@ Lượt TB2 B4 (b4tb2v8, cờ v17) chạy lại 13 bản ghi bị tính oan th�
 Test lượt 1: **13/33 (39.4%)**. Một bài dừng vì lỗi `embedded null byte`: thành phần c6 của harness chép câu trả lời
 của model vào môi trường bằng một lệnh shell, và câu trả lời có ký tự null. Bài này được tính là trượt. Không baseline
 nào gặp lỗi này. Lượt 2–5 đang chạy để so với 5 lượt của các baseline (H0 35.2%, B1 38.2%, B2 33.9%, B3 29.1%).
+
+### 37.9 AppWorld b4v8g2 nhận l1a; b4v8h (I-21 + I-22) không nhận gì; I-23 thừa kế lượt chạy
+
+**b4v8g2** = b4v8g với bản sửa lỗi ghép, chạy lại từ toàn bộ cache và bản ghi của b4v8g (§37.7), trên đúng code
+b4v8g đã dùng. Đây không phải phát lại chính xác: 60 lượt xác nhận mà b4v8g đã chạy cho harness hiện tại có mặt từ
+đầu, nên FEC thấy 240 lượt val đã lưu thay vì 180. Các lượt này không phụ thuộc thiết kế nào, nên không làm lệch phép
+chọn; chúng chỉ thêm dữ liệu.
+
+- l1a chạm 25/240 lượt, đều tại lời gọi kết thúc. FEC: điểm **+0.0105 ± 0.0050 (W5/L1)**, giải trọn +0.0126 ±
+  0.0059 (W5/L0). Chỉ l1a được chấm bằng FEC (z 1.282): l1b và l1b3 vượt ngưỡng chi phí và phải đua. Biên dưới
+  0.0041 > 0, nên **pipeline nhận l1a** mà không chạy xác nhận lại.
+- Bản sửa lỗi ghép không được dùng tới ở lượt này. Ba thiết kế đua nên biên nullcal là 0.0272, và l1b2 (+0.0121)
+  không thắng; vì vậy không có bản ghép.
+- Vòng 2 chạy trên v17 + l1a: điểm train 0.87, vẫn chữ ký `wording` (18.6), 5 trạng thái then chốt.
+
+**b4v8h** = b4v8g + I-21 + I-22 (`B4_REACT_CTX`) + I-23 + bản sửa lỗi ghép. Pipeline không nhận gì; harness cuối là
+v17 (test 0.798).
+- I-21 làm đúng việc của nó: dựng được 3/3 thiết kế cho chữ ký ở lời gọi kết thúc (b4v8g: 1/3).
+- Sàng lọc: l1a chỉ có 1 nhánh nên không qua.
+- FEC (z 1.834):
+  - l1a2: −0.0034 ± 0.0044 (W3/L12)
+  - l1a3: −0.0004 ± 0.0037 (W1/L7)
+  - l1b2: +0.0070 ± 0.0061 (W7/L5)
+- l1b3 thua trong vòng đua (0.891 so với 0.8953).
+- Prompt thiết kế khác thì thiết kế sinh ra cũng khác, nên đây là một lần lấy mẫu, không phải ablation. Trên AppWorld,
+  I-21/I-22 chưa cho thiết kế nào tốt hơn l1a của b4v8g. Trên BCP, I-21 cho l1a2 qua FEC (+0.083 ± 0.048).
+
+**I-23 thừa kế lượt chạy (`B4_INHERIT`, A đề xuất).**
+- *Lỗ hổng:* b4v8g2 nhận l1a nhờ FEC, với `FEC_CONFIRM=0`. Harness v17 + l1a vì thế không có lượt val đầy đủ nào. Ở
+  vòng 2 có `footprint gate: saved_runs 0` và `FEC: judged []`, nên mọi thiết kế phải đua lại. FEC tự tắt ngay sau
+  lần nhận đầu tiên của nó.
+- *Cách sửa:* khi một thiết kế được nhận nhờ FEC, harness mới thừa kế các lượt val đã lưu của harness cũ, đúng theo
+  vùng chạm:
+  - Lượt mà bản phát lại khô của thiết kế không rẽ nhánh là một lượt của harness mới: cùng mẫu model, cùng hành động.
+  - Lượt có rẽ nhánh được thay bằng nhánh FEC đầu tiên dùng được. Nhánh FEC là một lượt đầy đủ, vì phần đầu giống
+    nhau dưới cả hai harness.
+  - Không tốn lượt chạy mới.
+- *Thiên lệch đã biết:* các nhánh được thừa kế chính là các nhánh mà thiết kế đã được chọn nhờ chúng (winner's curse
+  trên khoảng 10% số lượt). Ở các vòng sau, những lượt này đóng vai mốc so sánh (nullcal, `base`, xác nhận), nên
+  thiên lệch làm việc nhận về sau khó hơn chứ không dễ hơn.
+- Có unit test, mặc định tắt. Đã bật trong b4v8h, nhưng ở đó không có lần nhận nào nên I-23 chưa được dùng tới.
