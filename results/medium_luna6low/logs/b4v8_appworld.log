@@ -10930,3 +10930,80 @@ Traceback (most recent call last):
     [c7] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
 - A single restart_used flag prevents acting on later qualifying errors or dup
     [c7] attempt 3: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+    [c7] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart is limited to the first trigger in the run, so it does not act a
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart condition runs after every qualifying call, including repeated e
+    [c7] attempt 2: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+    [c7] attempt 3: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+  [b4 appworld] round 1 c7: cover=0.067 shift={'n': 20, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 6, 'L': 5, 'n': 20, 'p': 0.5} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c7] effects: steps: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); step_frac: 0.443 -> 0.426 (higher in 0, lower in 8 of 20 branches); loop_frac: 0.443 -> 0.426 (higher in 0, lower in 8 of 20 branches); llm_calls: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); n_actions: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); distinct_actions: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); obs_chars: 40225.6 -> 39609.7 (higher in 2, lower in 13 of 20 branches); tokens: 146996.7 -> 209504.8 (higher in 20, lower in 0 of 20 branches); distinct_results: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); max_tool_streak: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches)
+    [c7] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'The predicted stale-streak behavior did not change, and the small, statistically inconclusive success difference does not establish a benefit. Tokens increased on every branch (146,996.7 to 209,504.8 on average), with no measured success gain to justify the added cost and complexity.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 1 c8 context_mgmt/compact_old_observations: `tokens` down obs={'mean_success': 88406.687, 'mean_fail': 126498.429, 'mixed_tasks': 18, 'agree': 7, 'disagree': 11, 'score': -0.222} when=`history_chars >= 20000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.886, 'in_success': 0.843}
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts only tool-role messages, not all results of the run (including user-r
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold remains true after it is crossed, so every subsequent build re
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The compaction marker disables compaction at all later steps, even as new re
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold is checked against result text, but compaction only occurs whe
+    [c8] attempt 2: the edit works but is too narrow: it changed 2 of 149 saved runs, while its precondition `history_chars >= 20000` holds at 1075 of 2125 executed calls, in 128 o
+    [c8] attempt 3: the edit works but is too narrow: it changed 2 of 149 saved runs, while its precondition `history_chars >= 20000` holds at 1075 of 2125 executed calls, in 128 o
+  [b4 appworld] round 1 c8: cover=0.013 shift={'n': 4, 'before': 503821.5, 'after': 463980.5, 'as_predicted': 2, 'opposite': 2, 'p': 0.6875, 'shifted': False} outcome={'W': 2, 'L': 0, 'n': 4, 'p': 0.25} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c8] effects: (no feature changed clearly)
+    [c8] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'Token use fell from 503821.5 to 463980.5 across four branches, but only two moved in the predicted direction, so the measured benefit is not clear enough to justify added harness complexity. No feature changed clearly, and the success gains were too small to distinguish from noise.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'adopt': 1, 'reject': 2}} -> rejected
+  [b4 appworld] round 1 c2 vs blind equal-steps rule: {'needed': False, 'why': 'no final-answer tool'}
+  [b4 appworld] round 1: [('c1', 'agent_loop', 'INCONCLUSIVE'), ('c2', 'agent_loop', 'SUPPORTED and MERGED (held-out runs agree) (behaviour did NOT change as predicted)'), ('c3', 'tool_policy', 'HARMFUL'), ('c4', 'agent_loop', 'DEAD CODE'), ('c5', 'tool_policy', 'DEAD CODE'), ('c6', 'verifier', 'DEAD CODE'), ('c7', 'agent_loop', 'INCONCLUSIVE'), ('c8', 'context_mgmt', 'INCONCLUSIVE')] -> merged c2 (agent_loop/verify_phase_tools): train=0.800 val=0.733 (val over all 2 branches per touched run: 0.711)
+[budget] b4[appworld] round 2 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=727602
+  [b4 appworld] round 2 rehearsal agent_loop/extract_long_result: +4 {'none': 3, 'help': 6, 'harm': 1}
+  [b4 appworld] round 2 rehearsal agent_loop/batch_page_fetch: +1 {'none': 6, 'harm': 1, 'help': 3}
+  [b4 appworld] round 2 rehearsal agent_loop/evidence_lookup: +3 {'none': 7, 'help': 3}
+  [b4 appworld] round 2 rehearsal tool_policy/python_tool_schema: +3 {'none': 7, 'help': 3}
+  [b4 appworld] round 2 rehearsal tool_policy/dedupe_exact_retry: +2 {'none': 8, 'help': 2}
+  [b4 appworld] round 2 rehearsal agent_loop/restart_after_error: +2 {'help': 2, 'none': 8}
+  [b4 appworld] round 2 rehearsal context_mgmt/result_integrity_notes: +4 {'none': 6, 'help': 4}
+  [b4 appworld] round 2 rehearsal verifier/flag_untrusted_evidence: +0 {'none': 10}
+  [b4 appworld] round 2 c9 agent_loop/extract_long_result: `check_calls` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 19, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`result_chars > 6000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.933, 'in_success': 0.833}
+    [c9] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses the formatted observation string rather than measuring the executed cal
+    [c9] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The helper receives selected candidate lines rather than the full result, an
+    [c9] attempt 2: generalisation gate: import of 'concurrent.futures' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib'
+  [b4 appworld] round 2 c9: cover=0.853 shift={'n': 64, 'before': 0.0, 'after': 1.0, 'as_predicted': 64, 'opposite': 0, 'p': 0.0, 'shifted': True} outcome={'W': 15, 'L': 9, 'n': 64, 'p': 0.1537} -> INCONCLUSIVE: behaviour changed as predicted, gain too small to tell from noise
+    [c9] effects: llm_calls: 16.25 -> 17.75 (higher in 33, lower in 20 of 64 branches); obs_chars: 46753.5 -> 46197.859 (higher in 38, lower in 26 of 64 branches); check_calls: 0.0 -> 1.0 (higher in 64, lower in 0 of 64 branches)
+    [c9] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit reliably adds one helper-model call per changed branch, but the measured success gain is inconclusive and the available measurements show no clear reduction in tokens, steps, or tool-result characters. Its only clear effect is extra harness complexity and model calls, so there is no measured benefit to justify adoption.', 'claim': {'behaviour': 'check_calls', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 2 c10 context_mgmt/result_integrity_notes: `mode:unverified_source` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 10} when=`result_chars > 6000 or is_error == 1` {'runs': 149, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 0.992}
+    [c10] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses `len(text) > max_obs_chars` as an incompleteness signal rather than the
+    [c10] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger ignores result_chars > 6000 unless a truncation marker or mid-st
+  [b4 appworld] round 2 c10: cover=0.993 shift={'n': 64, 'before': 0.844, 'after': 0.688, 'as_predicted': 15, 'opposite': 5, 'p': 0.0207, 'shifted': True} outcome={'W': 15, 'L': 15, 'n': 64, 'p': 0.5722} -> REFUTED: behaviour changed as predicted, success did not
+    [c10] effects: steps: 15.984 -> 17.703 (higher in 37, lower in 22 of 64 branches); step_frac: 0.4 -> 0.443 (higher in 37, lower in 22 of 64 branches); loop_frac: 0.4 -> 0.443 (higher in 37, lower in 22 of 64 branches); llm_calls: 16.0 -> 17.734 (higher in 37, lower in 22 of 64 branches); n_actions: 15.984 -> 17.703 (higher in 37, lower in 22 of 64 branches); distinct_actions: 15.766 -> 17.484 (higher in 35, lower in 22 of 64 branches); tokens: 134720.609 -> 179235.594 (higher in 44, lower in 20 of 64 branches); distinct_results: 15.812 -> 17.469 (higher in 35, lower in 22 of 64 branches); max_tool_streak: 15.984 -> 17.703 (higher in 37, lower in 22 of 64 branches)
+    [c10] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit reduced unverified-source behavior, but the measured success change was neutral and the edit increased tokens, steps, and calls rather than reducing cost. The behavioral improvement alone is not a sufficient measured benefit to justify adding harness complexity.', 'claim': {'behaviour': 'mode:unverified_source', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 2 c11 agent_loop/evidence_lookup: `stale_streak` down obs={'mean_success': 0.083, 'mean_fail': 0.167, 'mixed_tasks': 19, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`history_chars > 20000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.833, 'in_success': 0.858}
+    [c11] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The tool is offered only once per run, so after one search it disappears eve
+    [c11] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The lookup tool is offered on every step after the threshold, including when
+    [c11] attempt 2: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/medium_luna6low/runs/b4v8/appworld/roots/c11_a2/va
+  [b4 appworld] round 2 c11: cover=0.853 shift={'n': 64, 'before': 0.141, 'after': 0.141, 'as_predicted': 2, 'opposite': 3, 'p': 0.8125, 'shifted': False} outcome={'W': 13, 'L': 11, 'n': 64, 'p': 0.4194} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c11] effects: (no feature changed clearly)
+    [c11] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit did not produce its predicted behavioral change, and neither success nor any other feature showed a clear benefit. The small, balanced grade changes are consistent with run-to-run noise, so there is no measured value to justify the added harness complexity.', 'claim': {'behaviour': 'stale_streak', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 2 c12 tool_policy/python_tool_schema: `distinct_tools` up obs={'mean_success': 1.0, 'mean_fail': 1.0, 'mixed_tasks': 19, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c12] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c12] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code only adds tool schemas; it does not implement inspect_results or ha
+    [c12] attempt 2: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c12] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code only exposes schemas; parse delegates all responses to native.parse
+    [c12] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The policy unconditionally exposes the tools based on the native tool list r
+    [c12] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
