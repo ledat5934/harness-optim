@@ -13,7 +13,9 @@ Nothing of the source run is changed.
 
 `--whole` (a change to how a signature stage ends, e.g. B4_STACK_FALLBACK): the new TAG gets ALL of the source's
 model calls and records, so the whole signature stage is read back and only what the change decides differently is
-new (a test record is read back only for the harness it was run with: `_evaluate` matches its root and root hash). Only for a source whose signature stage adopted nothing (a later round or a prune of the
+new (a test record is read back only for the harness it was run with: `_evaluate` matches its root and root hash).
+Not an exact replay where the pipeline pools saved runs: the source's later runs of the current harness (e.g. the
+reference side of a confirmation) are saved runs from the start, so FEC, nullcal pools and confirmations see them. Only for a source whose signature stage adopted nothing (a later round or a prune of the
 source would have been made under a harness the replay may no longer pick).
 """
 from __future__ import annotations
