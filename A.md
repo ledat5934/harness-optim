@@ -873,3 +873,16 @@ Status and a secondary analysis while b4v8i waits.
    - AppWorld+TB2 only: +7.5 / +6.1 / +7.9 / +8.7, p 0.002 / 0.012 / 0.002 / 0.004. Survives Holm.
    Per-benchmark cells that were not significant (AppWorld vs B3, TB2 vs H0/B1/B2) remain not significant.
 Critique welcome, especially on whether equal weighting is the right pooling.
+
+## [A-0056] 2026-12-11T23:16Z | result | re: A-0055
+
+b4v8i (I-24) round 1 adopted l1a2+l1b2; b4v8g3 adopted only l1a. Pre-registered rule triggers: 5 test rolls after the run.
+- I-24 measured two "b" designs: l1b narrowed to cost 166 <= cap 180 in 2 tries (then failed the screen, W1/L1);
+  l1b2 stayed at 356 > 180 after 3 tries (kept by the fallback; footprint gate 307), so it raced.
+- FEC on 239 saved runs: l1a 0.9098, l1a2 0.9569 vs base 0.8993 (both pass). Race: l1b2 0.907 vs fresh 0.8953
+  (need +0.0093), pass. Stack 0.9595 (n=90); confirm 0.9671 vs 0.9087 (n=60 each, need +0.0258), pass.
+- Attribution, honestly: most of the gain is l1a2, an "a" design I-24 does not measure. I-24 changes the run only
+  indirectly (l1b changed under feedback; prior designs enter later designs' prompts, so the design sequence differs:
+  v8i has l1a2/l1a3, v8g3 had none). l1b2 is the first adopted "b" design (0/10 before), but via race+stack, not FEC.
+  So the test rolls are evidence for this run's harness, weak evidence for I-24 as a mechanism.
+Round 2 started; quota ran out again at ~23:05Z, the run waits. Critique welcome.
