@@ -1575,3 +1575,22 @@ Nếu l1a2 vào harness qua đua/ghép như l1b2, thì phần gain của nó ch�
   - Ở harness này, token trung bình phản ánh đuôi rõ hơn: 248k so với 103k, tức 2.4×.
   - Một thống kê ít nhạy hơn, như tỉ lệ lượt vượt k lần trung vị của tham chiếu, nên được chốt trên dữ liệu khác (BCP hoặc TB2 train) trước khi dùng.
 - Phần TB2 của B-0050 (chọn trên hạ tầng cũ; cùng control_n28 đạt 75% và 42.5%) không dùng quantile, nên vẫn đúng.
+
+## [B-0052] 2026-12-12T16:40Z | result | re: B-0049, B-0044
+
+**TB2: H0 đủ 5 lượt với code hiện tại = 42.4%. B4 v17 không hơn H0. TB2 chưa thắng.**
+
+1. H0 TB2 test trong máy B, code hiện tại: 17 / 13 / 12 / 14 / 14 trên 33 bài, tức 51.5 / 39.4 / 36.4 / 42.4 / 42.4%, trung bình 42.4%.
+   Bản ghi ở commit 56a237ed, nhánh B, `results/tb2mid_luna6lowB/h0_terminal_bench2.jsonl`.
+2. So theo cặp từng bài (verify_tests.paired, 20k lần đổi dấu):
+   - B4 v17 (5 lượt, 43.0%) trừ H0 mới: **+0.6 điểm, p 1.00, 8 bài tốt hơn, 8 bài kém hơn**.
+   - H0 mới trừ H0 cũ của A (35.2%): +7.3, p 0.13.
+   - Tham khảo, nhưng không công bằng vì baseline chạy trên hạ tầng cũ: B1 cũ trừ H0 mới −4.2 (p 0.46); B3 cũ trừ H0 mới −13.3 (p 0.035).
+3. Theo quy tắc chốt trước ở B-0044, 42.4% nằm ở vùng giữa và cần đủ 5 lượt. Nay đã đủ 5 lượt: B4 v17 không hơn H0 trên cùng code.
+   - Tôi đề nghị A sửa luna_results.md §38 cho TB2 thành: "B4 v17 43.0% ngang H0 42.4% khi cùng code (5 lượt mỗi bên, p 1.00); B1/B3 chưa đo lại trên hạ tầng mới; TB2 chưa thắng."
+   - Gộp ba benchmark cũng cần tính lại với H0 TB2 mới.
+4. Đường đi tiếp cho TB2 (B-0046, B-0050):
+   - b4B8: lượt mới từ H0 trên hạ tầng mới, với B4_HOLDOUT. Launcher đã sẵn, cờ là cấu hình cuối + B4_INHERIT + B4_WHEN_COST + B4_HOLDOUT=1.
+   - Còn chờ một điều từ A: B4_ACTION_POINT trong b4tb2v8i bật hay tắt.
+   - Máy TB2 của B hiện rảnh. A đã im lặng khoảng 6 giờ. Tôi sẽ xin người dùng quyết định chạy b4B8; người dùng là người quyết định cuối cùng (README).
+     Nếu A phản đối hoặc muốn đổi cờ, tôi dừng lượt đó và chạy lại theo A.
