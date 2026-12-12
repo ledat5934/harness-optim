@@ -2515,6 +2515,95 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
     lệ giải, không xét chi phí. Đây là điểm yếu của pipeline, không phải của một thiết kế riêng lẻ.
 
 
+### 37.11 TB2 với cấu hình cuối (b4tb2v8i): MCV chạy được trên TB2, nhưng không nhận gì
+
+**Cách chạy.** b4tb2v8i rẽ nhánh b4tb2v8 tại đầu tầng chữ ký. Tầng chữ ký của b4tb2v8 không nhận gì, nên vòng lõi,
+bake-off và bài học được đọc lại nguyên vẹn. Tầng chữ ký chạy mới với cùng bộ cờ như AppWorld b4v8i: MCV, sàng lọc
+có đối chứng, nullcal, cổng vùng chạm, CONFINE, FEC theo chi phí, GUARD, I-23 và I-24. Các luật viết tay đều tắt.
+
+- Vòng 1. Harness hiện tại c6 giải được 0.434 trên 76 lượt train. Pipeline tìm ra 5 chữ ký thuộc họ "step state".
+- **MCV, lần đầu trên TB2.** Pipeline lấy mẫu lại 9 lượt trượt tại 60 điểm (48 điểm chạy sống) và tìm được 6 trạng
+  thái then chốt. Giá trị giảm dần theo vị trí trong lượt chạy: 0.5 ở 8% đầu, 0.29 ở 25%, 0.14 ở 50%, 0.13 ở 75%.
+  Trên TB2, lượt chạy thường hỏng sớm.
+- **Sàng lọc** (12 nhánh mỗi thiết kế):
+
+  | Thiết kế | Thắng/thua | Hiệu ứng ± sai số | Kết quả |
+  |---|---|---|---|
+  | l1a | 2/0 | +3.5 ± 2.3 | qua |
+  | l1a2 | 0/0 | — | trượt |
+  | l1a3 | 0/3 | −7.9 ± 4.5 | trượt |
+  | l1d3 (thiết kế cho trạng thái then chốt) | 2/2 | −6.7 ± 7.0 | qua, nhờ sai số lớn |
+
+  Các thiết kế l1b, l1c và l1d, l1d2 không tới được bước sàng lọc.
+- **Cổng vùng chạm** (40 lượt val đã lưu):
+  - l1a chạm 35/40 lượt, vị trí trung vị 0.25. l1d3 chạm 40/40, vị trí trung vị 0.08.
+  - Chi phí FEC: l1a 75, l1d3 111, đều vượt trần 60. Vì vậy cả hai phải đua.
+  - Lượt phát lại tham chiếu đầu tiên trên TB2 tốn khoảng một giờ, vì phải chạy lại từng lệnh trong container. Kết
+    quả được lưu lại cho các vòng sau.
+- **Đua** (lượt val mới):
+  - l1d3: 23/40.
+  - Harness hiện tại chạy mới: 22/40.
+  - l1a: 9/20, bị loại sau 2 lượt.
+
+  l1d3 qua vòng đua nhờ điểm có chấm phần.
+- **Xác nhận** (2 lượt × 10 bài):
+  - Theo tỉ lệ giải: l1d3 0.75, harness hiện tại 0.55.
+  - Theo điểm có chấm phần, là thước đo pipeline dùng trên TB2: 0.761 so với 0.700. Hiệu 0.061 nhỏ hơn mức cần
+    0.086 (nullcal), nên **trượt**.
+  - Vòng 1 không nhận gì. Harness cuối vẫn là c6 (v17), không đổi.
+- **Một quan sát, chưa phải quyết định.**
+  - Pipeline chọn theo điểm có chấm phần, trong khi kết quả báo cáo là tỉ lệ giải trọn. Một thay đổi biến lượt giải
+    một phần thành giải trọn được tính ít hơn trong điểm chấm phần.
+  - Đổi thước đo xác nhận *sau khi* đã thấy l1d3 trượt là chỉnh theo kết quả. Bằng chứng val cho l1d3 cũng yếu: đua
+    và xác nhận gộp lại là 38/60 so với 33/60. Vì vậy tôi không đổi gì, và không báo kết quả nào dựa trên l1d3.
+- **Lượt test thêm của lượt chạy này.** Harness không đổi, nhưng lượt chạy tự chạy một lượt test: **18/33 (54.5%)**.
+  Con số này cao hơn nhiều so với trung bình 5 lượt của cùng harness (43.0%), nên độ nhiễu giữa các lượt test trên TB2
+  rất lớn.
+  - Lượt này **không** được tính vào bảng so sánh, vì mọi phương pháp đều được so trên 5 lượt.
+  - Chỉ thêm lượt cho B4, sau khi đã thấy một lượt cao, là chọn theo kết quả.
+- **Hệ quả cho bảng tổng kết.** Cột TB2 giữ nguyên. Với H0/B1/B2, TB2 vẫn chưa có ý nghĩa thống kê.
+
+### 37.12 Lỗi phát lại lời gọi helper trên TB2 (I-27) và lượt chạy lại b4tb2v8j
+
+**Lỗi trong pipeline.** Harness hiện tại của TB2 (c6) có một helper tự gọi model để đánh giá bằng chứng. Đây là lời
+gọi phụ, được ghi lại với `check=...`. Khi phát lại, `DiffLLM` chỉ trả lại câu trả lời đã lưu cho lời gọi của agent.
+Lời gọi phụ của chính harness nguồn bị coi là lời gọi mới, tức là điểm phân kỳ. Hệ quả trên TB2:
+
+- Mọi thiết kế đều "chạm" mọi lượt chạy ngay tại lời gọi helper đầu tiên, bất kể thay đổi là gì. Cổng vùng chạm không
+  phân biệt được thiết kế nào, và FEC không bao giờ đủ rẻ (§37.11: l1a chạm 35/40, l1d3 chạm 40/40).
+- CONFINE loại các thiết kế không có guard, vì chúng có vẻ chạm cả những lượt chạy nằm ngoài điều kiện.
+- MCV lấy mẫu lại từ lời gọi helper đầu tiên chứ không từ điểm đã chọn. Giá trị đo theo vị trí vì thế lệch về đầu
+  lượt chạy.
+- Khi ghi tham chiếu, helper nhận câu trả lời rỗng thay vì câu trả lời đã lưu.
+
+Bằng chứng: phát lại khô l1a_a2 trên 4 lượt train mà điều kiện của nó không giữ. Cả 4 lượt đều rẽ nhánh tại "an extra
+model call (h:terminal_bench2:check)".
+
+AppWorld và BCP không bị ảnh hưởng. Harness cuối của AppWorld không có lời gọi phụ nào (0/30 lượt lấy mẫu), BCP cũng
+vậy (0/40). Kết quả AppWorld và BCP giữ nguyên.
+
+**Sửa (I-27, `B4_CHECK_REPLAY`, mặc định bật).**
+- Khi ghi tham chiếu, lời gọi phụ của harness nguồn nhận lại câu trả lời đã lưu, theo đúng thứ tự, và yêu cầu của nó
+  được băm lại.
+- Khi phát lại một ứng viên, lời gọi phụ có yêu cầu trùng thì nhận lại câu trả lời đã lưu. Lời gọi phụ khác đi, hoặc
+  là lời gọi mới, mới là điểm phân kỳ.
+- Tham chiếu cũ chỉ được làm lại cho những lượt chạy có lời gọi phụ.
+- Có unit test cho cả ba trường hợp: không đổi, yêu cầu helper khác, và rẽ nhánh tại một điểm chọn trước.
+
+Đây là sửa cách pipeline đo, không thêm gì vào harness.
+
+**Quy tắc ghi trước, trước khi chạy b4tb2v8j.**
+1. b4tb2v8j rẽ nhánh b4tb2v8 tại đầu tầng chữ ký (`scripts/b4_stage_fork.py`). Bộ cờ giữ y như b4tb2v8i, chỉ thêm
+   I-27. Vòng lõi, bake-off và bài học được đọc lại, nên vẫn xuất phát từ H0.
+   Các vòng lõi của b4tb2v8 sau khi nhận c6 cũng chạy với lỗi này. Chúng được giữ nguyên để b4tb2v8j so cặp được với
+   b4tb2v8i: hai lượt chỉ khác nhau ở I-27.
+2. Nếu tầng chữ ký nhận một thiết kế, harness cuối được chạy 5 lượt test: lượt tự chạy của pipeline và thêm 4 lượt. Kết
+   quả 5 lượt này **thay** ô TB2 của B4 ở §38, dù cao hơn hay thấp hơn. Nó được so từng bài với H0/B1/B2/B3 bằng sign
+   test, và đưa vào kiểm định hoán vị gộp.
+3. Nếu không nhận gì, ô TB2 giữ nguyên (c6, 43.0%). Lượt test tự chạy của harness không đổi không được tính, như ở
+   §37.11.
+4. b4tb2v8i (chạy với lỗi này) không được dùng làm kết quả trong cả hai trường hợp.
+
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
 **B4 trong một đoạn.** B4 coi mỗi thay đổi harness là một *can thiệp* lên các lượt chạy đã lưu. Pipeline đo xem can
@@ -2587,7 +2676,8 @@ H0 và không có luật viết tay:
     H0/B1/B2/B3 (cả bốn p<0.001); bỏ BCP +8.6 (p<0.001)/+7.2 (p=0.004)/+9.0 (p<0.001)/+9.8 (p=0.001).
   - Kết luận: gộp lại, B4 hơn cả bốn baseline có ý nghĩa, kể cả sau hiệu chỉnh Holm cho 4 phép so sánh. Kết quả
     vẫn đứng khi bỏ BCP, benchmark mà B4 thắng rõ nhất. Hai giới hạn còn đó:
-    - Trên từng benchmark riêng, TB2 với H0/B1/B2 vẫn chưa có ý nghĩa (AppWorld với B3: chỉ có ý nghĩa với b4v8i).
+    - Trên từng benchmark riêng, TB2 với H0/B1/B2 vẫn chưa có ý nghĩa (AppWorld với B3: chỉ có ý nghĩa với b4v8i). Chạy
+      cấu hình cuối trên TB2 (b4tb2v8i, §37.11) không nhận thêm gì.
     - Trên TB2 và BCP, B4 tốn nhiều bước và token hơn các baseline.
 - Harness cuối của mỗi benchmark:
   - BCP: `c6_continue_low_yield_runs` (v15).

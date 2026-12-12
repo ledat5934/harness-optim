@@ -49,6 +49,10 @@ from baselines import common as C
 
 REPLAY_ENV = os.environ.get("B4_REPLAY_ENV", "1") == "1"  # dry replays serve saved observations: no environment
 VOLATILE = os.environ.get("B4_VOLATILE", "1") == "1"  # compare requests/observations modulo volatile tokens
+# I-27: the source harness's own auxiliary model calls (recorded with check=...) are replayed too: in order, the
+# saved answer when the request is the one the source harness sent. Without it every run diverges at the first such
+# call, whatever the edit, and a resample from a chosen state (force_at) starts at that call instead.
+CHECK_REPLAY = os.environ.get("B4_CHECK_REPLAY", "1") == "1"
 PREFIX = os.environ.get("B4_PREFIX", "1") == "1"      # fork a not fully repeatable run before its first difference
 
 _HEX = re.compile(r"\b(?=[0-9a-fA-F]*\d)[0-9a-fA-F]{6,}\b")
@@ -105,12 +109,16 @@ class DiffLLM:
 
     def __init__(self, real, events: list[dict], ref: list[str] | None = None, dry: bool = False,
                  judge: bool = False, limit: int | None = None, force_at: int | None = None,
-                 live_max: int | None = None):
+                 live_max: int | None = None, checks: list | None = None):
         self.real, self.ref, self.dry, self.judge, self.limit = real, ref, dry, judge, limit
         self.force_at = force_at  # v18: go live at this agent call even when the request matches (a resample)
         self.live_max, self.n_live = live_max, 0  # I-17 lookahead: agent calls allowed past the divergence point
         self.saved = [e for e in events if e.get("type") == "llm" and "check" not in e]
         self.hashes: list[str] = []
+        # I-27: the saved auxiliary answers, the reference's hashes of their requests (None: that call had no saved
+        # answer), and how many were served
+        self.saved_checks = [e for e in events if e.get("type") == "llm" and "check" in e] if CHECK_REPLAY else []
+        self.ref_checks, self.check_hashes, self.j = checks, [], 0
         self.i, self.live, self.fork_call, self.beyond = 0, False, None, False
         self.view = None  # what the harness sent at the divergence point (for whoever reviews the code)
 
@@ -123,8 +131,15 @@ class DiffLLM:
 
     def chat(self, msgs, tools=None, tag: str = "", **kw):
         agent = str(tag).startswith("h:") and not str(tag).endswith(":check")
+        judge = str(tag).startswith("judge")
         if self.ref is None:  # recording the reference
             if not agent:
+                if not judge and CHECK_REPLAY:  # I-27: the source harness's own auxiliary call gets its saved answer
+                    have = self.j < len(self.saved_checks)
+                    self.check_hashes.append(req_hash(msgs, tools, kw) if have else None)
+                    self.j += 1
+                    if have:
+                        return _saved(self.saved_checks[self.j - 1])
                 return SimpleNamespace(content="", tool_calls=[], message={}, prompt_tokens=0, completion_tokens=0,
                                        cost=0.0, latency_s=0.0, raw={})
             if self.i >= len(self.saved):
@@ -147,8 +162,13 @@ class DiffLLM:
             if str(tag).startswith("judge") or (agent and self.n_live >= self.live_max):
                 raise DryStop(f"lookahead: {self.n_live} model calls past call {self.fork_call}")
             self.n_live += bool(agent)
+        if not agent and not self.live and not judge and self.ref_checks is not None and \
+                self.j < min(len(self.ref_checks), len(self.saved_checks)) and self.ref_checks[self.j] and \
+                req_hash(msgs, tools, kw) == self.ref_checks[self.j]:  # I-27: the source harness made this call too
+            self.j += 1
+            return _saved(self.saved_checks[self.j - 1])
         if not agent and not self.live:
-            if not str(tag).startswith("judge"):  # an auxiliary model call the source harness never made
+            if not judge:  # an auxiliary model call the source harness never made (or made with another request)
                 self.view = f"an extra model call ({tag}) before agent call {self.i}:\n" + request_view(msgs, tools, self.i)
                 self._go_live()
                 if self.dry:
@@ -248,6 +268,14 @@ def _steps(events: list[dict]) -> list:
             if e.get("type") == "step"]
 
 
+def _has_checks(src: dict) -> bool:
+    """Whether the saved run holds auxiliary model calls (a reference made before I-27 is then remade)."""
+    try:
+        return any(e.get("type") == "llm" and "check" in e for e in V.load_events(src["trajectory_path"]))
+    except Exception:
+        return True
+
+
 def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     """Request hashes of a saved run under the harness that produced it: {"hashes": [...], "faithful": bool}.
     `faithful` is False when the replay does not reproduce the saved run's actions and observations (the
@@ -256,7 +284,8 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     if f.exists():
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
-            if d.get("volatile", False) == VOLATILE and "prefix" in d:  # made under the same comparison
+            if d.get("volatile", False) == VOLATILE and "prefix" in d and \
+                    ("checks" in d or not CHECK_REPLAY or not _has_checks(src)):  # made under the same comparison
                 return d
         except Exception:
             pass
@@ -267,7 +296,7 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     new = V.load_events(res.trajectory_path)
     obs = lambda evs: [volatile_norm(str(e.get("observation"))) for e in evs if e.get("type") == "step"]  # noqa: E731
     ok = not res.error and bl.i == len(bl.saved) and _steps(new) == _steps(ev) and obs(new) == obs(ev)
-    out = {"hashes": bl.hashes, "faithful": bool(ok), "error": res.error, "volatile": VOLATILE,
+    out = {"hashes": bl.hashes, "checks": bl.check_hashes, "faithful": bool(ok), "error": res.error, "volatile": VOLATILE,
            "prefix": len(bl.saved) if ok else min(len(bl.hashes), faithful_prefix(new, ev))}
     if not res.error:  # an error may be the environment's (a missing service), not the run's: judge it again next time
         cache.mkdir(parents=True, exist_ok=True)
@@ -309,7 +338,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
             return unforkable
         ev = V.load_events(src["trajectory_path"])
         bl = DiffLLM(client, ev, ref["hashes"], dry=dry, limit=lim, force_at=src.get("fork_at"),
-                     live_max=lookahead or None)
+                     live_max=lookahead or None, checks=ref.get("checks"))
         t0 = time.time()
         spec = task_spec(bench, split, src["task_id"], cache) if dry and REPLAY_ENV else None
         renv = None
@@ -330,7 +359,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         err = None if (dry or lookahead) and bl.live else res.error
         same = not bl.live and not err and bl.i == len(bl.saved) and _steps(V.load_events(res.trajectory_path)) == _steps(ev)
         if not same and not bl.live and not err and not dry and not lookahead:  # ended differently: judge it
-            bl = DiffLLM(client, ev, ref["hashes"], judge=True)
+            bl = DiffLLM(client, ev, ref["hashes"], judge=True, checks=ref.get("checks"))
             res = ad.run_episode(src["task_id"], C.LazyHarness(root), bl, split=split, run_tag=run_tag)
             err = res.error
         rec = {**dataclasses.asdict(res), **base, "error": err, "wall_s": round(time.time() - t0, 1),
@@ -338,7 +367,8 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
                "replayed": bl.i, "n_saved": len(bl.saved),
                "fork_view": (renv.view if renv is not None and renv.diverged and renv.at == bl.fork_call else bl.view)
                if dry else None,
-               "tokens_replayed": sum(int(e.get("pt") or 0) + int(e.get("ct") or 0) for e in bl.saved[:bl.i]),
+               "tokens_replayed": sum(int(e.get("pt") or 0) + int(e.get("ct") or 0)
+                                      for e in bl.saved[:bl.i] + bl.saved_checks[:bl.j]),
                # terminal: the candidate continues after the saved run's last response, or ends differently with
                # every request identical: the saved run's outcome from the divergence state is certain
                "terminal": bool(not same and not err and (not bl.live or bl.fork_call >= len(bl.saved))),
@@ -407,7 +437,8 @@ def _dry_memo(root, src_root, split, srcs, cache: Path) -> Path:
     """A dry replay calls no model and is a function of the two harnesses' code and the saved runs: on resume it is
     read back instead of recomputed (keyed by content, so a rewritten candidate is replayed again)."""
     key = hashlib.sha1(json.dumps([C.tree_hash(Path(root)), C.tree_hash(Path(src_root)), split,
-                                   [s["trajectory_path"] for s in srcs]]).encode("utf-8")).hexdigest()[:20]
+                                   [s["trajectory_path"] for s in srcs]] + (["i27"] if CHECK_REPLAY else []))
+                       .encode("utf-8")).hexdigest()[:20]
     return Path(cache).parent / "dry_memo" / f"{key}.json"
 
 

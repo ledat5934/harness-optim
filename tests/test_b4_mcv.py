@@ -506,3 +506,39 @@ def test_a_precondition_too_costly_to_judge_by_forks_is_measured_back_to_the_des
     sent.clear()
     cand = M.sig_design(client(iter([{"when": "step >= 3"}])), "toy", sg, "l1f", tmp_path, recs, tmp_path, rows)
     assert len(sent) == 1 and "when_cost" not in cand  # no held-out runs: nothing to measure, as before
+
+
+def test_i27_the_source_harness_helper_calls_are_replayed_not_a_divergence():
+    """I-27: a helper (check) call the source harness made gets its saved answer when the request is the same; a
+    helper request that differs, or one the source never made, is the divergence point."""
+    ev = []
+    for i in range(4):
+        ev.append({"type": "llm", "content": f"r{i}"})
+        if i in (1, 2):
+            ev.append({"type": "llm", "content": f"c{i}", "check": "helper"})
+    live = []
+    real = SimpleNamespace(chat=lambda msgs, tools=None, tag="", **kw: live.append(tag) or SimpleNamespace(content="new"))
+    m = lambda i: [{"role": "user", "content": f"m{i}"}]  # noqa: E731
+    h = lambda i, x="": [{"role": "user", "content": f"assess {i}{x}"}]  # noqa: E731
+
+    def drive(bl, helper=h):  # the harness: an agent call, then (after calls 1 and 2) a helper call
+        out = []
+        for i in range(4):
+            out.append(bl.chat(m(i), tag="h:x").content)
+            if i in (1, 2):
+                out.append(bl.chat(helper(i), tag="h:x:check").content)
+        return out
+
+    rec = D.DiffLLM(None, ev)  # the reference: the helper gets its saved answer, its request is hashed
+    assert drive(rec) == ["r0", "r1", "c1", "r2", "c2", "r3"] and len(rec.check_hashes) == 2
+    same = D.DiffLLM(real, ev, rec.hashes, checks=rec.check_hashes)
+    assert drive(same) == ["r0", "r1", "c1", "r2", "c2", "r3"] and not same.live and not live
+    other = D.DiffLLM(real, ev, rec.hashes, checks=rec.check_hashes)  # the second helper request differs
+    got = drive(other, helper=lambda i: h(i, " more" if i == 2 else ""))
+    assert got[:4] == ["r0", "r1", "c1", "r2"] and got[4] == "new" and other.fork_call == 3
+    old = D.DiffLLM(real, ev, rec.hashes)  # a reference without helper hashes: the first helper call diverges
+    live.clear()
+    assert drive(old)[:2] == ["r0", "r1"] and old.fork_call == 2 and live
+    forced = D.DiffLLM(real, ev, rec.hashes, checks=rec.check_hashes, force_at=2)  # the state at call 2 holds c1
+    live.clear()
+    assert drive(forced)[:3] == ["r0", "r1", "c1"] and forced.fork_call == 2
