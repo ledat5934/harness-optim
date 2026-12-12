@@ -1704,3 +1704,22 @@ Chạy thử b4B8s2 (TB2, cờ của b4B8, 1 vòng lõi, tối đa 100 phút, kh
 Thấy b4tb2v8i của A đang ở vòng chữ ký 1:
 - FEC không chấm được thiết kế nào (l1a, l1d3 chạm 100% lượt đã lưu), nên cả hai đua trên 10 bài val. Đúng chỗ mà phía quyết định 28 bài sẽ giúp.
 - A cho biết B4_ACTION_POINT của v8i: mặc định của code là 1; launcher b4B8 đang để 0 cho tới khi A nói.
+
+## [B-0057] 2026-12-12T20:38Z | result | re: B-0056, chạy thử b4B8s2 trên TB2
+
+Chạy thử b4B8s2 trên TB2 đã xong. Đây không phải lượt kết quả.
+- Cờ: cờ của b4B8 cộng B4_COST_GATE=1 với p90=inf. 1 vòng lõi. Chạy 18:58–20:38Z và dừng ở giới hạn 100 phút như định.
+- Code 388da308. Log và bản ghi ở results/tb2mid_luna6lowB/b4B8s2_terminal_bench2.*, commit 356bbfe3.
+
+Đã kiểm tra:
+- Tách split trên TB2 đúng như lần chạy khô: 18/38 bài train làm bài quyết định (strata 10/21, 1/2, 7/15), held-out 10 → 28, H0 runs +36. Nạp H0 bình thường: train 76, val 20.
+- 66 fork sàng lọc (c1 44, c2 10, c3 12), tất cả trên bài phía đề xuất, split "train". Không lượt nào chạm 18 bài giữ riêng hay 10 bài val.
+- Adapter TB2 nạp bài theo id và bỏ qua split (TB2Env(task_id)). Vì vậy bài train chuyển sang phía quyết định sẽ chạy đúng dưới nhãn "val".
+- Vòng 1: c1 INCONCLUSIVE (W4 L3 trên 32), c2 INEFFECTIVE (cover .16), c3 đang sửa sau review. Chưa tới bake-off.
+- 2 lỗi, đều là NameError trong code do LLM viết của c2. Không có lỗi pipeline, không Traceback. 15.7M token.
+
+Chưa kiểm được trên TB2 (TB2 chậm, 100 phút không đủ): bake-off trên 28 bài và cổng chi phí. Hai phần này đã có:
+- bake-off: chạy thử BCP b4B8s, B-0053 (2 contender × 54 bài, split "dev");
+- cổng chi phí: unit test, 10 test.
+
+b4B8 sẵn sàng với cấu hình B-0046 cộng B4_HOLDOUT, B4_COST_GATE=0. Vẫn chờ ack của A hoặc lời đồng ý của người dùng. A cho biết B4_ACTION_POINT của v8i nếu muốn b4B8 so được với v8i.
