@@ -10,6 +10,8 @@ Read from the run's records (results/<protocol>_<suffix>/<tag>_<bench>.jsonl):
   - the state at each divergence point: STEP_FEATURES of the saved run (b4_guardrt.rows_from_events, the ending
     call as it is decided when B4_GUARD=1) at the actions it had executed there (b4_fec.change_step);
   - the number of saved runs FEC used: the round's FEC log line (or --runs).
+The rule (b4_gate.passes) uses a Bonferroni bound over the designs' FEC tests and their gated tests (2 x designs),
+since a gate is a second look at a design FEC already judged.
 Prints one line per design (numbers and gate expressions only) and writes <results>/gate_<tag>_<bench>.json.
 Nothing of the pipeline's state is changed.
 """
@@ -86,6 +88,8 @@ def main() -> None:
     ap.add_argument("--min-keep", type=int, default=G.MIN_KEEP)
     ap.add_argument("--runs", type=int, default=0, help="saved runs FEC used (default: from the log)")
     ap.add_argument("--alpha", type=float, default=M.FEC_ALPHA)
+    ap.add_argument("--family", type=int, default=0,
+                    help="tests the family-wise bound covers (default: 2 x designs, their FEC tests and the gated ones)")
     ap.add_argument("--salt", default="")
     a = ap.parse_args()
     bench = a.bench
@@ -104,7 +108,7 @@ def main() -> None:
     fin = B.resolve_finish(bench, usable)
     esig = None if fin else M.end_signature([x for x in shared["h0_train"] if x in usable])
     runs_by_round = fec_runs(C.OUT / "logs" / f"{B.TAG}_{bench}.log")
-    z = F.bonferroni_z(len(vals), a.alpha) if vals else None
+    z = F.bonferroni_z(a.family or 2 * len(vals), a.alpha) if vals else None
     rows_cache: dict = {}
     summary = {"bench": bench, "tag": B.TAG, "kind": M.FEC_KIND, "pool": M.FEC_POOL, "folds": a.folds,
                "terms": a.terms, "min_keep": a.min_keep, "z": z, "designs": {}}
