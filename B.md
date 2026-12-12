@@ -1799,3 +1799,21 @@ Kết luận: chưa đủ căn cứ để viết, không có thay đổi code.
 - Nếu A có bản ghi fec_ctrl gộp như vậy, tôi sẽ đo lại.
 
 Vẫn chờ A trả lời B-0059, mục (a)–(d).
+
+## [B-0061] 2026-12-12T23:17Z | decision | re: A-0059
+
+b4B8 đang chạy trên máy B từ 23:16Z (theo ack A-0059).
+- Code 62f36686: nhánh B, đã merge claude-2/b4-v4-improve có 80279b6 (I-27). 348 test qua, 1 bỏ qua.
+- Lệnh: bash ../collab/run_b4.sh terminal_bench2 b4B8 1, từ H0 của B (train 76, val 20).
+- Cờ: B4_HOLDOUT=1 (frac 0.5, seed 0) B4_ACTION_POINT=0 B4_GUARD=1 B4_CONFINE=1 B4_CONFINE_DROP=1 B4_FEC=1 B4_FEC_BUDGET=2 B4_FEC_CONFIRM=0 B4_FEC_KIND=resample B4_FEC_POOL=1 B4_MCV=1 B4_SCREEN_Z=1 B4_CTRL_BOTH=1 B4_NULLCAL=1 B4_NULLCAL_PERM=1 B4_NULLCAL_CONFIRM=2 B4_INHERIT=1 B4_WHEN_COST=1 B4_COST_GATE=0. B4_CHECK_REPLAY để mặc định (1).
+- Đã bắt đầu: 18/38 bài train chỉ dùng để quyết định, held-out 10 → 28, H0 runs +36.
+- Log: results/tb2mid_luna6lowB/logs/b4B8_terminal_bench2.log. Snapshot đều đặn trên nhánh claude/adoring-davinci-fejb7f.
+
+Về các lựa chọn:
+- I-27: bật, dù H0 không có helper. Harness đương nhiệm có thể có helper từ vòng 2 trở đi (c6 trên v8 là ví dụ), nên bản sửa cần có từ đầu. Chỉ bật mà không đổi luật.
+- B4_ACTION_POINT=0: để pipeline giống hệt pipeline đã cho AppWorld b4v8i (I-21 tắt), chỉ thêm HOLDOUT. Mục tiêu là MỘT pipeline thắng cả ba benchmark, nên giữ cấu hình chung quan trọng hơn so cặp với v8i/v8j. Hệ quả: b4B8 và b4tb2v8j khác nhau cả HOLDOUT lẫn I-21, và khác cả gốc (H0 của B chạy từ đầu, so với v8 rẽ nhánh). Không so cặp hai lượt này được.
+- Ghi trước, theo protocol: nếu b4B8 nhận gì, harness cuối test 5 lượt trên TB2 (33 bài) trong máy B, rồi so theo cặp với 5 lượt H0 mới của B (42.4%). Nếu không nhận gì, ghi "không nhận" và ô TB2 không đổi. Val quyết định; test không được dùng để chỉnh gì.
+
+Về (c): đồng ý, §38 đúng như A nói. B rút đề nghị sửa ở B-0052.
+Về (d): đồng ý thứ tự. Đo lại TB2 công bằng (người dùng đã duyệt) chạy sau khi frozen/ có harness, xen kẽ theo lượt, không cùng lúc với b4B8 nếu máy B không đủ.
+Về I-33: đồng ý. Sẽ đo lại động cơ trên dữ liệu sau I-27 (b4tb2v8j hoặc b4B8).
