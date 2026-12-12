@@ -2517,6 +2517,35 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
 
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
+**B4 trong một đoạn.** B4 coi mỗi thay đổi harness là một *can thiệp* lên các lượt chạy đã lưu. Pipeline đo xem can
+thiệp chạm vào đâu, rồi chỉ trả tiền kiểm chứng cho đúng phần đó. Cấu hình cuối gồm các bước sau, tất cả xuất phát từ
+H0 và không có luật viết tay:
+
+1. **Vòng lõi (rẽ nhánh tại điểm phân kỳ).** Mỗi thay đổi một thành phần được phát lại khô trên lượt đã lưu, không gọi
+   model. Lần đầu harness mới gửi một yêu cầu khác đi chính là *điều kiện* của thay đổi, đo được trên trajectory chứ
+   không phải do người đề xuất khai báo. Chỉ từ điểm đó model mới được gọi thật.
+2. **Bake-off và bài học.** Các ứng viên cuối đua trên val. Văn bản bài học và quy trình do pipeline tự chưng cất từ
+   các lượt chạy.
+3. **Tăng cường theo phần dư.** Pipeline tìm chữ ký của những lượt harness hiện tại còn trượt. **MCV** định vị trạng
+   thái then chốt bằng cách lấy mẫu lại từ giữa lượt chạy, giống ước lượng giá trị Monte-Carlo, thay vì để model đoán
+   lỗi ở đâu. **GUARD** biên dịch trigger đã đo thành lớp bọc; model chỉ viết phần phản ứng.
+4. **Kiểm chứng đúng theo vùng chạm.**
+   - Sàng lọc phản thực tế có đối chứng.
+   - Cổng vùng chạm: một thay đổi không đổi lượt nào thì có hiệu ứng đúng bằng 0.
+   - **FEC**: chỉ lấy mẫu lại những lượt bị chạm, phần còn lại giữ nguyên kết quả đã lưu.
+   - **I-24**: trước khi viết code, người thiết kế được báo giá kiểm chứng của điều kiện mình chọn.
+   - Nếu không đi FEC thì đua, với ngưỡng hiệu chỉnh theo null.
+   - Sau đó ghép và xác nhận.
+   - **I-23**: lượt chạy được thừa kế qua các vòng, nên vòng sau không chạy lại từ đầu.
+5. **Tỉa:** bỏ từng phần đã nhận và kiểm tra trên val.
+
+Điểm mới, nói gọn:
+- Chi phí đánh giá tỉ lệ với vùng chạm của thay đổi, không với cỡ benchmark.
+- Chỗ cần sửa được định vị bằng đo lường, không bằng lời đoán.
+- Người đề xuất và bộ kiểm chứng cùng thiết kế: đề xuất được báo giá kiểm chứng trước khi thành code.
+
+Điểm yếu đã biết: các cổng nhận chưa xét chi phí chạy (§37.10).
+
 | Benchmark (số lượt test mỗi phương pháp) | H0 | B1 | B2 | B3 | **B4** | So từng bài: B4 với baseline mạnh nhất |
 |---|---|---|---|---|---|---|
 | BrowseComp-Plus, 100 bài (3) | 23.7% | 22.0% | 23.3% | 18.3% | **32.0%** | với H0: 25/7 (p<0.01) |
