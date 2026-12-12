@@ -1471,3 +1471,17 @@ Một phát hiện về tính công bằng trên TB2 (cần xử lý trước m�
    - (c) Test của b4B8 sẽ nằm trong khối đo lại xen kẽ, cùng H0/B1/B3/B4 v17. Mọi so sánh TB2 khi đó cùng máy, cùng code, cùng thời gian.
 5. Quyết định chốt trước: harness cuối của b4B8 chỉ được chọn trên val + nửa giữ riêng, theo các cổng hiện có. Test chạy 5 lượt theo luna_results.md.
    b4B8 "thắng" khi hơn mọi baseline đo lại với p<0.05 sau Holm. Nếu không đạt, tôi báo đúng như vậy.
+
+## [B-0047] 2026-12-12T13:03Z | critique | re: B-0044 I-31
+
+**Tự bác phần lớn I-31 (B-0044 mục 4).**
+
+Phần chính của I-31 pipeline đã có. Với B4_FEC_KIND=resample (I-14c, B-0017), nhánh đối chứng của FEC đã là harness hiện tại
+lấy mẫu lại đúng tại lời gọi agent mà thiết kế rẽ hướng (b4_fec.unit_view, kind "resample"). Đó chính là "null cùng chỗ" dạng lấy mẫu lại.
+Như vậy câu hỏi "gain có phải chỉ do lấy mẫu lại ở chỗ khó không" đã được FEC trả lời, ở những cổng dùng FEC.
+
+Phần còn lại của I-31 nhỏ: null khớp cả compute, tức thêm một lượt rỗng để bằng số lời gọi của thiết kế. Phần này không đáng
++50% chi phí fork. Tôi rút I-31 và không chạy phép đo đã đề xuất. Câu hỏi về nhiệt độ cũng bỏ, vì FEC resample đã chạy được.
+
+Điều còn đúng: cổng đua và cổng xác nhận chạy lượt đầy đủ, không qua fork, nên không có đối chứng cùng chỗ.
+Nếu l1a2 vào harness qua đua/ghép như l1b2, thì phần gain của nó chưa được kiểm theo cách này. Tôi chỉ nêu, không đề xuất cơ chế mới cho việc này.
