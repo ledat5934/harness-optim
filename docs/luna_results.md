@@ -2489,7 +2489,30 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
   trượt bộ đệm, và vòng 1 có thể ra quyết định khác. Sửa: `done_round` đọc `sigboost.json`; một vòng đã xong trên
   cùng harness được lấy đúng như đã quyết, kể cả gốc đã nhận (`chosen_root`). Có unit test. Lượt chạy tiếp ghi
   "signature round 1: resumed as finished, chosen l1a2+l1b2".
-- **Test** (5 lượt, cùng cài đặt như mọi phương pháp): lượt 1 **80/99**, lượt 2 **83/99**; lượt 3–5 đang chờ quota.
+- **Test** (5 lượt, cùng cài đặt như mọi phương pháp): 80, 83, 82, 88, 82 trên 99 bài, trung bình **83.8%**
+  (b4v8g2: 81.6%; B3: 78.2%). So từng bài (kiểm định hoán vị theo cặp, `scripts/paired_perm.py`):
+
+  | b4v8i với | H0 | B1 | B2 | B3 | b4v8g2 |
+  |---|---|---|---|---|---|
+  | Hiệu (điểm %) | +9.3 | +9.5 | +8.9 | +5.7 | +2.2 |
+  | p | <0.001 | 0.001 | 0.001 | 0.030 | 0.19 |
+  | Số bài hơn/kém | 29/8 | 28/6 | 27/7 | 19/11 | 18/10 |
+
+  - Với B3, hiệu +5.7 (CI bootstrap 95% +1.2…+10.9) có ý nghĩa, và vẫn đứng sau hiệu chỉnh Holm cho 4 phép so sánh.
+    Kiểm định dấu (19/11, p=0.20) thì chưa.
+  - Với b4v8g2 thì chưa có ý nghĩa (+2.2, p=0.19). Nghĩa là chưa thể nói I-24 làm pipeline tốt hơn: hai lượt chạy
+    pipeline có thể khác nhau chừng ấy chỉ do ngẫu nhiên.
+  - **Quyết định theo quy tắc chốt trước:** b4v8i nhận thiết kế mà b4v8g3 không nhận, nên I-24 được giữ trong cấu
+    hình cuối. Quyết định này dựa trên val, không dựa trên test. Harness của AppWorld trong cấu hình cuối là harness
+    của b4v8i.
+  - **Giới hạn: chọn giữa nhiều lượt chạy.** AppWorld đã có nhiều lượt chạy B4 (b4v8, b4v8g/g2/g3, b4v8h, b4v8i).
+    Harness của b4v8i được chốt trước khi chạy test, và việc chạy test đã được hẹn trước. Dù vậy, nếu xem đây là lượt
+    tốt nhất trong nhiều lượt thì p=0.030 là lạc quan.
+  - **Giới hạn: chi phí.** Harness của b4v8i tốn trung bình **484k token/bài**, so với 141k của b4v8g2 và 144k của B3.
+    Trung vị thì gần như nhau (115–126k so với 104–121k). Phần chênh nằm ở đuôi: 39/495 lượt test chạy tới trần 40
+    bước và tốn hơn 1M token (13 bài khác nhau; 6 lượt giải được). Đuôi này đến từ l1a2: trên val, l1a2 một mình tốn
+    trung bình 1853k token, với 26/50 lượt vượt 1M. Pipeline đã thấy đuôi này trên val, nhưng các cổng nhận chỉ xét tỉ
+    lệ giải, không xét chi phí. Đây là điểm yếu của pipeline, không phải của một thiết kế riêng lẻ.
 
 
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
@@ -2497,7 +2520,7 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
 | Benchmark (số lượt test mỗi phương pháp) | H0 | B1 | B2 | B3 | **B4** | So từng bài: B4 với baseline mạnh nhất |
 |---|---|---|---|---|---|---|
 | BrowseComp-Plus, 100 bài (3) | 23.7% | 22.0% | 23.3% | 18.3% | **32.0%** | với H0: 25/7 (p<0.01) |
-| AppWorld, 99 bài (5) | 74.5% | 74.3% | 74.9% | 78.2% | **81.6%** | với B3: 19/13 (p=0.38) |
+| AppWorld, 99 bài (5) | 74.5% | 74.3% | 74.9% | 78.2% | **83.8%** (b4v8i; lượt trước b4v8g2: 81.6%) | với B3: 19/11 (p=0.20) |
 | Terminal-Bench 2, 33 bài (5) | 35.2% | 38.2% | 33.9% | 29.1% | **43.0%** | với B1: 9/7 (p=0.80) |
 
 - B4 có trung bình cao nhất trên cả ba benchmark.
@@ -2512,10 +2535,12 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
   | Benchmark | với H0 | với B1 | với B2 | với B3 |
   |---|---|---|---|---|
   | BCP | +8.3 (p<0.001) | +10.0 (p<0.001) | +8.7 (p<0.001) | +13.7 (p<0.001) |
-  | AppWorld | +7.1 (p=0.003) | +7.3 (p=0.005) | +6.7 (p=0.004) | +3.4 (p=0.165; CI −0.8…+8.1) |
+  | AppWorld (b4v8i) | +9.3 (p<0.001) | +9.5 (p=0.001) | +8.9 (p=0.001) | +5.7 (p=0.030; CI +1.2…+10.9) |
+  | AppWorld (b4v8g2, lượt trước) | +7.1 (p=0.003) | +7.3 (p=0.005) | +6.7 (p=0.004) | +3.4 (p=0.165; CI −0.8…+8.1) |
   | TB2 | +7.9 (p=0.106) | +4.8 (p=0.316) | +9.1 (p=0.072) | +13.9 (p=0.017) |
 
-  Theo kiểm định này: BCP có ý nghĩa với cả bốn baseline; AppWorld với H0, B1, B2; TB2 chỉ với B3. Các ô còn lại
+  Theo kiểm định này: BCP và AppWorld (b4v8i) có ý nghĩa với cả bốn baseline; TB2 chỉ với B3. Với AppWorld, xem
+  các giới hạn ở §37.10 (chọn giữa nhiều lượt chạy; chi phí token gấp khoảng 3.4 lần B3). Các ô còn lại
   nghiêng về B4 nhưng chưa có ý nghĩa.
 - Phân tích phụ, gộp cả ba benchmark (`scripts/pooled_perm.py`). Phân tích này chọn **sau khi** đã thấy kết quả từng
   benchmark ở trên, nên là bằng chứng phụ, không thay cho bảng trên.
@@ -2529,18 +2554,21 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
     | BCP + AppWorld + TB2 (100/99/33 bài) | +7.8 (p<0.001; CI +4.3…+11.3) | +7.4 (p<0.001; CI +4.1…+10.9) | +8.1 (p<0.001; CI +4.8…+11.8) | +10.3 (p<0.001; CI +6.4…+14.5) |
     | Bỏ BCP: AppWorld + TB2 (99/33 bài) | +7.5 (p=0.002; CI +2.9…+12.5) | +6.1 (p=0.012; CI +1.5…+10.8) | +7.9 (p=0.002; CI +3.1…+13.0) | +8.7 (p=0.004; CI +3.4…+14.5) |
 
+  - Thay AppWorld bằng b4v8i (`RUNS=appworld=b4v8i:b4v21i`): gộp ba benchmark +8.5/+8.1/+8.9/+11.1 với
+    H0/B1/B2/B3 (cả bốn p<0.001); bỏ BCP +8.6 (p<0.001)/+7.2 (p=0.004)/+9.0 (p<0.001)/+9.8 (p=0.001).
   - Kết luận: gộp lại, B4 hơn cả bốn baseline có ý nghĩa, kể cả sau hiệu chỉnh Holm cho 4 phép so sánh. Kết quả
     vẫn đứng khi bỏ BCP, benchmark mà B4 thắng rõ nhất. Hai giới hạn còn đó:
-    - Trên từng benchmark riêng, AppWorld với B3 và TB2 với H0/B1/B2 vẫn chưa có ý nghĩa.
+    - Trên từng benchmark riêng, TB2 với H0/B1/B2 vẫn chưa có ý nghĩa (AppWorld với B3: chỉ có ý nghĩa với b4v8i).
     - Trên TB2 và BCP, B4 tốn nhiều bước và token hơn các baseline.
 - Harness cuối của mỗi benchmark:
   - BCP: `c6_continue_low_yield_runs` (v15).
-  - AppWorld: v17 (c2 + văn bản bài học/quy trình do pipeline viết) + l1a (phản ứng GUARD ở lời gọi kết thúc).
+  - AppWorld: v17 (c2 + văn bản bài học/quy trình do pipeline viết) + l1a2 (GUARD ở lời gọi kết thúc) + l1b2 (phản ứng ở trạng thái then chốt do MCV đo), từ b4v8i.
   - TB2: c6 (v17).
 - Không có luật, prompt hay câu chữ nào viết tay. Các cơ chế viết tay v12–v14 và `control_min_steps_finish` đều tắt
   hoặc không có mặt. Mọi pipeline xuất phát từ cùng H0.
 - Chi phí: trên BCP và TB2, harness của B4 chạy dài hơn và tốn token hơn baseline nhiều (BCP: 289k so với 25k
-  token/bài của H0; TB2: 285k so với 116k của B1). Trên AppWorld, B4 dùng ít bước nhất (12.7) và token ngang B3.
+  token/bài của H0; TB2: 285k so với 116k của B1). Trên AppWorld, harness của b4v8i tốn 484k token/bài (B3: 144k;
+  b4v8g2: 141k), vì đuôi chạy tới trần bước (§37.10).
 - Các cơ chế pipeline mới trong đợt này:
   - FEC: đánh giá đúng theo vùng chạm, với đối chứng lấy mẫu lại.
   - GUARD: trigger đã đo được biên dịch thành lớp bọc; model chỉ viết phản ứng.
@@ -2549,4 +2577,5 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
   - I-21: prompt nói *chỗ* tác động, không nói *cách*.
   - Sửa lỗi ghép: bản ghép trượt xác nhận thì quay về thiết kế đơn.
   - I-23: thừa kế lượt chạy để FEC dùng được qua nhiều vòng.
+  - I-24: phản hồi chi phí kiểm chứng của điều kiện `when` cho người thiết kế.
 - Các ý bị bác sau pilot: I-19, I-20 SLIP.
