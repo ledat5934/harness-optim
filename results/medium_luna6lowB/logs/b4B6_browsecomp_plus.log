@@ -1,0 +1,396 @@
+== b4B6 seed=1 caaeb1a0 Fri Dec 11 04:46:53 UTC 2026
+shared H0 browsecomp_plus: train=150 val=30 test=100
+rounds: 1
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=41921 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A restricted method in java.lang.foreign.Linker has been called
+WARNING: java.lang.foreign.Linker::downcallHandle has been called by the unnamed module
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for this module
+
+Dec 11, 2026 4:46:54 AM org.apache.lucene.internal.vectorization.PanamaVectorizationProvider <init>
+INFO: Java vector incubator API enabled; uses preferredBitSize=512; FMA enabled
+  [b4 browsecomp_plus] finish tool: 'finish'; H0 runs ended by: finish 150
+[budget] b4[browsecomp_plus] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=706784
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/evidence_working_notes: +8 {'help': 8, 'none': 2}
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/research_verify_phase: -2 {'help': 2, 'none': 6, 'harm': 2}
+  [b4 browsecomp_plus] round 1 rehearsal context_mgmt/evidence_focused_context: +0 {'none': 10}
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/extract_search_leads: +3 {'help': 3, 'none': 7}
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/search_then_open: +10 {'help': 10}
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/early_search_restart: +3 {'help': 7, 'none': 1, 'harm': 2}
+  [b4 browsecomp_plus] round 1 rehearsal tool_policy/defer_finish_early: +7 {'help': 7, 'none': 3}
+  [b4 browsecomp_plus] round 1 rehearsal verifier/check_finish_evidence: -1 {'help': 3, 'none': 5, 'harm': 2}
+  [b4 browsecomp_plus] round 1 c1 agent_loop/search_then_open: `distinct_results` up obs={'mean_success': 4.321, 'mean_fail': 4.533, 'mixed_tasks': 6, 'agree': 3, 'disagree': 2, 'score': 0.2} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code imposes no step >= 1 condition and offers the composite from step 0
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The composite action is available from the first call, but its search/open o
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code does not enforce the stated per-executed-call condition step >= 1; 
+    [c1] attempt 1: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/medium_luna6lowB/runs/b4B6/browsecomp_plus/roots/c
+    [c1] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The composite tool is offered even when the step precondition is not met -> 
+  [b4 browsecomp_plus] round 1 c1: cover=1.0 shift={'n': 64, 'before': 4.391, 'after': 4.422, 'as_predicted': 23, 'opposite': 16, 'p': 0.1684, 'shifted': False} outcome={'W': 4, 'L': 4, 'n': 64, 'p': 0.6367} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c1] effects: distinct_tools: 1.281 -> 1.188 (higher in 1, lower in 7 of 64 branches); answer_len: 370.969 -> 341.531 (higher in 24, lower in 40 of 64 branches)
+    [c1] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The small increase in distinct_results was not the predicted behavioral change and is inconclusive, while no net success gain was measured. No clear reduction in cost or other reliable benefit offsets the added complexity.', 'claim': {'behaviour': 'distinct_results', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 browsecomp_plus] round 1 c2 agent_loop/evidence_working_notes: `mode:ungrounded_search_iteration` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 122} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Note tools are offered even before any executed call (including at step 0) -
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The write tool replaces the existing claims and candidates on every write, s
+  [b4 browsecomp_plus] round 1 c2: cover=1.0 shift={'n': 64, 'before': 0.938, 'after': 0.875, 'as_predicted': 6, 'opposite': 2, 'p': 0.1445, 'shifted': False} outcome={'W': 2, 'L': 0, 'n': 64, 'p': 0.25} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c2] effects: max_tool_streak: 4.156 -> 3.781 (higher in 18, lower in 29 of 64 branches)
+    [c2] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit does not show a reliable success gain, and its only measured behavioural change is a small reduction in max_tool_streak, with increases in 18 branches and decreases in 29. That is not a clearly established benefit worth adding harness complexity.', 'claim': {'behaviour': 'max_tool_streak', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 browsecomp_plus] round 1 c3 tool_policy/defer_finish_early: `answer_hedged` down obs={'mean_success': 0.0, 'mean_fail': 0.918, 'mixed_tasks': 6, 'agree': 5, 'disagree': 0, 'score': 1.0} when=`step == 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses whether a non-finish action has been parsed, rather than whether this i
+    [c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code does not check the executed-call step: it withholds finish on the f
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code does not check the executed-call step number; it withholds finish o
+  [b4 browsecomp_plus] round 1 c3: cover=1.0 shift={'n': 16, 'before': 0.5, 'after': 0.688, 'as_predicted': 2, 'opposite': 5, 'p': 0.9375, 'shifted': False} outcome={'W': 2, 'L': 5, 'n': 16, 'p': 0.9375} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 1 c4 agent_loop/early_search_restart: `mode:ungrounded_search_iteration` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 122} when=`step == 1 and steps_left > 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c4] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Restarts after any executed non-finish tool, not specifically a search call 
+    [c4] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart requires task.max_steps > 1 rather than steps_left > 0; these di
+  [b4 browsecomp_plus] round 1 c4: cover=1.0 shift={'n': 64, 'before': 0.938, 'after': 0.938, 'as_predicted': 1, 'opposite': 1, 'p': 0.75, 'shifted': False} outcome={'W': 2, 'L': 1, 'n': 64, 'p': 0.5} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c4] effects: steps: 5.375 -> 5.922 (higher in 27, lower in 17 of 64 branches); step_frac: 0.215 -> 0.237 (higher in 27, lower in 17 of 64 branches); loop_frac: 0.215 -> 0.237 (higher in 27, lower in 17 of 64 branches); llm_calls: 5.375 -> 5.938 (higher in 27, lower in 16 of 64 branches); n_actions: 4.375 -> 4.922 (higher in 27, lower in 17 of 64 branches); distinct_actions: 4.375 -> 4.922 (higher in 27, lower in 17 of 64 branches); distinct_results: 4.344 -> 4.906 (higher in 28, lower in 16 of 64 branches); max_tool_streak: 4.0 -> 4.672 (higher in 31, lower in 12 of 64 branches)
+    [c4] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The hypothesis was not supported: the targeted ungrounded-search behavior did not change, and the success gains were too small to distinguish from noise. The only clear positive change was more distinct results, but it came with more steps and tool calls and was not shown to improve outcomes; that is not a compelling benefit for added harness complexity.', 'claim': {'behaviour': 'distinct_results', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 browsecomp_plus] round 1 c5 agent_loop/extract_search_leads: `mode:ungrounded_search_iteration` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 122} when=`result_chars > 9000` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+  [b4 browsecomp_plus] round 1 c5: cover=1.0 shift={'n': 64, 'before': 0.906, 'after': 0.875, 'as_predicted': 3, 'opposite': 1, 'p': 0.3125, 'shifted': False} outcome={'W': 6, 'L': 0, 'n': 64, 'p': 0.0156} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c5] effects: llm_calls: 5.547 -> 9.844 (higher in 62, lower in 1 of 64 branches); answer_len: 367.703 -> 354.422 (higher in 24, lower in 40 of 64 branches); answer_hedged: 0.781 -> 0.688 (higher in 2, lower in 8 of 64 branches); tokens: 24462.188 -> 49818.469 (higher in 61, lower in 3 of 64 branches); check_calls: 0.0 -> 4.375 (higher in 64, lower in 0 of 64 branches)
+    [c5] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'The edit produced 6 successes where the saved runs failed and no regressions, with a statistically reliable net gain (one-sided p = 0.0156). The higher token and model-call costs are justified by the measured success improvement; the hypothesis’s predicted behavior change is not needed to support adoption.', 'votes': {'adopt': 3}} -> admitted
+  [b4 browsecomp_plus] round 1 c5 vs blind equal-steps rule: {'needed': False, 'cand_steps': 5.5, 'src_steps': 5.5}
+  [b4 browsecomp_plus] round 1: [('c1', 'agent_loop', 'INCONCLUSIVE'), ('c2', 'agent_loop', 'INCONCLUSIVE'), ('c3', 'tool_policy', 'INEFFECTIVE'), ('c4', 'agent_loop', 'INCONCLUSIVE'), ('c5', 'agent_loop', 'NOT CONFIRMED')] -> no merge
+  [b4 browsecomp_plus] lessons: 7 kept, 0 dropped (6 pairs, 6 never-solved)
+    [b4B6_browsecomp_plus_c5_a0_bake0] resume: 30 cached, 0 to run
+    [b4B6_browsecomp_plus_c2_a2_bake0] resume: 30 cached, 0 to run
+    [b4B6_browsecomp_plus_c4_a2_bake0] resume: 30 cached, 0 to run
+    [b4B6_browsecomp_plus_bake_lessons97b35b_on_7afc5eef_bake0] resume: 30 cached, 0 to run
+[budget] b4[browsecomp_plus] signature round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=706790
+    [b4B6_browsecomp_plus_h0_sigtrain0] resume: 50 cached, 0 to run
+    [b4B6_browsecomp_plus_h0_sigtrain1] resume: 50 cached, 0 to run
+  [b4 browsecomp_plus] signature round 1: {'runs': 100, 'score': 0.2} {'runs': 250, 'failed': 202, 'commits': 250, 'admitted': 6, 'families': {'wording': 1, 'self-report': 1, 'step state': 4}, 'current_failed': 80, 'gone': 0}; kept [('wording', 182.754)]
+  [b4 browsecomp_plus] signature round 1 decisive states: {'runs': 10, 'eligible': 10, 'forks': 62, 'live': 62, 'early': 1, 'cases': 6, 'v_by_point': {'0.08': 0.0, '0.25': 0.25, '0.50': 0.0, '0.75': 0.05}, 'at_frac': [0.2, 0.8, 0.33, 0.33, 0.2, 0.22]}
+    [l1a] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The steps_left > 1 gate allows matching uncertain finish calls through when 
+    [l1a] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The reaction re-applies the signature regex on every matching finish call, s
+    [l1b] attempt 0: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b] attempt 1: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- It only captures a large result when a later model request occurs, and only 
+    [l1b] attempt 3: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1a2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The steps_left > 0 gate suppresses the retry when no steps remain, but the s
+    [l1a2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The reaction refuses every matching finish call, including repeated attempts
+    [l1a3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The audit infers opened documents and queries from all tool-call arguments a
+    [l1b3] attempt 0: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The mechanism calls for normalizing and executing the current search query, 
+    [l1b3] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The pending call is edited only when a distinctive quoted phrase repeats, ma
+    [l1b3] attempt 3: the edit works but is too narrow: it changed 37 of 100 saved runs, while its precondition `step >= 2 and same_tool_run >= 2 and not is_finish` holds at 314 of 5
+    [b4B6_browsecomp_plus_l1b_a2_k0_b69653c7] 801                                      ok=True was=True branched=True at=4/5 tok=17952 err=
+    [b4B6_browsecomp_plus_l1b_a2_k0_0dff0ccb] 790                                      ok=True was=True branched=True at=4/5 tok=17737 err=
+    [b4B6_browsecomp_plus_l1b_a2_k0_3cbf18e4] 828                                      ok=True was=True branched=True at=5/6 tok=25774 err=
+    [b4B6_browsecomp_plus_l1b_a2_k0_1f85c790] 823                                      ok=True was=True branched=True at=2/4 tok=11499 err=
+    [b4B6_browsecomp_plus_l1b_a2_k0_04f70b50] 790                                      ok=True was=True branched=True at=3/4 tok=17859 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_8195baee] 822                                      ok=False was=False branched=True at=9/9 tok=88386 err=
+    [b4B6_browsecomp_plus_l1b_a2_k0_24ac391d] 814                                      ok=True was=True branched=True at=3/4 tok=12565 err=
+    [b4B6_browsecomp_plus_l1b_a2_k0_df69cb48] 823                                      ok=True was=True branched=True at=2/5 tok=18257 err=
+    [b4B6_browsecomp_plus_l1b_a2_k0_05cbc9b6] 778                                      ok=False was=True branched=True at=4/5 tok=18060 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_d15c0754] 800                                      ok=False was=False branched=True at=6/6 tok=58485 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_f6fc07ef] 832                                      ok=False was=False branched=True at=4/4 tok=36584 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_d3d535e6] 805                                      ok=False was=False branched=True at=5/5 tok=42046 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_644ab02a] 791                                      ok=False was=False branched=True at=5/5 tok=80844 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_a1faa3c0] 827                                      ok=False was=False branched=True at=6/6 tok=65323 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_9484fdaf] 773                                      ok=False was=False branched=True at=5/5 tok=68058 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b_k0_b69653c7] 801                                      ok=True was=True branched=True at=4/5 tok=17797 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_925922bd] 797                                      ok=False was=False branched=True at=7/7 tok=121440 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b_k0_04f70b50] 790                                      ok=True was=True branched=True at=3/4 tok=11183 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b_k0_0dff0ccb] 790                                      ok=True was=True branched=True at=4/5 tok=17185 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b_k0_3cbf18e4] 828                                      ok=True was=True branched=True at=5/6 tok=25097 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b_k0_1f85c790] 823                                      ok=True was=True branched=True at=2/4 tok=11082 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b_k0_05cbc9b6] 778                                      ok=True was=True branched=True at=4/5 tok=17558 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_e3804247] 821                                      ok=False was=False branched=True at=6/6 tok=43879 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b_k0_24ac391d] 814                                      ok=True was=True branched=True at=3/4 tok=12410 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b_k0_df69cb48] 823                                      ok=True was=True branched=True at=2/5 tok=17873 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_0d171b4a] 774                                      ok=False was=False branched=True at=5/5 tok=101797 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_da5dc157] 819                                      ok=False was=False branched=True at=5/5 tok=69772 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_159e4afb] 826                                      ok=False was=False branched=True at=6/6 tok=122892 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_590af015] 783                                      ok=True was=False branched=True at=6/6 tok=79392 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_3eeac535] 784                                      ok=False was=False branched=True at=7/7 tok=145507 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_327b48c9] 797                                      ok=False was=False branched=True at=5/5 tok=35082 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_648acbd2] 784                                      ok=False was=False branched=True at=6/6 tok=103125 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_657307b9] 811                                      ok=False was=False branched=True at=5/5 tok=210146 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_04c46e6f] 796                                      ok=False was=False branched=True at=2/6 tok=19999 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_648acbd2] 784                                      ok=False was=False branched=True at=6/6 tok=110067 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_5ba8f2e5] 806                                      ok=False was=False branched=True at=2/5 tok=25831 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_118d46d5] 772                                      ok=False was=False branched=True at=7/7 tok=257298 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_5f9d2173] 783                                      ok=False was=False branched=True at=2/5 tok=37905 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_e1d60a76] 791                                      ok=False was=False branched=True at=5/5 tok=200768 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_730c46d4] 776                                      ok=False was=False branched=True at=6/6 tok=213690 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_02a27f58] 794                                      ok=False was=False branched=True at=2/7 tok=29016 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_590af015] 783                                      ok=True was=False branched=True at=6/6 tok=101840 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_f8aba3ee] 793                                      ok=False was=False branched=True at=2/5 tok=18401 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_644ab02a] 791                                      ok=False was=False branched=True at=2/5 tok=19365 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_2bbe11b7] 775                                      ok=False was=False branched=True at=2/5 tok=27297 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_e5fc9129] 801                                      ok=True was=True branched=True at=2/8 tok=37557 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_05cbc9b6] 778                                      ok=True was=True branched=True at=2/5 tok=26225 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_3cbf18e4] 828                                      ok=False was=True branched=True at=2/6 tok=24392 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_83f547e3] 793                                      ok=False was=False branched=True at=2/5 tok=17198 err=
+    [b4B6_browsecomp_plus_l1a_a2_k0_c155b84c] 788                                      ok=False was=False branched=True at=6/6 tok=48017 err=
+    [b4B6_browsecomp_plus_l1b2_a0_k0_d31ff79a] 804                                      ok=False was=False branched=True at=2/6 tok=27611 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_b429e106] 835                                      ok=False was=False branched=True at=6/6 tok=45610 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_ee64fb93] 802                                      ok=False was=False branched=True at=5/5 tok=35288 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_5ebf9992] 770                                      ok=False was=False branched=True at=5/5 tok=42417 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_718cd6cf] 796                                      ok=False was=False branched=True at=5/5 tok=47670 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_04c46e6f] 796                                      ok=False was=False branched=True at=2/6 tok=19842 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_83f547e3] 793                                      ok=False was=False branched=True at=2/5 tok=17153 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_e1d60a76] 791                                      ok=False was=False branched=True at=5/5 tok=57940 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_5ba8f2e5] 806                                      ok=False was=False branched=True at=2/5 tok=26209 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_02a27f58] 794                                      ok=False was=False branched=True at=2/7 tok=28628 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_d31ff79a] 804                                      ok=False was=False branched=True at=2/6 tok=27604 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_bec61738] 833                                      ok=False was=False branched=True at=5/5 tok=44077 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_9484fdaf] 773                                      ok=False was=False branched=True at=5/5 tok=47492 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_5f9d2173] 783                                      ok=False was=False branched=True at=2/5 tok=47848 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_152cf731] 774                                      ok=False was=False branched=True at=4/4 tok=33195 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_2bbe11b7] 775                                      ok=False was=False branched=True at=2/5 tok=19024 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_644ab02a] 791                                      ok=False was=False branched=True at=2/5 tok=19313 err=
+    [b4B6_browsecomp_plus_l1a2_a2_k0_3eeac535] 784                                      ok=False was=False branched=True at=7/7 tok=270158 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_f8aba3ee] 793                                      ok=False was=False branched=True at=2/5 tok=17815 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_9a1a94ef] 811                                      ok=False was=False branched=True at=6/6 tok=68913 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_05cbc9b6] 778                                      ok=False was=True branched=True at=2/5 tok=25838 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_e5fc9129] 801                                      ok=False was=True branched=True at=2/8 tok=36844 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b2_k0_3cbf18e4] 828                                      ok=False was=True branched=True at=2/6 tok=24853 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_e32fc1bf] 778                                      ok=False was=False branched=True at=6/6 tok=83530 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_84cba2fe] 792                                      ok=False was=False branched=True at=2/5 tok=11988 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_5ebf9992] 770                                      ok=False was=False branched=True at=2/5 tok=11260 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_151bf8fa] 773                                      ok=False was=False branched=True at=2/4 tok=20295 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_590af015] 783                                      ok=False was=False branched=True at=2/6 tok=18965 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_d3d535e6] 805                                      ok=False was=False branched=True at=2/5 tok=17203 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_5f9d2173] 783                                      ok=False was=False branched=True at=2/5 tok=28226 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_a1faa3c0] 827                                      ok=False was=False branched=True at=2/6 tok=12640 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_f6fc07ef] 832                                      ok=False was=False branched=True at=2/4 tok=12105 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_06bdc3ec] 827                                      ok=False was=False branched=True at=2/4 tok=12183 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_bd4c3473] 798                                      ok=False was=False branched=True at=5/5 tok=43746 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_dba05db5] 820                                      ok=True was=True branched=True at=2/5 tok=17253 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_89432dd9] 770                                      ok=False was=False branched=True at=2/5 tok=24756 err=
+    [b4B6_browsecomp_plus_l1b3_a3_k0_e793e199] 787                                      ok=False was=False branched=True at=2/5 tok=27328 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_590af015] 783                                      ok=False was=False branched=True at=2/6 tok=11922 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_151bf8fa] 773                                      ok=False was=False branched=True at=2/4 tok=20134 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_5f9d2173] 783                                      ok=True was=False branched=True at=2/5 tok=26854 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_84cba2fe] 792                                      ok=False was=False branched=True at=2/5 tok=27374 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_5ebf9992] 770                                      ok=False was=False branched=True at=2/5 tok=25234 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_f6fc07ef] 832                                      ok=False was=False branched=True at=2/4 tok=12098 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_d3d535e6] 805                                      ok=False was=False branched=True at=2/5 tok=25405 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_a1faa3c0] 827                                      ok=False was=False branched=True at=2/6 tok=12661 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_06bdc3ec] 827                                      ok=False was=False branched=True at=2/4 tok=12049 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_e793e199] 787                                      ok=False was=False branched=True at=2/5 tok=18538 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_89432dd9] 770                                      ok=False was=False branched=True at=2/5 tok=17288 err=
+    [b4B6_browsecomp_plus_h0_ctl_l1b3_k0_dba05db5] 820                                      ok=True was=True branched=True at=2/5 tok=25507 err=
+    [b4B6_browsecomp_plus_l1a3_a1_k0_657307b9] 811                                      ok=False was=False branched=True at=5/5 tok=82809 err=
+  [b4 browsecomp_plus] signature round 1 screen: {'l1a': {'forks': 12, 'failed': 12, 'solved': 0, 'W': 1, 'L': 0, 'net': 6.583, 'pass': True, 'raw': {'W': 1, 'L': 0}, 'delta': 6.583, 'se': 6.063, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 12, 'failed': 0, 'solved': 0}, 'touched': {'flagged': 79, 'failed': 0, 'solved': 0}}, 'l1b': {'forks': 8, 'failed': 0, 'solved': 8, 'W': 0, 'L': 1, 'net': -1.0, 'pass': False, 'raw': {'W': 0, 'L': 1}, 'delta': -1.0, 'se': 0.0, 'missing': 0, 'mean_diff': {'flagged': 0.0, 'failed': 0.0, 'solved': -0.125}, 'pairs': {'flagged': 0, 'failed': 0, 'solved': 8}, 'touched': {'flagged': 0, 'failed': 0, 'solved': 8}}, 'l1a2': {'forks': 12, 'failed': 12, 'solved': 0, 'W': 1, 'L': 0, 'net': 6.583, 'pass': True, 'raw': {'W': 1, 'L': 0}, 'delta': 6.583, 'se': 6.063, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 12, 'failed': 0, 'solved': 0}, 'touched': {'flagged': 79, 'failed': 0, 'solved': 0}}, 'l1b2': {'forks': 12, 'failed': 9, 'solved': 3, 'W': 2, 'L': 0, 'net': 10.667, 'pass': True, 'raw': {'W': 0, 'L': 1}, 'delta': 10.667, 'se': 4.807, 'missing': 0, 'mean_diff': {'flagged': 0.0, 'failed': 0.0, 'solved': 0.667}, 'pairs': {'flagged': 2, 'failed': 7, 'solved': 3}, 'touched': {'flagged': 6, 'failed': 74, 'solved': 16}}, 'l1a3': {'forks': 12, 'failed': 12, 'solved': 0, 'W': 0, 'L': 0, 'net': 0.0, 'pass': False, 'raw': {'W': 0, 'L': 0}, 'delta': 0.0, 'se': 0.0, 'missing': 0, 'mean_diff': {'flagged': 0.0, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 12, 'failed': 0, 'solved': 0}, 'touched': {'flagged': 79, 'failed': 0, 'solved': 0}}, 'l1b3': {'forks': 12, 'failed': 11, 'solved': 1, 'W': 0, 'L': 1, 'net': -1.5, 'pass': False, 'raw': {'W': 0, 'L': 0}, 'delta': -1.5, 'se': 0.866, 'missing': 0, 'mean_diff': {'flagged': -0.5, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 2, 'failed': 9, 'solved': 1}, 'touched': {'flagged': 3, 'failed': 33, 'solved': 1}}}
+  [b4 browsecomp_plus] signature round 1 footprint gate: {'saved_runs': 30, 'l1b2': {'touched': 27, 'faithful': 30, 'coverage': 1.0, 'share': 0.9, 'raced': True}, 'l1a': {'touched': 24, 'faithful': 30, 'coverage': 1.0, 'share': 0.8, 'raced': True}, 'l1a2': {'touched': 24, 'faithful': 30, 'coverage': 1.0, 'share': 0.8, 'raced': True}}
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_ad8fa653] 847                                      ok=False was=False branched=True at=2/5 tok=19403 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_55ce7c99] 838                                      ok=False was=False branched=True at=2/7 tok=18191 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_41040441] 851                                      ok=False was=False branched=True at=2/5 tok=27991 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_9bd6f87d] 856                                      ok=False was=False branched=True at=2/6 tok=28236 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_eca793c7] 861                                      ok=True was=False branched=True at=2/5 tok=32369 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_6c544145] 863                                      ok=False was=False branched=True at=2/5 tok=10946 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_734ba819] 843                                      ok=False was=False branched=True at=2/9 tok=43801 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_a13d4681] 867                                      ok=False was=False branched=True at=2/5 tok=17653 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_56510cac] 869                                      ok=False was=False branched=True at=2/5 tok=18138 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_a36ad415] 854                                      ok=False was=False branched=True at=2/5 tok=18258 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_9af0e303] 870                                      ok=False was=False branched=True at=2/6 tok=28305 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_78cd464d] 865                                      ok=False was=False branched=True at=2/5 tok=36962 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_f21f3ca0] 871                                      ok=True was=True branched=True at=2/4 tok=18213 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_fc253494] 872                                      ok=False was=False branched=True at=2/5 tok=25103 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_eb54ab6c] 875                                      ok=False was=False branched=True at=2/5 tok=18058 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_9f49cd38] 873                                      ok=False was=False branched=True at=2/5 tok=27173 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_341fe353] 211                                      ok=True was=True branched=True at=2/5 tok=18774 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_ad364609] 210                                      ok=False was=False branched=True at=2/5 tok=24687 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_dfdbbfb0] 209                                      ok=True was=False branched=True at=2/5 tok=33299 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_97d919e1] 844                                      ok=False was=True branched=True at=2/9 tok=26922 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_b37e1c9d] 840                                      ok=True was=True branched=True at=2/7 tok=37137 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_ac609130] 223                                      ok=False was=False branched=True at=2/4 tok=18662 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_62db8f26] 853                                      ok=False was=False branched=True at=2/8 tok=25991 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_0f69d7cc] 852                                      ok=False was=False branched=True at=2/6 tok=64049 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_4ab059dd] 219                                      ok=False was=False branched=True at=2/5 tok=17804 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_b17bc786] 216                                      ok=False was=True branched=True at=2/5 tok=18631 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k0_290c98ec] 221                                      ok=False was=True branched=True at=2/7 tok=26431 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_ad8fa653] 847                                      ok=False was=False branched=True at=2/5 tok=19761 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_41040441] 851                                      ok=False was=False branched=True at=2/5 tok=19221 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_eca793c7] 861                                      ok=True was=False branched=True at=2/5 tok=33266 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_55ce7c99] 838                                      ok=True was=False branched=True at=2/7 tok=36802 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_9bd6f87d] 856                                      ok=False was=False branched=True at=2/6 tok=38719 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_734ba819] 843                                      ok=False was=False branched=True at=2/9 tok=43804 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_78cd464d] 865                                      ok=False was=False branched=True at=2/5 tok=18845 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_6c544145] 863                                      ok=False was=False branched=True at=2/5 tok=24942 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_a13d4681] 867                                      ok=False was=False branched=True at=2/5 tok=25843 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_56510cac] 869                                      ok=False was=False branched=True at=2/5 tok=17828 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_a36ad415] 854                                      ok=False was=False branched=True at=2/5 tok=27022 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_fc253494] 872                                      ok=False was=False branched=True at=2/5 tok=24866 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_f21f3ca0] 871                                      ok=True was=True branched=True at=2/4 tok=18123 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_eb54ab6c] 875                                      ok=False was=False branched=True at=2/5 tok=11358 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_9af0e303] 870                                      ok=False was=False branched=True at=2/6 tok=28743 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_9f49cd38] 873                                      ok=False was=False branched=True at=2/5 tok=27331 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_0f69d7cc] 852                                      ok=False was=False branched=True at=2/6 tok=12285 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_dfdbbfb0] 209                                      ok=False was=False branched=True at=2/5 tok=16688 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_341fe353] 211                                      ok=True was=True branched=True at=2/5 tok=18732 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_b37e1c9d] 840                                      ok=True was=True branched=True at=2/7 tok=37429 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_ac609130] 223                                      ok=False was=False branched=True at=2/4 tok=18389 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_ad364609] 210                                      ok=False was=False branched=True at=2/5 tok=57396 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_4ab059dd] 219                                      ok=False was=False branched=True at=2/5 tok=18543 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_62db8f26] 853                                      ok=False was=False branched=True at=2/8 tok=35688 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_b17bc786] 216                                      ok=True was=True branched=True at=2/5 tok=27283 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_290c98ec] 221                                      ok=False was=True branched=True at=2/7 tok=36659 err=
+    [b4B6_browsecomp_plus_l1b2_a0_fec_k1_97d919e1] 844                                      ok=True was=True branched=True at=2/9 tok=17960 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_41040441] 851                                      ok=False was=False branched=True at=2/5 tok=12049 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_55ce7c99] 838                                      ok=False was=False branched=True at=2/7 tok=17986 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_ad8fa653] 847                                      ok=False was=False branched=True at=2/5 tok=28602 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_eca793c7] 861                                      ok=False was=False branched=True at=2/5 tok=35508 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_6c544145] 863                                      ok=False was=False branched=True at=2/5 tok=17030 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_734ba819] 843                                      ok=False was=False branched=True at=2/9 tok=66240 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_9bd6f87d] 856                                      ok=False was=False branched=True at=2/6 tok=65200 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_78cd464d] 865                                      ok=False was=False branched=True at=2/5 tok=27452 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_a36ad415] 854                                      ok=False was=False branched=True at=2/5 tok=27006 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_a13d4681] 867                                      ok=False was=False branched=True at=2/5 tok=33713 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_56510cac] 869                                      ok=False was=False branched=True at=2/5 tok=18864 err=
+== resumed after the container restart (runs had stopped at 05:07Z on 2026-12-11) Sat Dec 12 07:39:09 UTC 2026
+== b4B6 seed=1 caaeb1a0 Sat Dec 12 07:39:10 UTC 2026
+shared H0 browsecomp_plus: train=150 val=30 test=100
+rounds: 1
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=38113 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+WARNING: Using incubator modules: jdk.incubator.vector
+WARNING: A restricted method in java.lang.foreign.Linker has been called
+WARNING: java.lang.foreign.Linker::downcallHandle has been called by the unnamed module
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for this module
+
+Dec 12, 2026 7:39:15 AM org.apache.lucene.internal.vectorization.PanamaVectorizationProvider <init>
+INFO: Java vector incubator API enabled; uses preferredBitSize=512; FMA enabled
+  [b4 browsecomp_plus] finish tool: 'finish'; H0 runs ended by: finish 150
+[budget] b4[browsecomp_plus] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=709957
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/evidence_working_notes: +8 {'help': 8, 'none': 2}
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/research_verify_phase: -2 {'help': 2, 'none': 6, 'harm': 2}
+  [b4 browsecomp_plus] round 1 rehearsal context_mgmt/evidence_focused_context: +0 {'none': 10}
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/extract_search_leads: +3 {'help': 3, 'none': 7}
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/search_then_open: +10 {'help': 10}
+  [b4 browsecomp_plus] round 1 rehearsal agent_loop/early_search_restart: +3 {'help': 7, 'none': 1, 'harm': 2}
+  [b4 browsecomp_plus] round 1 rehearsal tool_policy/defer_finish_early: +7 {'help': 7, 'none': 3}
+  [b4 browsecomp_plus] round 1 rehearsal verifier/check_finish_evidence: -1 {'help': 3, 'none': 5, 'harm': 2}
+  [b4 browsecomp_plus] round 1 c1 agent_loop/search_then_open: `distinct_results` up obs={'mean_success': 4.321, 'mean_fail': 4.533, 'mixed_tasks': 6, 'agree': 3, 'disagree': 2, 'score': 0.2} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code imposes no step >= 1 condition and offers the composite from step 0
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The composite action is available from the first call, but its search/open o
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code does not enforce the stated per-executed-call condition step >= 1; 
+    [c1] attempt 1: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/medium_luna6lowB/runs/b4B6/browsecomp_plus/roots/c
+    [c1] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The composite tool is offered even when the step precondition is not met -> 
+  [b4 browsecomp_plus] round 1 c1: cover=1.0 shift={'n': 64, 'before': 4.391, 'after': 4.422, 'as_predicted': 23, 'opposite': 16, 'p': 0.1684, 'shifted': False} outcome={'W': 4, 'L': 4, 'n': 64, 'p': 0.6367} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c1] effects: distinct_tools: 1.281 -> 1.188 (higher in 1, lower in 7 of 64 branches); answer_len: 370.969 -> 341.531 (higher in 24, lower in 40 of 64 branches)
+    [c1] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The small increase in distinct_results was not the predicted behavioral change and is inconclusive, while no net success gain was measured. No clear reduction in cost or other reliable benefit offsets the added complexity.', 'claim': {'behaviour': 'distinct_results', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 browsecomp_plus] round 1 c2 agent_loop/evidence_working_notes: `mode:ungrounded_search_iteration` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 122} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Note tools are offered even before any executed call (including at step 0) -
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The write tool replaces the existing claims and candidates on every write, s
+  [b4 browsecomp_plus] round 1 c2: cover=1.0 shift={'n': 64, 'before': 0.938, 'after': 0.875, 'as_predicted': 6, 'opposite': 2, 'p': 0.1445, 'shifted': False} outcome={'W': 2, 'L': 0, 'n': 64, 'p': 0.25} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c2] effects: max_tool_streak: 4.156 -> 3.781 (higher in 18, lower in 29 of 64 branches)
+    [c2] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit does not show a reliable success gain, and its only measured behavioural change is a small reduction in max_tool_streak, with increases in 18 branches and decreases in 29. That is not a clearly established benefit worth adding harness complexity.', 'claim': {'behaviour': 'max_tool_streak', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 browsecomp_plus] round 1 c3 tool_policy/defer_finish_early: `answer_hedged` down obs={'mean_success': 0.0, 'mean_fail': 0.918, 'mixed_tasks': 6, 'agree': 5, 'disagree': 0, 'score': 1.0} when=`step == 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses whether a non-finish action has been parsed, rather than whether this i
+    [c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code does not check the executed-call step: it withholds finish on the f
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code does not check the executed-call step number; it withholds finish o
+  [b4 browsecomp_plus] round 1 c3: cover=1.0 shift={'n': 16, 'before': 0.5, 'after': 0.688, 'as_predicted': 2, 'opposite': 5, 'p': 0.9375, 'shifted': False} outcome={'W': 2, 'L': 5, 'n': 16, 'p': 0.9375} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 browsecomp_plus] round 1 c4 agent_loop/early_search_restart: `mode:ungrounded_search_iteration` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 122} when=`step == 1 and steps_left > 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c4] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Restarts after any executed non-finish tool, not specifically a search call 
+    [c4] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart requires task.max_steps > 1 rather than steps_left > 0; these di
+  [b4 browsecomp_plus] round 1 c4: cover=1.0 shift={'n': 64, 'before': 0.938, 'after': 0.938, 'as_predicted': 1, 'opposite': 1, 'p': 0.75, 'shifted': False} outcome={'W': 2, 'L': 1, 'n': 64, 'p': 0.5} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c4] effects: steps: 5.375 -> 5.922 (higher in 27, lower in 17 of 64 branches); step_frac: 0.215 -> 0.237 (higher in 27, lower in 17 of 64 branches); loop_frac: 0.215 -> 0.237 (higher in 27, lower in 17 of 64 branches); llm_calls: 5.375 -> 5.938 (higher in 27, lower in 16 of 64 branches); n_actions: 4.375 -> 4.922 (higher in 27, lower in 17 of 64 branches); distinct_actions: 4.375 -> 4.922 (higher in 27, lower in 17 of 64 branches); distinct_results: 4.344 -> 4.906 (higher in 28, lower in 16 of 64 branches); max_tool_streak: 4.0 -> 4.672 (higher in 31, lower in 12 of 64 branches)
+    [c4] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The hypothesis was not supported: the targeted ungrounded-search behavior did not change, and the success gains were too small to distinguish from noise. The only clear positive change was more distinct results, but it came with more steps and tool calls and was not shown to improve outcomes; that is not a compelling benefit for added harness complexity.', 'claim': {'behaviour': 'distinct_results', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 browsecomp_plus] round 1 c5 agent_loop/extract_search_leads: `mode:ungrounded_search_iteration` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 122} when=`result_chars > 9000` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+  [b4 browsecomp_plus] round 1 c5: cover=1.0 shift={'n': 64, 'before': 0.906, 'after': 0.875, 'as_predicted': 3, 'opposite': 1, 'p': 0.3125, 'shifted': False} outcome={'W': 6, 'L': 0, 'n': 64, 'p': 0.0156} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c5] effects: llm_calls: 5.547 -> 9.844 (higher in 62, lower in 1 of 64 branches); answer_len: 367.703 -> 354.422 (higher in 24, lower in 40 of 64 branches); answer_hedged: 0.781 -> 0.688 (higher in 2, lower in 8 of 64 branches); tokens: 24462.188 -> 49818.469 (higher in 61, lower in 3 of 64 branches); check_calls: 0.0 -> 4.375 (higher in 64, lower in 0 of 64 branches)
+    [c5] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'The edit produced 6 successes where the saved runs failed and no regressions, with a statistically reliable net gain (one-sided p = 0.0156). The higher token and model-call costs are justified by the measured success improvement; the hypothesis’s predicted behavior change is not needed to support adoption.', 'votes': {'adopt': 3}} -> admitted
+  [b4 browsecomp_plus] round 1 c5 vs blind equal-steps rule: {'needed': False, 'cand_steps': 5.5, 'src_steps': 5.5}
+  [b4 browsecomp_plus] round 1: [('c1', 'agent_loop', 'INCONCLUSIVE'), ('c2', 'agent_loop', 'INCONCLUSIVE'), ('c3', 'tool_policy', 'INEFFECTIVE'), ('c4', 'agent_loop', 'INCONCLUSIVE'), ('c5', 'agent_loop', 'NOT CONFIRMED')] -> no merge
+  [b4 browsecomp_plus] lessons: 7 kept, 0 dropped (6 pairs, 6 never-solved)
+    [b4B6_browsecomp_plus_c5_a0_bake0] resume: 30 cached, 0 to run
+    [b4B6_browsecomp_plus_c2_a2_bake0] resume: 30 cached, 0 to run
+    [b4B6_browsecomp_plus_c4_a2_bake0] resume: 30 cached, 0 to run
+    [b4B6_browsecomp_plus_bake_lessons97b35b_on_7afc5eef_bake0] resume: 30 cached, 0 to run
+[budget] b4[browsecomp_plus] signature round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=709957
+    [b4B6_browsecomp_plus_h0_sigtrain0] resume: 50 cached, 0 to run
+    [b4B6_browsecomp_plus_h0_sigtrain1] resume: 50 cached, 0 to run
+  [b4 browsecomp_plus] signature round 1: {'runs': 100, 'score': 0.2} {'runs': 250, 'failed': 202, 'commits': 250, 'admitted': 6, 'families': {'wording': 1, 'self-report': 1, 'step state': 4}, 'current_failed': 80, 'gone': 0}; kept [('wording', 182.754)]
+  [b4 browsecomp_plus] signature round 1 decisive states: {'runs': 10, 'eligible': 10, 'forks': 62, 'live': 62, 'early': 1, 'cases': 6, 'v_by_point': {'0.08': 0.0, '0.25': 0.25, '0.50': 0.0, '0.75': 0.05}, 'at_frac': [0.2, 0.8, 0.33, 0.33, 0.2, 0.22]}
+    [l1a] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The steps_left > 1 gate allows matching uncertain finish calls through when 
+    [l1a] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The reaction re-applies the signature regex on every matching finish call, s
+    [l1b] attempt 0: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b] attempt 1: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- It only captures a large result when a later model request occurs, and only 
+    [l1b] attempt 3: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1a2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The steps_left > 0 gate suppresses the retry when no steps remain, but the s
+    [l1a2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The reaction refuses every matching finish call, including repeated attempts
+    [l1a3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The audit infers opened documents and queries from all tool-call arguments a
+    [l1b3] attempt 0: the edit changed nothing in any of 100 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [l1b3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The mechanism calls for normalizing and executing the current search query, 
+    [l1b3] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The pending call is edited only when a distinctive quoted phrase repeats, ma
+    [l1b3] attempt 3: the edit works but is too narrow: it changed 37 of 100 saved runs, while its precondition `step >= 2 and same_tool_run >= 2 and not is_finish` holds at 314 of 5
+  [b4 browsecomp_plus] signature round 1 screen: {'l1a': {'forks': 12, 'failed': 12, 'solved': 0, 'W': 1, 'L': 0, 'net': 6.583, 'pass': True, 'raw': {'W': 1, 'L': 0}, 'delta': 6.583, 'se': 6.063, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 12, 'failed': 0, 'solved': 0}, 'touched': {'flagged': 79, 'failed': 0, 'solved': 0}}, 'l1b': {'forks': 8, 'failed': 0, 'solved': 8, 'W': 0, 'L': 1, 'net': -1.0, 'pass': False, 'raw': {'W': 0, 'L': 1}, 'delta': -1.0, 'se': 0.0, 'missing': 0, 'mean_diff': {'flagged': 0.0, 'failed': 0.0, 'solved': -0.125}, 'pairs': {'flagged': 0, 'failed': 0, 'solved': 8}, 'touched': {'flagged': 0, 'failed': 0, 'solved': 8}}, 'l1a2': {'forks': 12, 'failed': 12, 'solved': 0, 'W': 1, 'L': 0, 'net': 6.583, 'pass': True, 'raw': {'W': 1, 'L': 0}, 'delta': 6.583, 'se': 6.063, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 12, 'failed': 0, 'solved': 0}, 'touched': {'flagged': 79, 'failed': 0, 'solved': 0}}, 'l1b2': {'forks': 12, 'failed': 9, 'solved': 3, 'W': 2, 'L': 0, 'net': 10.667, 'pass': True, 'raw': {'W': 0, 'L': 1}, 'delta': 10.667, 'se': 4.807, 'missing': 0, 'mean_diff': {'flagged': 0.0, 'failed': 0.0, 'solved': 0.667}, 'pairs': {'flagged': 2, 'failed': 7, 'solved': 3}, 'touched': {'flagged': 6, 'failed': 74, 'solved': 16}}, 'l1a3': {'forks': 12, 'failed': 12, 'solved': 0, 'W': 0, 'L': 0, 'net': 0.0, 'pass': False, 'raw': {'W': 0, 'L': 0}, 'delta': 0.0, 'se': 0.0, 'missing': 0, 'mean_diff': {'flagged': 0.0, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 12, 'failed': 0, 'solved': 0}, 'touched': {'flagged': 79, 'failed': 0, 'solved': 0}}, 'l1b3': {'forks': 12, 'failed': 11, 'solved': 1, 'W': 0, 'L': 1, 'net': -1.5, 'pass': False, 'raw': {'W': 0, 'L': 0}, 'delta': -1.5, 'se': 0.866, 'missing': 0, 'mean_diff': {'flagged': -0.5, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 2, 'failed': 9, 'solved': 1}, 'touched': {'flagged': 3, 'failed': 33, 'solved': 1}}}
+  [b4 browsecomp_plus] signature round 1 footprint gate: {'saved_runs': 30, 'l1b2': {'touched': 27, 'faithful': 30, 'coverage': 1.0, 'share': 0.9, 'raced': True}, 'l1a': {'touched': 24, 'faithful': 30, 'coverage': 1.0, 'share': 0.8, 'raced': True}, 'l1a2': {'touched': 24, 'faithful': 30, 'coverage': 1.0, 'share': 0.8, 'raced': True}}
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_f21f3ca0] 871                                      ok=True was=True branched=True at=2/4 tok=11368 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_eb54ab6c] 875                                      ok=False was=False branched=True at=2/5 tok=11350 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_9af0e303] 870                                      ok=False was=False branched=True at=2/6 tok=19467 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_fc253494] 872                                      ok=False was=False branched=True at=2/5 tok=34257 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_dfdbbfb0] 209                                      ok=False was=False branched=True at=2/5 tok=33040 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_341fe353] 211                                      ok=True was=True branched=True at=2/5 tok=18810 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_ad364609] 210                                      ok=False was=False branched=True at=2/5 tok=25557 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_9f49cd38] 873                                      ok=False was=False branched=True at=2/5 tok=70636 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_0f69d7cc] 852                                      ok=False was=False branched=True at=2/6 tok=27769 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_ac609130] 223                                      ok=False was=False branched=True at=2/4 tok=11666 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_97d919e1] 844                                      ok=False was=True branched=True at=2/9 tok=26710 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_62db8f26] 853                                      ok=False was=False branched=True at=2/8 tok=26095 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_b37e1c9d] 840                                      ok=True was=True branched=True at=2/7 tok=37272 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_b17bc786] 216                                      ok=False was=True branched=True at=2/5 tok=18582 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_4ab059dd] 219                                      ok=False was=False branched=True at=2/5 tok=35176 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_9af0e303] 870                                      ok=False was=False branched=True at=2/6 tok=19637 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_290c98ec] 221                                      ok=False was=True branched=True at=2/7 tok=26842 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_f21f3ca0] 871                                      ok=False was=True branched=True at=2/4 tok=11300 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_eb54ab6c] 875                                      ok=False was=False branched=True at=2/5 tok=17630 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_fc253494] 872                                      ok=False was=False branched=True at=2/5 tok=34177 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_9f49cd38] 873                                      ok=False was=False branched=True at=2/5 tok=27118 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_dfdbbfb0] 209                                      ok=False was=False branched=True at=2/5 tok=16712 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_341fe353] 211                                      ok=True was=True branched=True at=2/5 tok=26700 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_0f69d7cc] 852                                      ok=False was=False branched=True at=2/6 tok=19784 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_62db8f26] 853                                      ok=False was=False branched=True at=2/8 tok=18276 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_ac609130] 223                                      ok=False was=False branched=True at=2/4 tok=11639 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_97d919e1] 844                                      ok=True was=True branched=True at=2/9 tok=25930 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_ad364609] 210                                      ok=False was=False branched=True at=2/5 tok=44534 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_b37e1c9d] 840                                      ok=True was=True branched=True at=2/7 tok=36276 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_4ab059dd] 219                                      ok=False was=False branched=True at=2/5 tok=17977 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_b17bc786] 216                                      ok=True was=True branched=True at=2/5 tok=18727 err=
+    [b4B6_browsecomp_plus_h0_fecctl_l1b2_k0_290c98ec] 221                                      ok=False was=True branched=True at=2/7 tok=27581 err=
