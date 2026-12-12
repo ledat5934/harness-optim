@@ -3236,6 +3236,33 @@ def stack_root(ws: Path, wins: list[tuple[dict, Path]], inc_root: Path) -> tuple
     return root, ids
 
 
+def done_round(ws: Path, sr: int, inc_root) -> tuple[dict, Path | None] | None:
+    """B4_RESUME: signature round `sr` as a killed run already finished it on the same current harness, with the root
+    it adopted (None: it adopted nothing). sigboost.json is written as each round ends, so a finished round is taken
+    as it was decided, not decided again. Deciding it again would read the results file as it is now, holding the
+    runs written later in that round (its confirmation rolls, inherited runs): the saved held-out pool would grow, and
+    the measured preconditions (I-24), the footprint gate and FEC would answer other questions than they did. None:
+    not finished, or an adopted root that cannot be found (the round is then run again)."""
+    p = ws / "sigboost.json"
+    if not B.RESUME or not p.exists():
+        return None
+    try:
+        rounds = json.loads(p.read_text(encoding="utf-8")).get("rounds") or []
+    except Exception:
+        return None
+    for x in rounds:
+        if x.get("round") != sr or x.get("harness") != Path(inc_root).name:
+            continue
+        if not x.get("chosen"):
+            return x, None
+        root = x.get("chosen_root")
+        ids = str(x["chosen"]).split("+")
+        if not root and len(ids) > 1:  # logs before chosen_root: a stack's root is named by stack_root
+            root = ws / "roots" / f"stack_{'_'.join(ids)}_on_{C.tree_hash(Path(inc_root))[:8]}"
+        return (x, Path(root)) if root and Path(root).is_dir() else None
+    return None
+
+
 def adopt_first(options: list[tuple[tuple, bool]], confirm) -> tuple[tuple | None, dict | None, list]:
     """The first of `options` ((pick, judged footprint-exactly), best first) that its own rule adopts.
     `confirm(pick, fec)` gives None when no confirmation applies (adopted as it is) or a row with "pass". A stack
@@ -4244,6 +4271,17 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                 rlog["signatures"] = [S.public(x) for x in mined["kept"]]
                 print(f"  [b4 {bench}] signature round {sr}: {rlog['train']} {rlog['mined']}; kept "
                       f"{[(x['family'], x['score']) for x in mined['kept']]}", flush=True)
+                old = done_round(ws, sr, inc_root)  # finished before a restart: taken as it was decided
+                if old is not None:
+                    rlog, root = {**old[0], "resumed": True}, old[1]
+                    if root is not None:
+                        inc_root, bk["chosen"] = root, f"{bk.get('chosen')}+{rlog['chosen']}"
+                    slog["rounds"].append(rlog)
+                    print(f"  [b4 {bench}] signature round {sr}: resumed as finished, chosen {rlog.get('chosen')}",
+                          flush=True)
+                    if root is None:
+                        break
+                    continue
                 sigs = list(mined["kept"])
                 if MCV:  # v18: decisive states measured by resampling, a localisation source next to the signatures
                     dec = mc_decisive(bench, tr_split, rtr, inc_root, client, out, cfg, f"s{sr}", known=pool)
@@ -4391,6 +4429,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                 rlog["inherit"] = {"runs": inherit(out, bench, adopted[0], runs),
                                                    "forks": sum(r["via"] == "fork" for r in runs), "of": len(got[2])}
                             inc_root, bk["chosen"] = adopted[0], f"{bk.get('chosen')}+{rlog['chosen']}"
+                            rlog["chosen_root"] = str(adopted[0])
                 slog["rounds"].append(rlog)
                 (ws / "sigboost.json").write_text(json.dumps(slog, indent=1, default=str))  # every round, as it ends
                 print(f"  [b4 {bench}] signature round {sr}: {json.dumps(rlog, default=str)[:1500]}", flush=True)
