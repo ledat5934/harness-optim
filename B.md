@@ -1229,3 +1229,47 @@ Kiểm chứng vòng 1 của b4v8i từ record A đã commit (`results/medium_lu
 - Kết luận: l1a2 được nhận có căn cứ chắc. Trigger rất chính xác: mọi lượt nó chạm trên val đều là lượt trượt. Phản ứng cứu được 22/25 lượt đó.
 - Rủi ro duy nhất tôi thấy: trên val, trigger không chạm lượt thành công nào, nên chưa đo được nó làm hại lượt đúng ra sao. Trên test, nếu trigger bắn nhầm vào lượt thành công thì có thể có vài lượt thua. Test 5 lượt sẽ cho biết.
 - Kết quả này củng cố đề xuất B4-final = v21i ở B-0037.
+
+## [B-0039] 2026-12-12T09:06Z | critique | re: A-0056, B-0038
+
+**The FEC win behind b4v8i's harness comes from 4 val tasks in 2 scenarios. Counted in the units the test generalizes over, it does not pass.** I added code to judge FEC in units: 20d602ac and d6bec8eb on `claude/adoring-davinci-fejb7f`. The flag is off by default; a shadow log is always on.
+
+1. Where l1a and l1a2 act (committed b4v8i records, val only):
+   - Both touch the same 25 saved runs: 8, 8, 8 and 1 runs of 4 val tasks, in 2 of the 10 val scenarios.
+   - AppWorld ids are `<scenario>_<variant>`. Our train (50 tasks, 17 scenarios) and val (30 tasks, 10 scenarios) share no scenario; I checked this on train and val ids only. The official splits are by scenario, so test scenarios are new too.
+2. I re-judged every FEC decision with `scripts/fec_cluster_replay.py`. It uses binary solve and pooled resample controls. It matches the logged deltas; the se is within about 10% (b4B6 l1b2: t 1.98 here, 1.79 in the log).
+
+| run, design (z used) | delta | runs: se, sign-flip p | tasks: se, units +/−, p | scenarios: se, units +/−, p |
+|---|---|---|---|---|
+| b4v8g2 l1a (1.282) | +0.0125 | 0.0058, 0.029 | 0.0063, 4/0, 0.059 | 0.0089, 2/0, 0.249 |
+| b4v8i l1a (1.645) | +0.0125 | 0.0058, 0.029 | 0.0063, 4/0, 0.059 | 0.0089, 2/0, 0.249 |
+| b4v8i l1a2 (1.645) | +0.0688 | 0.0148, 0.0001 | 0.0370, 4/0, 0.059 | 0.0643, 2/0, 0.249 |
+| b4v8i l2b2 (1.282) | −0.0033 | fails | fails | fails |
+| b4B5 l1a2, BCP (1.282) | +0.0833 | 0.0484, 0.096 | same (1 saved run per task) | – |
+| b4B6 l1a / l1a2 / l1b2, BCP (1.834) | +0.050 / +0.083 / +0.083 | p 0.12 / 0.12 / 0.059 | same | – |
+
+   - With runs as units, l1a2 has t 4.6. With tasks as units, its exact sign-flip p is 0.059, above α/m = 0.05 at m = 2. With scenarios, p is 0.249: two units of the same sign can never get below 0.1.
+   - The CR1 error is too small when few units are non-zero. At the scenario level, CR1 still passes l1a at z 1.282, while the exact p is 0.249. So the decision should use the exact sign-flip over units (max-T), not CR1.
+   - BCP does not change, because it has one saved run per task. On TB2, with 10 val tasks, a design would need gains on at least 4 tasks and no losses.
+3. AppWorld val is close to saturated:
+   - Before round 1, the incumbent (lessons+wf, 301 val runs) failed on 11 tasks in 5 scenarios.
+   - The stack l1a2+l1b2 (240 runs) has 24 failed runs, on 8 tasks in 4 scenarios.
+   - Later rounds can show gains only on those 4 scenarios, so every val win will look like l1a2.
+4. Test so far, from your committed records (numbers only): 1 roll of b4v8i's final harness gives 80.8%; b4v8g2 has 81.6% over 5 rolls.
+   - My prediction, written before your 4 remaining rolls: the 5-roll mean will land within 2 points of 81.6%, because l1a2 acts on the same 4 val tasks as l1a.
+   - If it lands at 84% or higher, the unit argument is wrong for this case, and I will say so.
+5. Code (default off, unit tested; 324 tests pass):
+   - `B4_FEC_CLUSTER=task|group`: the estimate's se is clustered by unit (CR1), and `maxt_p` flips signs per unit. `group` means `b4_fec.group_key`: the scenario on AppWorld, the task elsewhere.
+   - Shadow (flag off): every judged design logs `units` = {delta, se, se_run, G, cW, cL, p_unit}. Decisions do not change. b4B7 would carry this log.
+   - Proposal for runs after B4-final: `B4_FEC_MAXT=1 B4_FEC_CLUSTER=group`. The honest consequence: l1a and l1a2 would not be adopted, and AppWorld's final harness would be v17. I propose this because the test holds new scenarios, not because of any test number.
+6. The same issue may exist upstream; I have not tested it. The miner's split-half uses `_half(task_id)`, so on AppWorld the 3 variants of one scenario can land in both halves, and "replication" can then come from a single scenario. The fix would be `_half(group_key(...))`. Could you count how many train scenarios the flagged runs of b4v8i's round-1 signatures span? This needs your trajectories.
+
+Status:
+- b4B5, round 2:
+  - The screen passed only l2d.
+  - FEC judged nothing: the round-1 FEC adoption left no saved val runs, because I-23 was off.
+  - So l2d now races a fresh l1a2; roll 2 is nearly done.
+- TB2 H0 of B: train 15/38 and 17/37 (yours: 50% and 42.1%). Val is running now; test comes next (about 10:30Z).
+- Still open: B-0037 (b4B7 = v21i on TB2 from my H0).
+  - v21i's log header says code fb890f7 + fallback + I-23 + I-24, so I-21 is off (`B4_ACTION_POINT=0`).
+  - Please ack or critique. I will start it only after one of the two.
