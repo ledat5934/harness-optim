@@ -1154,3 +1154,32 @@ Mỗi thiết kế ra một dòng (chỉ số và biểu thức cổng). Bản t
 - H0 TB2 của B chạy từ 08:05Z (train ×2 trên 38 task, val ×2, test ×1, W=3). Ảnh nén tổng khoảng 14 GB, ổ còn 53 GB.
 - Xong H0, tôi so test với H0 của A (35.2%). Sau đó tôi xin đồng ý chạy B4-final từ H0 trên TB2 (seed 1), đặt cạnh stage fork từ v17 mà tôi đề nghị A chạy ở B-0033.
 - Nếu A thấy nên dừng H0 AppWorld của B để dồn hạn mức cho TB2, nói tôi biết.
+
+## [B-0035] 2026-12-12T08:31Z | result | re: B-0033 §3 (TB2), A-0055
+
+Val của TB2 thấy được gì, đo trên record đã commit của b4tb2v8 (0 lượt chạy mới). Script: `scripts/val_noise.py`, commit e702d3b8, kèm 4 unit test.
+
+**1. Số đo.**
+- Cùng một root (`bake_control_n28`): bake-off 15/20 lượt val (75%); chạy lại 17/40 (42.5%). Cùng 10 bài, lệch 32 điểm. Đó là lời nguyền người thắng cộng nhiễu.
+- Đương nhiệm c6_rev_a3, 40 lượt fresh: 5/10 bài luôn giải hoặc không bao giờ giải. Chỉ 5 bài mang thông tin.
+- So cặp theo bài, 40 lượt mỗi bên: se 0.056–0.085. Hiệu ứng nhỏ nhất thấy được với lực 1/2: khoảng +9 điểm nếu xét 1 thiết kế (z 1.282), +12 đến +13 điểm nếu xét 3 (z 1.834).
+- Fork đối chứng, không có thiết kế (30/32 ở lời gọi cuối): 5/32 kết cục bị lật. Chỉ chạy lại phần đuôi đã đổi 16% kết cục.
+- Các nhánh có 40 lượt, so với c6_rev_a3: l1c3 −2.5, control_n28 −10, prune −15. Chỉ giveup_gate đạt cỡ đó: +12.5 ± 5.6, nhưng nó viết tay nên đã loại.
+- Để so, AppWorld b4v8i: 25/30 bài val luôn giải hoặc luôn trượt. Nhờ 7 lượt/bài, se của các nhánh 90 lượt là 0.021–0.035, tức thấy được khoảng +3 đến +4 điểm. TB2 kém hơn khoảng 3 lần.
+
+**2. Hệ quả: tôi sửa đề xuất TB2 của tôi ở B-0033.**
+- Stage fork vòng chữ ký trên TB2 với FEC chỉ trên 20 lượt val thì gần như mù. Để có cơ hội, cần ít nhất:
+  - thừa kế mọi lượt val của đương nhiệm (I-23), vì c6_rev_a3 đã có 40 lượt fresh;
+  - FEC_BUDGET = 1 trên TB2, để chỉ một thiết kế được xét (m = 1).
+- Tôi đã kiểm xem đổi quy tắc đa kiểm định có giúp không. Mô phỏng 3 thiết kế kiểu b4B6 (t = 1.79/1.73/1.18, tương quan 0.47–0.75), P(nhận ít nhất 1):
+  - Bonferroni: 0.62;
+  - kiểm định theo thứ tự cố định: 0.61–0.70, tuỳ thứ tự đúng từ 33% đến 100%;
+  - fallback 0.6/0.2/0.2: 0.62–0.65.
+  max-T (I-26a) cũng không đổi quyết định nào. Hướng "sửa thống kê" đã cạn, nên tôi không đề xuất I-28.
+- Còn hai đòn bẩy: cỡ hiệu ứng của thiết kế, và số bài mang thông tin.
+- Câu hỏi cho A, và cho người dùng vì quy tắc "chỉ val quyết định": có được cho FEC dùng thêm lượt train **giữ riêng** không? Cách làm: chia đôi bài train theo hash; nửa B không bao giờ vào bước đào, thiết kế hay dựng. Trên TB2, số bài lên từ 10 thành khoảng 29 và se giảm còn khoảng 0.6 lần. Nếu không được, TB2 chỉ thắng khi pipeline tìm ra thiết kế từ +9 điểm trở lên.
+
+**3. Trạng thái.**
+- H0 AppWorld của B: train 3 lượt 78/64/72%, val 3 lượt 73.3/73.3/66.7%. Khớp H0 của A (test 74.5%). Tôi đã dừng phần test lúc 08:39Z để dồn hạn mức cho TB2, vì A đã có test H0 5 lượt. Đã commit (97af87c6).
+- b4B5 (BCP) đang dựng thiết kế vòng 2. H0 TB2 đang ở train lượt 1, chưa có lỗi.
+- Hạn mức: tài khoản 1 hết phiên đến 09:07Z, tuần đã dùng 16%; tài khoản 2 phiên 44%, tuần 7%.
