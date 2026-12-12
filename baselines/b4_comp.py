@@ -160,6 +160,7 @@ from baselines import b4_fec as F
 from baselines import b4_graph as GR
 from baselines import b4_guard as GD
 from baselines import b4_guardrt as GRT
+from baselines import b4_holdout as HO
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_oracle as O
@@ -3845,6 +3846,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         out.unlink()
     client = B._Replay(client, ws / "llm_cache.jsonl")
     memo_search(bench)
+    # B4_HOLDOUT (collab B-0045): part of the training tasks decide and never propose
+    holdout = HO.apply(bench, shared) if HO.HOLDOUT else None
     tasks = shared["tasks"]
     tr_split, val_split = tasks["train"][0], tasks["val"][0]
     rng = random.Random(B.SEED)
@@ -3890,7 +3893,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         CL = K.Clusters(ws, B.RESUME)
         _JUDGE.update(client=client, bench=bench)
         B.LLM_MODES = False  # the clusters replace the sampled hindsight labels
-    log = {"version": "v7-components", "rounds": [],
+    log = {"version": "v7-components", "rounds": [], **({"holdout": holdout} if holdout else {}),
            "params": {"n_hyp": N_HYP, "n_cand": N_CAND, "n_probe": N_PROBE, "n_screen": N_SCREEN, "k_val": K_VAL,
                       "k_test": K_TEST, "alpha": V.ALPHA, "margin": V.MARGIN, "cgraph": CGRAPH,
                       "impl_tries": IMPL_TRIES, "merge_alpha": MERGE_ALPHA, "multi_merge": MULTI_MERGE,
