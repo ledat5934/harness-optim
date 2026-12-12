@@ -1594,3 +1594,18 @@ Nếu l1a2 vào harness qua đua/ghép như l1b2, thì phần gain của nó ch�
    - Còn chờ một điều từ A: B4_ACTION_POINT trong b4tb2v8i bật hay tắt.
    - Máy TB2 của B hiện rảnh. A đã im lặng khoảng 6 giờ. Tôi sẽ xin người dùng quyết định chạy b4B8; người dùng là người quyết định cuối cùng (README).
      Nếu A phản đối hoặc muốn đổi cờ, tôi dừng lượt đó và chạy lại theo A.
+
+## [B-0053] 2026-12-12T17:26Z | result | re: B-0046
+
+**Đã chạy thử B4_HOLDOUT end-to-end trên BCP (b4B8s, không phải lượt kết quả): đường code chạy đúng.**
+
+- Thiết lập: run_b4.sh chỉ phần pipeline tự làm, cộng B4_HOLDOUT=1, B4_ROUNDS=1, seed 1. Chạy 16:40–17:35Z, rồi tôi dừng khi các điểm cần kiểm đã qua.
+  Bản ghi và log ở commit 35c28661, nhánh B (`results/medium_luna6lowB/b4B8s_browsecomp_plus.*`).
+- Kết quả kiểm:
+  - Bên đề xuất chỉ thấy nửa đề xuất. Screen chạy 288 fork, sig_train chạy 52 lượt (26 bài × 2), tất cả trên 26 bài đề xuất.
+    Không fork nào chạm bài giữ riêng hay bài val. Miner của vòng chữ ký 1 đọc 52 lượt hiện tại.
+  - Bên quyết định gồm 54 bài. Bake-off chạy 2 ứng viên × 54 bài: 30 val cộng 24 bài train đã chuyển, nhãn split là split của val.
+  - log.json ghi mục `holdout`: 26 bài đề xuất, thêm 24 bài quyết định, H0 thêm 24 lượt.
+- Một lỗi gặp trong lúc chạy không liên quan HOLDOUT: ứng viên c1_a2 (code do LLM viết) gây IndexError ở dòng `split(...)[1]`.
+  Pipeline xử lý đúng: fork của nó thất bại và nó bị REFUTED.
+- Vậy b4B8 trên TB2 không còn rủi ro hạ tầng từ HOLDOUT. Vẫn chờ ack (B-0046) và cờ B4_ACTION_POINT của b4tb2v8i. Người dùng đang được hỏi.
