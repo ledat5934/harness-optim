@@ -314,3 +314,32 @@ def test_inherited_runs_keep_untouched_saved_runs_and_replace_touched_ones_by_a_
     saved = NC.saved_runs(out, root, "dev", ["a", "b", "c"])
     assert sorted(r["trajectory_path"] for r in saved) == ["/f/b0", "/tr/a"]
     assert NC.saved_runs(out, tmp_path / "other", "dev", ["a", "b"]) == []
+
+
+def test_a_resumed_run_takes_a_finished_signature_round_as_it_was_decided(tmp_path, monkeypatch):
+    """A killed run's finished round (sigboost.json) is not decided again on the results file as it is now."""
+    ws = tmp_path / "ws"
+    (ws / "roots").mkdir(parents=True)
+    inc = ws / "roots" / "inc"
+    inc.mkdir()
+    (inc / "a.txt").write_text("x")
+    from baselines import common as C
+    stack = ws / "roots" / f"stack_l1a2_l1b2_on_{C.tree_hash(inc)[:8]}"
+    stack.mkdir()
+    single = ws / "roots" / "l2a_a0"
+    single.mkdir()
+    rounds = [{"round": 1, "harness": "inc", "chosen": "l1a2+l1b2"},
+              {"round": 2, "harness": stack.name, "chosen": "l2a", "chosen_root": str(single)},
+              {"round": 3, "harness": single.name}]
+    (ws / "sigboost.json").write_text(json.dumps({"rounds": rounds}))
+    monkeypatch.setattr(B, "RESUME", False)
+    assert M.done_round(ws, 1, inc) is None  # only on resume
+    monkeypatch.setattr(B, "RESUME", True)
+    rl, root = M.done_round(ws, 1, inc)
+    assert rl["chosen"] == "l1a2+l1b2" and root == stack  # older logs: the stack's root by its name
+    assert M.done_round(ws, 2, stack)[1] == single  # chosen_root as recorded
+    assert M.done_round(ws, 3, single) == (rounds[2], None)  # finished, adopted nothing
+    assert M.done_round(ws, 2, inc) is None  # another current harness: run again
+    assert M.done_round(ws, 4, single) is None  # not finished
+    stack.rmdir()
+    assert M.done_round(ws, 1, inc) is None  # the adopted root is gone: run again
