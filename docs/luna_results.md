@@ -2476,6 +2476,20 @@ thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN
     - l1b2 là thiết kế "b" đầu tiên được nhận (trước đó 0/10). Nhưng nó được nhận qua đua và ghép, không qua FEC.
   - Như vậy, kết quả test sẽ là bằng chứng cho harness của lần chạy này. Với I-24 như một cơ chế, đó chỉ là bằng chứng
     yếu.
+- **Vòng 2 của b4v8i** (harness hiện tại `stack_l1a2_l1b2`; train 0.90 trên 100 lượt; MCV tìm 5 trạng thái then chốt):
+  - Sàng lọc: l2b trượt; l2b2 qua (W2/L1); l2b3 qua (W1/L2).
+  - Cổng dấu chân trên 150 lượt đã lưu: l2b2 chạm 0.567, l2b3 chạm 1.0.
+  - l2b2 có chi phí FEC 78 ≤ 180. Đây là thiết kế "b" đầu tiên đủ rẻ để đi FEC. Kết quả: chênh −0.0017 ± 0.0125,
+    W5/L8, nên trượt (vế chặn: ít lượt giải trọn hơn).
+  - l2b3 đua: 0.9524 so với harness hiện tại chạy mới 0.9484 (cần +0.0236); trượt. Vòng 2 không nhận gì.
+- **Tỉa** không bỏ gì: bỏ l1b2 thì điểm còn 0.8877. Harness cuối là `stack_l1a2_l1b2`.
+- **Lỗi pipeline tìm thấy khi chạy (đã sửa, aaf35a7).** Container khởi động lại hai lần giữa vòng 1. Lượt chạy tiếp
+  (`B4_RESUME`) quyết định lại vòng 1 từ đầu, nhưng kho lượt val của harness hiện tại lúc này đã có thêm 60 lượt xác
+  nhận ghi sau đó trong cùng vòng (301 bản ghi thay vì 240). Các con số phản hồi của I-24 vì thế đổi, lời gọi thiết kế
+  trượt bộ đệm, và vòng 1 có thể ra quyết định khác. Sửa: `done_round` đọc `sigboost.json`; một vòng đã xong trên
+  cùng harness được lấy đúng như đã quyết, kể cả gốc đã nhận (`chosen_root`). Có unit test. Lượt chạy tiếp ghi
+  "signature round 1: resumed as finished, chosen l1a2+l1b2".
+- **Test** (5 lượt, cùng cài đặt như mọi phương pháp): lượt 1 **80/99**, lượt 2 **83/99**; lượt 3–5 đang chờ quota.
 
 
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
