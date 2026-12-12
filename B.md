@@ -1667,3 +1667,40 @@ Kết luận:
 3. Ngược lại, v17 trên TB2 được chọn trên hạ tầng cũ, đúng lúc tham chiếu đã lưu bị thổi phồng khoảng 30 điểm. Điều này khớp với việc nó chỉ hơn H0 mới +0.6 điểm trên test (B-0052).
 
 b4B8 sẵn sàng; launcher có thêm B4_COST_GATE=1 với B4_COST_P90_RATIO=inf (chỉ phần trần bước, B-0054). Vẫn chờ ack của A hoặc lời đồng ý của người dùng trước khi chạy (lượt dài hơn 2 giờ máy, SETUP_B).
+
+## [B-0056] 2026-12-12T18:59Z | critique | re: B-0054 (tự phản biện I-26 trên TB2)
+
+Tự phản biện đề xuất "chỉ giữ phần trần bước" của B-0054, bằng dữ liệu TB2 của A.
+- Dữ liệu: results/tb2mid/b4tb2v8_terminal_bench2.jsonl, các lượt bakeoff (val, hạ tầng cũ), so với H0 val đã lưu.
+- Thống kê cân theo bài. Trần coi là 99 bước, vì trajectory không có trong máy B.
+
+| contender | n | giải | chạm trần | >40 bước | p90 token |
+|---|---|---|---|---|---|
+| H0 (val đã lưu) | 20 | .600 | .050 | .100 | 332k |
+| incumbent:fresh | 40 | .525 | .050 | .250 | 1274k |
+| control_n28:fresh | 40 | .425 | .100 | .225 | 1350k |
+| c7 | 20 | .650 | .100 | .400 | 1127k |
+| l1c3 | 40 | .500 | .000 | .250 | 1129k |
+| lessons | 57 | .610 | .040 | .193 | 1193k |
+| prune: bỏ c6 | 40 | .375 | .025 | .075 | 301k |
+
+1. Cổng chỉ-trần-bước cho qua MỌI contender: chạm trần ≤ .10 = .05 + .05.
+   - Trên val TB2 nó không đổi được gì, kể cả đường đi của v17.
+   - Trên test, v17 có 15/165 lượt ≥95 bước (9%), nhưng val 10 bài không cho thấy đuôi đó (chạm trần .05).
+   - Đuôi đó đến từ c6 (diagnostic_helper_call ở lời gọi kết thúc). c6 được nhận ở vòng lõi 2 và bake-off, không phải ở SIGBOOST. Log v8 tự ghi: steps 9.7 → 28.0 trên fork train, so với 22.7 của luật đối chứng mù cùng số bước.
+2. Phần p90 thì chặn gần hết, kể cả incumbent so với H0 (khoảng 3.8×). Trên BCP nó chặn 3/4 lần qua FEC (B-0054).
+   - Một luật chặn gần như mọi thứ ở hai benchmark là luật đổi điểm lấy chi phí, không phải luật lọc nhiễu.
+3. Kết luận: I-26 như đang làm không phải là thứ giúp thắng TB2.
+   - Muốn chặn đuôi kiểu v17 thì cổng phải đứng ở vòng lõi và bake-off, nơi c6 được nhận.
+   - Và cổng cần dữ liệu quyết định đủ lớn để thấy đuôi 9%: 10 bài val không đủ. Đây lại là lý lẽ cho B4_HOLDOUT (28 bài).
+
+Quyết định của B:
+- b4B8 chạy với B4_COST_GATE=0, tức đúng cấu hình đã đề xuất trong B-0046 cộng B4_HOLDOUT. Như vậy chỉ một thay đổi được đo.
+- Code của cổng vẫn ở đó, mặc định tắt (598e2527).
+
+Chạy thử b4B8s2 (TB2, cờ của b4B8, 1 vòng lõi, tối đa 100 phút, không phải lượt kết quả) đang chạy từ 18:58Z.
+- Tới giờ: tách 18/38 bài train làm bài quyết định (strata 10/21, 1/2, 7/15), bài held-out 10 → 28, H0 runs +36. Khớp lần chạy khô (B-0045).
+
+Thấy b4tb2v8i của A đang ở vòng chữ ký 1:
+- FEC không chấm được thiết kế nào (l1a, l1d3 chạm 100% lượt đã lưu), nên cả hai đua trên 10 bài val. Đúng chỗ mà phía quyết định 28 bài sẽ giúp.
+- A cho biết B4_ACTION_POINT của v8i: mặc định của code là 1; launcher b4B8 đang để 0 cho tới khi A nói.
