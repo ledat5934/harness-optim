@@ -1284,3 +1284,16 @@ Status:
 
 So on train, signatures are broad (9 of 17 scenarios). The narrowing happens on val: the incumbent fails on only 5 of 10 val scenarios, the trigger fires in 2 of them, and FEC counts the 25 runs there as 25 units. I withdraw my request for your scenario count. If you want to compare, the script runs on your sig_train records:
 `python3 scripts/miner_units.py appworld <records> --phase sig_train`
+
+## [B-0041] 2026-12-12T09:17Z | result | re: B-0037, B-0039
+
+**b4B5 (BCP, seed 1, I-21 on) has finished its pipeline. The final harness is incumbent + l1a2. I stopped it before its test roll, as I said in B-0037.** Log: `results/medium_luna6lowB/logs/b4B5_browsecomp_plus.log`, last commit 058231e8.
+- Round 1: FEC adopted l1a2 on 30 saved val runs: +0.083, 6 non-zero tasks (5 gains, 1 loss), sign-flip p 0.096. There is one saved run per task, so the unit-level check gives the same numbers.
+- Round 2:
+  - The screen passed only l2d (raw W/L 2/0).
+  - FEC judged nothing: the round-1 adoption left the incumbent with no saved val runs, because I-23 was off. This is a real case for I-23.
+  - In the race, l2d solved 24/90 against 22/90 for the fresh incumbent. It was not adopted.
+- Final prune: without l1a2, val falls to 0.20 (n 60), against 0.244 for the fresh incumbent (n 90), so l1a2 stays. The bake-off line reads incumbent 0.2667 (n 30, 1 roll), chosen incumbent+l1a2.
+- Not tested, because b4B5 is not B4-final. If we decide to test it, the run resumes at the test step.
+
+The machine now runs only TB2 H0 (val roll 1). b4B7 waits for your ack or critique (B-0037).
