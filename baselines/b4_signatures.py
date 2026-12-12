@@ -37,6 +37,10 @@ MIN_LEFT = int(os.environ.get("B4_SIG_MIN_LEFT", "3"))  # steps left where a sig
 ACTIONABLE = 0.5      # share of the flagged failed runs that must be actionable
 MAX_OVERLAP = 0.6     # Jaccard of the flagged failed runs above which two signatures are the same failure
 PROXY_RHO = float(os.environ.get("B4_SIG_PROXY_RHO", "0.9"))  # |rank corr.| with the step number: a length proxy
+# I-21 ACTION POINT (default on): a signature tested on the call that ends the run is described as acting only at that
+# call (design prompt, portfolio, dead-build feedback), and the critic reads a guarded trigger as measured instead of
+# judging it. B4_ACTION_POINT=0 gives the behaviour before I-21, to replicate runs made on that code.
+ACTION_POINT = os.environ.get("B4_ACTION_POINT", "1") == "1"
 LEX_SPREAD = 0.15     # least share of the training tasks whose commits use a lexicon n-gram
 LEX_MAX = 12          # n-grams in a lexicon
 LENGTH_FEATURES = ("step", "step_frac", "steps_left", "history_chars")  # the run's length: only read at the commit
@@ -403,7 +407,7 @@ def design_prompt(sig: dict, n_runs: int, n_failed: int, excerpts: str, tree: st
            "receives; copy this code or reimplement it exactly):\n```python\n" + sig["code"] + "```\n"
            if sig.get("code") else
            f"As the pipeline measured it, at each executed call: `{sig['when']}`, where\n{when_defs}\n")
-    ending = bool(sig.get("code"))  # signatures with code are tested on the call that ends the run
+    ending = ACTION_POINT and bool(sig.get("code"))  # with code: tested on the call that ends the run
     return DESIGN.format(text=sig["text"], n_runs=n_runs, n_failed=n_failed, flagged=st["flagged"], tasks=st["tasks"],
                          fail_flagged=st["fail_flagged"], fail_plain=st["fail_plain"],
                          first="the call that ends the run comes" if ending else "it first holds",

@@ -187,7 +187,8 @@ def critic(client, bench: str, cand: dict, code: str, dry: list[dict], cur: list
            ask) -> dict:
     w = cand.get("when_obs") or {}
     when, runs = cand.get("when") or "(none)", w.get("runs", "?")
-    g = cand.get("guard")
+    from baselines import b4_signatures as S
+    g = cand.get("guard") if S.ACTION_POINT else None
     if g:  # I-21: a guarded reaction never tests its trigger; the critic reads it as measured, not as code to judge
         from baselines import b4_guard as GD
         when = "(the trigger below)"

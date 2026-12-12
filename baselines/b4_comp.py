@@ -2497,7 +2497,7 @@ def portfolio_note(sg: dict, prior) -> str:
 
 def ending_sig(sg: dict) -> bool:
     """A signature tested on the call that ends the run (its code reads that call's arguments)."""
-    return bool(sg.get("code")) and sg.get("family") in END_FAMILIES
+    return S.ACTION_POINT and bool(sg.get("code")) and sg.get("family") in END_FAMILIES
 
 
 def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: list[dict], ws: Path,
@@ -2593,7 +2593,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     if ending_sig(sg):  # I-21: where the build is told it can act; the reaction of a guarded build does not re-test it
         cand["ending_sig"], cand["guard_sig_block"] = True, S.sig_block(sg, guarded=True)
     st = sg.get("stats") or {}
-    if {"flagged", "tasks", "fail_flagged", "fail_plain"} <= set(st):  # the critic reads the trigger as measured
+    if S.ACTION_POINT and {"flagged", "tasks", "fail_flagged", "fail_plain"} <= set(st):  # I-21: the critic reads
         cand["trigger_note"] = (f"measured on {len(src)} training runs: it holds in {st['flagged']} runs of "
                                 f"{st['tasks']} tasks; {st['fail_flagged']:.0%} of those failed, against "
                                 f"{st['fail_plain']:.0%} of the other runs")
@@ -3892,6 +3892,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
                       "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_MAXT] if FEC_MAXT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
+    if not S.ACTION_POINT:  # recorded only when off, so the params of runs made with I-21 are unchanged
+        log["params"]["action_point"] = False
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
     for r in range(1, cfg["rounds"] + 1):
