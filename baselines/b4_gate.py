@@ -158,9 +158,10 @@ def crossfit(cases: list[dict], n_runs: int, n_tasks: int | None = None, k: int 
 
 def passes(res: dict, z: float) -> bool:
     """The rule: the cross-fitted estimate clears z standard errors (the larger of the two SEs when the task-
-    clustered one is known), and the gate learned on all cases acts somewhere."""
+    clustered one is known), and the gate learned on all cases narrows the edit: "True" would be the edit FEC
+    already judged, "False" no edit."""
     se = max(res["se"], res.get("se_task") or 0.0)
-    return res["gate"] != "False" and res["delta"] - z * se > 1e-9
+    return res["gate"] not in ("True", "False") and res["delta"] - z * se > 1e-9
 
 
 def state_row(rows: list[dict], k: int) -> dict:

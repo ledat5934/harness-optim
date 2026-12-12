@@ -70,12 +70,14 @@ def design_values(fec: list[dict], ctl: list[dict], kind: str, pool: bool) -> di
     return out
 
 
-def fec_runs(log: Path) -> dict[int, int]:
-    """{signature round: saved runs FEC used}, from the run's log."""
+def fec_info(log: Path) -> dict[int, dict]:
+    """{signature round: {"runs": saved runs FEC used, "passed": designs FEC passed}}, from the run's log (the last
+    FEC line of each round)."""
     got = {}
     if log.exists():
-        for m in re.finditer(r"signature round (\d+) FEC: \{\"runs\": (\d+)", log.read_text(errors="replace")):
-            got[int(m.group(1))] = int(m.group(2))
+        pat = r"signature round (\d+) FEC: \{\"runs\": (\d+), \"judged\": \[([^\]]*)\], \"z\": [^,]+, \"passed\": \[([^\]]*)\]"
+        for m in re.finditer(pat, log.read_text(errors="replace")):
+            got[int(m.group(1))] = {"runs": int(m.group(2)), "passed": re.findall(r'"([^"]+)"', m.group(4))}
     return got
 
 
@@ -107,7 +109,7 @@ def main() -> None:
               and Path(x["trajectory_path"]).exists() and not x.get("error")]
     fin = B.resolve_finish(bench, usable)
     esig = None if fin else M.end_signature([x for x in shared["h0_train"] if x in usable])
-    runs_by_round = fec_runs(C.OUT / "logs" / f"{B.TAG}_{bench}.log")
+    info = fec_info(C.OUT / "logs" / f"{B.TAG}_{bench}.log")
     z = F.bonferroni_z(a.family or 2 * len(vals), a.alpha) if vals else None
     rows_cache: dict = {}
     summary = {"bench": bench, "tag": B.TAG, "kind": M.FEC_KIND, "pool": M.FEC_POOL, "folds": a.folds,
@@ -116,7 +118,8 @@ def main() -> None:
           f"decide={M.GD.GUARD}, z={z and round(z, 3)}", flush=True)
     for cand in sorted(vals):
         rnd = int(re.match(r"^[ls](\d+)", cand).group(1)) if re.match(r"^[ls](\d+)", cand) else 0
-        n_runs = a.runs or runs_by_round.get(rnd) or 0
+        n_runs = a.runs or info.get(rnd, {}).get("runs") or 0
+        fec_passed = cand in info.get(rnd, {}).get("passed", [])
         if not n_runs:
             print(f"  {cand}: number of saved runs unknown (pass --runs)", flush=True)
             continue
@@ -129,13 +132,14 @@ def main() -> None:
             k = F.change_step({"fork_of": p, "fork_call": call}, lambda _q, ev=ev: ev)
             cases.append({"task": task, "run": p, "v": v, "row": G.state_row(rows, k)})
         res = G.crossfit(cases, n_runs, n_tasks, a.folds, a.terms, a.min_keep, a.salt)
-        res.update(touched=len(cases), runs=n_runs, passes=G.passes(res, z))
+        res.update(touched=len(cases), runs=n_runs, passes=G.passes(res, z), fec_passed=fec_passed,
+                   counts=(not fec_passed) and G.passes(res, z))  # the pre-registered rule (B-0034)
         summary["designs"][cand] = res
         pl = res["plain"]
         print(f"  {cand}: touched {len(cases)}/{n_runs} | plain {pl['delta']:+.4f} ± {pl['se']:.4f} | gated "
               f"{res['delta']:+.4f} ± {res['se']:.4f} (task-clustered {res['se_task']}) W{res['W']}/L{res['L']} "
               f"kept {res['kept']} | folds {[f['gate'] for f in res['folds']]} | gate on all: {res['gate']} | "
-              f"passes at z {z:.3f}: {res['passes']}", flush=True)
+              f"passes at z {z:.3f}: {res['passes']} | FEC passed: {fec_passed} | counts for I-25: {res['counts']}", flush=True)
     dest = C.OUT / f"gate_{B.TAG}_{bench}.json"
     dest.write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
     print(f"[gate] written {dest}", flush=True)

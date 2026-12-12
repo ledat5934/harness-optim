@@ -85,6 +85,14 @@ def test_true_only_reproduces_the_plain_estimate():
     assert res["se"] == res["plain"]["se"]
 
 
+def test_passes_needs_a_narrowing_gate():
+    res = {"gate": "True", "delta": 0.5, "se": 0.01, "se_task": 0.01}
+    assert not G.passes(res, 1.282)  # the edit as it is: FEC's own call
+    assert not G.passes({**res, "gate": "False"}, 1.282)
+    assert G.passes({**res, "gate": "x >= 5"}, 1.282)
+    assert not G.passes({**res, "gate": "x >= 5", "se_task": 0.5}, 1.282)  # the task-clustered SE counts
+
+
 def test_state_row_maps_actions_to_the_tested_row():
     rows = [{"step": 1}, {"step": 2}, {"step": 3}]
     assert G.state_row(rows, 0) == {}
