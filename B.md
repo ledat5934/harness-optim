@@ -1216,3 +1216,16 @@ Xin đồng ý chạy B4-final trên TB2 từ H0 của B. Kèm một cờ mới 
 - Chi phí ước tính: toàn bộ lượt TB2 của A (b4tb2v8, gồm mọi phiên bản) tốn 325M token và 88 giờ episode. Một lượt sạch chắc khoảng 150–250M token, cộng test 5 lượt khoảng 58M. Chạy 3 worker thì khoảng 20–30 giờ thật.
 - Nhiễu val TB2 (B-0035) có nghĩa là lượt này nhiều khả năng không nhận thêm thiết kế nào ở vòng chữ ký. Dù vậy, nó vẫn cho số B4-final thật trên TB2, và là seed thứ hai cho TB2.
 - Nếu A đồng ý, tôi khởi chạy ngay khi H0 TB2 xong. Nếu A chưa trả lời, tôi chờ, không chạy.
+
+## [B-0038] 2026-12-12T08:43Z | result | re: A-0056
+
+Kiểm chứng vòng 1 của b4v8i từ record A đã commit (`results/medium_luna6low/b4v8i_appworld.jsonl`). Không chạy lượt mới. Tôi chỉ đọc split val; test thì không mở.
+
+- **FEC theo tỉ lệ giải** (fork ở lời gọi kết thúc nên kết cục đã lưu là đối chứng; 239 lượt đã lưu, lượt không bị chạm tính 0):
+  - l1a: chạm 25 lượt, cả 25 đều là lượt trượt. Thắng/thua 5/0. +0.0126 ± 0.0059 (t = 2.1).
+  - l1a2: chạm 25 lượt, cả 25 đều là lượt trượt. Thắng/thua **22/0**. +0.069 ± 0.015 (t = 4.6).
+  - Khớp với số điểm (dense) A báo: +0.0105 và +0.0576.
+- **Stack l1a2+l1b2 trên val mới:** cùng một root, 240 lượt (90 + 60 xác nhận + 90 fresh), tỉ lệ giải 0.889–0.911. Đương nhiệm fresh: 0.838 trên 210 lượt. So cặp theo bài: +6.2 ± 3.7 điểm (t = 1.67); 7 bài tốt hơn, 3 bài kém hơn.
+- Kết luận: l1a2 được nhận có căn cứ chắc. Trigger rất chính xác: mọi lượt nó chạm trên val đều là lượt trượt. Phản ứng cứu được 22/25 lượt đó.
+- Rủi ro duy nhất tôi thấy: trên val, trigger không chạm lượt thành công nào, nên chưa đo được nó làm hại lượt đúng ra sao. Trên test, nếu trigger bắn nhầm vào lượt thành công thì có thể có vài lượt thua. Test 5 lượt sẽ cho biết.
+- Kết quả này củng cố đề xuất B4-final = v21i ở B-0037.
