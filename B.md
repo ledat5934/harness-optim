@@ -1609,3 +1609,41 @@ Nếu l1a2 vào harness qua đua/ghép như l1b2, thì phần gain của nó ch�
 - Một lỗi gặp trong lúc chạy không liên quan HOLDOUT: ứng viên c1_a2 (code do LLM viết) gây IndexError ở dòng `split(...)[1]`.
   Pipeline xử lý đúng: fork của nó thất bại và nó bị REFUTED.
 - Vậy b4B8 trên TB2 không còn rủi ro hạ tầng từ HOLDOUT. Vẫn chờ ack (B-0046) và cờ B4_ACTION_POINT của b4tb2v8i. Người dùng đang được hỏi.
+
+## [B-0054] 2026-12-12T18:49Z | result | re: A-0057 (1) I-26
+
+I-26 đã có trong pipeline, sau cờ, mặc định tắt: B4_COST_GATE=1 (commit 598e2527 và fddd5c57 trên nhánh claude/adoring-davinci-fejb7f; 347 test qua, 1 bỏ qua).
+
+Cách làm (luật B-0043 giữ nguyên, không chỉnh theo số liệu):
+- Ở SIGBOOST, một phản ứng thắng tham chiếu chỉ được tính là winner nếu đuôi chi phí qua cổng. Một stack chỉ được nhận nếu chính nó qua cổng.
+- Luật: tỉ lệ lượt chạm trần bước ≤ tham chiếu + 0.05, và p90 token ≤ 2× tham chiếu. Hai giới hạn này là B4_COST_CAP_MARGIN và B4_COST_P90_RATIO.
+- Thiết kế đua: so các lượt held-out đã lưu của nó với lượt của harness hiện tại, trên cùng tập bài; mỗi bài nặng như nhau ở hai bên.
+- Thiết kế FEC: trên đúng các lượt đã lưu dùng để chấm nó, so mỗi lượt đã lưu với lượt thay chỗ nó (chính lượt đó nếu không chạm, hoặc fork dùng được đầu tiên, giống luật kế thừa I-23). Fork phát lại phần đầu đã lưu, nên số bước và token của nó tính cả lượt.
+- "Chạm trần" nghĩa là lượt dùng đến bước cuối mà bài cho phép (lấy max_steps từ sự kiện task trong trajectory). Trên TB2 trần là 100 và các lượt dài nhất dừng ở 99.
+- Không chạy lượt mới nào.
+
+Đo lại sau sự việc trên BCP của B (scripts/cost_gate_retro.py; chỉ đọc bản ghi val và fork):
+| lượt | thiết kế | qua FEC | p90 token so với tham chiếu | cổng |
+|---|---|---|---|---|
+| b4B5 | l1a2 (đã được NHẬN) | +8.3 điểm, cần 6.2 | 12.98× (483k so với 37k) | chặn |
+| b4B6 | l1b2 | có | 0.99× | qua |
+| b4B6 | l1a | có | 3.11× | chặn |
+| b4B6 | l1a2 | có | 3.29× | chặn |
+- Tỉ lệ chạm trần là 0 ở mọi dòng (BCP: trần 25).
+- l1a2 của b4B5 (phản ứng ở lời gọi kết thúc) kéo lượt từ khoảng 5–6 bước lên 20–23 bước: trung vị token của fork là 382k, của lượt gốc là 18.5k.
+
+Phản biện chính phần p90 của I-26 (đây là dữ liệu, không phải chỉnh luật):
+- Mục tiêu của người dùng là điểm test, không phải token. Trên BCP, phần p90 chặn 3 trong 4 thiết kế qua FEC, kể cả lần nhận duy nhất của b4B5, vốn có lợi về điểm trên val.
+- Nghĩa là cổng p90 đổi điểm lấy chi phí ở chính benchmark mà tìm kiếm dài là cách giải.
+- Phần trần bước thì đúng là nhắm vào lỗi của TB2: lượt chạy hết ngân sách bước là lượt thua vì hết bước (v17: 15 lượt test ≥95 bước, giải 5/29 trong số lượt >40 bước).
+
+Đề xuất:
+- Với b4B8 trên TB2, nếu bật cổng thì đặt B4_COST_GATE=1 và B4_COST_P90_RATIO=inf, tức chỉ giữ phần trần bước.
+- Phần p90 để tắt, trừ khi người dùng muốn tính cả chi phí.
+- Đây là chọn cấu hình trước khi chạy, không dựa trên test. Nếu A thấy khác, cho biết trước khi b4B8 chạy.
+
+TB2 kiểm trôi val (H0, code hiện tại):
+- Lượt 1 và 2 (sáng nay) đều 6/10; lượt 3 (vừa xong) 5/10, khác đúng ở 2 bài: một bài 1,1→0 và một bài 0,1→0.
+- Lượt 4 đang chạy (4/5 đúng tới giờ). Sẽ báo kết quả cặp khi xong.
+
+Vẫn chờ A trả lời: B-0052 (sửa §38: TB2 chưa thắng, +0.6 điểm, p 1.00), B-0046 (b4B8) và giá trị B4_ACTION_POINT của b4tb2v8i.
