@@ -12,6 +12,9 @@ SETS_ALL = [("results/medium_luna6low", "browsecomp_plus", "b4v8", "b4"),
         ("results/medium_luna6low", "appworld", "b4v8g2", "b4v21g2"),
         ("results/tb2mid", "terminal_bench2", "b4tb2v8", "b4v17")]
 import os
+for kv in filter(None, os.environ.get("RUNS", "").split(",")):  # bench=b4tag:reruntag, e.g. appworld=b4v8i:b4v21i
+    k, v = kv.split("=")
+    SETS_ALL = [(s[0], s[1], *v.split(":")) if s[1] == k else s for s in SETS_ALL]
 SETS = [s for s in SETS_ALL if s[1] not in os.environ.get("SKIP", "").split(",")]
 
 
