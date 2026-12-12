@@ -55,7 +55,8 @@ def fec_cost(m: dict, k: int) -> float:
     return round(m.get("remaining", m.get("touched", 0)) * (k + 1), 2)
 
 
-def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str = "both") -> dict:
+def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str = "both",
+             per_run: bool = False) -> dict:
     """Effect of the edit on the faithful saved runs, in runs and in mean score.
 
     `dry`: the dry-replay records (one per saved run, keyed by `fork_of`); `forks`: saved run -> outcomes of the
@@ -65,11 +66,12 @@ def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str =
     A touched run with no fork outcome is left out (`missing`). The standard error treats the faithful runs as
     independent units, untouched ones contributing 0."""
     ok = [x for x in dry if not x.get("unfaithful") and not x.get("error")]
-    d, missing, wins, losses = [], 0, 0, 0
+    d, paths, missing, wins, losses = [], [], 0, 0, 0
     for x in ok:
         p = x["fork_of"]
         if not x.get("branched"):
             d.append(0.0)
+            paths.append(p)
             continue
         f = forks.get(p) or []
         if not f:
@@ -88,12 +90,58 @@ def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str =
         v = sum(f) / len(f) - ctrl
         wins, losses = wins + (v > 1e-9), losses + (v < -1e-9)
         d.append(v)
+        paths.append(p)
     n = len(d)
     tot = sum(d)
     mean = tot / n if n else 0.0
     var = sum((a - mean) ** 2 for a in d) / (n - 1) if n > 1 else 0.0
-    return {"kind": kind, "n": n, "missing": missing, "delta_runs": round(tot, 3), "delta": round(mean, 4),
-            "se": round(math.sqrt(var / n), 4) if n else 0.0, "W": wins, "L": losses}
+    out = {"kind": kind, "n": n, "missing": missing, "delta_runs": round(tot, 3), "delta": round(mean, 4),
+           "se": round(math.sqrt(var / n), 4) if n else 0.0, "W": wins, "L": losses}
+    if per_run:  # I-26a: the run-level values, for a joint calibration over several edits (maxt_p)
+        out["values"] = dict(zip(paths, d))
+    return out
+
+
+def maxt_p(values: dict, draws: int = 20000, seed: int = 0) -> dict:
+    """I-26a: single-step max-T adjusted p-values (Westfall-Young) of several edits judged on the same saved runs.
+
+    `values`: edit -> {saved run: its run-level delta} (estimate(per_run=True)["values"]). A run one edit does not
+    hold (untouched, unfaithful, missing) counts 0 for it, so every edit has a value on the union of runs. Null: no
+    edit changes the expected outcome of any run, so each run's deltas are symmetric about 0; a draw flips the sign
+    of every run, jointly for all edits, which keeps their dependence (the same runs, the same saved controls).
+    p(edit) = (1 + #draws whose largest t over the edits reaches the edit's own t) / (1 + draws), t = mean / SE.
+    Bonferroni treats the edits as independent; this does not, and on few non-zero runs it is exact where a normal
+    bound is not (three runs of one sign out of thirty give p = 1/8 for one edit, whatever their size)."""
+    import random as _random
+    ids = sorted(values)
+    runs = sorted({r for v in values.values() for r in v})
+    n = len(runs)
+    if not ids or n < 2:
+        return {i: 1.0 for i in ids}
+    x = [[float(values[i].get(r, 0.0)) for i in ids] for r in runs]
+    q = [sum(row[j] ** 2 for row in x) for j in range(len(ids))]
+    live = [row for row in x if any(abs(a) > 1e-12 for a in row)]
+
+    def tmax(sums) -> list[float]:
+        out = []
+        for j, s in enumerate(sums):
+            var = (q[j] - s * s / n) / (n - 1)
+            out.append((s / n) / math.sqrt(var / n) if var > 1e-15 else (math.inf if s > 1e-12 else 0.0))
+        return out
+    obs = tmax([sum(row[j] for row in x) for j in range(len(ids))])
+    rng = _random.Random(seed)
+    hits = [0] * len(ids)
+    for _ in range(draws):
+        bits = rng.getrandbits(max(1, len(live)))
+        sums = [0.0] * len(ids)
+        for k, row in enumerate(live):
+            sg = 1.0 if (bits >> k) & 1 else -1.0
+            for j, a in enumerate(row):
+                sums[j] += sg * a
+        m = max(tmax(sums))
+        for j, t in enumerate(obs):
+            hits[j] += m >= t - 1e-9
+    return {i: round((1 + h) / (1 + draws), 5) for i, h in zip(ids, hits)}
 
 
 def eligible(m: dict, min_coverage: float = 0.7, max_share: float = 0.3, max_cost: float | None = None,
@@ -107,16 +155,22 @@ def eligible(m: dict, min_coverage: float = 0.7, max_share: float = 0.3, max_cos
 
 
 def select(rows: dict, alpha: float = 0.1, min_coverage: float = 0.7, max_share: float = 0.3,
-           max_cost: float | None = None, k: int = 2) -> dict:
+           max_cost: float | None = None, k: int = 2, pvals: dict | None = None) -> dict:
     """The edits whose estimate clears the family-wise bound, best first. `rows`: id -> {"est": estimate(...),
     "map": footprint(...)}. An edit replayed faithfully on too few runs, or touching too many (and, with `max_cost`,
     too costly to judge: `eligible`), is not judged here (`fallback`: the race decides it)."""
     judged = {i: r for i, r in rows.items() if eligible(r["map"], min_coverage, max_share, max_cost, k)}
     z = bonferroni_z(len(judged), alpha) if judged else None
-    passed = sorted((i for i, r in judged.items() if r["est"]["delta"] - z * r["est"]["se"] > 1e-9),
-                    key=lambda i: -(judged[i]["est"]["delta"] - z * judged[i]["est"]["se"]))
-    return {"z": round(z, 3) if z is not None else None, "judged": sorted(judged), "passed": passed,
-            "fallback": sorted(i for i in rows if i not in judged)}
+    if pvals is not None:  # I-26a: max-T adjusted p-values (maxt_p) decide; the order stays the bound's
+        ok = {i for i in judged if pvals.get(i, 1.0) <= alpha and judged[i]["est"]["delta"] > 1e-9}
+    else:
+        ok = {i for i, r in judged.items() if r["est"]["delta"] - z * r["est"]["se"] > 1e-9}
+    passed = sorted(ok, key=lambda i: -(judged[i]["est"]["delta"] - z * judged[i]["est"]["se"]))
+    out = {"z": round(z, 3) if z is not None else None, "judged": sorted(judged), "passed": passed,
+           "fallback": sorted(i for i in rows if i not in judged)}
+    if pvals is not None:
+        out["maxt_p"] = {i: pvals.get(i) for i in sorted(judged)}
+    return out
 
 
 # ---------------------------------------------------------------- B4_CONFINE: where an edit acts vs its trigger

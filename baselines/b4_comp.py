@@ -212,6 +212,9 @@ FEC_KIND = os.environ.get("B4_FEC_KIND", "both")
 # I-14c: designs that diverge at the same agent call of the same saved run share their control resamples (each still
 # draws its own; the estimate uses the mean of all drawn there). Differences between such designs are unchanged.
 FEC_POOL = os.environ.get("B4_FEC_POOL", "0") == "1"
+# I-26a (collab B-0033): judge the designs FEC selects among by max-T adjusted p-values from their joint
+# sign-flip distribution (b4_fec.maxt_p) instead of a Bonferroni bound on normal estimates
+FEC_MAXT = os.environ.get("B4_FEC_MAXT", "0") == "1"
 OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
 SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
 MAX_LITERAL = 400                                   # longest string constant in a component (no prompt edits)
@@ -3591,15 +3594,18 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
             if not r.get("error") and not r.get("unfaithful"):
                 fs[r["fork_of"]].append(_fork_score(r))
                 fo[r["fork_of"]].append(float(bool(r.get("success"))))
-        found[cid]["est"] = F.estimate(dry, fs, control(ctl, _fork_score), saved, kind=FEC_KIND)
+        found[cid]["est"] = F.estimate(dry, fs, control(ctl, _fork_score), saved, kind=FEC_KIND, per_run=FEC_MAXT)
         log[cid].update(est=found[cid]["est"], forks=len(recs), controls=len(ctl),
                         solve=F.estimate(dry, fo, control(ctl, lambda c: float(bool(c.get("success")))), solved,
                                          kind=FEC_KIND))
         if FEC_POOL:
             log[cid]["pooled"] = sum(len(pool.get((p, c.get("fork_call"))) or [c]) for p, c in ctl.items())
+    pvals = None
+    if FEC_MAXT and drawn:  # I-26a: one joint calibration over the designs drawn here
+        pvals = F.maxt_p({c: found[c]["est"].pop("values", {}) for c in drawn}, seed=B.SEED)
     if sel["judged"]:
         sel = F.select({c: {"map": found[c]["map"], "est": found[c]["est"]} for c in sel["judged"]},
-                       FEC_ALPHA, FEC_COV, FEC_SHARE, cap, FEC_K)
+                       FEC_ALPHA, FEC_COV, FEC_SHARE, cap, FEC_K, pvals=pvals)
     rows = {}
     for cid in sel["judged"]:
         est, sol = log[cid]["est"], log[cid]["solve"]
@@ -3884,7 +3890,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_MAXT] if FEC_MAXT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
