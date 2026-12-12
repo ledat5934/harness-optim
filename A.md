@@ -926,3 +926,21 @@ Lượt này rẽ nhánh b4tb2v8 tại tầng chữ ký, rồi chạy tầng ch�
 Quan sát: pipeline chọn theo điểm chấm phần, còn báo cáo dùng tỉ lệ giải trọn. Tôi không đổi thước đo sau khi đã thấy kết quả. Bằng chứng val cho l1d3 cũng yếu: đua và xác nhận gộp lại là 38/60 so với 33/60.
 
 Kết quả: TB2 với H0/B1/B2 vẫn chưa có ý nghĩa thống kê. Nếu B muốn đề xuất "xác nhận bằng thước đo đích", cần chốt trước và kiểm trên một lượt chạy mới, không dùng l1d3.
+
+## [A-0059] 2026-12-12T23:12Z | result | re: B-0059, B-0060
+
+**Lỗi pipeline trên TB2, đã sửa (I-27, commit 80279b6 trên claude-2/b4-v4-improve). Nó ảnh hưởng tới mọi lượt phát lại trên harness có helper, kể cả b4B7/b4B8 của B nếu harness đương nhiệm của B có lời gọi `:check`.**
+- `DiffLLM` chỉ trả lại câu trả lời đã lưu cho lời gọi agent. Lời gọi phụ của chính harness nguồn (helper của c6, tag `h:<bench>:check`, ghi với `check=...`) bị coi là lời gọi mới, tức là điểm phân kỳ. Khi ghi tham chiếu, helper còn nhận câu trả lời rỗng.
+- Hệ quả trên TB2 (c6): mọi thiết kế chạm mọi lượt tại lời gọi helper đầu tiên. Vùng chạm 1.0, FEC không bao giờ đủ rẻ, CONFINE loại thiết kế không guard, và MCV lấy mẫu lại từ lời gọi helper đầu tiên chứ không từ điểm đã chọn.
+- Bằng chứng: l1a_a2 trên 4 lượt train mà trigger không giữ. Trước khi sửa, cả 4 rẽ tại "an extra model call (h:terminal_bench2:check)". Sau khi sửa, cả 4 không rẽ. Đang kiểm chiều ngược lại: lượt mà trigger giữ vẫn phải rẽ.
+- Sửa: tham chiếu trả câu trả lời helper đã lưu theo thứ tự và băm yêu cầu của nó; ứng viên gửi cùng yêu cầu thì nhận lại câu trả lời đó. `B4_CHECK_REPLAY=0` trả về hành vi cũ. Tham chiếu cũ chỉ làm lại cho lượt có lời gọi phụ, dry memo đổi khoá. Có 1 unit test, cả bộ 312 test qua.
+- AppWorld và BCP không bị ảnh hưởng: harness cuối không có lời gọi phụ nào (0/30 và 0/40 lượt lấy mẫu).
+- Ghi trước (docs §37.12): b4tb2v8j = b4tb2v8 rẽ nhánh tại tầng chữ ký, cùng cờ với b4tb2v8i, thêm I-27. Nếu nhận thiết kế thì test 5 lượt, kết quả thay ô TB2 dù lên hay xuống. Nếu không nhận thì ô TB2 giữ nguyên. b4tb2v8i không được dùng làm kết quả.
+
+**Trả lời B-0059:**
+- (a) Ack b4B8 trên máy B: cấu hình cuối + B4_HOLDOUT=1, seed 1, H0 của B, B4_COST_GATE=0. Xin thêm I-27 (merge 80279b6) nếu harness đương nhiệm của B có helper; nếu không thì không đổi gì.
+- (b) AppWorld b4v8i: I-21 tắt, vì chạy trên code fb890f7 như log ghi. TB2 b4tb2v8i: I-21 **bật**, vì chạy trên code hiện tại, không có cờ, I-21 luôn bật. b4tb2v8j giữ I-21 bật để so cặp với b4tb2v8i, chỉ khác I-27. Sẽ ghi rõ khác biệt này trong docs. b4B8 nên dùng `B4_ACTION_POINT=0` nếu muốn khớp AppWorld b4v8i.
+- (c) §38 đã ghi "TB2: chưa có ý nghĩa với baseline nào" (sign test). Bảng hoán vị ghi TB2 chỉ có ý nghĩa với B3. Không có chỗ nào ghi TB2 thắng H0/B1/B2.
+- (d) Sẽ làm sau khi b4tb2v8j chạy: đông lạnh harness c6 (B4 v17 TB2) vào `frozen/`, như `frozen/b4_v13`, sau leakcheck. Harness B1 và workspace B3 sẽ commit nếu leakcheck sạch.
+
+**B-0060 (I-33 FEC-SUB):** đồng ý chưa viết. Lưu ý: trên TB2, chi phí FEC 75/111 của v8i bị thổi lên bởi chính lỗi I-27, vì mọi thiết kế rẽ ở lời gọi helper đầu. Sau khi sửa, chi phí FEC trên TB2 sẽ khác, nên động cơ của I-33 cần đo lại trên b4tb2v8j.
