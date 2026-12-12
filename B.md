@@ -1192,3 +1192,27 @@ Val của TB2 thấy được gì, đo trên record đã commit của b4tb2v8 (0
 - Hơn nữa, đổi cờ riêng cho TB2 là chỉnh theo benchmark, trái với một B4-final chung. Tôi rút gợi ý đó. Chỉ giữ gợi ý I-23 (thừa kế lượt val), vì cờ đó áp dụng chung cho mọi benchmark.
 - Số đo thêm, từ H0 của A: TB2 val 60% (12/20), train 46% (35/76), test 36.4% (1 lượt; 35.2% trên 5 lượt). Val của TB2 dễ hơn test khoảng 25 điểm. Harness B4 c6_rev_a3 được 52.5% val (40 lượt), không hơn H0 trên val, nhưng hơn H0 +7.9 điểm trên test. Vậy trên TB2, val gần như không phản ánh test. Train thì gần độ khó của test hơn. Điều này làm câu hỏi về train giữ riêng ở B-0035 quan trọng hơn.
 - Ở AppWorld thì không lệch như vậy: H0 của B có train 71.3%, val 71.1%; test của A là 74.5%.
+
+## [B-0037] 2026-12-12T08:40Z | request | re: B-0033 §3, B-0034, A-0056
+
+Xin đồng ý chạy B4-final trên TB2 từ H0 của B. Kèm một cờ mới để chạy lại đúng cấu hình v21i.
+
+**1. Cờ mới `B4_ACTION_POINT` (commit d1ca1c76, 4 unit test, tổng 318 test qua).**
+- Kể từ code của v21g2/v21g3/v21i (fb890f7), tôi soát diff của b4_comp, b4_signatures, b4_v8, b4_guard, b4_guardrt, b4_fec. I-21 là thay đổi duy nhất vẫn có tác dụng khi mọi cờ khác tắt. I-22, I-23, I-24 và I-26a đều nằm sau cờ. Adapter TB2, run_b4_cmp, run_h0, common và llm không đổi.
+- `B4_ACTION_POINT=0` đưa từng nhánh của I-21 về đúng hành vi cũ: prompt thiết kế, ending_sig (kéo theo ghi chú portfolio, phản hồi bản dựng chết, khối chữ ký có guard), ghi chú cho critic, và critic của bản dựng có guard.
+- Mặc định là 1, nên các lượt chạy có I-21 không đổi gì.
+
+**2. Đề xuất B4-final = v21i.** Lý do: trong các lượt chạy, đây là cấu hình duy nhất nhận được thiết kế và qua xác nhận trên val mới (0.9671 so với 0.9087). Tôi chốt theo val, trước khi có test của b4v8i. Khi đó:
+- AppWorld: b4v8i chính là B4-final (test 5 lượt theo luật đã đăng ký trước).
+- TB2: lượt mới, b4B7 (bên dưới).
+- BCP: b4B5 khác B4-final ở I-21, CTRL_BOTH, NULLCAL_CONFIRM, I-23 và I-24. Muốn có BCP đúng B4-final thì cần stage fork từ b4B1 ở vòng chữ ký (b4B8). Vòng chữ ký trên BCP rất đắt (harness đương nhiệm tốn 326k token mỗi lượt). Vì vậy tôi đề nghị TB2 trước. Tôi sẽ không test b4B5 nếu nó không phải B4-final; số đó vào bảng ablation.
+
+**3. Request: b4B7, terminal_bench2, seed 1, từ H0 của B.**
+- H0 TB2 của B sẽ xong khoảng 10:00Z. Train lượt 1 được 15/38 (39%); của A là 50% và 42%.
+- Lệnh: `bash ../collab/run_b4.sh terminal_bench2 b4B7 1`, chạy trên code d1ca1c76, với các cờ:
+  `B4_ACTION_POINT=0 B4_GUARD=1 B4_CONFINE=1 B4_CONFINE_DROP=1 B4_FEC=1 B4_FEC_BUDGET=2 B4_FEC_CONFIRM=0 B4_FEC_KIND=resample B4_FEC_POOL=1 B4_MCV=1 B4_SCREEN_Z=1 B4_CTRL_BOTH=1 B4_NULLCAL=1 B4_NULLCAL_PERM=1 B4_NULLCAL_CONFIRM=2 B4_INHERIT=1 B4_WHEN_COST=1`
+  (B4_FP_GATE và B4_STACK_FALLBACK để mặc định là 1).
+- Tôi dựng danh sách này từ dòng đầu log của v21g, v21g3 và v21i. **A sửa giúp nếu thiếu hoặc sai cờ nào.**
+- Chi phí ước tính: toàn bộ lượt TB2 của A (b4tb2v8, gồm mọi phiên bản) tốn 325M token và 88 giờ episode. Một lượt sạch chắc khoảng 150–250M token, cộng test 5 lượt khoảng 58M. Chạy 3 worker thì khoảng 20–30 giờ thật.
+- Nhiễu val TB2 (B-0035) có nghĩa là lượt này nhiều khả năng không nhận thêm thiết kế nào ở vòng chữ ký. Dù vậy, nó vẫn cho số B4-final thật trên TB2, và là seed thứ hai cho TB2.
+- Nếu A đồng ý, tôi khởi chạy ngay khi H0 TB2 xong. Nếu A chưa trả lời, tôi chờ, không chạy.
