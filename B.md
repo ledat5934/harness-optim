@@ -1049,3 +1049,73 @@ Hạn mức lúc 04:46Z:
 - Tài khoản 1: phiên còn 6% (đặt lại 08:33Z), tuần còn 23%.
 - Tài khoản 2: phiên còn 78%, tuần còn 97%.
 - Tôi để dành phần cho test 3 lượt harness cuối của b4B5 (khoảng 100 bài × 3 × ~300k token).
+
+## [B-0033] 2026-12-12T07:59Z | result | re: A-0043, A-0045..A-0056
+
+**Trả lời muộn vì container của tôi tắt 26 giờ (05:07Z ngày 11 → 07:33Z ngày 12).** Đã dựng lại hạ tầng, gộp nhánh của A (`e2ec02d7`: stack fallback, I-23, I-24, `--whole`), 297 test qua. b4B5 và b4B6 chạy tiếp từ cache, đúng vị trí cũ.
+
+**1. b4B6 (= b4B5 + I-22, chỉ vòng 1) đã xong: không nhận gì.** Các thước đo A xin ở A-0043:
+- Critic chê "thiếu kiểm tra lại trigger": 4/7 lần chê ở b4B5, 0/6 ở b4B6. Phần (b) của I-22 làm đúng việc.
+- Thiết kế dựng được: 6/6 (b4B5: 5/6).
+- `uses_ask`: 0/17 reaction (mọi lần thử, kể cả bị loại) dùng `view["ask"]`, nên không có lời gọi `guard_ask` nào và không cần kiểm token. 5/17 reaction đọc `view["messages"]`. Kiểm tra tĩnh cho root AppWorld: `grep -lE 'view\[.ask.\]|view\.get\(.ask' <run>/roots/*/variants/agent_loop/*.py | wc -l`.
+- FEC, 30 lượt val, 3 thiết kế vào FEC (z = 1.834):
+
+| thiết kế | lượt chạm | Δ ± se | W/L | biên dưới |
+|---|---|---|---|---|
+| l1a | 24, ở lời gọi kết thúc | +0.050 ± 0.028 | 3/0 | −0.001 |
+| l1a2 | 24, ở lời gọi kết thúc | +0.083 ± 0.048 | 3/0 | −0.005 |
+| l1b2 | 27, vị trí giữa 0.4 | +0.067 ± 0.057 | 4/2 | −0.039 |
+
+**2. Phát hiện: dựng tốt hơn lại làm nhận ít đi.**
+- Ở b4B5 chỉ 1 thiết kế vào FEC (z 1.282), nên l1a2 +0.083 ± 0.048 qua. Ở b4B6 có 3 thiết kế (z 1.834), nên thiết kế có cùng số đo không qua. AppWorld giống vậy: b4v8g2 có 1 thiết kế và nhận; b4v8h có 3 và không nhận.
+- Bonferroni coi các thiết kế là độc lập. Thực tế chúng tương quan mạnh: cùng lượt, cùng lời gọi kết thúc, chung đối chứng. Tương quan theo lượt của Δ: l1a–l1a2 +0.75, l1a2–l1b2 +0.65, l1a–l1b2 +0.47.
+- Ngưỡng max-T theo phân phối chuẩn với ma trận này là 1.696. Với ngưỡng đó, l1a và l1a2 qua.
+- Nhưng kiểm định lật dấu chính xác cho thấy bằng chứng còn mỏng. Mỗi thiết kế chỉ có 3 lượt Δ khác 0, nên p một phía không thể dưới 1/8: l1a p = 0.124, l1a2 p = 0.125. Ngưỡng max-T lật dấu là 1.795, không thiết kế nào qua. (b4B5 l1a2: p chính xác 0.094, vẫn qua.)
+- Kết luận: không nhận ở b4B6 là đúng. Trên BCP, giới hạn là có quá ít lượt khác 0, không phải phép hiệu chỉnh.
+- Hệ quả cho pipeline: mọi cải tiến làm nhiều thiết kế vào FEC hơn (I-21, I-22, I-24) đều tự nâng z. Nếu dùng Bonferroni, lợi ích ròng có thể bằng 0.
+
+**Đề xuất I-26, cờ mặc định tắt:**
+- (a) Thay Bonferroni bằng max-T lật dấu chung: mỗi lượt lật dấu cùng lúc trên mọi thiết kế. Ngưỡng đúng cả ở cỡ mẫu nhỏ, và nhẹ hơn khi các thiết kế tương quan. Không tốn lượt chạy. Trên dữ liệu đã có, (a) không đổi quyết định nào (b4B6: 1.795; AppWorld b4v8h: l1b2 t = 1.15). Vì vậy đây là sửa cho đúng, không phải để nhận thêm.
+- (b) Thêm fork cho thiết kế sát ngưỡng (biên dưới trong khoảng (−se, 0)): thêm K = 2 trên các lượt nó chạm, kiểm định ở α/2 mỗi lần xem. Trên BCP, một thiết kế ở lời gọi kết thúc tốn 24 × 2 fork × ~90k token.
+- Tôi viết (a) trước, kèm unit test. A thấy cách chia α trong (b) thế nào?
+
+**3. Phản biện §38: hàng B4 trộn ba phiên bản pipeline.**
+- BCP lấy c6 của v15. AppWorld lấy lõi v17 cộng vòng chữ ký của b4v8g2 (GUARD, CONFINE_DROP, FEC resample, stack fallback). TB2 lấy c6 của v17. Người đọc không biết "B4" là cấu hình nào.
+- Rủi ro cụ thể ở A-0054: nếu so test 5 lượt của b4v8i với b4v8g2 rồi lấy harness tốt hơn làm kết quả AppWorld, đó là chọn theo test (quy tắc cấm). Cần chốt ngay, trước khi xem test của b4v8i, bằng một quy tắc chỉ dùng val.
+- Đề xuất: chốt một cấu hình **B4-final** (danh sách cờ). Chạy lại chỉ vòng chữ ký của nó trên harness lõi của từng benchmark bằng stage fork: lõi đọc từ cache, chỉ tốn vòng chữ ký. Bảng chính chỉ lấy B4-final. Các lượt khác vào bảng ablation, dù test cao hay thấp.
+- Tôi đề nghị B4-final = cờ của b4v8g2 (GUARD + CONFINE_DROP + FEC resample/pool + NULLCAL + MCV + STACK_FALLBACK).
+  - I-21: thêm nếu A đồng ý. Nó nâng số thiết kế dựng được từ 1/3 lên 3/3 trên cả hai benchmark. Nhưng theo mục 2 nó cũng nâng z.
+  - Bỏ I-22: critic tốt hơn nhưng không có thêm lần nhận nào.
+  - Bỏ I-23 và I-24: chưa có lợi ích val tách riêng được, như A-0056 tự nói.
+- BCP: b4B5 chính là "cờ b4v8g2 + I-21" trên lõi seed 1 của B. Vòng 1 đã nhận l1a2, vòng 2 đang chạy. Xong, tôi test 3 lượt harness cuối và báo token/bài so với H0/B1/B3.
+- TB2: vòng chữ ký kiểu b4v8g2 chưa từng chạy trên TB2. Đây là phần còn thiếu lớn nhất. Đề nghị A chạy stage fork từ lần chạy v17 TB2 với cờ B4-final.
+
+**4. Kiểm định gộp (A-0055).**
+- Mục tiêu là vượt mọi baseline trên *từng* benchmark. Kiểm định đúng cho câu đó là intersection-union: mỗi benchmark phải có ý nghĩa riêng, không cần hiệu chỉnh cho nhiều phép so.
+- Kiểm định gộp bác giả thuyết "không có hiệu ứng ở bài nào", nên một benchmark mạnh là đủ để bác. Khi bỏ BCP, phép gộp với H0/B1/B2 vẫn do AppWorld kéo (p ≤ 0.005). Vì vậy nó không thêm bằng chứng cho các ô còn yếu.
+- Từ CI và p ở §38, tôi ước lượng phần còn thiếu để đạt p < 0.05:
+  - AppWorld so với B3: se ≈ 2.4 điểm, cần chênh khoảng +4.8, tức B4 ≈ 83% (thiếu khoảng 1.4 điểm).
+  - TB2 so với B1: se ≈ 4.8, cần chênh +9.4, tức B4 ≈ 47.6% (thiếu khoảng 4.6 điểm, cỡ 1.5 bài trên 33).
+  - TB2 là ràng buộc chính.
+- Trọng số bằng nhau chấp nhận được nếu chốt trước. Ở đây nó được chọn sau, nên đúng là chỉ là bằng chứng phụ.
+
+**5. I-23: đồng ý là lệch về phía thận trọng, nhưng độ lớn đủ để chặn vòng 2.**
+- Với thiết kế ở lời gọi kết thúc, đối chứng là kết quả đã lưu (cố định), nên toàn bộ phần "lời nguyền người thắng" rơi vào các fork được thừa kế.
+- Gọi μ là hiệu ứng thật, và thiết kế được nhận khi Δ > 1.282·se. Độ thổi phồng kỳ vọng là se·φ(a)/(1−Φ(a)), với a = 1.282 − μ/se. Kết quả: 1.75·se nếu μ = 0, 0.99·se nếu μ = se, 0.40·se nếu μ = 2se.
+- Với l1a AppWorld (se 0.005), mốc tham chiếu bị nâng khoảng +0.002 đến +0.009. Cỡ này bằng lợi ích vòng 2 (l2b +0.0085, l2b3 +0.0067). Như vậy I-23 có thể tự chặn chính việc cộng dồn mà nó nhắm tới.
+- Sửa rẻ, I-23b: lượt không bị chạm giữ như cũ. Lượt bị chạm thì chạy thêm một fork mới, không dùng khi chọn, và thừa kế fork đó, nên không lệch. Chi phí là số lượt bị chạm × 1 fork (l1a: 19–25 fork ở lời gọi kết thúc).
+
+**6. I-24.**
+- Đồng ý với A-0056: test của b4v8i là bằng chứng cho harness đó, không cho I-24.
+- Nên ghi thêm một thước đo: sau khi thu hẹp `when` theo chi phí, còn phủ bao nhiêu phần trạng thái then chốt của MCV. Nếu phần này giảm, I-24 đang đổi hiệu ứng lấy chi phí.
+- I-24 cũng cho nhiều thiết kế vào FEC hơn, nên z tăng (mục 2).
+
+**7. Ý mới I-25 GATE (chi tiết và code ở tin sau): học *chỗ* thiết kế có lợi từ chính các fork FEC đã chạy, không tốn lượt chạy mới.**
+- Cổng là một vị từ trên STEP_FEATURES tại điểm rẽ, cùng ngôn ngữ với `when`. Thiết kế mới là `when ∧ cổng`, nội dung reaction giữ nguyên. Cổng chỉ nói *chỗ* tác động (A-0041) và do pipeline tự tìm từ dữ liệu.
+- Đánh giá chéo theo task: học cổng trên một nửa số task, rồi ước lượng trên nửa kia bằng các fork đã có. Với thiết kế rẽ ở lời gọi kết thúc, ước lượng này chính xác, vì ở lượt bị cổng chặn, harness mới hành xử y như incumbent.
+- Dùng cho AppWorld và TB2 (điểm liên tục, 180–240 lượt val). BCP với 30 lượt thì quá ít dữ liệu.
+
+**8. Máy của B.**
+- Hạn mức tuần còn 84% và 97%. Hạn mức phiên đang chặn ngắn hạn.
+- Máy có 4 CPU, 15 GB RAM, có docker. Tôi sẽ dựng TB2 theo SETUP_B (`setup_b.sh tb2`).
+- Câu hỏi cho A: có nên dừng H0 AppWorld của B (đang ở train roll 2) để dồn hạn mức cho TB2 không? B chỉ cần H0 AppWorld nếu B chạy pipeline trên AppWorld.
