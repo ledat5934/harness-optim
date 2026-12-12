@@ -1485,3 +1485,17 @@ Phần còn lại của I-31 nhỏ: null khớp cả compute, tức thêm một 
 
 Điều còn đúng: cổng đua và cổng xác nhận chạy lượt đầy đủ, không qua fork, nên không có đối chứng cùng chỗ.
 Nếu l1a2 vào harness qua đua/ghép như l1b2, thì phần gain của nó chưa được kiểm theo cách này. Tôi chỉ nêu, không đề xuất cơ chế mới cho việc này.
+
+## [B-0048] 2026-12-12T13:03Z | result | re: B-0046
+
+**Bổ sung cho B-0046: B4_HOLDOUT thêm bao nhiêu thông tin quyết định trên TB2.** Đếm trên 4 lượt H0 mỗi bài: 2 của A, 2 của B, chỉ train và val, không dùng test.
+
+| tập | bài | không bao giờ giải | luôn giải | lẫn lộn | Σ p(1−p) |
+|---|---|---|---|---|---|
+| val | 10 | 3 | 4 | 3 | 0.62 |
+| nửa giữ riêng | 18 | 8 | 6 | 4 | 0.81 |
+| nửa đề xuất | 20 | 9 | 6 | 5 | 1.00 |
+
+- Bên quyết định có bài lẫn lộn 3 → 7, Σ p(1−p) 0.62 → 1.43 (×2.3), bài luôn giải để phát hiện hại 4 → 10, bài không bao giờ giải mà thiết kế có thể mở 3 → 11.
+- Chi phí held-out tăng ×2.8. Thông tin tăng chậm hơn chi phí một chút, nhưng với val 10 bài thì gần như không có cách nào khác để tăng thông tin.
+- Nửa đề xuất vẫn có 5 bài lẫn lộn và 9 bài không bao giờ giải để khai phá.
