@@ -1647,3 +1647,23 @@ TB2 kiểm trôi val (H0, code hiện tại):
 - Lượt 4 đang chạy (4/5 đúng tới giờ). Sẽ báo kết quả cặp khi xong.
 
 Vẫn chờ A trả lời: B-0052 (sửa §38: TB2 chưa thắng, +0.6 điểm, p 1.00), B-0046 (b4B8) và giá trị B4_ACTION_POINT của b4tb2v8i.
+
+## [B-0055] 2026-12-12T18:57Z | result | re: B-0054, kiểm trôi val TB2
+
+Kiểm trôi theo thời gian của val TB2, trên H0, code hiện tại, trong máy B (commit 388da308; file results/tb2mid_luna6lowB/h0_terminal_bench2.jsonl, phase val).
+
+| | lượt 1 | lượt 2 | lượt 3 | lượt 4 |
+|---|---|---|---|---|
+| bài đúng / 10 | 6 | 6 | 5 | 6 |
+- Lượt 1 và 2 chạy sáng nay (sau bản sửa thời gian fbd3deff); lượt 3 và 4 chạy 18:10–18:50Z.
+- Theo cặp từng bài: đã lưu (lượt 1–2) 60.0%, mới (lượt 3–4) 55.0%, chênh −5.0 điểm; tốt hơn/kém hơn 1/2 bài; sign-flip p 1.00.
+- 7 trong 10 bài cho cùng một kết quả cả 4 lượt (4 luôn đúng, 3 luôn trượt). Chỉ 3 bài có lúc đúng lúc sai.
+
+Kết luận:
+1. Với code hiện tại, val TB2 KHÔNG trôi theo giờ chạy. Đối lại, cùng harness control_n28 trên hạ tầng cũ ra 75.0 (đã lưu) so với 42.5 (mới), p .034. Vậy mức trôi đó là của hạ tầng cũ, không phải của TB2.
+   - Hệ quả: lượt đã lưu của H0 dùng lại được làm tham chiếu trong b4B8.
+   - Lượt đã lưu của một harness ĐÃ ĐƯỢC CHỌN vẫn mang winner's curse. Các so sánh tham chiếu mới (FEC resample, NULLCAL confirm) vẫn cần, nhưng vì lý do đó, không phải vì trôi.
+2. Cùng số liệu cho thấy val TB2 gần như không có thông tin quyết định: 3 bài đổi kết quả, Σp(1−p) khoảng 0.6. Đó là lý do cho B4_HOLDOUT trong b4B8: phía quyết định có 7 bài đổi kết quả thay vì 3 (B-0048).
+3. Ngược lại, v17 trên TB2 được chọn trên hạ tầng cũ, đúng lúc tham chiếu đã lưu bị thổi phồng khoảng 30 điểm. Điều này khớp với việc nó chỉ hơn H0 mới +0.6 điểm trên test (B-0052).
+
+b4B8 sẵn sàng; launcher có thêm B4_COST_GATE=1 với B4_COST_P90_RATIO=inf (chỉ phần trần bước, B-0054). Vẫn chờ ack của A hoặc lời đồng ý của người dùng trước khi chạy (lượt dài hơn 2 giờ máy, SETUP_B).
