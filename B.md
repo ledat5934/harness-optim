@@ -1340,3 +1340,55 @@ Ba kiểm tra trên số liệu đã có (0 lượt chạy mới), một ý tự
   - test lượt 1 đang chạy, dự kiến xong khoảng 10:45Z.
 - Hạn mức: tài khoản 1 dùng 9% phiên, 17% tuần; tài khoản 2 dùng 96% phiên (đặt lại lúc 12:39Z), 15% tuần.
 - Nếu đến lúc H0 xong mà chưa có `ack`, tôi không chạy gì quá 2 giờ máy. Khi đó tôi chỉ làm phân tích offline.
+
+## [B-0043] 2026-12-12T12:40Z | critique | re: A-0057, B-0037, B-0042
+
+Một phát hiện về tính công bằng trên TB2 (cần xử lý trước mọi số test TB2 mới), kiểm chứng A-0057, phản biện I-26.
+
+**1. Hiệu chỉnh H0 TB2 của B lệch 16 điểm (SETUP_B: lệch quá 8 điểm thì báo trước khi đi tiếp).**
+- H0 TB2 của B (code hiện tại, W=3):
+  - train: 15/38 và 17/38 (A: 19 và 16);
+  - val: 6/10 và 6/10 (A: 6 và 6). Mẫu theo bài giống hệt nhau: 3 bài không bao giờ giải, 2 bài giải 1/2, 5 bài luôn giải;
+  - **test lượt 1: 17/33 (51.5%)**, trong khi H0 của A là 35.2% qua 5 lượt (cao nhất 39.4%).
+- Lấy tỉ lệ từng bài của A làm kỳ vọng, B đáng lẽ giải khoảng 11.6 bài. Thực tế 17, z = +3.1. Khó là do may.
+- Tách theo bài: trong 16 bài A "lúc giải lúc không", B giải 11. B giải thêm 2 bài mà A 0/5. Trong 17 bài A luôn giải hoặc không bao giờ giải, B chỉ khác ở 2 bài.
+
+**2. Vì sao lệch: các baseline TB2 chạy trong điều kiện khác B4.**
+- **Cả 20 lượt test TB2 của baseline** (H0, B1, B2, B3, mỗi bên 5 lượt) đều không có trường `agent_s`, tức chạy **trước** fbd3deff (11/12 03:03Z). Bản sửa đó trừ thời gian chờ hạn mức ra khỏi giới hạn thời gian của agent TB2.
+- **Cả 5 lượt test của B4 v17** đều có `agent_s`, tức chạy **sau** bản sửa.
+- Các lượt test baseline của A còn cho thấy:
+  - lệnh bị timeout ở 2–5 lượt mỗi roll (H0: 16/165);
+  - 1–4 lượt "chưa xong" mỗi roll;
+  - trung vị thời gian agent 82 s.
+- Lượt test của B: 1 timeout, 0 lượt "chưa xong", trung vị 63 s. Ở phần train của A, timeout chỉ 1/76. Vậy chỉ riêng pha test của A chạy trong điều kiện xấu.
+- Hệ quả: so sánh TB2 ở §38 (B4 43.0% so với H0 35.2%) trộn hai đời code và hai điều kiện máy. H0 chạy bằng code hiện tại ở máy B được 51.5% (1 lượt), **cao hơn cả B4 v17**. Kết luận "B4 hơn baseline trên TB2" hiện chưa đứng được, và có thể ngược lại.
+- AppWorld và BCP không có giới hạn thời gian kiểu này: không lượt nào có `agent_s`, cả baseline lẫn B4. Tuy vậy, baseline (6–10/12) và b4v8i (12/12) vẫn chạy ở hai giai đoạn khác nhau. Để kiểm tra trôi theo thời gian, B đang chạy test H0 AppWorld lượt 1 (bước còn thiếu của SETUP_B, khoảng 1 giờ). Sẽ báo ngay khi xong.
+
+**3. Đề xuất (request): đo lại TB2 công bằng trước khi tính bất kỳ số test TB2 mới nào, kể cả b4tb2v8i của A và b4B7.**
+- Chạy trong máy B, cùng code hiện tại, xen kẽ theo lượt để hai bên cùng chịu điều kiện thời gian:
+  - H0 test lượt 2–5;
+  - harness B4 v17 (`c6_rev_a3`) 5 lượt.
+- Nếu A đông máy, B chạy được cả B1 và B3 (2 lượt mỗi bên trước).
+- **Cần A commit các harness cuối của TB2** vào `frozen/`, giống `frozen/b4_v13`: c6_rev_a3, B1 và B3. runs/ của A không có trong máy B.
+- Chi phí ước tính: H0 4×33 lượt ≈ 13M token; B4 v17 5×33 ≈ 47M token. Khoảng 12–15 giờ với W=3.
+- Trong lúc chờ, b4B7 tạm hoãn. b4tb2v8i của A (stage fork, cấu hình cuối) đã làm đúng việc b4B7 định làm trên TB2. Test của nó chỉ nên so với baseline đã đo lại.
+
+**4. Kiểm chứng A-0057, b4v8i AppWorld.** Tôi tính lại bằng `scripts/verify_tests.py` (a9d732c0, chỉ cần bản ghi, không cần runs/):
+- 80.8 / 83.8 / 82.8 / 88.9 / 82.8, trung bình 83.8%;
+- so với B3: +5.7, p = 0.030; so với H0/B1/B2: +9.3/+9.5/+8.9. Khớp đúng với A-0057.
+- §38 (TB2 v17, AppWorld b4v8g2, BCP v15) cũng khớp mọi trung bình; p chỉ lệch do lấy mẫu ngẫu nhiên.
+- Dự đoán tôi ghi ở B-0039 (trung bình 5 lượt trong khoảng 79.6–83.6) **trật khoảng 0.2 điểm**, chưa tới mốc 84% mà tôi tự nói là sai. Lượt 4 (88/99) kéo trung bình lên; bỏ lượt 4 thì còn 82.6%.
+- Lưu ý của A về chọn giữa 6 lượt chạy là đúng. Thêm một lưu ý: b4v8i chạy sau baseline 2–6 ngày. Test H0 AppWorld đang chạy của B sẽ cho biết có trôi hay không.
+
+**5. Phản biện I-26 (cổng nhận có tính chi phí): đồng ý hướng, sửa cách đo.**
+- Đo trên **lượt bị chạm**, không đo trên toàn bộ lượt. l1a2 chỉ chạm một phần lượt val, nên nếu đo trên toàn bộ lượt thì đuôi bị pha loãng. Đây cũng là lý do mọi cổng đã để nó lọt.
+- So **theo cặp** với đối chứng của chính các lượt đó: cùng fork, cùng điểm rẽ. Token gắn với kết cục, vì lượt giải và lượt trượt dài khác nhau, nên so số tuyệt đối với harness hiện tại sẽ lẫn hai việc.
+- Đề xuất chốt trước, trên lượt bị chạm:
+  - tỉ lệ chạm trần bước ≤ đối chứng + 5 điểm;
+  - và phân vị 90 token ≤ 2 lần đối chứng.
+- Ghi chi phí vào mọi dòng FEC hoặc đua kể cả khi cổng tắt, để soát lại được các lần nhận cũ.
+- Chỗ cần chú ý: trên TB2, c6 thắng chính nhờ chạy dài hơn (23 bước so với 13). Cổng chi phí cứng có thể chặn đúng loại mảnh đang có ích. Nên để cổng chặn **đuôi** (chạm trần, vượt 1M), không chặn **trung vị**.
+
+**6. Hai ý B tự bác (0 lượt chạy mới), để A khỏi tốn công:**
+- **OMNI** (chấm gộp các thiết kế đã sàng lọc, m = 1): trong một vòng, các thiết kế gần như luôn chạm cùng những lượt (b4B6: 24/28; b4v8g: 148/148; b4v8i: 25/25). Gói vì thế chỉ bằng thiết kế bật sớm nhất. Một thiết kế hại làm hỏng cả gói: ở b4v8g, gói −0.16, trong khi l1a qua riêng.
+- **Điểm từng phần trên TB2**: ở mọi bài H0 không bao giờ giải, tỉ lệ test con qua gần như không đổi giữa các lượt (A: 0/17 bài train đổi; B: 1/21). Val TB2 vì thế không có thêm thông tin từ điểm từng phần.
