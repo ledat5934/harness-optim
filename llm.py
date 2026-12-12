@@ -227,6 +227,9 @@ class LLM:
                 body["tool_choice"] = tool_choice
         if stop:
             body["stop"] = stop
+        if reasoning is None and os.environ.get("LLM_REASONING_EFFORT") and "openrouter.ai" not in self.base_url:
+            # diagnostic only (unset by default): pin the gateway's thinking level for calls that do not set one
+            body["reasoning_effort"] = os.environ["LLM_REASONING_EFFORT"]
         if reasoning is not None and "openrouter.ai" in self.base_url:
             body["reasoning"] = reasoning
         elif reasoning is not None:  # OpenAI-style gateways reject OpenRouter's `reasoning` object
@@ -235,8 +238,9 @@ class LLM:
         headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json",
                    "X-Title": "HarnessGraph-smoke"}
         last_err: str | None = None
+        t_in = time.time()  # what this call spends before its answering request (queue, quota, retries): provider_waited
         with self._sem:
-            attempt = 0
+            attempt = auth_waits = 0
             while attempt < self.max_retries:
                 t0 = time.time()
                 try:
@@ -245,8 +249,22 @@ class LLM:
                     latency = time.time() - t0
                     wait = _quota_reset_s(r)
                     if wait is not None:  # subscription quota window exhausted: wait for the reset, keep the attempt
+                        # a gateway that pools several accounts may serve the next try from another one: wait at most
+                        # LLM_QUOTA_WAIT_MAX seconds, then ask again (a still exhausted pool answers with a new wait)
+                        wait = min(wait, QUOTA_WAIT_MAX)
                         _log({"event": "quota_wait", "tag": tag, "sleep": wait, "error": r.text[:300]})
+                        _mark_wait()
                         time.sleep(wait)
+                        continue
+                    if _account_refused(r):  # the pool's account lost its sign-in: wait for another, keep the attempt
+                        auth_waits += 1
+                        if auth_waits > AUTH_WAIT_MAX_N:  # every account refuses for long: an error, never cached
+                            raise LLMError(f"the gateway's accounts refused {AUTH_WAIT_MAX_N} times in a row: "
+                                           f"HTTP {r.status_code}: {r.text[:300]}")
+                        _log({"event": "account_wait", "tag": tag, "sleep": AUTH_WAIT, "n": auth_waits,
+                              "error": r.text[:300]})
+                        _mark_wait()
+                        time.sleep(AUTH_WAIT)
                         continue
                     if r.status_code in (408, 429, 500, 502, 503, 504, 520, 522, 524):  # 52x: provider-side (Cloudflare) errors
                         last_err = f"HTTP {r.status_code}: {r.text[:300]}"
@@ -260,6 +278,7 @@ class LLM:
                     if not data.get("choices"):
                         last_err = f"no choices: {str(data)[:300]}"
                         raise _Retry()
+                    _waited(time.time() - t_in - latency)
                     return self._finish(data, latency, tag, body)
                 except (_Retry, requests.Timeout, requests.ConnectionError, json.JSONDecodeError) as e:
                     if not isinstance(e, _Retry):
@@ -318,6 +337,40 @@ _RESET = re.compile(r"(?:resets?_in_seconds|resets?_after_seconds)\W+(\d+)"
 _QUOTA = re.compile(r"usage.?limit|quota|rate.?limit|unavailable \(reset after", re.I)  # antigravity cooldown: 503 "Unavailable (reset after 1h 2m)"
 
 
+QUOTA_WAIT_MAX = float(os.environ.get("LLM_QUOTA_WAIT_MAX", "120"))
+# A pooling gateway (9router) answers 503 "[401]: ... token_revoked" when the account it tried lost its sign-in
+# (e.g. the same account was signed in at another gateway). Another account, or a new sign-in, can serve the call:
+# wait LLM_AUTH_WAIT seconds and ask again, at most LLM_AUTH_WAIT_MAX_N times per call, then fail the call.
+_ACCOUNT = re.compile(r"\[(?:401|403)\]|token_revoked|invalidated oauth token|token (?:is )?(?:invalid|revoked|expired)",
+                      re.I)
+AUTH_WAIT = float(os.environ.get("LLM_AUTH_WAIT", "120"))
+AUTH_WAIT_MAX_N = int(os.environ.get("LLM_AUTH_WAIT_MAX_N", "30"))
+_WAIT = threading.local()
+
+
+def provider_waited() -> float:
+    """Seconds the calling thread's model calls have spent so far before the request that answered each of them:
+    waiting for a concurrency slot, for an exhausted quota window, and on retries after errors. The model's own
+    answering time is not in it. A benchmark whose agent has a wall-clock limit leaves this time out
+    (benchmarks/terminal_bench2/adapter.py): a provider outage is not the agent's time."""
+    return getattr(_WAIT, "s", 0.0)
+
+
+def _waited(s: float) -> None:
+    _WAIT.s = provider_waited() + max(0.0, s)
+
+
+def _mark_wait() -> None:
+    """Touch the file named by LLM_WAIT_MARK (set by baselines/episode_proc.py for its child processes): the parent
+    then knows this process is waiting for the quota, and does not count that time against the child's time limit."""
+    mark = os.environ.get("LLM_WAIT_MARK")
+    if mark:
+        try:
+            Path(mark).touch()
+        except OSError:
+            pass
+
+
 def _quota_reset_s(r) -> float | None:
     """Seconds to wait when a subscription gateway (9router -> Codex) reports an exhausted usage window: an HTTP 429
     that names the quota and its reset time. Plain transient errors keep the normal retry path."""
@@ -329,6 +382,12 @@ def _quota_reset_s(r) -> float | None:
     secs = float(m.group(1)) if m.group(1) else \
         3600 * int(m.group(2) or 0) + 60 * int(m.group(3) or 0) + int(m.group(4) or 0)
     return min(6 * 3600.0, secs + 5)
+
+
+def _account_refused(r) -> bool:
+    """A pooling gateway's 503 that names an account's lost sign-in (HTTP 401/403 of the provider behind it). A 401
+    or 403 of the gateway itself (this client's own key) is not one: it stays an error."""
+    return r.status_code == 503 and bool(_ACCOUNT.search(r.text or ""))
 
 
 def _valid_tool_args(messages: list[dict]) -> list[dict]:
