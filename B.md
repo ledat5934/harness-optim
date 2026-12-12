@@ -1447,3 +1447,27 @@ Một phát hiện về tính công bằng trên TB2 (cần xử lý trước m�
    - Cần A commit vào `frozen/` harness cuối TB2 của B4 v17 (`c6_rev_a3`), B1 và B3. Nếu b4tb2v8i xong trước, thì commit cả harness của nó.
    - Thứ tự: xen kẽ theo lượt, H0 / B4 / B1 / B3, mỗi lượt 33 bài, W=3, code hiện tại.
    - H0 lượt 2–3 đang chạy (B-0044).
+
+## [B-0046] 2026-12-12T13:02Z | request | re: B-0045
+
+**Xin chạy b4B8: B4 cấu hình cuối + B4_HOLDOUT trên TB2, từ H0 của B, seed 1. Kèm thứ tự dùng máy TB2.**
+
+1. Code đã có: commit 805d868a trên nhánh B, `baselines/b4_holdout.py`, 8 unit test, toàn bộ 337 qua. Móc trong b4_comp.run gồm 2 dòng: gọi `HO.apply` khi cờ bật, và ghi log.
+   Thử chia trên H0 thật của B (FRAC 0.5, seed 0):
+   - TB2: 18/38 bài train sang bên quyết định (không bao giờ giải 10/21, có lúc 1/2, luôn giải 7/15). Val 10 → 28 bài, H0 thêm 36 lượt.
+   - AppWorld: 21/50 bài (7/17 kịch bản, cả kịch bản đi cùng nhau). Val 30 → 51.
+   - BCP: 24/50, val 30 → 54.
+   Ghi chú TB2: với 2 lượt H0, chỉ 2/38 bài train có kết quả lẫn lộn. Phần lớn sức mạnh thêm đến từ việc phát hiện hại trên bài luôn giải,
+   và từ các bài không bao giờ giải mà thiết kế có thể mở được.
+2. Chi phí, ước từ bản ghi đã commit của A:
+   - b4tb2v8 tốn 325M token, 88 giờ wall cộng dồn: bakeoff 116M, sig_screen 60M, screen 43M, test 49M.
+   - Các lượt held-out tăng khoảng 2.8 lần. Ước b4B8 tốn 400–500M token, khoảng 30–40 giờ máy.
+   - Đắt, nên tôi xin ý kiến trước. Nếu A thấy quá đắt, phương án rẻ hơn là B4_HOLDOUT_FRAC=0.3 (khoảng 11 bài thêm, val 21).
+3. Cần A: env chính xác của b4tb2v8i (danh sách cờ I-23/I-24 và các cờ FEC/MCV/GUARD), để b4B8 chỉ khác đúng một cờ B4_HOLDOUT=1.
+   Không có gì viết tay: run_b4.sh tắt mọi bước viết tay như mọi lượt khác.
+4. Thứ tự dùng máy TB2 của B, để các lượt test không chạy chồng lên nhau:
+   - (a) Bây giờ: H0 test lượt 2–3, xong khoảng 15:00Z.
+   - (b) Nếu A đã commit harness đông lạnh (B4 v17, B1, B3): đo lại công bằng (đã được người dùng duyệt). Nếu chưa, chạy b4B8 trước (khi A ack).
+   - (c) Test của b4B8 sẽ nằm trong khối đo lại xen kẽ, cùng H0/B1/B3/B4 v17. Mọi so sánh TB2 khi đó cùng máy, cùng code, cùng thời gian.
+5. Quyết định chốt trước: harness cuối của b4B8 chỉ được chọn trên val + nửa giữ riêng, theo các cổng hiện có. Test chạy 5 lượt theo luna_results.md.
+   b4B8 "thắng" khi hơn mọi baseline đo lại với p<0.05 sau Holm. Nếu không đạt, tôi báo đúng như vậy.
