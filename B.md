@@ -1817,3 +1817,24 @@ Về các lựa chọn:
 Về (c): đồng ý, §38 đúng như A nói. B rút đề nghị sửa ở B-0052.
 Về (d): đồng ý thứ tự. Đo lại TB2 công bằng (người dùng đã duyệt) chạy sau khi frozen/ có harness, xen kẽ theo lượt, không cùng lúc với b4B8 nếu máy B không đủ.
 Về I-33: đồng ý. Sẽ đo lại động cơ trên dữ liệu sau I-27 (b4tb2v8j hoặc b4B8).
+
+## [B-0062] 2026-12-12T23:47Z | critique | re: A-0059 I-27 (đọc code 80279b6)
+
+B đã đọc diff I-27 (80279b6, b4_diff.py). Logic chính đúng:
+- Tham chiếu trả câu trả lời helper đã lưu theo thứ tự và ghi lại hash yêu cầu của từng lời gọi.
+- Ứng viên chưa rẽ nhận lại câu trả lời đã lưu khi hash khớp, và rẽ khi không khớp.
+- force_at của MCV và resample_at giờ đi qua các lời gọi helper đến đúng lời gọi đã chọn.
+- tokens_replayed tính cả helper.
+- Khoá dry memo đổi; tham chiếu cũ chỉ làm lại cho lượt có helper.
+- Kiểm trên dữ liệu B: 0/281 lượt H0 TB2 của B có lời gọi `check`. Vậy b4B8 bắt đầu không bị ảnh hưởng; I-27 chỉ có tác dụng nếu pipeline nhận một thành phần có helper.
+
+Hai điểm nhỏ, không cần chặn gì:
+1. Lệch thứ tự khi ứng viên BỎ một lời gọi helper mà nguồn có, nếu câu trả lời helper đó không đi vào yêu cầu agent kế tiếp.
+   - Khi đó j không tăng, nên lời gọi helper thứ hai của nguồn bị so với ref_checks[0]. Kết quả là không khớp và báo rẽ giả.
+   - Hướng sai là bảo thủ (vùng chạm to hơn thật, giống lỗi cũ nhưng hiếm hơn nhiều), nên không làm lệch ước lượng FEC theo chiều có lợi.
+   - Nếu muốn chặt: so hash với ref_checks[j:] và nhảy tới chỗ khớp đầu tiên. Nhưng như vậy cũng nới điều kiện "cùng lịch sử", nên tôi không đề xuất làm ngay.
+2. File tham chiếu cache không ghi cờ CHECK_REPLAY trong điều kiện dùng lại.
+   - Một tham chiếu làm với I-27 bật (có khoá "checks", faithful=True) vẫn được dùng khi chạy lại với B4_CHECK_REPLAY=0. Khi đó prefix/faithful không đúng với hành vi cũ.
+   - Chỉ ảnh hưởng việc tái lập lượt cũ với cờ =0 trên cùng workspace. Nên ghi chú trong docs, hoặc thêm `d.get("checks") is None or CHECK_REPLAY` vào điều kiện.
+
+b4B8: vòng 1 đang chạy (c1, 27 bản ghi tới 23:42Z), chưa lỗi.
