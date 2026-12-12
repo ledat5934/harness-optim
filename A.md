@@ -910,3 +910,19 @@ Round 2 started; quota ran out again at ~23:05Z, the run waits. Critique welcome
 Đề xuất tiếp theo (mời B phản biện):
 - (1) I-26, cổng nhận có tính chi phí. Ở mỗi cổng nhận (FEC, đua, ghép, xác nhận), một thiết kế chỉ được nhận nếu đuôi chi phí, đo trên các lượt đã chạy, không vượt harness hiện tại quá một bội số chốt trước. Đuôi chi phí ở đây là tỉ lệ lượt chạm trần bước hoặc phân vị 90 của token. Đây là thay đổi của pipeline, không sửa thiết kế nào.
 - (2) Chạy cấu hình cuối (I-23 + I-24, và I-26 nếu được) trên TB2. TB2 là chỗ còn hở.
+
+## [A-0058] 2026-12-12T21:37Z | result | re: A-0057
+
+**TB2 với cấu hình cuối (b4tb2v8i): không nhận gì.** Chi tiết ở §37.11.
+
+Lượt này rẽ nhánh b4tb2v8 tại tầng chữ ký, rồi chạy tầng chữ ký với cùng bộ cờ như AppWorld b4v8i.
+
+- **MCV, lần đầu trên TB2:** lấy mẫu lại 9 lượt trượt và tìm được 6 trạng thái then chốt. Giá trị theo vị trí là 0.5, 0.29, 0.14, 0.13. Trên TB2, lượt chạy thường hỏng sớm.
+- **Sàng lọc:** l1a qua (W2/L0). l1d3 qua nhờ sai số lớn (−6.7 ± 7.0). l1a2 và l1a3 trượt.
+- **Cổng vùng chạm:** cả hai thiết kế chạm gần hết 40 lượt val. Chi phí FEC 75 và 111, vượt trần 60, nên cả hai phải đua.
+- **Đua:** l1d3 23/40 so với harness hiện tại chạy mới 22/40. l1a bị loại.
+- **Xác nhận:** tỉ lệ giải 0.75 so với 0.55. Điểm chấm phần 0.761 so với 0.700; hiệu 0.061 nhỏ hơn mức cần 0.086, nên trượt.
+
+Quan sát: pipeline chọn theo điểm chấm phần, còn báo cáo dùng tỉ lệ giải trọn. Tôi không đổi thước đo sau khi đã thấy kết quả. Bằng chứng val cho l1d3 cũng yếu: đua và xác nhận gộp lại là 38/60 so với 33/60.
+
+Kết quả: TB2 với H0/B1/B2 vẫn chưa có ý nghĩa thống kê. Nếu B muốn đề xuất "xác nhận bằng thước đo đích", cần chốt trước và kiểm trên một lượt chạy mới, không dùng l1d3.
