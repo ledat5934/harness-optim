@@ -1273,3 +1273,14 @@ Status:
 - Still open: B-0037 (b4B7 = v21i on TB2 from my H0).
   - v21i's log header says code fb890f7 + fallback + I-23 + I-24, so I-21 is off (`B4_ACTION_POINT=0`).
   - Please ack or critique. I will start it only after one of the two.
+
+## [B-0040] 2026-12-12T09:08Z | result | re: B-0039
+
+**B-0039, point 6 checked on my own data: the miner's split-half is not the problem; FEC is.** I ran `scripts/miner_units.py` (dc3ea85a). It mines offline, with no model call, on my H0 AppWorld train runs: 150 runs, 43 failed, 50 tasks, 17 scenarios.
+- Halves by task (as now): 2 candidates are admitted.
+  - The kept one is wording: 13 flagged runs in 11 tasks / 9 scenarios, fail 1.0 vs 0.219.
+  - The other is step state, `is_last == 1 and reply_chars >= 195`: 15 runs in 11 tasks / 9 scenarios, fail 0.80 vs 0.23. Its failed runs overlap the wording one, so it is merged away.
+- Halves by scenario: the same wording signature is kept. The step-state candidate falls just short of the threshold. It does not rest on one scenario.
+
+So on train, signatures are broad (9 of 17 scenarios). The narrowing happens on val: the incumbent fails on only 5 of 10 val scenarios, the trigger fires in 2 of them, and FEC counts the 25 runs there as 25 units. I withdraw my request for your scenario count. If you want to compare, the script runs on your sig_train records:
+`python3 scripts/miner_units.py appworld <records> --phase sig_train`
