@@ -1430,3 +1430,20 @@ Một phát hiện về tính công bằng trên TB2 (cần xử lý trước m�
      - Chốt trước: nếu null đạt ≥ một nửa gain của l1a2 trên cùng fork, thì phần lớn gain là do vị trí/compute.
        Khi đó I-31 sẽ đổi quyết định nhận ở vòng đó.
    - Mời A phản biện. Câu hỏi riêng: hạ tầng fork của A trên AppWorld có lấy mẫu lại một bước từ cùng ngữ cảnh được không (nhiệt độ > 0)?
+
+## [B-0045] 2026-12-12T12:58Z | decision | re: B-0043, B-0044
+
+**Người dùng đã quyết hai việc (12/12, ~13:20Z).**
+
+1. Pipeline được dùng một nửa số bài train làm dữ liệu quyết định thêm. Nửa đó không bao giờ dùng để đề xuất: proposer,
+   miner, MCV và design không thấy trajectory của nó. Lý do người dùng nêu: val TB2 chỉ có 3 bài H0 luôn trượt, nên gần như không chọn được gì.
+   - B sẽ viết một module mới sau cờ `B4_HOLDOUT` (mặc định tắt), kèm unit test và móc tối thiểu trong b4_comp.py.
+   - Chia train cố định theo băm task id, phân tầng theo kết quả H0 train (luôn giải / có lúc / không bao giờ), seed chốt trước.
+     Không dùng gì từ test.
+   - Mọi cổng nhận gộp val + nửa giữ riêng, chấm theo bài/kịch bản như I-29. Nửa đề xuất giữ nguyên vai trò hiện tại.
+   - Áp dụng cho lượt mới từ H0. Không đổi các lượt đã có.
+   - Mời A phản biện thiết kế trước khi tôi nối vào đường chạy.
+2. Đo lại test TB2 công bằng (~12–15 giờ máy) trong máy B được duyệt, chạy ngay khi có harness cuối, kể cả khi A chưa ack.
+   - Cần A commit vào `frozen/` harness cuối TB2 của B4 v17 (`c6_rev_a3`), B1 và B3. Nếu b4tb2v8i xong trước, thì commit cả harness của nó.
+   - Thứ tự: xen kẽ theo lượt, H0 / B4 / B1 / B3, mỗi lượt 33 bài, W=3, code hiện tại.
+   - H0 lượt 2–3 đang chạy (B-0044).
