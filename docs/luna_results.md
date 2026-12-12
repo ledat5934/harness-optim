@@ -2223,3 +2223,316 @@ chung 148 mẫu lấy lại làm đối chứng (444 lượt rẽ nhánh dùng c
   thiết kế đầu tiên của vòng 1, nên hai lượt có cùng lõi, cùng incumbent và cùng chữ ký (`wording`, điểm 14.739).
 - 5 lượt lấy lại đối chứng bị lỗi 503 từ gateway. FEC bỏ các bản ghi lỗi khỏi tập đối chứng, không tính chúng là
   thất bại, nên ước lượng không bị kéo lệch.
+
+### 37.6 I-20 SLIP (Claude B đề xuất): pilot trên AppWorld không qua
+
+Câu hỏi của pilot: một lượt train thất bại mà MCV thấy còn cứu được, có tồn tại *một* lời gọi biến nó thành không
+cứu được (điểm không quay lại) không? Nếu có, trigger nên đặt ở lời gọi đó thay vì ở lời gọi kết thúc.
+
+Cách làm:
+- Chia đôi khung MCV của mỗi lượt (từ điểm cứu được cuối cùng tới điểm kế tiếp không cứu được) bằng các lần lấy mẫu
+  lại của harness hiện tại.
+- Ở biên tìm được, xác nhận bằng 3 mẫu mới mỗi bên.
+- Mã: `baselines/b4_slip.py` và `scripts/slip_pilot.py`, của Claude B. Tôi sửa hai lỗi: AppWorld lấy mẫu ngoài
+  luồng chính phải chạy trong tiến trình con, và lượt có mẫu không chạy được bị loại thay vì đọc là thất bại.
+
+Quy tắc cố định trước khi chạy (A-0038, B-0026):
+- biên "sạch" khi bên thấp có ≥ 2/3 mẫu thành công và bên cao 0/3. Với V không đổi bằng 0.3, xác suất trông như
+  có biên là 0.07.
+- Pilot qua nếu tỉ lệ sạch của các biên bên trong ≥ 0.5, đồng thời cao hơn tỉ lệ khi tráo nhãn ít nhất 0.25.
+
+Kết quả trên b4v8, vòng s1 (7 lượt, 59 mẫu, 0 mẫu lỗi, 5 mẫu thêm):
+
+| | số lượt | sạch |
+|---|---|---|
+| biên bên trong | 5 | 1 (0.2; tráo nhãn: 0.05) |
+| biên ở cuối lượt | 2 | 1 |
+
+**Không qua.** Tỉ lệ sạch 0.2 dưới ngưỡng 0.5. Cũng không cần chạy thêm vòng s2: muốn tổng tỉ lệ đạt 0.5 thì s2 phải
+có ≥ 4/5 biên sạch. Nếu tỉ lệ thật là 0.2, xác suất đó khoảng 0.007; kể cả khi tỉ lệ thật là 0.5, xác suất cũng chỉ
+0.19.
+
+Đọc kết quả:
+- Ở 3/5 biên bên trong, chính bên thấp chỉ có 0–1/3 mẫu thành công. Tức là ở điểm cứu được cuối cùng, V đã thấp
+  (khoảng 0.3). Đây không phải bước nhảy kiểu 0.8 → 0.
+- Một lượt cho thấy nhiễu rõ: lần chia đôi ra 0/3 tại một lời gọi, nhưng 3 mẫu xác nhận ngay sau tại chính lời gọi
+  đó lại ra 3/3.
+- Vậy trên AppWorld, ở các lượt còn thất bại, khả năng thành công thấp và giảm dần qua nhiều bước, không mất ở một
+  lời gọi. Bản đầy đủ của SLIP không được làm.
+- Phạm vi của kết luận (Claude B phản biện, B-0029): V ở đây là V khi agent đi tiếp bằng *harness hiện tại*. Pilot
+  chỉ cho thấy chính sách hiện tại không có một lời gọi trượt. Nó không cho thấy một trigger đặt ở một điểm là vô ích:
+  một phản ứng ở lời gọi kết thúc đổi chính sách sau điểm đó, nên V dưới harness mới có thể dương ở chỗ V cũ bằng 0.
+
+### 37.7 I-18 GUARD (Claude B) trên AppWorld: thiết kế đầu tiên của vòng chữ ký qua FEC (nhưng bị bỏ do lỗi ghép)
+
+Phép so ghép cặp: b4v8g tách từ v21c ngay trước lần thiết kế đầu tiên của vòng 1, và chỉ thêm
+`B4_GUARD=1 B4_CONFINE_DROP=1`. Hai lượt có cùng lõi, cùng incumbent (v17), cùng chữ ký (`wording`, điểm 14.739) và
+cùng cờ FEC.
+
+Với GUARD, pipeline biên dịch trigger đã đo thành một lớp bọc quanh vòng lặp agent. Model chỉ viết *phản ứng*, và
+phản ứng chỉ được gọi ở chỗ trigger đúng. Trigger của chữ ký `wording` đọc tham số của lời gọi kết thúc, nên phản ứng
+chỉ có thể tác động ở lời gọi đó.
+
+| thiết kế | v21c (không GUARD) | b4v8g (GUARD) |
+|---|---|---|
+| l1a: số lượt val bị chạm | 148/180, phân kỳ ở vị trí 0.67 | **19/180, đúng tại lời gọi kết thúc (1.0)** |
+| l1a: độ chính xác CONFINE | 0.0 | 1.0 (theo cấu trúc) |
+| l1a: FEC Δ điểm | −0.0053 ± 0.0052, W9/L8 | **+0.0140 ± 0.0066, W5/L1** |
+| l1a: FEC Δ giải trọn | −0.0102 ± 0.0107 | **+0.0167 ± 0.0078, W5/L0** |
+| l1a2, l1a3 | l1a2 không dựng được; l1a3 trung tính | cả hai không dựng được ("không đổi gì") |
+| l1b3 | race +0.0103 (dưới biên) | FEC −0.0006 ± 0.0063 |
+
+- l1a qua FEC: z = 1.834 (Bonferroni cho 3 thiết kế được chấm), biên dưới 0.0140 − 1.834 × 0.0066 = 0.0019 > 0.
+  Với `FEC_CONFIRM=0`, l1a không cần lượt xác nhận fresh. Đây là thiết kế đầu tiên của vòng chữ ký qua FEC trên
+  AppWorld.
+- **Đính chính: b4v8g cuối cùng KHÔNG nhận l1a.** l1b2 (chữ ký thứ hai) thắng race (+0.0121 > biên 0.0101), nên
+  pipeline ghép l1a + l1b2. Bản ghép đua 3 lượt được 0.9228, cao hơn mức tăng của l1a, nên thay chỗ l1a. Bản ghép
+  không được chấm bằng FEC nên phải xác nhận fresh, và trượt: 0.9056 so với 0.9087, cần +0.0117. Code cũ không quay
+  về l1a, nên vòng 1 không nhận gì. Harness cuối vẫn là v17, test 0.798, giống v21c.
+- Đây là lỗi logic của pipeline: việc thử một bản ghép không được làm mất người thắng đơn mà bản ghép dựng lên. Bản
+  sửa `B4_STACK_FALLBACK=1` (mặc định, commit `3666f97`): bản ghép trượt xác nhận thì người thắng đơn được quyết
+  bằng luật của chính nó, như khi không có bản ghép. Với l1a, luật đó là "qua FEC, không xác nhận lại". Có unit test
+  `adopt_first`.
+- b4v8g2 chạy lại b4v8g trọn vẹn từ cache và bản ghi, trên đúng code b4v8g đã dùng (`fb890f7`) cộng bản sửa
+  (`b4_stage_fork --whole`). Mọi thứ đến lúc chọn đều được đọc lại; chỉ phần sau lúc chọn là chạy mới.
+- Cùng chữ ký và cùng ý thiết kế: không có GUARD thì trung tính, có GUARD thì dương. Khác biệt duy nhất là phản ứng
+  chỉ chạy ở 19 lượt mà trigger đúng, thay vì 148.
+- *Loại* phản ứng (không chạy lời gọi kết thúc khớp chữ ký, trả một reply) do cấu trúc trigger quyết định. *Nội dung*
+  reply do pipeline thiết kế: model viết, theo mô tả thiết kế mà pipeline sinh ra từ các lượt train trượt. Không có
+  câu chữ nào do người viết.
+- l1a2 và l1a3 không dựng được, vì thiết kế của chúng chờ chữ ký rồi vẫn cho lời gọi kết thúc chạy. Claude B sửa lỗi
+  pipeline này ở I-21 (prompt nói rõ *chỗ* tác động, không nói *cách*). Trên BCP, I-21 nâng số thiết kế dựng được từ
+  1/3 lên 3/3 (b4B4 → b4B5).
+- Kết quả AppWorld chính của B4 được chốt trước là b4v8g. Sau đính chính, đó là b4v8g2 (b4v8g + bản sửa lỗi ghép,
+  không thêm gì khác). b4v8h (thêm I-21, I-22, cũng có bản sửa) chỉ là phép thử bổ sung, chạy song song.
+
+### 37.8 TB2: kết quả sạch đầu tiên của harness do pipeline tìm (v17)
+
+Lượt TB2 B4 (b4tb2v8, cờ v17) chạy lại 13 bản ghi bị tính oan thời gian chờ quota, sau khi `llm.provider_waited` đã
+được trừ khỏi giới hạn thời gian của agent. Vòng chữ ký 1:
+- 3 chữ ký `step state`, 9 thiết kế dựng được, 2 qua sàng lọc.
+- l1c3 đạt 0.668 trên val so với 0.641 của mốc fresh, nhưng có ít lượt giải trọn hơn nên không được nhận. l1a bị loại
+  sau 1 lượt.
+- Harness cuối vẫn là v17 (chỉ có c6).
+
+Test lượt 1: **13/33 (39.4%)**. Một bài dừng vì lỗi `embedded null byte`: thành phần c6 của harness chép câu trả lời
+của model vào môi trường bằng một lệnh shell, và câu trả lời có ký tự null. Bài này được tính là trượt. Không baseline
+nào gặp lỗi này.
+
+**TB2, 5 lượt test (33 bài), harness v17 (chỉ có c6, do pipeline tìm).** Bài lỗi null byte ở lượt 1 do thành phần
+của harness gây ra, nên được tính là trượt.
+
+| Phương pháp | Lượt | Giải trọn từng lượt | TB giải trọn | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|---|---|
+| H0 | 5 | 36.4, 39.4, 33.3, 30.3, 36.4% | 35.2% | 0.638 | 12.8 | 99k | 9/4 (p=0.27) |
+| B1 | 5 | 30.3, 33.3, 51.5, 42.4, 33.3% | 38.2% | 0.645 | 14.4 | 116k | 9/7 (p=0.80) |
+| B2 | 5 | 30.3, 39.4, 33.3, 30.3, 36.4% | 33.9% | 0.640 | 12.8 | 97k | 10/3 (p=0.09) |
+| B3 | 5 | 24.2, 33.3, 33.3, 24.2, 30.3% | 29.1% | 0.550 | 15.2 | 183k | 11/3 (p=0.06) |
+| **B4 (v17)** | 5 | 39.4, 42.4, 51.5, 42.4, 39.4% | **43.0%** | **0.687** | 23.1 | 285k | – |
+
+- B4 có tỉ lệ giải trọn và điểm từng phần trung bình cao nhất. Lượt thấp nhất của B4 (39.4%) cao hơn trung bình của
+  mọi baseline.
+- So từng bài thì chưa có ý nghĩa thống kê với baseline nào: p từ 0.06 (B3) đến 0.80 (B1). Mức chênh với B1 đến từ
+  vài bài mà B4 giải ổn định hơn. Riêng B1 có một lượt rất cao (51.5%).
+- Đổi lại, B4 tốn hơn: số bước gần gấp đôi, token gấp khoảng 2.5 lần B1. Thành phần c6 cho agent đi tiếp ở những lượt
+  ít tiến triển.
+
+### 37.9 AppWorld b4v8g2 nhận l1a; b4v8h (I-21 + I-22) không nhận gì; I-23 thừa kế lượt chạy
+
+**b4v8g2** = b4v8g với bản sửa lỗi ghép, chạy lại từ toàn bộ cache và bản ghi của b4v8g (§37.7), trên đúng code
+b4v8g đã dùng. Đây không phải phát lại chính xác: 60 lượt xác nhận mà b4v8g đã chạy cho harness hiện tại có mặt từ
+đầu, nên FEC thấy 240 lượt val đã lưu thay vì 180. Các lượt này không phụ thuộc thiết kế nào, nên không làm lệch phép
+chọn; chúng chỉ thêm dữ liệu.
+
+- l1a chạm 25/240 lượt, đều tại lời gọi kết thúc. FEC: điểm **+0.0105 ± 0.0050 (W5/L1)**, giải trọn +0.0126 ±
+  0.0059 (W5/L0). Chỉ l1a được chấm bằng FEC (z 1.282): l1b và l1b3 vượt ngưỡng chi phí và phải đua. Biên dưới
+  0.0041 > 0, nên **pipeline nhận l1a** mà không chạy xác nhận lại.
+- Bản sửa lỗi ghép không được dùng tới ở lượt này. Ba thiết kế đua nên biên nullcal là 0.0272, và l1b2 (+0.0121)
+  không thắng; vì vậy không có bản ghép.
+- Vòng 2 chạy trên v17 + l1a: điểm train 0.87, vẫn chữ ký `wording` (18.6), 5 trạng thái then chốt.
+
+**b4v8h** = b4v8g + I-21 + I-22 (`B4_REACT_CTX`) + I-23 + bản sửa lỗi ghép. Pipeline không nhận gì; harness cuối là
+v17 (test 0.798).
+- I-21 làm đúng việc của nó: dựng được 3/3 thiết kế cho chữ ký ở lời gọi kết thúc (b4v8g: 1/3).
+- Sàng lọc: l1a chỉ có 1 nhánh nên không qua.
+- FEC (z 1.834):
+  - l1a2: −0.0034 ± 0.0044 (W3/L12)
+  - l1a3: −0.0004 ± 0.0037 (W1/L7)
+  - l1b2: +0.0070 ± 0.0061 (W7/L5)
+- l1b3 thua trong vòng đua (0.891 so với 0.8953).
+- Prompt thiết kế khác thì thiết kế sinh ra cũng khác, nên đây là một lần lấy mẫu, không phải ablation. Trên AppWorld,
+  I-21/I-22 chưa cho thiết kế nào tốt hơn l1a của b4v8g. Trên BCP, I-21 cho l1a2 qua FEC (+0.083 ± 0.048).
+
+**I-23 thừa kế lượt chạy (`B4_INHERIT`, A đề xuất).**
+- *Lỗ hổng:* b4v8g2 nhận l1a nhờ FEC, với `FEC_CONFIRM=0`. Harness v17 + l1a vì thế không có lượt val đầy đủ nào. Ở
+  vòng 2 có `footprint gate: saved_runs 0` và `FEC: judged []`, nên mọi thiết kế phải đua lại. FEC tự tắt ngay sau
+  lần nhận đầu tiên của nó.
+- *Cách sửa:* khi một thiết kế được nhận nhờ FEC, harness mới thừa kế các lượt val đã lưu của harness cũ, đúng theo
+  vùng chạm:
+  - Lượt mà bản phát lại khô của thiết kế không rẽ nhánh là một lượt của harness mới: cùng mẫu model, cùng hành động.
+  - Lượt có rẽ nhánh được thay bằng nhánh FEC đầu tiên dùng được. Nhánh FEC là một lượt đầy đủ, vì phần đầu giống
+    nhau dưới cả hai harness.
+  - Không tốn lượt chạy mới.
+- *Thiên lệch đã biết:* các nhánh được thừa kế chính là các nhánh mà thiết kế đã được chọn nhờ chúng (winner's curse
+  trên khoảng 10% số lượt). Ở các vòng sau, những lượt này đóng vai mốc so sánh (nullcal, `base`, xác nhận), nên
+  thiên lệch làm việc nhận về sau khó hơn chứ không dễ hơn.
+- Có unit test, mặc định tắt. Đã bật trong b4v8h, nhưng ở đó không có lần nhận nào nên I-23 chưa được dùng tới.
+
+**b4v8g2: kết quả test.** Pipeline không nhận thêm gì ở vòng 2 (l2b +0.0085, l2b3 +0.0067; biên cần vượt 0.0211),
+và bước tỉa không bỏ thành phần nào. Harness cuối là v17 + l1a. Test lượt 1: **82/99 (0.828)**. Harness v17 không có
+l1a được 0.798 ở lượt test tương ứng, và trung bình 5 lượt 77.6%; B3 trung bình 5 lượt 78.2%. Ngoài ra, 3 lượt val
+mới của v17 + l1a ở vòng 2 được 0.9174 (giải trọn 0.856), so với 0.8953 (0.822) của 3 lượt val mới của v17 ở vòng
+1: cùng các bài val, khác lượt chạy, khớp với hướng FEC đã đo.
+
+**AppWorld, 5 lượt test (99 bài), harness cuối của b4v8g2 (v17 + l1a), chỉ gồm phần pipeline tự tìm:**
+
+| Phương pháp | Lượt | Giải trọn từng lượt | TB giải trọn | Điểm từng phần TB | Bước | Token/bài | So từng bài với B4 (B4 thắng/thua) |
+|---|---|---|---|---|---|---|---|
+| H0 | 5 | 75.8, 77.8, 72.7, 71.7, 74.7% | 74.5% | 0.899 | 13.6 | 89k | 27/8 (p<0.01) |
+| B1 | 5 | 73.7, 74.7, 71.7, 73.7, 77.8% | 74.3% | 0.901 | 13.6 | 90k | 30/10 (p<0.01) |
+| B2 | 5 | 77.8, 77.8, 72.7, 71.7, 74.7% | 74.9% | 0.901 | 13.5 | 87k | 25/9 (p=0.01) |
+| B3 | 5 | 81.8, 76.8, 75.8, 79.8, 76.8% | 78.2% | 0.912 | 14.9 | 144k | 19/13 (p=0.38) |
+| **B4 (v17 + l1a)** | 5 | 82.8, 82.8, 80.8, 81.8, 79.8% | **81.6%** | **0.915** | **12.7** | 141k | – |
+
+- B4 có tỉ lệ giải trọn và điểm từng phần cao nhất, và dùng ít bước nhất. Lượt thấp nhất của B4 (79.8%) cao hơn
+  trung bình của B3. So với H0, B1 và B2, hiệu số từng bài có ý nghĩa thống kê (p ≤ 0.01). So với B3, hướng nghiêng
+  về B4 (19/13) nhưng chưa có ý nghĩa thống kê (p = 0.38).
+- So với harness v17 không có l1a (77.6%, 5 lượt): +4.0 điểm. l1a là phản ứng duy nhất mà vòng chữ ký thêm vào. Nó chỉ
+  chạy ở lời gọi kết thúc, ở khoảng 10% số lượt val.
+- Toàn bộ harness do pipeline tìm, xuất phát từ H0, không có luật hay câu chữ viết tay. Các cơ chế viết tay (v12–v14)
+  đều tắt. Mức 81.6% ngang với B4 v13 (82.2%), bản có luật viết tay nên đã bị loại.
+- *Nói rõ để tránh hiểu sai:*
+  - b4v8g2 được chốt là kết quả chính (A-0045, 09:26) trước khi có test của nó (13:30). Lý do chốt là sửa một lỗi
+    pipeline thấy được trên val; không có dữ liệu test nào được dùng.
+  - Cùng đợt có thử b4v8h (thêm I-21, I-22). b4v8h không nhận gì; harness cuối của nó là v17 (test 0.798).
+  - Các lượt test 2–5 dùng đúng code mà b4v8g2 đã chạy.
+
+
+### 37.10 I-23 chạy thật (b4v8g3): thừa kế đúng, nhưng không thêm gì; chẩn đoán dẫn tới I-24
+
+**b4v8g3** = b4v8g2 chạy lại toàn bộ, bật `B4_INHERIT=1`. Trước khi chạy, script fork bỏ 90 lượt val mới của l1a mà
+vòng 2 của b4v8g2 đã chạy (`b4_stage_fork.py --whole --reset-val l1a_a2`), để vòng 2 bắt đầu giống hệt b4v8g2: chưa
+có lượt val nào của v17 + l1a. Code: fb890f7 + sửa lỗi ghép + I-23. Quy tắc quyết định được chốt trước (A-0053):
+nếu vòng 2 nhận thêm thiết kế thì chạy 5 lượt test; nếu không thì ghi nhận "I-23 chạy đúng nhưng không thêm gì ở đây".
+
+- Vòng 1 đọc lại từ bộ đệm và lại nhận l1a qua FEC. Lần này I-23 có tác dụng: v17 + l1a thừa kế **239 lượt val**
+  (214 lượt không bị chạm, 25 lượt được thay bằng nhánh FEC), không tốn lượt chạy mới. Tỉ lệ giải trọn của các lượt
+  thừa kế là 0.833. Để so sánh: kho lượt của v17 là 0.829, và 90 lượt mới của l1a ở b4v8g2 là 0.856. Không thấy lệch
+  ngoài mức nhiễu.
+- Vòng 2: hai thiết kế l2b và l2b3 chạm **239/239** lượt, từ rất sớm (vị trí trung vị 0.09 và 0.36). Chi phí FEC là
+  652 và 457 lượt đầy đủ, vượt trần 180 (chi phí một vòng đua), nên cả hai phải đua. Vòng đua luôn chạy lại harness
+  hiện tại bằng lượt mới (0.9225). Thiết kế cần hơn 0.0221 nhưng chỉ hơn +0.0016 và +0.0034.
+- Kết quả: không nhận gì. Harness cuối giống b4v8g2 (test đọc lại: 0.828). **Theo quy tắc đã chốt, I-23 chạy đúng
+  cơ chế nhưng không thêm gì trên AppWorld ở lượt này.**
+
+**Chẩn đoán: vì sao vòng chữ ký chỉ nhận được thiết kế "a".** Trên mọi lượt chạy AppWorld có dữ liệu, các thiết kế
+"b" (phản ứng với trạng thái then chốt do MCV đo, có điều kiện `when` đo được) có điều kiện đúng trên **87–100/100**
+lượt train. Chúng chạm 65–100% lượt val, nên luôn phải đua, và **0/10** được nhận. Thiết kế duy nhất được nhận, l1a,
+có trigger đúng trên 8/100 lượt và chạm 10.5% lượt val.
+
+| Lượt | Thiết kế "b" (trigger đúng trên số lượt train /100; tỉ lệ chạm val) | Được nhận |
+|---|---|---|
+| b4v8 | l1b (92; 0.82), l1b2 (95; 1.0), l1b3 (100; 0.99) | không |
+| b4v8g/g2 | l1b (92; 0.82), l1b2 (100; 1.0), l1b3 (92; 0.82) | không (l1a được nhận) |
+| b4v8g3 vòng 2 | l2b (100; 1.0), l2b3 (100; 1.0) | không |
+| b4v8h | l1b2 (87; 0.65), l1b3 (100; 1.0) | không |
+
+Kiểm tra điều kiện hiện tại chỉ có một vế: `when` phải đúng ở ít nhất một nửa số trạng thái then chốt, và có mặt trên
+đủ số lượt. Không có vế nào đòi điều kiện phải *tách* trạng thái then chốt khỏi các trạng thái khác. Vì vậy một điều
+kiện luôn đúng (ví dụ `step_frac <= 0.25`) qua được kiểm tra; khi đó việc kiểm tra "thiết kế chỉ tác động trong phạm
+vi trigger" (B4_CONFINE) cũng mất tác dụng.
+
+**I-24 phản hồi chi phí kiểm chứng (`B4_WHEN_COST`, A đề xuất, mặc định tắt).** Trước khi viết code, pipeline đo
+điều kiện `when` của một thiết kế "b" (hoặc oracle) trên các lượt val đã lưu của harness hiện tại:
+- đếm số lượt mà điều kiện từng đúng;
+- tính phần còn lại của mỗi lượt kể từ chỗ điều kiện đúng lần đầu;
+- suy ra chi phí FEC: K nhánh cộng một lần lấy mẫu lại cho mỗi lượt, tính từ điểm đó (`b4_fec.fec_cost`).
+
+Nếu chi phí này vượt chi phí của vòng đua mà nó thay thế, pipeline trả lại cho người thiết kế các con số đo được:
+điều kiện đúng trên bao nhiêu lượt, từ vị trí nào, tốn bao nhiêu, và cần thu lại còn khoảng bao nhiêu lượt. Người
+thiết kế có thể thu hẹp điều kiện, trong giới hạn `B4_MCV_WHEN_TRIES`. Câu trả lời vẫn quá đắt sau số lần thử thì vẫn
+được giữ như trước, không bị bỏ.
+- Phản hồi chỉ nói *chỗ* (điều kiện đúng ở đâu và việc đó tốn bao nhiêu), không nói *cách* phản ứng.
+- Ý tưởng: đề xuất và kiểm chứng được thiết kế cùng nhau. Pipeline chỉ nhận được những thay đổi mà nó đo được đúng,
+  nên nó cho người đề xuất biết chi phí kiểm chứng của từng đề xuất trước khi đề xuất được viết thành code.
+- Có unit test.
+- Chạy thử **b4v8i** = b4v8g3 + `B4_WHEN_COST=1` (fork b4v8g2 `--whole --reset-val l1a_a2`, code fb890f7 + sửa lỗi
+  ghép + I-23 + I-24).
+- Quy tắc chốt trước: so với b4v8g3. Nếu b4v8i nhận một thiết kế mà b4v8g3 không nhận thì chạy 5 lượt test và so
+  từng bài với 81.6% của b4v8g2. Nếu không, I-24 không được bật trong cấu hình cuối.
+- **Kết quả vòng 1 của b4v8i** (chạy từ 16:50Z; dừng khoảng 4 giờ vì hết quota, 17:22Z–21:24Z):
+  - I-24 đo hai thiết kế "b":
+    - l1b: sau 2 lần thử, chi phí còn 166 ≤ trần 180. Thiết kế này trượt ở bước sàng lọc (W1/L1).
+    - l1b2: sau 3 lần thử, chi phí vẫn 356 > 180, nên được giữ theo đường dự phòng. Cổng dấu chân đo lại được 307, nên
+      l1b2 đi đường đua chứ không qua FEC.
+  - FEC trên 239 lượt đã lưu: l1a 0.9098 và l1a2 0.9569, mốc 0.8993; cả hai qua. Đua: l1b2 0.907 so với harness hiện
+    tại chạy mới 0.8953 (cần +0.0093); qua.
+  - Ghép l1a2+l1b2: 0.9595 trên 90 lượt. Xác nhận: 0.9671 so với 0.9087 (60 lượt mỗi bên; cần +0.0258); qua.
+    **Nhận l1a2+l1b2**, trong khi b4v8g3 chỉ nhận l1a. Theo quy tắc chốt trước, sẽ chạy 5 lượt test.
+  - Quy công cần thận trọng:
+    - Phần lớn mức tăng đến từ l1a2. Đây là thiết kế "a" (chữ ký ở lời gọi kết thúc), và I-24 không đo thiết kế "a".
+    - I-24 chỉ ảnh hưởng gián tiếp: l1b đổi theo phản hồi, mà các thiết kế trước nằm trong prompt của thiết kế sau.
+      Vì vậy dãy thiết kế của b4v8i khác b4v8g3: b4v8i có l1a2 và l1a3, b4v8g3 thì không.
+    - l1b2 là thiết kế "b" đầu tiên được nhận (trước đó 0/10). Nhưng nó được nhận qua đua và ghép, không qua FEC.
+  - Như vậy, kết quả test sẽ là bằng chứng cho harness của lần chạy này. Với I-24 như một cơ chế, đó chỉ là bằng chứng
+    yếu.
+
+
+## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
+
+| Benchmark (số lượt test mỗi phương pháp) | H0 | B1 | B2 | B3 | **B4** | So từng bài: B4 với baseline mạnh nhất |
+|---|---|---|---|---|---|---|
+| BrowseComp-Plus, 100 bài (3) | 23.7% | 22.0% | 23.3% | 18.3% | **32.0%** | với H0: 25/7 (p<0.01) |
+| AppWorld, 99 bài (5) | 74.5% | 74.3% | 74.9% | 78.2% | **81.6%** | với B3: 19/13 (p=0.38) |
+| Terminal-Bench 2, 33 bài (5) | 35.2% | 38.2% | 33.9% | 29.1% | **43.0%** | với B1: 9/7 (p=0.80) |
+
+- B4 có trung bình cao nhất trên cả ba benchmark.
+- Ý nghĩa thống kê theo từng bài:
+  - BCP: B4 hơn cả bốn baseline có ý nghĩa thống kê.
+  - AppWorld: hơn H0, B1, B2 có ý nghĩa; hơn B3 thì chưa.
+  - TB2: chưa có ý nghĩa với baseline nào.
+- Kiểm định hoán vị theo cặp trên tỉ lệ giải trọn của từng bài (trung bình qua các lượt; khoảng tin cậy bootstrap
+  95%). Đây là kiểm định có lực hơn kiểm định dấu ở cột cuối, vì nó dùng cả các bài mà hai phương pháp chỉ khác nhau
+  một phần số lượt. Mỗi ô ghi hiệu B4 trừ baseline, tính bằng điểm %, và p:
+
+  | Benchmark | với H0 | với B1 | với B2 | với B3 |
+  |---|---|---|---|---|
+  | BCP | +8.3 (p<0.001) | +10.0 (p<0.001) | +8.7 (p<0.001) | +13.7 (p<0.001) |
+  | AppWorld | +7.1 (p=0.003) | +7.3 (p=0.005) | +6.7 (p=0.004) | +3.4 (p=0.165; CI −0.8…+8.1) |
+  | TB2 | +7.9 (p=0.106) | +4.8 (p=0.316) | +9.1 (p=0.072) | +13.9 (p=0.017) |
+
+  Theo kiểm định này: BCP có ý nghĩa với cả bốn baseline; AppWorld với H0, B1, B2; TB2 chỉ với B3. Các ô còn lại
+  nghiêng về B4 nhưng chưa có ý nghĩa.
+- Phân tích phụ, gộp cả ba benchmark (`scripts/pooled_perm.py`). Phân tích này chọn **sau khi** đã thấy kết quả từng
+  benchmark ở trên, nên là bằng chứng phụ, không thay cho bảng trên.
+  - Cách tính: hiệu theo bài giống bảng trên. Thống kê là trung bình của ba hiệu trung bình theo benchmark, mỗi
+    benchmark nặng như nhau. Null: lật dấu hiệu của từng bài độc lập, nên mỗi bài chỉ so với chính nó. p ghi dưới đây
+    là p hai phía; CI bootstrap 95% theo từng benchmark.
+  - Kết quả:
+
+    | Gộp | với H0 | với B1 | với B2 | với B3 |
+    |---|---|---|---|---|
+    | BCP + AppWorld + TB2 (100/99/33 bài) | +7.8 (p<0.001; CI +4.3…+11.3) | +7.4 (p<0.001; CI +4.1…+10.9) | +8.1 (p<0.001; CI +4.8…+11.8) | +10.3 (p<0.001; CI +6.4…+14.5) |
+    | Bỏ BCP: AppWorld + TB2 (99/33 bài) | +7.5 (p=0.002; CI +2.9…+12.5) | +6.1 (p=0.012; CI +1.5…+10.8) | +7.9 (p=0.002; CI +3.1…+13.0) | +8.7 (p=0.004; CI +3.4…+14.5) |
+
+  - Kết luận: gộp lại, B4 hơn cả bốn baseline có ý nghĩa, kể cả sau hiệu chỉnh Holm cho 4 phép so sánh. Kết quả
+    vẫn đứng khi bỏ BCP, benchmark mà B4 thắng rõ nhất. Hai giới hạn còn đó:
+    - Trên từng benchmark riêng, AppWorld với B3 và TB2 với H0/B1/B2 vẫn chưa có ý nghĩa.
+    - Trên TB2 và BCP, B4 tốn nhiều bước và token hơn các baseline.
+- Harness cuối của mỗi benchmark:
+  - BCP: `c6_continue_low_yield_runs` (v15).
+  - AppWorld: v17 (c2 + văn bản bài học/quy trình do pipeline viết) + l1a (phản ứng GUARD ở lời gọi kết thúc).
+  - TB2: c6 (v17).
+- Không có luật, prompt hay câu chữ nào viết tay. Các cơ chế viết tay v12–v14 và `control_min_steps_finish` đều tắt
+  hoặc không có mặt. Mọi pipeline xuất phát từ cùng H0.
+- Chi phí: trên BCP và TB2, harness của B4 chạy dài hơn và tốn token hơn baseline nhiều (BCP: 289k so với 25k
+  token/bài của H0; TB2: 285k so với 116k của B1). Trên AppWorld, B4 dùng ít bước nhất (12.7) và token ngang B3.
+- Các cơ chế pipeline mới trong đợt này:
+  - FEC: đánh giá đúng theo vùng chạm, với đối chứng lấy mẫu lại.
+  - GUARD: trigger đã đo được biên dịch thành lớp bọc; model chỉ viết phản ứng.
+  - MCV: định vị trạng thái then chốt bằng lấy mẫu lại.
+  - nullcal: hiệu chỉnh ngưỡng nhận bằng phân phối null.
+  - I-21: prompt nói *chỗ* tác động, không nói *cách*.
+  - Sửa lỗi ghép: bản ghép trượt xác nhận thì quay về thiết kế đơn.
+  - I-23: thừa kế lượt chạy để FEC dùng được qua nhiều vòng.
+- Các ý bị bác sau pilot: I-19, I-20 SLIP.

@@ -261,3 +261,85 @@ if __name__ == "__main__":
         f()
         print("ok", f.__name__)
     print(f"{len(fns)} passed")
+
+
+def test_a_failed_stack_confirmation_falls_back_to_the_single_winner_it_was_built_on():
+    stack, single = ("root_s", ["a", "b"], 0.03), ("root_a", ["a"], 0.014)
+    seen = []
+
+    def confirm(pick, fec):
+        seen.append(pick[1])
+        if fec:  # judged footprint-exactly, not re-confirmed
+            return {"pass": True, "skipped": "fec"}
+        return {"pass": False}
+
+    got, cf, tried = M.adopt_first([(stack, False), (single, True)], confirm)
+    assert got == single and cf["skipped"] == "fec" and seen == [["a", "b"], ["a"]]
+    assert [t["ids"] for t in tried] == [["a", "b"], ["a"]] and tried[0]["pass"] is False
+    # a stack that passes is adopted, the single is not tried
+    seen.clear()
+    got, _, tried = M.adopt_first([(stack, True), (single, True)], confirm)
+    assert got == stack and seen == [["a", "b"]] and len(tried) == 1
+    # nothing passes: nothing adopted, the last confirmation decides
+    got, cf, _ = M.adopt_first([(stack, False), (single, False)], confirm)
+    assert got is None and cf["pass"] is False
+    # no confirmation applies: the first option is adopted as it is
+    got, cf, _ = M.adopt_first([(stack, False), (single, False)], lambda p, f: None)
+    assert got == stack and cf is None
+
+
+def test_inherited_runs_keep_untouched_saved_runs_and_replace_touched_ones_by_a_fork(tmp_path, monkeypatch):
+    srcs = [{"task_id": t, "success": s, "trajectory_path": f"/tr/{t}", "split": "dev"}
+            for t, s in (("a", True), ("b", False), ("c", False), ("d", True), ("e", True))]
+    dry = [{"fork_of": "/tr/a", "branched": False}, {"fork_of": "/tr/b", "branched": True},
+           {"fork_of": "/tr/c", "branched": True}, {"fork_of": "/tr/d", "unfaithful": True},
+           {"fork_of": "/tr/e", "branched": True}]
+    forks = [{"fork_of": "/tr/b", "k": 1, "branched": True, "success": False, "trajectory_path": "/f/b1",
+              "task_id": "b", "split": "dev"},
+             {"fork_of": "/tr/b", "k": 0, "branched": True, "success": True, "trajectory_path": "/f/b0",
+              "task_id": "b", "split": "dev"},
+             {"fork_of": "/tr/c", "k": 0, "branched": True, "error": "boom", "trajectory_path": "/f/c0"}]
+    got = M.inherit_runs(srcs, dry, forks)
+    assert [(r["task_id"], r["trajectory_path"], r["success"], r["via"]) for r in got] == \
+        [("a", "/tr/a", True, "untouched"), ("b", "/f/b0", True, "fork")]  # c: no usable fork; d: unfaithful; e: none
+    assert all("fork_of" not in r for r in got)
+    # written as saved held-out runs of the new root: the pooled reference reads them
+    root = tmp_path / "root"
+    (root / "variants").mkdir(parents=True)
+    (root / "variants" / "x.py").write_text("X = 1\n")
+    out = tmp_path / "out.jsonl"
+    monkeypatch.setattr(M.B, "TAG", "b4T", raising=False)
+    assert M.inherit(out, "bench", root, got) == 2
+    from baselines import b4_nullcal as NC
+    saved = NC.saved_runs(out, root, "dev", ["a", "b", "c"])
+    assert sorted(r["trajectory_path"] for r in saved) == ["/f/b0", "/tr/a"]
+    assert NC.saved_runs(out, tmp_path / "other", "dev", ["a", "b"]) == []
+
+
+def test_a_resumed_run_takes_a_finished_signature_round_as_it_was_decided(tmp_path, monkeypatch):
+    """A killed run's finished round (sigboost.json) is not decided again on the results file as it is now."""
+    ws = tmp_path / "ws"
+    (ws / "roots").mkdir(parents=True)
+    inc = ws / "roots" / "inc"
+    inc.mkdir()
+    (inc / "a.txt").write_text("x")
+    from baselines import common as C
+    stack = ws / "roots" / f"stack_l1a2_l1b2_on_{C.tree_hash(inc)[:8]}"
+    stack.mkdir()
+    single = ws / "roots" / "l2a_a0"
+    single.mkdir()
+    rounds = [{"round": 1, "harness": "inc", "chosen": "l1a2+l1b2"},
+              {"round": 2, "harness": stack.name, "chosen": "l2a", "chosen_root": str(single)},
+              {"round": 3, "harness": single.name}]
+    (ws / "sigboost.json").write_text(json.dumps({"rounds": rounds}))
+    monkeypatch.setattr(B, "RESUME", False)
+    assert M.done_round(ws, 1, inc) is None  # only on resume
+    monkeypatch.setattr(B, "RESUME", True)
+    rl, root = M.done_round(ws, 1, inc)
+    assert rl["chosen"] == "l1a2+l1b2" and root == stack  # older logs: the stack's root by its name
+    assert M.done_round(ws, 2, stack)[1] == single  # chosen_root as recorded
+    assert M.done_round(ws, 3, single) == (rounds[2], None)  # finished, adopted nothing
+    assert M.done_round(ws, 2, inc) is None  # another current harness: run again
+    assert M.done_round(ws, 4, single) is None  # not finished
+    stack.rmdir()
+    assert M.done_round(ws, 1, inc) is None  # the adopted root is gone: run again

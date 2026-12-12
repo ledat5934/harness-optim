@@ -291,7 +291,24 @@ RACE_KEEP = float(os.environ.get("B4_RACE_KEEP", "0.5"))
 RACE_ROLLS = int(os.environ.get("B4_RACE_ROLLS", "3"))
 RACE_MAX = int(os.environ.get("B4_RACE_MAX", "6"))  # contenders entering a race, best screened first
 SIG_STACK = os.environ.get("B4_SIG_STACK", "1") == "1"
-PAR = int(os.environ.get("B4_PAR", "3"))
+# A stack is tried in place of the best single winner it was built on. When the stack fails its own confirmation,
+# the single winner is still decided by its own rule, as if no stack had been tried (B4_STACK_FALLBACK=0: the old
+# behaviour, where a failed stack confirmation discarded the single winner as well).
+STACK_FALLBACK = os.environ.get("B4_STACK_FALLBACK", "1") == "1"
+# I-23 run inheritance (B4_INHERIT): a design adopted on its footprint-exact judgment (FEC) has no full held-out run,
+# so the next round's footprint gate and FEC would have no saved run to work on. Its saved runs are inherited instead:
+# a saved run of the old harness that the design's dry replay did not branch on is a run of the new harness as it is,
+# and one it branched on is replaced by a fork of it under the new harness from the divergence point (a complete run:
+# the prefix is the same under both). No new run is made.
+INHERIT = os.environ.get("B4_INHERIT", "0") == "1"
+# I-24 verification-cost feedback (B4_WHEN_COST): before any code is written, a decisive (or oracle) design's measured
+# precondition is also measured on the current harness's saved held-out runs: an edit acting where it holds changes
+# those runs from there on, and its footprint-exact judgment (FEC) costs FEC_K forks and one resample of each from
+# that point. When that cost is above the race it would replace (FEC_BUDGET x RACE_ROLLS x held-out tasks), the
+# design could only be raced, where effects of a few runs are not seen: the designer gets the measurement and may
+# narrow the precondition (within B4_MCV_WHEN_TRIES). An answer that still costs too much is kept as before.
+WHEN_COST = os.environ.get("B4_WHEN_COST", "0") == "1"
+PAR =int(os.environ.get("B4_PAR", "3"))
 # v18: Monte-Carlo decisive-step localisation (B4_MCV). Failed training runs of the current harness are resampled
 # from the state they were in at a few points of the run (the same harness: saved responses up to that agent call,
 # the model live from it). The share of resamples that succeed estimates the value V(p) of the state at p. The last
@@ -2481,11 +2498,12 @@ def ending_sig(sg: dict) -> bool:
 
 
 def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: list[dict], ws: Path,
-               srows, pool: list[dict] | None = None, prior: list[dict] = ()) -> dict:
+               srows, pool: list[dict] | None = None, prior: list[dict] = (), held: list[dict] | None = None) -> dict:
     """One LLM call: the response to a verified failure signature, as a candidate the core loop can build.
     `recs`: the current harness's training runs; `pool`: the runs the signature was mined on, when they span the
     lineage (excerpts come from them); `prior` (v17): responses already designed for this signature, which this
-    one must differ from. Raises ValueError when the answer is unusable."""
+    one must differ from. `held` (I-24, B4_WHEN_COST): the current harness's saved held-out runs, on which a
+    measured precondition's verification cost is measured. Raises ValueError when the answer is unusable."""
     src = pool or recs
     source = ("of the current harness and of the harnesses it was built from, back to the starting one"
               if pool else "all of the CURRENT harness")
@@ -2520,6 +2538,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
                    "titles_masked": prompt.count("<title>")} if orc else None  # A-0026: the log can check the prompt
     tg = "mcvdesign" if dec else "oracledesign" if orc else "sigdesign"
     msgs = [{"role": "user", "content": prompt}]
+    kept, wcost = None, None  # I-24: an answer whose precondition was measured right but costs too much to judge
     for t in range(MCV_WHEN_TRIES if need_when else 1):
         resp = client.chat(msgs, tag=f"b4:{bench}:{tg}{'_alt' if prior else ''}", max_tokens=4000,
                            fallback_no_reasoning=True)
@@ -2530,12 +2549,19 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
         if not need_when:
             break
         bad = decisive_when_issue(str(d.get("when") or "").strip(), cs, recs, srows, held_out=orc)
+        if bad is None and WHEN_COST and held:
+            wcost = when_cost(str(d.get("when") or "").strip(), held, srows)
+            bad = when_cost_issue(str(d.get("when") or "").strip(), wcost)
+            if bad is not None:
+                kept = (d, wcost)
         if bad is None:
             break
         msgs += [{"role": "assistant", "content": resp.content or ""},
                  {"role": "user", "content": bad + " Answer again with the whole JSON object."}]
     else:
-        raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
+        if kept is None:
+            raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
+        d, wcost = kept
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
     if kind in ("composite tool", "harness tool"):
@@ -2570,7 +2596,47 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
                                 f"{st['fail_plain']:.0%} of the other runs")
     if cand["when"]:
         cand["when_obs"] = when(compile_when(cand["when"]), recs, srows)
+    if wcost is not None:
+        cand["when_cost"] = {**wcost, "tries": t + 1}
     return cand
+
+
+def when_cost(expr: str, held: list[dict], srows) -> dict:
+    """I-24: what judging an edit that acts where `expr` holds would cost on the saved held-out runs `held`: the runs
+    where it holds, the share of each run left from the first call where it holds, and FEC's cost from there
+    (b4_fec.fec_cost: FEC_K forks and one resample of each touched run), against the race it would replace."""
+    code, pos = compile_when(expr), []
+    for x in held:
+        rows = srows(x["trajectory_path"])
+        for i, f in enumerate(rows):
+            try:
+                hit = eval(code, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs})  # noqa: S307 - whitelisted AST
+            except Exception:
+                hit = False
+            if hit:
+                pos.append(i / max(1, len(rows)))
+                break
+    pos.sort()
+    rem = sum(max(0.0, 1.0 - q) for q in pos)
+    nv = len({x.get("task_id") for x in held}) or 1
+    return {"runs": len(pos), "n": len(held), "median_position": round(pos[len(pos) // 2], 2) if pos else None,
+            "cost": F.fec_cost({"remaining": rem}, FEC_K), "cap": FEC_BUDGET * RACE_ROLLS * nv if FEC_BUDGET > 0
+            else FEC_SHARE * len(held) * (FEC_K + 1), "per_run": round(rem / len(pos), 3) if pos else 0.0}
+
+
+def when_cost_issue(expr: str, w: dict) -> str | None:
+    """I-24: what to tell the designer when an edit acting where `expr` holds could not be judged footprint-exactly
+    (None: it can). Says where the precondition holds and what that costs, not what to do there."""
+    if not w["runs"] or w["cost"] <= w["cap"]:
+        return None
+    fit = int(w["cap"] / ((FEC_K + 1) * max(w["per_run"], 1e-6)))
+    return (f"`when` = `{expr}` holds in {w['runs']} of {w['n']} saved held-out runs of the current harness, first "
+            f"at a median {w['median_position']:.0%} of the run. An edit that acts where it holds changes those runs "
+            f"from that point on; judging it by forking them there costs about {w['cost']:.0f} full runs, more than "
+            f"the {w['cap']:.0f} a fresh comparison costs, so it would be compared on fresh runs only, where an "
+            f"effect of a few runs is not seen. The decisive states are a few states of failed runs: state the "
+            f"situation they share that few other states have (the features at each state are shown above), so "
+            f"that `when` holds in about {fit} of the {w['n']} runs or fewer, and still at the decisive states.")
 
 
 def decisive_when_issue(expr: str, cases: list[dict], recs: list[dict], srows, held_out: bool = False) -> str | None:
@@ -3170,6 +3236,47 @@ def stack_root(ws: Path, wins: list[tuple[dict, Path]], inc_root: Path) -> tuple
     return root, ids
 
 
+def done_round(ws: Path, sr: int, inc_root) -> tuple[dict, Path | None] | None:
+    """B4_RESUME: signature round `sr` as a killed run already finished it on the same current harness, with the root
+    it adopted (None: it adopted nothing). sigboost.json is written as each round ends, so a finished round is taken
+    as it was decided, not decided again. Deciding it again would read the results file as it is now, holding the
+    runs written later in that round (its confirmation rolls, inherited runs): the saved held-out pool would grow, and
+    the measured preconditions (I-24), the footprint gate and FEC would answer other questions than they did. None:
+    not finished, or an adopted root that cannot be found (the round is then run again)."""
+    p = ws / "sigboost.json"
+    if not B.RESUME or not p.exists():
+        return None
+    try:
+        rounds = json.loads(p.read_text(encoding="utf-8")).get("rounds") or []
+    except Exception:
+        return None
+    for x in rounds:
+        if x.get("round") != sr or x.get("harness") != Path(inc_root).name:
+            continue
+        if not x.get("chosen"):
+            return x, None
+        root = x.get("chosen_root")
+        ids = str(x["chosen"]).split("+")
+        if not root and len(ids) > 1:  # logs before chosen_root: a stack's root is named by stack_root
+            root = ws / "roots" / f"stack_{'_'.join(ids)}_on_{C.tree_hash(Path(inc_root))[:8]}"
+        return (x, Path(root)) if root and Path(root).is_dir() else None
+    return None
+
+
+def adopt_first(options: list[tuple[tuple, bool]], confirm) -> tuple[tuple | None, dict | None, list]:
+    """The first of `options` ((pick, judged footprint-exactly), best first) that its own rule adopts.
+    `confirm(pick, fec)` gives None when no confirmation applies (adopted as it is) or a row with "pass". A stack
+    that fails is followed by the single winner it was built on, decided as it would have been with no stack.
+    (adopted pick or None, the confirmation row that decided, every confirmation tried)."""
+    tried = []
+    for pick, fec in options:
+        cf = confirm(pick, fec)
+        tried.append({"ids": list(pick[1]), **(cf or {"pass": True, "unconfirmed": True})})
+        if cf is None or cf.get("pass"):
+            return pick, cf, tried
+    return None, (tried[-1] if tried else None), tried
+
+
 def finish_share(out: Path, root: Path) -> float | None:
     """Share of `root`'s saved non-test runs (in `out`) that ended with an accepted finish; None when none saved."""
     ends = []
@@ -3499,7 +3606,45 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
         rows[cid] = {"score": round(rs + est["delta"], 4), "solve": round(ro + sol["delta"], 4), "n": est["n"],
                      "rolls": None, "out_at": None, "base": (round(rs, 4), round(ro, 4)),
                      "need": round(sel["z"] * est["se"], 4), "fec": True}
-    return {"rows": rows, "sel": sel, "log": log, "runs": len(srcs)}
+    return {"rows": rows, "sel": sel, "log": log, "runs": len(srcs),
+            "drawn": {cid: (found[cid]["dry"], drawn[cid][0], list(srcs)) for cid in drawn}}
+
+
+def inherit_runs(srcs: list[dict], dry: list[dict], forks: list[dict]) -> list[dict]:
+    """I-23: the saved held-out runs of the harness a design was adopted into, footprint-exactly. A saved run (of the
+    old harness) the design's dry replay did not branch on is kept as it is; one it branched on is replaced by its
+    first usable fork under the new harness. A run whose replay was unfaithful or errored, or that has no usable fork,
+    is left out. Known bias: the forks are those the design was judged on (selected because they did well), so the
+    new harness's saved runs overstate it. Later they serve as its reference (nullcal pool, `base`, confirmation):
+    the bias makes later adoptions harder, not easier."""
+    by = {x.get("fork_of"): x for x in dry}
+    first = {}
+    for r in sorted(forks, key=lambda r: int(r.get("k") or 0)):
+        if r.get("branched") and not r.get("error") and not r.get("unfaithful") and r.get("trajectory_path"):
+            first.setdefault(r.get("fork_of"), r)
+    keep = ("task_id", "success", "trajectory_path", "tokens", "benchmark", "extra", "split", "model")
+    got = []
+    for x in srcs:
+        p = x.get("trajectory_path")
+        d = by.get(p)
+        if d is None or d.get("unfaithful") or d.get("error") or x.get("error"):
+            continue
+        src = first.get(p) if d.get("branched") else x
+        if src is None:
+            continue
+        got.append({**{k: src[k] for k in keep if k in src}, "inherited_from": p,
+                    "via": "fork" if d.get("branched") else "untouched"})
+    return got
+
+
+def inherit(out: Path, bench: str, new_root: Path, runs: list[dict]) -> int:
+    """Write I-23's inherited runs as saved held-out runs of `new_root` (its root and content hash, not forks)."""
+    rh, n = C.tree_hash(Path(new_root)), 0
+    for r in runs:
+        C.append_jsonl(out, {**r, "run_tag": f"{B.TAG}_{bench}_{Path(new_root).name}_inherit", "root": str(new_root),
+                             "root_hash": rh, "method": "b4", "phase": "inherit"})
+        n += 1
+    return n
 
 
 def race(bench, val_split, val_ids, contenders: list[tuple[str, Path]], client, out, cfg, rolls: int,
@@ -3739,7 +3884,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -4126,6 +4271,17 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                 rlog["signatures"] = [S.public(x) for x in mined["kept"]]
                 print(f"  [b4 {bench}] signature round {sr}: {rlog['train']} {rlog['mined']}; kept "
                       f"{[(x['family'], x['score']) for x in mined['kept']]}", flush=True)
+                old = done_round(ws, sr, inc_root)  # finished before a restart: taken as it was decided
+                if old is not None:
+                    rlog, root = {**old[0], "resumed": True}, old[1]
+                    if root is not None:
+                        inc_root, bk["chosen"] = root, f"{bk.get('chosen')}+{rlog['chosen']}"
+                    slog["rounds"].append(rlog)
+                    print(f"  [b4 {bench}] signature round {sr}: resumed as finished, chosen {rlog.get('chosen')}",
+                          flush=True)
+                    if root is None:
+                        break
+                    continue
                 sigs = list(mined["kept"])
                 if MCV:  # v18: decisive states measured by resampling, a localisation source next to the signatures
                     dec = mc_decisive(bench, tr_split, rtr, inc_root, client, out, cfg, f"s{sr}", known=pool)
@@ -4139,12 +4295,14 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     if osg is not None:
                         sigs.append(osg)
                 built, designs = [], {j: [] for j in range(len(sigs))}
+                held = (val_saved(out, inc_root, val_split, tasks["val"][1],  # I-24: where FEC would judge
+                                  curv if Path(inc_root) == Path(C.H0_ROOT) else ()) if WHEN_COST and FEC else None)
                 for d in range(max(1, SIG_DESIGNS)):  # one design per signature first: v16's saved calls replay
                     for j, sg in enumerate(sigs):
                         cid = f"{'l' if SIG_POOL else 's'}{sr}{chr(97 + j)}" + (str(d + 1) if d else "")
                         try:
                             cand = sig_design(client, bench, sg, cid, inc_root, rtr, ws, rows_s, pool=pool,
-                                              prior=designs[j])
+                                              prior=designs[j], held=held)
                             designs[j].append(cand)
                             if cand.get("oracle"):  # A-0025: what the precondition also fires on
                                 cand["oracle_precision"] = oracle_precision(cand.get("when"), rtr, rows_s)
@@ -4160,6 +4318,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                 {"id": cid, "slot": cand["slot"], "kind": cand["edit_type"], "name": cand["name"],
                                  "touched": got["map"]["touched"], "n": got["map"]["n"], "family": sg["family"],
                                  "guard": bool(cand.get("guard")),
+                                 **({"when_cost": cand["when_cost"]} if cand.get("when_cost") else {}),
                                  **({"confine": {k: got["confine"][k] for k in (
                                      "target", "inside", "early", "outside", "precision", "recall")}}
                                     if got.get("confine") else {}),
@@ -4222,6 +4381,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         top = sorted(wins.values(), key=lambda w: -w[0])
                         pick = (top[0][2], [top[0][1]["id"]], top[0][0])
                         fec_pick = bool(fe) and top[0][1]["id"] in fe["rows"]  # I-14b: judged on its footprint
+                        options = [(pick, fec_pick)]  # tried in turn: a stack, then the single it was built on
+                        sf = None  # the stack's FEC judgment, if it had one
                         if SIG_STACK and len(top) > 1:  # v17: winners of different signatures, stacked
                             sroot, ids = stack_root(ws, [(w[1], w[2]) for w in top], inc_root)
                             if len(ids) > 1:
@@ -4237,21 +4398,38 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                     sgain, sbase = srow["score"] - rs, ro
                                 rlog["stack"] = {"ids": ids, **srow}
                                 if sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase):
-                                    pick, fec_pick = (sroot, ids, sgain), bool(srow.get("fec"))
-                        if fec_pick and not FEC_CONFIRM:
-                            rlog["confirm"] = {"pass": True, "skipped": "judged footprint-exactly at a family-wise bound"}
-                        elif NC.CONFIRM > 0:  # B4_NULLCAL_CONFIRM: only fresh rolls of the winner and the reference decide
-                            wid = "+".join(pick[1])
+                                    options = [((sroot, ids, sgain), bool(srow.get("fec")))] + (
+                                        options if STACK_FALLBACK else [])
+
+                        def _confirm(pk, fp):
+                            if fp and not FEC_CONFIRM:
+                                return {"pass": True, "skipped": "judged footprint-exactly at a family-wise bound"}
+                            if NC.CONFIRM <= 0:
+                                return None
+                            wid = "+".join(pk[1])  # B4_NULLCAL_CONFIRM: only fresh rolls of winner and reference decide
                             cf = NC.confirm(lambda side, k: _roll(
-                                bench, val_split, tasks["val"][1], pick[0] if side == "winner" else inc_root, client,
+                                bench, val_split, tasks["val"][1], pk[0] if side == "winner" else inc_root, client,
                                 out, cfg, k, wid if side == "winner" else f"{bk.get('chosen')}:fresh",
                                 f"_confirm_{wid}"), NC.CONFIRM, extra_ref=(
                                 NC.saved_runs(out, inc_root, val_split, tasks["val"][1]) if NC.POOL else ()))
-                            rlog["confirm"] = cf
                             print(f"  [b4 {bench}] signature round {sr} confirmation of {wid}: {cf}", flush=True)
-                    if wins and ((NC.CONFIRM <= 0 and "confirm" not in rlog) or rlog["confirm"]["pass"]):
-                        rlog["chosen"] = "+".join(pick[1])
-                        inc_root, bk["chosen"] = pick[0], f"{bk.get('chosen')}+{rlog['chosen']}"
+                            return cf
+
+                        adopted, cf, tried = adopt_first(options, _confirm)
+                        if cf is not None:
+                            rlog["confirm"] = cf
+                        if len(tried) > 1:
+                            rlog["confirm_tried"] = tried
+                        if adopted is not None:
+                            rlog["chosen"] = "+".join(adopted[1])
+                            key = adopted[1][0] if len(adopted[1]) == 1 else "stack:" + "+".join(adopted[1])
+                            got = ((fe or {}).get("drawn") or {}).get(key) or ((sf or {}).get("drawn") or {}).get(key)
+                            if INHERIT and got and NC.saved_runs(out, adopted[0], val_split, tasks["val"][1]) == []:
+                                runs = inherit_runs(got[2], got[0], got[1])
+                                rlog["inherit"] = {"runs": inherit(out, bench, adopted[0], runs),
+                                                   "forks": sum(r["via"] == "fork" for r in runs), "of": len(got[2])}
+                            inc_root, bk["chosen"] = adopted[0], f"{bk.get('chosen')}+{rlog['chosen']}"
+                            rlog["chosen_root"] = str(adopted[0])
                 slog["rounds"].append(rlog)
                 (ws / "sigboost.json").write_text(json.dumps(slog, indent=1, default=str))  # every round, as it ends
                 print(f"  [b4 {bench}] signature round {sr}: {json.dumps(rlog, default=str)[:1500]}", flush=True)
