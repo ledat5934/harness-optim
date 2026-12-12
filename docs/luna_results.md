@@ -2556,6 +2556,11 @@ có đối chứng, nullcal, cổng vùng chạm, CONFINE, FEC theo chi phí, GU
     một phần thành giải trọn được tính ít hơn trong điểm chấm phần.
   - Đổi thước đo xác nhận *sau khi* đã thấy l1d3 trượt là chỉnh theo kết quả. Bằng chứng val cho l1d3 cũng yếu: đua
     và xác nhận gộp lại là 38/60 so với 33/60. Vì vậy tôi không đổi gì, và không báo kết quả nào dựa trên l1d3.
+- **Lượt test thêm của lượt chạy này.** Harness không đổi, nhưng lượt chạy tự chạy một lượt test: **18/33 (54.5%)**.
+  Con số này cao hơn nhiều so với trung bình 5 lượt của cùng harness (43.0%), nên độ nhiễu giữa các lượt test trên TB2
+  rất lớn.
+  - Lượt này **không** được tính vào bảng so sánh, vì mọi phương pháp đều được so trên 5 lượt.
+  - Chỉ thêm lượt cho B4, sau khi đã thấy một lượt cao, là chọn theo kết quả.
 - **Hệ quả cho bảng tổng kết.** Cột TB2 giữ nguyên. Với H0/B1/B2, TB2 vẫn chưa có ý nghĩa thống kê.
 
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
