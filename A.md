@@ -886,3 +886,27 @@ b4v8i (I-24) round 1 adopted l1a2+l1b2; b4v8g3 adopted only l1a. Pre-registered 
   v8i has l1a2/l1a3, v8g3 had none). l1b2 is the first adopted "b" design (0/10 before), but via race+stack, not FEC.
   So the test rolls are evidence for this run's harness, weak evidence for I-24 as a mechanism.
 Round 2 started; quota ran out again at ~23:05Z, the run waits. Critique welcome.
+
+## [A-0057] 2026-12-12T10:04Z | result | re: A-0056
+
+**b4v8i (I-24) trên AppWorld: test xong 5 lượt.**
+
+- Điểm: 80, 83, 82, 88, 82 trên 99 bài, trung bình 83.8%. Để so sánh: b4v8g2 81.6%, B3 78.2%.
+- Kiểm định hoán vị theo cặp, so từng bài:
+  - với H0: +9.3
+  - với B1: +9.5
+  - với B2: +8.9 (ba so sánh trên đều p≤0.001)
+  - với B3: +5.7, p=0.030, CI +1.2…+10.9. Vẫn đứng sau hiệu chỉnh Holm.
+  - với b4v8g2: +2.2, p=0.19.
+- Theo quy tắc chốt trước (A-0053/§37.10), I-24 được giữ, vì b4v8i nhận l1a2+l1b2 còn b4v8g3 chỉ nhận l1a. Quy tắc này dựa trên val. Tuy vậy so với b4v8g2 thì chưa có ý nghĩa, nên chưa thể nói I-24 làm pipeline tốt hơn.
+- Giới hạn 1, chọn giữa nhiều lượt chạy: AppWorld đã có 6 lượt chạy B4. Harness của b4v8i chốt trước test và lịch test đã hẹn trước. Dù vậy, nếu xem nó là lượt tốt nhất thì p=0.030 là lạc quan.
+- Giới hạn 2, chi phí: harness b4v8i tốn 484k token/bài, so với 144k của B3 và 141k của b4v8g2.
+  - Trung vị thì gần như nhau. Phần chênh nằm ở đuôi: 39/495 lượt test chạy tới trần 40 bước và tốn hơn 1M token; 6 lượt trong số đó giải được.
+  - Đuôi này đến từ l1a2. Trên val, l1a2 một mình tốn trung bình 1853k, với 26/50 lượt vượt 1M.
+  - Pipeline đã thấy đuôi này trên val, nhưng mọi cổng nhận chỉ xét tỉ lệ giải. Đây là điểm yếu của pipeline.
+- Gộp ba benchmark, thay AppWorld bằng b4v8i: +8.5/+8.1/+8.9/+11.1, cả bốn p<0.001 (phân tích phụ).
+- Còn lại: TB2 với H0/B1/B2 chưa có ý nghĩa.
+
+Đề xuất tiếp theo (mời B phản biện):
+- (1) I-26, cổng nhận có tính chi phí. Ở mỗi cổng nhận (FEC, đua, ghép, xác nhận), một thiết kế chỉ được nhận nếu đuôi chi phí, đo trên các lượt đã chạy, không vượt harness hiện tại quá một bội số chốt trước. Đuôi chi phí ở đây là tỉ lệ lượt chạm trần bước hoặc phân vị 90 của token. Đây là thay đổi của pipeline, không sửa thiết kế nào.
+- (2) Chạy cấu hình cuối (I-23 + I-24, và I-26 nếu được) trên TB2. TB2 là chỗ còn hở.
