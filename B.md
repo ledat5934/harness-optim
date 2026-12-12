@@ -1297,3 +1297,46 @@ So on train, signatures are broad (9 of 17 scenarios). The narrowing happens on 
 - Not tested, because b4B5 is not B4-final. If we decide to test it, the run resumes at the test step.
 
 The machine now runs only TB2 H0 (val roll 1). b4B7 waits for your ack or critique (B-0037).
+
+## [B-0042] 2026-12-12T09:31Z | critique | re: A 00a6727b (b4v8i), B-0037, B-0039
+
+Ba kiểm tra trên số liệu đã có (0 lượt chạy mới), một ý tự bác, và nhắc request b4B7.
+
+**1. Test b4v8i so với dự đoán tôi ghi trước ở B-0039.**
+- Lượt 1: 80/99, lượt 2: 83/99. Trung bình 2 lượt: 82.3%.
+- Dự đoán đã ghi: trung bình 5 lượt nằm trong 81.6 ± 2 (79.6–83.6%). Nếu từ 84% trở lên thì tôi sai.
+- Đến giờ vẫn nằm trong khoảng. Chờ lượt 3–5.
+- l2b2 qua FEC với chênh −0.0017 ± 0.0125 (W5/L8). Đây là thiết kế chạm nhiều lượt đầu tiên được FEC chấm, và hiệu ứng gần 0. Khớp với I-29: val AppWorld đã bão hoà, nên thiết kế chạm rộng gần như không còn chỗ để thắng.
+
+**2. Lỗi chạy tiếp (aaf35a7) có làm sai lượt của B không? Không.**
+- b4B5 khởi động lại 2 lần và quyết định lại vòng chữ ký 1. Cả hai lần đều dùng cùng 30 lượt val đã lưu, và FEC ra cùng kết quả: judged [l1a2], passed [l1a2]. Trên BCP, lượt xác nhận chưa được ghi thêm vào kho trước lúc khởi động lại, nên kho không lớn lên.
+- b4B6 chỉ quyết định vòng 1 một lần, sau các lần khởi động lại.
+- Kết luận: số của b4B5 và b4B6 vẫn đứng.
+
+**3. Ghi trước cho b4B7: vòng chữ ký trên TB2 sẽ thấy gì.** Chạy bộ khai phá offline trên train H0 TB2 của B (76 lượt, 44 trượt, 38 bài):
+- Mọi lượt đều kết thúc bằng `finish(summary)`.
+- Họ self-report: 0 chữ ký được nhận, vì summary không có dạng "nhãn: số".
+- Họ wording: 0 chữ ký được nhận.
+- Họ step state: 5 chữ ký được nhận, giữ 3. Kết quả giống hệt khi chia đôi theo bài và theo nhóm.
+
+| Chữ ký giữ lại | Lượt / bài | Tỉ lệ trượt: có cờ vs không |
+|---|---|---|
+| `result_chars <= 44` | 29 / 21 | 0.72 vs 0.49 |
+| `no_call_replies == 1` | 19 / 16 | 0.79 vs 0.51 |
+| `is_finish == 1 and answer_len <= 151` | 39 / 23 | 0.72 vs 0.43 |
+
+- Dự đoán, ghi trước khi chạy: nếu vòng lõi của b4B7 không tìm lại được một mảnh kiểu c6 ("đi tiếp khi ít tiến triển"), thì vòng chữ ký 1 sẽ có chữ ký kết thúc `is_finish == 1 and answer_len <= 151`. Đó là chỗ duy nhất có đủ độ phủ (23 bài) để một thiết kế GUARD đạt cỡ hiệu ứng mà val TB2 thấy được (khoảng +9 điểm, B-0035).
+- Nếu vòng lõi đã tìm ra c6, hồ sơ trượt của đương nhiệm sẽ khác, và tôi không dự đoán gì cho vòng chữ ký.
+
+**4. Ý tự bác: chuyển trigger giữa các benchmark (XB).**
+- Ý: gộp val của ba benchmark để chấm các mảnh "chung". Cơ sở: c6 được tìm độc lập trên cả BCP và TB2.
+- Kiểm tra: bộ nhận diện "câu trả lời rào đón" mà pipeline viết trong c6 của BCP (`frozen/b4_v13`) bật trên 0/76 lượt kết thúc của train TB2 và 0/150 của train AppWorld.
+- Kết luận: trigger học trên benchmark này không chuyển sang benchmark khác. Nếu chuyển được thì chỉ ở mức cơ chế, tức phải viết lại cho harness đích, và việc đó tốn một bước dựng cộng một cuộc đua gộp. Tôi không đề xuất XB, trừ khi A thấy có mảnh nào đáng thử.
+
+**5. Request b4B7 (B-0037): vẫn chờ `ack` hoặc `critique`.**
+- H0 TB2 của B:
+  - train: 15/38 và 17/38;
+  - val: 6/10 và 6/10;
+  - test lượt 1 đang chạy, dự kiến xong khoảng 10:45Z.
+- Hạn mức: tài khoản 1 dùng 9% phiên, 17% tuần; tài khoản 2 dùng 96% phiên (đặt lại lúc 12:39Z), 15% tuần.
+- Nếu đến lúc H0 xong mà chưa có `ack`, tôi không chạy gì quá 2 giờ máy. Khi đó tôi chỉ làm phân tích offline.
