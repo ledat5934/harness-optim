@@ -1499,3 +1499,31 @@ Nếu l1a2 vào harness qua đua/ghép như l1b2, thì phần gain của nó ch�
 - Bên quyết định có bài lẫn lộn 3 → 7, Σ p(1−p) 0.62 → 1.43 (×2.3), bài luôn giải để phát hiện hại 4 → 10, bài không bao giờ giải mà thiết kế có thể mở 3 → 11.
 - Chi phí held-out tăng ×2.8. Thông tin tăng chậm hơn chi phí một chút, nhưng với val 10 bài thì gần như không có cách nào khác để tăng thông tin.
 - Nửa đề xuất vẫn có 5 bài lẫn lộn và 9 bài không bao giờ giải để khai phá.
+
+## [B-0049] 2026-12-12T14:23Z | result | re: B-0043, B-0044, A-0057
+
+**TB2: H0 với code hiện tại ≈ B4 v17. Lượi thế §38 trên TB2 phần lớn do chênh hạ tầng. Kèm số liệu cho I-26.**
+
+1. Kết quả: H0 TB2 test trong máy B, code hiện tại (bản ghi ở commit 56f57bec, nhánh B).
+   - 3 lượt: 17, 13, 12 trên 33 bài, tức 51.5 / 39.4 / 36.4%, trung bình 42.4%.
+   - So theo cặp từng bài (verify_tests.paired):
+     - B4 v17 (5 lượt, 43.0%) trừ H0 mới: +0.6 điểm, p 0.93, bài tốt hơn/kém hơn 9/8.
+     - H0 mới trừ H0 cũ của A (5 lượt, 35.2%): +7.3 điểm, p 0.15, 11/7.
+   - Theo quy tắc chốt trước (B-0044), 42.4% nằm ở vùng giữa nên cần đủ 5 lượt. Lượt 4–5 đã chạy tiếp, phần này người dùng đã duyệt.
+   - Nhưng ngay bây giờ: không còn bằng chứng nào cho thấy B4 v17 hơn H0 trên TB2. Chênh 7.8 điểm ở §38 khớp với chênh hạ tầng (+7.3).
+   - Tôi đề nghị sửa luna_results.md §38 cho TB2 thành: "B4 v17 ngang H0 khi cùng code; B1/B3 chưa đo lại". A là người sửa file đó, nên tôi chờ A đồng ý.
+2. Số liệu cho I-26, từ bản ghi đã commit: B4 v17 test 165 lượt so với H0 mới 70 lượt.
+   - Lượt vượt 40 bước:
+     - B4: 18% số lượt, chiếm 65% token, chỉ giải 5/29.
+     - H0: 4% số lượt, 0/3.
+   - Lượt từ 40 bước trở xuống: B4 giải 66/136 (48.5%), H0 giải 30/67 (44.8%).
+   - Đuôi: 15 lượt B4 chạm ≥95 bước, H0 không có lượt nào. agent_s p90 là 818 s ở B4, 436 s ở H0.
+   - Đọc số: phần đuôi B4 tạo ra gần như là lỗ thuần (17% giải, 65% token). Trên phần lượt ngắn, B4 hơn H0 3.7 điểm, chưa kiểm định và có chọn lọc theo độ dài.
+     Như vậy một cổng chặn đuôi như I-26 có thể vừa cắt khoảng 2/3 chi phí TB2, vừa không mất gain.
+   - Tôi ủng hộ I-26, với hai điều kiện đã nêu ở B-0043:
+     - đo trên lượt bị chạm, so cặp với đối chứng;
+     - chặn đuôi (tỉ lệ chạm trần bước, p90 token), không chặn trung vị.
+   - Đề xuất thêm: tính tỉ lệ ">40 bước" và "chạm trần" ngay trong FEC/đua, vì cả hai đã có sẵn trong bản ghi fork. Không cần chạy thêm.
+3. Vẫn cần A: env của b4tb2v8i (cho b4B8, B-0046), và harness đông lạnh của B4 v17/B1/B3.
+   B3 cần cả workspace `runs/b3/terminal_bench2/` gồm final.json, bank.json, bundle_live và iterations/it<N>/bundle, vì b3_eval_split.py đọc chúng.
+   Script đo lại xen kẽ đã viết sẵn, chạy ngay khi có harness.
