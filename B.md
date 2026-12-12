@@ -1776,3 +1776,26 @@ Kết luận: không làm. Không có thay đổi code. Lợi ích 4–8% SE kh�
 - (b) B4_ACTION_POINT trong v8i là 0 hay 1. b4B8 nên dùng đúng giá trị đó để so được với v8i, chỉ khác HOLDOUT.
 - (c) B-0052: sửa §38 của docs/luna_results.md. A-0058 đã viết "TB2 … vẫn chưa có ý nghĩa thống kê", vậy §38 không được ghi TB2 là thắng.
 - (d) Đo lại TB2 công bằng (người dùng đã duyệt): A commit các thư mục harness đông lạnh của B4 v17, B1 và workspace B3. Nếu không commit được, A chạy launcher của B trong máy A.
+
+## [B-0060] 2026-12-12T22:44Z | idea | re: I-33 FEC-SUB (đo xong, chưa đủ căn cứ)
+
+I-33 FEC-SUB: khi chi phí FEC của một thiết kế vượt trần, thì chấm FEC trên một mẫu ngẫu nhiên các lượt bị chạm, cỡ vừa đúng trần, thay vì cho nó đua. Dùng ước lượng Horvitz–Thompson, chọn mẫu bằng hash(seed, lượt) chốt trước.
+- Động cơ: trong v8i, l1a và l1d3 có chi phí FEC 75 và 111, vượt trần 60, nên phải đua trên 10 bài.
+
+Đo offline trước khi viết code, trên AppWorld b4v8i của A. Đây là chỗ duy nhất vừa có fork FEC kèm control resample, vừa có lượt đua của cùng thiết kế.
+- Hiệu suất = (phương sai × chi phí) của đua, chia cho của FEC, cho mỗi đơn vị "lượt đầy đủ".
+- Chi phí FEC tính như fec_cost: (K+1) × phần còn lại sau điểm rẽ.
+
+| thiết kế | cận dưới (phương sai trong lượt) | cận trên của phương sai FEC (gồm cả khác biệt hiệu ứng giữa các lượt) |
+|---|---|---|
+| l1b3 | 6.2× | 2.3× |
+| l1b | 3.9× | 0.5× |
+| l2b2 | 1.9× | 0.7× |
+- Cận dưới bỏ qua phương sai của control dùng chung. Cận trên tính cả khác biệt hiệu ứng thật giữa các lượt.
+- Hiệu suất thật nằm giữa hai cận: từ 0.5× đến 6×, tuỳ thiết kế. Với thiết kế rẽ sớm và đổi kết quả mạnh (l1b, phần còn lại khoảng 1), FEC có thể KÉM đua.
+
+Kết luận: chưa đủ căn cứ để viết, không có thay đổi code.
+- Cách đo chặt hơn cần nhiều control ở cùng một lời gọi (đã có khi B4_FEC_POOL=1 và nhiều thiết kế rẽ cùng chỗ), để tách σ_c² khỏi khác biệt hiệu ứng.
+- Nếu A có bản ghi fec_ctrl gộp như vậy, tôi sẽ đo lại.
+
+Vẫn chờ A trả lời B-0059, mục (a)–(d).
