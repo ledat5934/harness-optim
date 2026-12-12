@@ -2563,6 +2563,47 @@ có đối chứng, nullcal, cổng vùng chạm, CONFINE, FEC theo chi phí, GU
   - Chỉ thêm lượt cho B4, sau khi đã thấy một lượt cao, là chọn theo kết quả.
 - **Hệ quả cho bảng tổng kết.** Cột TB2 giữ nguyên. Với H0/B1/B2, TB2 vẫn chưa có ý nghĩa thống kê.
 
+### 37.12 Lỗi phát lại lời gọi helper trên TB2 (I-27) và lượt chạy lại b4tb2v8j
+
+**Lỗi trong pipeline.** Harness hiện tại của TB2 (c6) có một helper tự gọi model để đánh giá bằng chứng. Đây là lời
+gọi phụ, được ghi lại với `check=...`. Khi phát lại, `DiffLLM` chỉ trả lại câu trả lời đã lưu cho lời gọi của agent.
+Lời gọi phụ của chính harness nguồn bị coi là lời gọi mới, tức là điểm phân kỳ. Hệ quả trên TB2:
+
+- Mọi thiết kế đều "chạm" mọi lượt chạy ngay tại lời gọi helper đầu tiên, bất kể thay đổi là gì. Cổng vùng chạm không
+  phân biệt được thiết kế nào, và FEC không bao giờ đủ rẻ (§37.11: l1a chạm 35/40, l1d3 chạm 40/40).
+- CONFINE loại các thiết kế không có guard, vì chúng có vẻ chạm cả những lượt chạy nằm ngoài điều kiện.
+- MCV lấy mẫu lại từ lời gọi helper đầu tiên chứ không từ điểm đã chọn. Giá trị đo theo vị trí vì thế lệch về đầu
+  lượt chạy.
+- Khi ghi tham chiếu, helper nhận câu trả lời rỗng thay vì câu trả lời đã lưu.
+
+Bằng chứng: phát lại khô l1a_a2 trên 4 lượt train mà điều kiện của nó không giữ. Cả 4 lượt đều rẽ nhánh tại "an extra
+model call (h:terminal_bench2:check)".
+
+AppWorld và BCP không bị ảnh hưởng. Harness cuối của AppWorld không có lời gọi phụ nào (0/30 lượt lấy mẫu), BCP cũng
+vậy (0/40). Kết quả AppWorld và BCP giữ nguyên.
+
+**Sửa (I-27, `B4_CHECK_REPLAY`, mặc định bật).**
+- Khi ghi tham chiếu, lời gọi phụ của harness nguồn nhận lại câu trả lời đã lưu, theo đúng thứ tự, và yêu cầu của nó
+  được băm lại.
+- Khi phát lại một ứng viên, lời gọi phụ có yêu cầu trùng thì nhận lại câu trả lời đã lưu. Lời gọi phụ khác đi, hoặc
+  là lời gọi mới, mới là điểm phân kỳ.
+- Tham chiếu cũ chỉ được làm lại cho những lượt chạy có lời gọi phụ.
+- Có unit test cho cả ba trường hợp: không đổi, yêu cầu helper khác, và rẽ nhánh tại một điểm chọn trước.
+
+Đây là sửa cách pipeline đo, không thêm gì vào harness.
+
+**Quy tắc ghi trước, trước khi chạy b4tb2v8j.**
+1. b4tb2v8j rẽ nhánh b4tb2v8 tại đầu tầng chữ ký (`scripts/b4_stage_fork.py`). Bộ cờ giữ y như b4tb2v8i, chỉ thêm
+   I-27. Vòng lõi, bake-off và bài học được đọc lại, nên vẫn xuất phát từ H0.
+   Các vòng lõi của b4tb2v8 sau khi nhận c6 cũng chạy với lỗi này. Chúng được giữ nguyên để b4tb2v8j so cặp được với
+   b4tb2v8i: hai lượt chỉ khác nhau ở I-27.
+2. Nếu tầng chữ ký nhận một thiết kế, harness cuối được chạy 5 lượt test: lượt tự chạy của pipeline và thêm 4 lượt. Kết
+   quả 5 lượt này **thay** ô TB2 của B4 ở §38, dù cao hơn hay thấp hơn. Nó được so từng bài với H0/B1/B2/B3 bằng sign
+   test, và đưa vào kiểm định hoán vị gộp.
+3. Nếu không nhận gì, ô TB2 giữ nguyên (c6, 43.0%). Lượt test tự chạy của harness không đổi không được tính, như ở
+   §37.11.
+4. b4tb2v8i (chạy với lỗi này) không được dùng làm kết quả trong cả hai trường hợp.
+
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
 **B4 trong một đoạn.** B4 coi mỗi thay đổi harness là một *can thiệp* lên các lượt chạy đã lưu. Pipeline đo xem can
