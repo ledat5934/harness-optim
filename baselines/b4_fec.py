@@ -32,6 +32,39 @@ def bonferroni_z(m: int, alpha: float = 0.1) -> float:
     return NormalDist().inv_cdf(1 - alpha / max(1, m))
 
 
+def group_key(bench: str, task_id) -> str:
+    """I-29 (collab B-0039): the unit a held-out decision generalizes over. The test holds new tasks, so evidence is
+    counted in tasks, not in runs: several saved runs of one task share its difficulty and its failure. On AppWorld a
+    task id is `<scenario>_<variant>` and the official train/dev/test splits are disjoint by scenario (the variants
+    of one scenario share its apps, data and solution shape), so there the unit is the scenario. Elsewhere: the
+    task. Reads the id format only; no task is named."""
+    t = str(task_id)
+    if bench == "appworld" and "_" in t:
+        return t.rsplit("_", 1)[0]
+    return t
+
+
+def cluster_stats(paths: list, d: list[float], group: dict) -> dict:
+    """I-29: the CR1 standard error of the mean run-level delta, runs clustered by `group` (saved run -> unit; a run
+    without one is its own unit), and how many units gain or lose. SE^2 = G/(G-1) * sum_g (S_g - n_g*mean)^2 / n^2,
+    S_g the delta summed over unit g's n_g runs (untouched runs add 0 to S_g and 1 to n_g). With fewer than two
+    units the error is undefined: 1.0, wider than any possible delta, so nothing passes on one unit."""
+    n = len(d)
+    S, N = defaultdict(float), defaultdict(int)
+    for p, v in zip(paths, d):
+        g = group.get(p, p)
+        S[g] += v
+        N[g] += 1
+    G = len(S)
+    mean = sum(d) / n if n else 0.0
+    if G < 2:
+        se = 1.0
+    else:
+        se = math.sqrt(G / (G - 1) * sum((S[g] - N[g] * mean) ** 2 for g in S)) / n
+    return {"G": G, "se_cluster": round(se, 4), "cW": sum(1 for s in S.values() if s > 1e-9),
+            "cL": sum(1 for s in S.values() if s < -1e-9)}
+
+
 def footprint(dry: list[dict]) -> dict:
     """What a dry replay says about an edit on the saved runs: how many could be replayed faithfully, how many it
     touches among those, how many of its divergences are terminal, and where it first diverges (share of the run)."""
@@ -56,7 +89,7 @@ def fec_cost(m: dict, k: int) -> float:
 
 
 def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str = "both",
-             per_run: bool = False) -> dict:
+             per_run: bool = False, group: dict | None = None) -> dict:
     """Effect of the edit on the faithful saved runs, in runs and in mean score.
 
     `dry`: the dry-replay records (one per saved run, keyed by `fork_of`); `forks`: saved run -> outcomes of the
@@ -64,7 +97,9 @@ def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str =
     divergences only); `saved`: saved run -> its own outcome. `kind`: "both" (mean of saved outcome and resample),
     "saved" (saved outcome only), "resample" (resample only, as v19; the saved outcome where none exists).
     A touched run with no fork outcome is left out (`missing`). The standard error treats the faithful runs as
-    independent units, untouched ones contributing 0."""
+    independent units, untouched ones contributing 0. I-29: with `group` (saved run -> unit, group_key), `se` is the
+    error clustered by unit (cluster_stats; the run-level one stays as `se_run`), so a gain carried by the runs of a
+    few tasks is weighed as the few tasks it is."""
     ok = [x for x in dry if not x.get("unfaithful") and not x.get("error")]
     d, paths, missing, wins, losses = [], [], 0, 0, 0
     for x in ok:
@@ -97,12 +132,16 @@ def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str =
     var = sum((a - mean) ** 2 for a in d) / (n - 1) if n > 1 else 0.0
     out = {"kind": kind, "n": n, "missing": missing, "delta_runs": round(tot, 3), "delta": round(mean, 4),
            "se": round(math.sqrt(var / n), 4) if n else 0.0, "W": wins, "L": losses}
+    if group is not None and n:  # I-29: the error at the unit the decision generalizes over
+        cs = cluster_stats(paths, d, group)
+        out["se_run"], out["se"] = out["se"], cs.pop("se_cluster")
+        out.update(cs)
     if per_run:  # I-26a: the run-level values, for a joint calibration over several edits (maxt_p)
         out["values"] = dict(zip(paths, d))
     return out
 
 
-def maxt_p(values: dict, draws: int = 20000, seed: int = 0) -> dict:
+def maxt_p(values: dict, draws: int = 20000, seed: int = 0, group: dict | None = None) -> dict:
     """I-26a: single-step max-T adjusted p-values (Westfall-Young) of several edits judged on the same saved runs.
 
     `values`: edit -> {saved run: its run-level delta} (estimate(per_run=True)["values"]). A run one edit does not
@@ -111,14 +150,24 @@ def maxt_p(values: dict, draws: int = 20000, seed: int = 0) -> dict:
     of every run, jointly for all edits, which keeps their dependence (the same runs, the same saved controls).
     p(edit) = (1 + #draws whose largest t over the edits reaches the edit's own t) / (1 + draws), t = mean / SE.
     Bonferroni treats the edits as independent; this does not, and on few non-zero runs it is exact where a normal
-    bound is not (three runs of one sign out of thirty give p = 1/8 for one edit, whatever their size)."""
+    bound is not (three runs of one sign out of thirty give p = 1/8 for one edit, whatever their size).
+    I-29: with `group` (saved run -> unit), the deltas are first summed per unit and a draw flips each unit's sign,
+    so runs of one task move together: gains from the runs of two units can reach p = 1/4 at best."""
     import random as _random
     ids = sorted(values)
     runs = sorted({r for v in values.values() for r in v})
-    n = len(runs)
+    if group is not None:
+        units = defaultdict(lambda: [0.0] * len(ids))
+        for r in runs:
+            u = units[group.get(r, r)]
+            for j, i in enumerate(ids):
+                u[j] += float(values[i].get(r, 0.0))
+        x = [units[g] for g in sorted(units, key=str)]
+    else:
+        x = [[float(values[i].get(r, 0.0)) for i in ids] for r in runs]
+    n = len(x)
     if not ids or n < 2:
         return {i: 1.0 for i in ids}
-    x = [[float(values[i].get(r, 0.0)) for i in ids] for r in runs]
     q = [sum(row[j] ** 2 for row in x) for j in range(len(ids))]
     live = [row for row in x if any(abs(a) > 1e-12 for a in row)]
 

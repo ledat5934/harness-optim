@@ -215,7 +215,10 @@ FEC_POOL = os.environ.get("B4_FEC_POOL", "0") == "1"
 # I-26a (collab B-0033): judge the designs FEC selects among by max-T adjusted p-values from their joint
 # sign-flip distribution (b4_fec.maxt_p) instead of a Bonferroni bound on normal estimates
 FEC_MAXT = os.environ.get("B4_FEC_MAXT", "0") == "1"
-OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
+# I-29 (collab B-0039): FEC weighs its evidence in the units a held-out decision generalizes over, the saved runs
+# clustered by "task", or by "group" (b4_fec.group_key: AppWorld's scenario, elsewhere the task); "" = runs, as before
+FEC_CLUSTER = os.environ.get("B4_FEC_CLUSTER", "")
+OBS_MARGIN = 2                                     # tasks (agree - disagree) for saved runs to move a hypothesis
 SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
 MAX_LITERAL = 400                                   # longest string constant in a component (no prompt edits)
 SLOTS = ("tool_policy", "context_mgmt", "verifier", "agent_loop")  # memory (cross-episode) cannot be forked
@@ -3548,6 +3551,10 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
              "sel": b4_fec.select(...), "log": {cid: footprint and estimates}, "runs": len(srcs)}."""
     saved = {x["trajectory_path"]: _saved_score(x["trajectory_path"], bool(x["success"])) for x in srcs}
     solved = {x["trajectory_path"]: float(bool(x["success"])) for x in srcs}
+    grp = None  # I-29: saved run -> the unit its evidence counts in
+    if FEC_CLUSTER:
+        grp = {x["trajectory_path"]: F.group_key(bench, x.get("task_id")) if FEC_CLUSTER == "group"
+               else str(x.get("task_id")) for x in srcs}
     rs = sum(saved.values()) / len(saved) if saved else 0.0
     ro = sum(solved.values()) / len(solved) if solved else 0.0
     found, log = {}, {}
@@ -3594,15 +3601,16 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
             if not r.get("error") and not r.get("unfaithful"):
                 fs[r["fork_of"]].append(_fork_score(r))
                 fo[r["fork_of"]].append(float(bool(r.get("success"))))
-        found[cid]["est"] = F.estimate(dry, fs, control(ctl, _fork_score), saved, kind=FEC_KIND, per_run=FEC_MAXT)
+        found[cid]["est"] = F.estimate(dry, fs, control(ctl, _fork_score), saved, kind=FEC_KIND, per_run=FEC_MAXT,
+                                       group=grp)
         log[cid].update(est=found[cid]["est"], forks=len(recs), controls=len(ctl),
                         solve=F.estimate(dry, fo, control(ctl, lambda c: float(bool(c.get("success")))), solved,
-                                         kind=FEC_KIND))
+                                         kind=FEC_KIND, group=grp))
         if FEC_POOL:
             log[cid]["pooled"] = sum(len(pool.get((p, c.get("fork_call"))) or [c]) for p, c in ctl.items())
     pvals = None
     if FEC_MAXT and drawn:  # I-26a: one joint calibration over the designs drawn here
-        pvals = F.maxt_p({c: found[c]["est"].pop("values", {}) for c in drawn}, seed=B.SEED)
+        pvals = F.maxt_p({c: found[c]["est"].pop("values", {}) for c in drawn}, seed=B.SEED, group=grp)
     if sel["judged"]:
         sel = F.select({c: {"map": found[c]["map"], "est": found[c]["est"]} for c in sel["judged"]},
                        FEC_ALPHA, FEC_COV, FEC_SHARE, cap, FEC_K, pvals=pvals)
@@ -3894,6 +3902,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     if not S.ACTION_POINT:  # recorded only when off, so the params of runs made with I-21 are unchanged
         log["params"]["action_point"] = False
+    if FEC_CLUSTER:
+        log["params"]["fec_cluster"] = FEC_CLUSTER
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
     for r in range(1, cfg["rounds"] + 1):
