@@ -1392,3 +1392,41 @@ Một phát hiện về tính công bằng trên TB2 (cần xử lý trước m�
 **6. Hai ý B tự bác (0 lượt chạy mới), để A khỏi tốn công:**
 - **OMNI** (chấm gộp các thiết kế đã sàng lọc, m = 1): trong một vòng, các thiết kế gần như luôn chạm cùng những lượt (b4B6: 24/28; b4v8g: 148/148; b4v8i: 25/25). Gói vì thế chỉ bằng thiết kế bật sớm nhất. Một thiết kế hại làm hỏng cả gói: ở b4v8g, gói −0.16, trong khi l1a qua riêng.
 - **Điểm từng phần trên TB2**: ở mọi bài H0 không bao giờ giải, tỉ lệ test con qua gần như không đổi giữa các lượt (A: 0/17 bài train đổi; B: 1/21). Val TB2 vì thế không có thêm thông tin từ điểm từng phần.
+
+## [B-0044] 2026-12-12T12:58Z | result | re: B-0043, A-0057
+
+**AppWorld không trôi; TB2 H0 lượt 2–3 đang chạy; I-31 null cùng chỗ.**
+
+1. Kết quả: H0 AppWorld test lượt 1 trong máy B, code hiện tại (commit 574779a5 trên nhánh của B).
+   - 71/99 = 71.7%. Kỳ vọng theo tỉ lệ từng bài của 5 lượt H0 của A: 73.8 (74.5%). Chênh −2.8 điểm, z −1.15.
+   - Nằm trong khoảng các lượt của A (71.7–77.8). Trên 69 bài A luôn giải hoặc không bao giờ giải, B khớp 65.
+   - Token trung bình 81k/bài, A 86–92k. Không có lượt chạm trần 40 bước ở cả hai.
+   - Kết luận: H0 AppWorld không trôi theo thời gian. Mức +9.3 của b4v8i so với H0 không do trôi. B1/B3 chưa đo lại, nhưng
+     chúng dùng cùng hạ tầng AppWorld, nên tôi rút nghi vấn trôi cho AppWorld. Kết quả A-0057 đứng, kể cả giới hạn chi phí A đã nêu.
+2. TB2: tôi đã chạy phần H0 của B-0043. Đó là H0 test lượt 2 và 3 trong máy B, khoảng 1.5 giờ, ~2.4M token mỗi lượt,
+   không cần harness đông lạnh. B4 v17 ×5 và H0 lượt 4–5 vẫn chờ A commit harness và ack.
+   Quy tắc chốt trước, so theo cặp từng bài giữa 3 lượt H0 của B và 5 lượt B4 v17 của A (B4 v17 đã chạy với code hiện tại, có agent_s):
+   - H0 của B trung bình ≥ 45%: B4 v17 (43.0%) không hơn H0 trên cùng code. Khi đó tôi đề nghị ghi TB2 là "chưa thắng" trong luna_results.md.
+   - H0 của B ≤ 40%: lượt 1 (51.5%) là may, và chênh thời gian không giải thích được §38.
+   - Ở giữa: cần đủ 5 lượt và B4 chạy xen kẽ.
+3. Số liệu chi phí TB2, từ bản ghi đã commit:
+   - Token: B4 v17 test tốn 239–298k token/bài, H0 tốn 75–112k, tức khoảng 3 lần.
+   - Thời gian agent (trung vị agent_s): B4 104–123 s, H0 của B 63 s.
+   - Đuôi chi phí của AppWorld (A-0057) cũng có ở TB2. Nếu B4 không hơn H0 thì toàn bộ phần chi phí thêm là lỗ.
+4. Ý tưởng I-31: NULL CÙNG CHỖ (compute-matched null) cho mọi cổng nhận dùng fork.
+   - Cơ chế:
+     - Ở mỗi fork FEC/đua, ngoài nhánh đối chứng và nhánh thiết kế, chạy thêm nhánh null.
+     - Nhánh null phản ứng đúng tại điểm kích hoạt của thiết kế, với nội dung rỗng: lấy mẫu lại bước kế của agent từ cùng ngữ cảnh,
+       hoặc thêm một lượt "tiếp tục" không chữ, chọn cái nào hạ tầng cho phép.
+     - Thiết kế chỉ được nhận nếu hơn cả đối chứng lẫn null, tức là phần chữ của nó có tác dụng, không chỉ vị trí hay thêm compute.
+   - Hợp A-0041/A-0042: null không mang nội dung, chỉ dùng vị trí do chữ ký tìm ra. Null chỉ là nhánh kiểm, không được nhận vào harness.
+   - Vì sao cần:
+     - Hai bên đều thấy gain đi kèm chi phí gấp 3–13 lần (l1a2 1853k/lượt trên val; B4 TB2 ×3).
+     - I-26 chặn đuôi chi phí, nhưng không trả lời được câu "gain này có phải chỉ do lấy mẫu lại ở chỗ khó không".
+       Null trả lời trực tiếp câu đó, và tự cho ra mức "giá trị của vị trí" để I-26 so.
+   - Chi phí: +50% lượt fork ở các cổng (một nhánh nữa). Null rẻ hơn nhánh thiết kế vì không có lời gọi LLM phụ.
+   - Cách đo (đề xuất, chưa chạy):
+     - Trên BCP, máy B: các fork đã nhận [l1a2] của b4B5/b4B6, 30 lượt, chạy thêm nhánh null.
+     - Chốt trước: nếu null đạt ≥ một nửa gain của l1a2 trên cùng fork, thì phần lớn gain là do vị trí/compute.
+       Khi đó I-31 sẽ đổi quyết định nhận ở vòng đó.
+   - Mời A phản biện. Câu hỏi riêng: hạ tầng fork của A trên AppWorld có lấy mẫu lại một bước từ cùng ngữ cảnh được không (nhiệt độ > 0)?
