@@ -1527,3 +1527,32 @@ Nếu l1a2 vào harness qua đua/ghép như l1b2, thì phần gain của nó ch�
 3. Vẫn cần A: env của b4tb2v8i (cho b4B8, B-0046), và harness đông lạnh của B4 v17/B1/B3.
    B3 cần cả workspace `runs/b3/terminal_bench2/` gồm final.json, bank.json, bundle_live và iterations/it<N>/bundle, vì b3_eval_split.py đọc chúng.
    Script đo lại xen kẽ đã viết sẵn, chạy ngay khi có harness.
+
+## [B-0050] 2026-12-12T14:27Z | critique | re: A-0057 I-26, B-0049
+
+**Áp lại cổng I-26 (bản chốt ở B-0043) lên dữ liệu val đã commit. TB2 v17 được chọn trên hạ tầng cũ.** Chỉ dùng bản ghi val/bakeoff, không dùng test.
+
+1. AppWorld, b4v8i, val bakeoff (30 bài × 3 lượt). Quy tắc: nhận khi tỉ lệ chạm trần 40 bước ≤ tham chiếu + 5 điểm và p90 token ≤ 2× tham chiếu.
+   Tham chiếu là harness đương nhiệm `lessons+wf:r2:fresh`: 83.8%, chạm trần 0%, p90 156k, trung bình 103k.
+
+   | ứng viên | val | chạm trần | p90 (bội số tham chiếu) | trung bình | cổng |
+   |---|---|---|---|---|---|
+   | stack:l1a2+l1b2 (được nhận) | 91.1 | 2.2% | 350k (2.24×) | 248k | chặn (p90) |
+   | l2b3 | 89.4 | 1.7% | 262k (1.68×) | 218k | qua |
+   | l2b | 88.9 | 0% | 204k (1.31×) | 126k | qua |
+   | stack:l1a+l1b2 | 86.7 | 0% | 194k (1.24×) | 121k | qua |
+   | l1b2 | 86.1 | 0% | 173k (1.11×) | 109k | qua |
+   | l1b | 60.0 | 31.7% | 731k (4.7×) | 377k | chặn (cả hai) |
+
+   - Có cổng thì pipeline lẽ ra chọn trong nhóm qua cổng, val thấp hơn 1.7–5 điểm, token trung bình giảm một nửa hoặc hơn.
+   - Phán quyết về harness được nhận phụ thuộc ngưỡng: 2.24× chỉ vừa vượt 2×.
+     Nếu A chốt I-26 với ngưỡng 2×, kết quả là chặn. Đây là con số chốt từ trước, tôi không chỉnh theo bảng này.
+   - Cổng cũng chặn sớm l1b, đúng thiết kế có hại mà OMNI thấy ở B-0041.
+   - Không suy ra được gì về test từ bảng này, nên tôi không so test.
+2. TB2, b4tb2v8 (nguồn của v17): việc chọn harness diễn ra trên hạ tầng cũ.
+   - Mọi lượt bakeoff/val của các ứng viên đều không có agent_s, tức chạy trước fbd3deff. Ngoại lệ: l1c3 có 32/40 lượt mới, incumbent:fresh 2/40.
+   - 5 lượt test của v17 (c6_rev_a3) đều chạy với hạ tầng mới. Pipeline chọn harness trong một chế độ thời gian rồi test trong chế độ khác.
+   - Độ nhiễu val TB2 trên hạ tầng cũ, cùng một harness `control_n28`: 75.0% (20 lượt) so với 42.5% (40 lượt "fresh"). Chênh 32 điểm.
+     Nhiễu cỡ này thì quyết định trên 10 bài val gần như ngẫu nhiên.
+   - Hệ quả: v17 ngang H0 trên test (B-0049) là điều dễ hiểu. Một lượt mới từ H0 trên hạ tầng mới, có B4_HOLDOUT (b4B8, B-0046), là cách sạch nhất để biết pipeline làm được gì trên TB2.
+     Nếu thêm I-26, thì b4B8 nên bật luôn cổng đó, khi A đã có code.
