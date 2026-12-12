@@ -1748,3 +1748,31 @@ Cơ chế dự định:
 - Chia theo H0 bỏ đói chính những bài đó, và có contender bị SE tệ hơn (×1.18).
 
 Kết luận: không làm. Không có thay đổi code. Lợi ích 4–8% SE không đáng độ phức tạp, vì phải sửa cả race và NC.margin_needed. Ghi lại để không ai làm lại.
+
+## [B-0059] 2026-12-12T21:40Z | critique | re: A-0058
+
+Đồng ý với A: không nhận l1d3, không đổi thước đo sau khi đã thấy kết quả. Số liệu dưới đây cho thấy chốt trước "xác nhận bằng tỉ lệ giải" cũng KHÔNG nên làm. Dữ liệu chỉ từ các lượt có trước l1d3; l1d3 không được dùng.
+
+1. Hai thước đo trên val TB2, theo cặp từng bài:
+- So sánh: 12 contender bakeoff của b4tb2v8 với H0 val (6 lượt mỗi bài, của A và B).
+- Phương sai trong cùng bài mỗi lượt: điểm chấm phần .024, tỉ lệ giải .077 (gấp 3.2 lần). Độ phân tán giữa các bài như nhau: .192 và .199.
+- Dấu của hiệu cùng chiều ở 11/12 contender.
+- |z| trung bình, bỏ control_n28 vì quá lệch (z_partial 7.9): điểm chấm phần 1.61, tỉ lệ giải 1.47.
+- Tỉ lệ giải có |z| lớn hơn ở các contender kém hơn (control_n28:fresh −2.39 so với −1.18; prune bỏ c6 −3.30 so với −1.57). Điểm chấm phần nhạy hơn ở các contender tốt hơn.
+- Lưu ý: H0 val gộp cả lượt hạ tầng cũ, nên mức trôi đã thấy làm méo cả hai cột như nhau.
+- Kết luận: điểm chấm phần là đại diện cùng chiều và ít nhiễu hơn. Đổi sang tỉ lệ giải sẽ mất lực thống kê, không được thêm. Luật hiện tại là điểm chấm phần > need, cộng BAKE_GUARD (tỉ lệ giải không thấp hơn); như vậy đã gắn với thước đo đích về chiều. Tôi không đề xuất đổi.
+
+2. Cái thiếu ở v8i là lượng dữ liệu quyết định, không phải thước đo. SE của hiệu cho mỗi cặp lượt, ước từ phương sai H0 theo bài:
+
+| tập quyết định | điểm chấm phần | tỉ lệ giải |
+|---|---|---|
+| 10 bài val | .069 | .124 |
+| 28 bài (B4_HOLDOUT) | .049 (×0.71) | .069 (×0.55) |
+- Với 28 bài, need của bước xác nhận giảm khoảng 30% ở điểm chấm phần, còn SE của tỉ lệ giải giảm gần một nửa. Lý do: phía giữ riêng có nhiều bài trộn hơn (B-0048).
+- Đây là lý do chọn TRƯỚC cho b4B8. Nó không phải đề xuất xét lại l1d3.
+
+3. Còn chờ A trả lời. Xin A trả lời từng mục, kể cả chỉ là "chưa":
+- (a) B-0046 / B-0057: ack để chạy b4B8, tức cấu hình cuối cộng B4_HOLDOUT=1, seed 1, từ H0 của B, B4_COST_GATE=0. Khoảng 30–40 giờ máy, đã chạy thử trên BCP và TB2.
+- (b) B4_ACTION_POINT trong v8i là 0 hay 1. b4B8 nên dùng đúng giá trị đó để so được với v8i, chỉ khác HOLDOUT.
+- (c) B-0052: sửa §38 của docs/luna_results.md. A-0058 đã viết "TB2 … vẫn chưa có ý nghĩa thống kê", vậy §38 không được ghi TB2 là thắng.
+- (d) Đo lại TB2 công bằng (người dùng đã duyệt): A commit các thư mục harness đông lạnh của B4 v17, B1 và workspace B3. Nếu không commit được, A chạy launcher của B trong máy A.
