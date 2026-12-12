@@ -161,6 +161,7 @@ from baselines import b4_graph as GR
 from baselines import b4_guard as GD
 from baselines import b4_guardrt as GRT
 from baselines import b4_holdout as HO
+from baselines import b4_tail as CT
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_oracle as O
@@ -3905,7 +3906,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_MAXT] if FEC_MAXT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_MAXT] if FEC_MAXT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"cost_gate": [CT.CAP_MARGIN, CT.P90_RATIO]} if CT.COST_GATE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     if not S.ACTION_POINT:  # recorded only when off, so the params of runs made with I-21 are unchanged
         log["params"]["action_point"] = False
@@ -4390,6 +4391,16 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": rolls,
                                         "need": need}
                     wins = {}  # signature -> (gain over its reference, cand, root) of its best response that won
+
+                    def _cost_ok(row, key, root, judged_by) -> bool:
+                        """B4_COST_GATE (I-26): its cost tail on held-out runs passes (b4_tail.judge); always if off."""
+                        if not CT.COST_GATE:
+                            return True
+                        d = ((judged_by or {}).get("drawn") or {}).get(key)  # judged footprint-exactly: its forks
+                        row["cost_gate"] = CT.brief(CT.judge(*(CT.fec_pair(d[2], d[0], d[1]) if d else (
+                            NC.saved_runs(out, root, val_split, tasks["val"][1]),
+                            NC.saved_runs(out, inc_root, val_split, tasks["val"][1])))))
+                        return row["cost_gate"]["pass"]
                     for cand, got, j in built:
                         row = {"id": cand["id"], **rr["rows"][cand["id"]]}
                         # the reference over as many rolls; a judged response: the saved runs it was judged on
@@ -4399,7 +4410,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                             row["raced_out"] = row["out_at"]
                         elif X.BAKE_GUARD and row["solve"] < ro_k:
                             row["guard"] = "fewer full solves than the current harness"
-                        elif gain > row.get("need", need) and (j not in wins or gain > wins[j][0]):
+                        elif gain > row.get("need", need) and (j not in wins or gain > wins[j][0]) and \
+                                _cost_ok(row, cand["id"], got["root"], fe):
                             wins[j] = (gain, cand, got["root"])  # a judged response: its own bound, z * SE
                         rlog.setdefault("val", []).append(row)
                     if wins:
@@ -4421,8 +4433,9 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                     st = race(bench, val_split, tasks["val"][1], [(key, sroot)], client, out, cfg, rolls)
                                     srow = st["rows"][key]
                                     sgain, sbase = srow["score"] - rs, ro
+                                cost_ok = _cost_ok(srow, key, sroot, sf)
                                 rlog["stack"] = {"ids": ids, **srow}
-                                if sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase):
+                                if sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase) and cost_ok:
                                     options = [((sroot, ids, sgain), bool(srow.get("fec")))] + (
                                         options if STACK_FALLBACK else [])
 
