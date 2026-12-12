@@ -60,3 +60,17 @@ def test_estimate_without_group_is_unchanged():
     paths = ["a", "b", "c"]
     out = F.estimate(_dry(paths, {"a"}), {"a": [1.0]}, {}, {p: 0.0 for p in paths}, kind="saved")
     assert "se_run" not in out and "G" not in out
+
+
+def test_unit_view_is_log_only_and_counts_units():
+    paths = [f"t{t}_r{k}" for t in range(10) for k in range(4)]
+    group = {p: p.split("_")[0] for p in paths}
+    touched = {p for p in paths if group[p] in ("t0", "t1")}
+    forks = {p: [1.0] for p in touched}
+    saved = {p: 0.0 for p in paths}
+    before = F.estimate(_dry(paths, touched), forks, {}, saved, kind="saved")
+    v = F.unit_view(_dry(paths, touched), forks, {}, saved, "saved", group, draws=4000, seed=1)
+    after = F.estimate(_dry(paths, touched), forks, {}, saved, kind="saved")
+    assert before == after
+    assert (v["G"], v["cW"], v["cL"]) == (10, 2, 0) and v["delta"] == before["delta"]
+    assert 0.2 < v["p_unit"] < 0.3 and v["se"] > v["se_run"]

@@ -141,6 +141,15 @@ def estimate(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str =
     return out
 
 
+def unit_view(dry: list[dict], forks: dict, ctrls: dict, saved: dict, kind: str, group: dict,
+              draws: int = 20000, seed: int = 0) -> dict:
+    """I-29 shadow: what the evidence of one edit looks like in units (group: saved run -> unit), for the log only.
+    Units gaining and losing, the clustered error, and the exact sign-flip p over units (one edit alone)."""
+    est = estimate(dry, forks, ctrls, saved, kind=kind, per_run=True, group=group)
+    p = maxt_p({"e": est.pop("values")}, draws=draws, seed=seed, group=group)["e"] if est["n"] else 1.0
+    return {k: est.get(k) for k in ("delta", "se", "se_run", "G", "cW", "cL")} | {"p_unit": p}
+
+
 def maxt_p(values: dict, draws: int = 20000, seed: int = 0, group: dict | None = None) -> dict:
     """I-26a: single-step max-T adjusted p-values (Westfall-Young) of several edits judged on the same saved runs.
 

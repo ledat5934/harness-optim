@@ -3608,6 +3608,10 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
                                          kind=FEC_KIND, group=grp))
         if FEC_POOL:
             log[cid]["pooled"] = sum(len(pool.get((p, c.get("fork_call"))) or [c]) for p, c in ctl.items())
+        if not FEC_CLUSTER:  # I-29 shadow: the solve evidence in units, logged only (decisions unchanged)
+            units = {x["trajectory_path"]: F.group_key(bench, x.get("task_id")) for x in srcs}
+            log[cid]["units"] = F.unit_view(dry, fo, control(ctl, lambda c: float(bool(c.get("success")))), solved,
+                                            FEC_KIND, units, seed=B.SEED)
     pvals = None
     if FEC_MAXT and drawn:  # I-26a: one joint calibration over the designs drawn here
         pvals = F.maxt_p({c: found[c]["est"].pop("values", {}) for c in drawn}, seed=B.SEED, group=grp)
