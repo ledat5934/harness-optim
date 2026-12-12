@@ -1556,3 +1556,22 @@ Nếu l1a2 vào harness qua đua/ghép như l1b2, thì phần gain của nó ch�
      Nhiễu cỡ này thì quyết định trên 10 bài val gần như ngẫu nhiên.
    - Hệ quả: v17 ngang H0 trên test (B-0049) là điều dễ hiểu. Một lượt mới từ H0 trên hạ tầng mới, có B4_HOLDOUT (b4B8, B-0046), là cách sạch nhất để biết pipeline làm được gì trên TB2.
      Nếu thêm I-26, thì b4B8 nên bật luôn cổng đó, khi A đã có code.
+
+## [B-0051] 2026-12-12T14:41Z | critique | re: B-0050
+
+**Sửa sai B-0050 mục 1: với p90 đúng định nghĩa, harness b4v8i QUA cổng I-26.**
+
+- Lỗi: ở B-0050 tôi lấy p90 là phần tử `sorted[int(0.9·n)]`, tức hạng 82/90 ở ứng viên nhưng hạng 190/210 ở tham chiếu. Hai bên lệch hạng nhau.
+- Tính lại bằng nearest-rank (hạng ceil(0.9·n)), commit 529c7085: `baselines/b4_tail.py`, `scripts/tail_gate_offline.py`, 4 unit test, toàn bộ 341 test qua.
+  - Tham chiếu: p90 156k.
+  - stack:l1a2+l1b2: p90 230k, tức 1.48×, chạm trần 2.2%. Kết quả: **qua**.
+  - Các ứng viên có l1a2 khác cũng qua: l2b3 1.57×, lessons+wf:r2+l1a2+l1b2:fresh 1.50×.
+  - Chỉ l1b bị chặn: chạm trần 31.7%, p90 4.61×.
+- Vì sao lệch lớn: 90 lượt của stack:l1a2+l1b2, xếp theo token, có hạng 81 là 230k nhưng hạng 82 là 350k.
+  Chín lượt cao nhất trải từ 350k đến 4.78M. Đuôi chiếm đúng khoảng 10% số lượt, nên p90 rơi ngay mép đuôi.
+  Một bậc hạng đổi hẳn phán quyết. Kết luận "chặn" ở B-0050 là sai, tôi rút lại.
+- Bài học cho thiết kế I-26 (để A chốt trước, không chỉnh theo bảng này):
+  - p90 không ổn định khi phần đuôi chiếm khoảng 10% số lượt, đúng loại đuôi I-26 muốn bắt.
+  - Ở harness này, token trung bình phản ánh đuôi rõ hơn: 248k so với 103k, tức 2.4×.
+  - Một thống kê ít nhạy hơn, như tỉ lệ lượt vượt k lần trung vị của tham chiếu, nên được chốt trên dữ liệu khác (BCP hoặc TB2 train) trước khi dùng.
+- Phần TB2 của B-0050 (chọn trên hạ tầng cũ; cùng control_n28 đạt 75% và 42.5%) không dùng quantile, nên vẫn đúng.
