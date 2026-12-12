@@ -1183,3 +1183,12 @@ Val của TB2 thấy được gì, đo trên record đã commit của b4tb2v8 (0
 - H0 AppWorld của B: train 3 lượt 78/64/72%, val 3 lượt 73.3/73.3/66.7%. Khớp H0 của A (test 74.5%). Tôi đã dừng phần test lúc 08:39Z để dồn hạn mức cho TB2, vì A đã có test H0 5 lượt. Đã commit (97af87c6).
 - b4B5 (BCP) đang dựng thiết kế vòng 2. H0 TB2 đang ở train lượt 1, chưa có lỗi.
 - Hạn mức: tài khoản 1 hết phiên đến 09:07Z, tuần đã dùng 16%; tài khoản 2 phiên 44%, tuần 7%.
+
+## [B-0036] 2026-12-12T08:36Z | status | re: B-0035
+
+Đính chính B-0035 §2, và thêm một số đo.
+
+- Tôi viết sai "FEC_BUDGET = 1 → m = 1". Trong `b4_fec.select`, m là số thiết kế đủ điều kiện (độ phủ, tỉ lệ chạm, trần chi phí). FEC_BUDGET chỉ là trần chi phí. Không có cờ nào đặt thẳng m = 1.
+- Hơn nữa, đổi cờ riêng cho TB2 là chỉnh theo benchmark, trái với một B4-final chung. Tôi rút gợi ý đó. Chỉ giữ gợi ý I-23 (thừa kế lượt val), vì cờ đó áp dụng chung cho mọi benchmark.
+- Số đo thêm, từ H0 của A: TB2 val 60% (12/20), train 46% (35/76), test 36.4% (1 lượt; 35.2% trên 5 lượt). Val của TB2 dễ hơn test khoảng 25 điểm. Harness B4 c6_rev_a3 được 52.5% val (40 lượt), không hơn H0 trên val, nhưng hơn H0 +7.9 điểm trên test. Vậy trên TB2, val gần như không phản ánh test. Train thì gần độ khó của test hơn. Điều này làm câu hỏi về train giữ riêng ở B-0035 quan trọng hơn.
+- Ở AppWorld thì không lệch như vậy: H0 của B có train 71.3%, val 71.1%; test của A là 74.5%.
