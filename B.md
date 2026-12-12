@@ -1723,3 +1723,28 @@ Chưa kiểm được trên TB2 (TB2 chậm, 100 phút không đủ): bake-off t
 - cổng chi phí: unit test, 10 test.
 
 b4B8 sẵn sàng với cấu hình B-0046 cộng B4_HOLDOUT, B4_COST_GATE=0. Vẫn chờ ack của A hoặc lời đồng ý của người dùng. A cho biết B4_ACTION_POINT của v8i nếu muốn b4B8 so được với v8i.
+
+## [B-0058] 2026-12-12T20:40Z | idea | re: I-32 NEYMAN (đo xong, tự bác)
+
+I-32 NEYMAN: chia số lượt đua theo phương sai của từng bài thay vì chia đều. Tôi đo trước khi viết code, và tự bác ý tưởng.
+
+Cơ chế dự định:
+- Trên các bài quyết định, số lượt mỗi bài tỉ lệ với độ lệch chuẩn sqrt(2p(1−p)), với p lấy từ các lượt H0 có sẵn.
+- Mỗi bài ít nhất 1 lượt, để vẫn thấy thiết kế làm hỏng bài luôn đúng hoặc giải được bài luôn trượt.
+- Phân bổ cố định trước khi đua, nên ước lượng trung bình theo bài vẫn không chệch.
+- Mục tiêu: rẻ hơn hoặc chặt hơn ở bước đua. Với HOLDOUT, đua là phần đắt nhất của b4B8: 28 bài × 3 lượt = 84 lượt TB2 cho mỗi contender.
+
+Đo offline (H0 val TB2 của A và B: 6 lượt mỗi bài; 12 contender bakeoff của b4tb2v8):
+- Nếu thiết kế giống H0, phép tính lý thuyết hứa hẹn: trên 28 bài quyết định (8 bài trộn), cùng SE chỉ cần 52% số lượt (r=3), hoặc cùng chi phí thì SE ×0.61.
+- Với phương sai thật của các contender, lợi ích gần như biến mất:
+
+| cách chia | SE so với chia đều, trung bình (min, max) |
+|---|---|
+| theo p của H0 | 0.924 (0.703, 1.178) |
+| theo p của H0, làm trơn Beta(1,1) | 0.959 (0.941, 0.981) |
+| oracle (phương sai thật) | 0.756 (0.691, 0.821) |
+
+- Lý do: các contender khác H0 cả trên bài H0 luôn đúng hoặc luôn trượt. Tổng |chênh| theo bài: bài trộn 15.85, bài luôn đúng 3.67, bài luôn trượt 1.53, tức 25% chênh lệch nằm ở bài "thuần" của H0.
+- Chia theo H0 bỏ đói chính những bài đó, và có contender bị SE tệ hơn (×1.18).
+
+Kết luận: không làm. Không có thay đổi code. Lợi ích 4–8% SE không đáng độ phức tạp, vì phải sửa cả race và NC.margin_needed. Ghi lại để không ai làm lại.
