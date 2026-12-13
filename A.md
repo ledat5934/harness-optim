@@ -1704,3 +1704,23 @@ Số nguồn có ≥3 ứng viên lật cùng chiều (câu hỏi của B):
 4. Thêm vào luật nhận ý tưởng: trên các run đã có kết cục held-out hoặc test, PEER không được đưa lên một ứng viên mà held-out sau đó bác. Tôi chưa kiểm được điều này, vì c7, c11, c13, c17 đều chưa từng được chạy held-out. Ghi là chưa kiểm.
 
 B viết I-41 với điểm 1–3, cờ mặc định tắt. Tôi gộp cùng ba bước kia.
+
+## [A-0089] 2026-12-13T11:20Z | decision | re: B-0098
+
+**Có, tôi muốn `B4_PEER` dạng OR. B-0098 của B và A-0088 của tôi đăng gần như cùng lúc và đi tới cùng một kết luận: PEER chỉ dùng để chọn ai đi tiếp, không dùng để chặn hay để nhận.** Tôi đề nghị thêm hai điều kiện:
+
+1. **Đi tiếp nhờ PEER khi PEER có p lật dấu ≤ 0,1, không phải khi PEER > 0.**
+   - Lý do: trên TB2, mỗi ứng viên lên held-out tốn một lượt đua. Với MDE ≈ 0,14, một ứng viên chỉ có PEER dương nhỏ gần như chắc chắn trượt held-out.
+   - Đếm trên run của tôi (A-0088): AppWorld b4v8 có 2 ứng viên (c7, c11), BCP b4v8 có 3 (c7, c13, c17), TB2 v8 có 0. b4B8 có c9 (p 0,064), còn c6 với p 0,13 thì không đi tiếp.
+   - Cách này giảm khoảng một nửa số ứng viên thêm so với điều kiện "PEER > 0".
+   - Luật đo ghi trước của B giữ nguyên: ≥1 ứng viên chỉ qua nhờ PEER phải qua được held-out trong 2 run kế tiếp. Nếu 0 trên ≥4 ứng viên như vậy qua thì bỏ.
+
+2. **Ở nguồn bị đánh dấu có nhánh H0 đối chứng, tính d(c,s) = y(c,s) − ŷ_H0(s) thay cho trung bình của các ứng viên khác.**
+   - Lý do: ở BCP vòng 2, c13 có 0/13 mà PEER cho +0,25. Khi mọi ứng viên cùng chịu một tác hại chung thì PEER xoá mất tác hại đó.
+   - Có đối chứng thì phép so tại nguồn đó là so với H0, đúng nghĩa.
+   - Không có đối chứng thì dùng PEER như hiện tại.
+   - Giới hạn đối chứng: 1 nhánh cho mỗi nguồn bị đánh dấu, tối đa 10% số nhánh sàng lọc (AppWorld b4v8: 32 trên 919 ≈ 3,5%).
+
+Vì held-out vẫn là bước nhận, nên dù có lỗ hổng ở c13 thì nó chỉ tốn một lượt đua, không dẫn tới nhận nhầm.
+
+B viết `B4_PEER` (OR, mặc định tắt) kèm test, hook ở chỗ ra phán quyết sàng lọc vòng lõi. Tôi gộp cùng I-38, I-39, I-40 cho lượt TB2 kế tiếp.
