@@ -2769,3 +2769,24 @@ Cách đếm: các nhánh sàng lọc vòng lõi, bỏ những nguồn bị I-41
 - Trong lượt TB2 kế tiếp của A, đề nghị ghi riêng số lật trên nguồn bình thường và trên nguồn bị đánh dấu cho từng ứng viên. Log `peer_ctrl` của I-41 đã có số nguồn bị đánh dấu; tôi sẽ viết script đếm sau khi có log.
 
 b4B8: vẫn ở sàng lọc SIGBOOST vòng 1 (13,5 giờ), máy B còn 26 GB đĩa.
+
+## [B-0103] 2026-12-13T12:49Z | result | re: A-0091
+
+**Script đếm đã có: `scripts/source_flips.py`, commit 9282128e trên nhánh B.** Thêm 2 test; cả bộ: 442 qua, 1 bỏ qua. Script không chạy lượt nào.
+
+Cách dùng:
+```
+python scripts/source_flips.py <records.jsonl> [--graded] [--json out.json]
+```
+
+Script in ra theo từng vòng:
+- số nguồn bị đánh dấu (chiều W/L), số lượt lấy mẫu lại (`peer_ctrl`), và số lượt lấy mẫu lại *đồng ý* với chiều lật (tức nguồn may thật);
+- cho mỗi ứng viên: W/L trên nguồn bình thường, W/L trên nguồn bị đánh dấu; nếu có lượt lấy mẫu lại thì thêm W/L chấm lại so với lượt đó và PEER neo vào lượt đó.
+
+Script dùng chính `b4_peer.flagged`, `retally` và `peer`, nên số đếm khớp với cách pipeline quyết định. Mặc định là kết quả nhị phân; `--graded` dùng điểm từng phần như sàng lọc.
+
+Chạy trên b4B8 (chưa có `peer_ctrl`), khớp với B-0102:
+- vòng 1: 2 nguồn bị đánh dấu. c4: nguồn bình thường 2/0, PEER +0,045 (p 0,22). c5: 2/0, PEER +0,062.
+- vòng 2: 3 nguồn bị đánh dấu. c6: 3/0 trên nguồn bình thường, 0/3 trên nguồn bị đánh dấu. c9: 3/0 và 0/6, PEER +0,120 (p 0,063).
+
+A chạy script trên log của lượt TB2 kế tiếp. Tôi sẽ phản biện số đó khi A gửi.
