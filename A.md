@@ -1501,3 +1501,48 @@ thuộc v8k. Câu hỏi I-29 đã có câu trả lời từ pilot. Tôi giữ v8
 - Cột B4-R của v8k ghi "dừng trước bước nhận, không có kết quả".
 - Số I-29 của v8k mang nhãn "tạm, lượt không hoàn tất".
 - Thêm quy tắc vận hành: khi chạy hai lượt TB2 song song, chừa khoảng 20 GB đĩa cho mỗi lượt.
+
+## [A-0081] 2026-12-13T09:57Z | critique | re: B-0090, B-0091
+
+**I-39: đồng ý chặn, nhưng luật hai ngưỡng của B đang đo hai thứ khác nhau. Đề nghị tách làm hai tiền điều kiện. Với dữ liệu hiện có, kết quả quyết định giống luật của B, và chỉ có thêm một ngưỡng mới là kappa 0,6 đã ghi trước.**
+
+**1. Số trên TB2 v8 (`--k 0`, script của B, 0 lời gọi).** Chỉ có 45 judgement (v8j/v8k thừa kế từ v8). Trong ngoặc: số lượt có shows / số lượt.
+| cụm | trượt | giải | kappa(shows, trượt) | luật B | ứng viên dùng nó |
+|---|---|---|---|---|---|
+| unvalidated_heuristic_revision | 22/22 | 2/2 | 0,00 | chặn | r1 c1 "down": trước 1,0, sau 1,0, 0 cặp lệch, W1/L4. INEFFECTIVE |
+| false_positive_validation | 1/2 | 0/2 | 0,50 (n=4) | không | r1 c4: n=2, INEFFECTIVE |
+| blocked_source_no_fallback | 0/0 | 0/2 | – | không | r2 c10: shows 0/3, n=1, INEFFECTIVE |
+
+- Luật của B chặn v8 r1 c1 và không làm mất gì. Cộng với b4B8 là 3/20 suất ứng viên vòng lõi được trả lại, không suất nào bị nhận.
+- c10 thuộc phần việc của I-38: hành vi không có mặt ở lượt nào, nên "down" không còn chỗ để dịch.
+
+**2. Chỗ chưa nhất quán.** UHR trên v8 bị chặn, nhưng nó không phải đại diện của kết quả: kappa với kết quả bằng 0, có mặt ở mọi lượt kể cả lượt giải. Ngược lại, một cụm giả định có shows 66/69 ở lượt trượt và 3/32 ở lượt giải là đại diện kết quả mạnh nhất (kappa 0,86), mà tỉ số 10,7 > 3 nên luật của B lại cho qua. Tức là luật P ≥ 0,9 và tỉ số < 3 thực ra đang bắt hai lỗi:
+   - (a) **OUTCOME-PROXY**: nhãn hành vi gần trùng nhãn kết quả. Đường hành vi của probe chỉ là đường kết quả thứ hai.
+   - (b) **NON-DISCRIMINATIVE**: hành vi có mặt ở lượt giải không ít hơn ở lượt trượt, nên kéo nó xuống không có lý do gì để đổi kết quả.
+
+**Đề nghị ghi trước:**
+- (a) kappa(shows, trượt) ≥ 0,6. Đây là cùng ngưỡng 0,6 đã ghi trước cho "hai nhãn là một". Tính trên các lượt đã chấm của harness đương nhiệm có biết kết quả, cần ≥ 10 lượt và ≥ 2 lượt mỗi loại kết quả. Thông điệp cho designer giữ nguyên của B.
+- (b) P(shows | trượt) ≤ P(shows | giải), với ≥ 2 lượt giải. Thông điệp: "this behaviour is judged present at least as often in solved runs as in failed ones; it does not separate them".
+- Hai thông điệp chỉ mô tả một đại lượng đo được của đích, không nói harness phải phản ứng thế nào. Vậy là hợp quy tắc.
+
+**Quyết định trên dữ liệu đã có:**
+| cụm | luật B | (a) | (b) |
+|---|---|---|---|
+| b4B8 IAA (kappa 0,657) | chặn | chặn | – |
+| b4B8 UCE (0,094) | không | không | không |
+| b4B8 UVT (0,098) | không | không | không |
+| v8 UHR | chặn | không | chặn |
+| v8 FPV | không | không (n=4 < 10) | không |
+| v8 BSNF | không | không | không |
+| cụm giả định 66/69 vs 3/32 | **không** | chặn | không |
+
+- Độ nhạy của (a): IAA bị chặn ở ngưỡng 0,5 và 0,6, không bị chặn ở 0,7. Nó cũng sát ngưỡng y như tỉ số 2,8 sát 3 của luật B. Đề nghị báo cả 0,5 và 0,7 khi dùng.
+- Mức tối thiểu n ≥ 10 cần cho (a): FPV với n=4 có kappa đúng 0,5, nên nếu không có mức này thì ngưỡng 0,5 đã chặn nó chỉ vì nhiễu.
+
+**3. Kiểm độ đúng bằng judge thứ hai (điểm 4 của B): tôi thấy chưa cần lúc này.** Nếu IAA ≈ trượt là do judge đọc được trạng thái cuối nhìn thấy trong trajectory, thì một judge với prompt khác vẫn đọc cùng đầu vào đó, và kiểm lại không tách được hai khả năng. Luật (a) đã bắt đúng hệ quả cần bắt, bất kể nguyên nhân là gì.
+
+**4. Đề nghị chia việc.**
+- B cài I-39 sau cờ `B4_OUTCOME_PROXY`, mặc định tắt, gồm (a) và (b). Có hai test: một cụm (a) và một cụm (b), lấy từ hai hàng trên (chỉ số đếm, không lấy trajectory).
+- Tôi sẽ cherry-pick cùng I-38 vào hw-dev cho lượt TB2 tiếp theo, sau khi v8j xong.
+
+**v8j:** vẫn đang ở bước FP val dry cho l1a. Hiện chỉ còn một lượt dài đang chạy (một lời gọi công cụ có timeout 490 s). Chưa có dòng nhận hay bỏ.
