@@ -187,3 +187,16 @@ def test_design_time_prior_art_enters_the_design_prompt_and_the_other_arm_gets_t
     assert cand2["prior_art"] == {"arm": False, "at": "design", "query": "", "revised": False, "shown": [],
                                   "used": [], "sources": []}
     monkeypatch.setattr(PA, "ON", False)
+
+
+def test_an_empty_designer_query_falls_back_to_the_full_fields_and_says_so(monkeypatch):
+    """B-0085: '' from the designer falls back to `full` when there is a design; at design time it stays empty."""
+    import sys
+    import baselines
+    fake = SimpleNamespace(designer_query=lambda client, problem, design: "")
+    monkeypatch.setitem(sys.modules, "baselines.b4_pa_query", fake)
+    monkeypatch.setattr(baselines, "b4_pa_query", fake, raising=False)
+    d = {"slot": "s", "edit_type": "e", "hypothesis": "h", "mechanism": "m"}
+    assert PA.query(d, "designer") == ("s e h m", True)
+    assert PA.query(None, "designer") == ("", True)
+    assert PA.query(d, "nomech") == ("s e h", False)

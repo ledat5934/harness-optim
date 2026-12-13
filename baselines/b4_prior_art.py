@@ -158,11 +158,21 @@ QUERY_FIELDS = {"full": ("slot", "edit_type", "hypothesis", "mechanism"), "nomec
 
 def query_text(d: dict | None, mode: str = "", client=None, problem: str = "") -> str:
     """The retrieval query for design `d` (None at design time). `designer` asks the designer for it (one short call)."""
+    return query(d, mode, client, problem)[0]
+
+
+def query(d: dict | None, mode: str = "", client=None, problem: str = "") -> tuple[str, bool]:
+    """(query, fell back): a designer query that comes back empty falls back to the `full` fields when there is a
+    design (B-0085); at design time there is none, so the query stays empty (nothing is retrieved)."""
     mode = mode or QUERY
     if mode == "designer" or d is None:
         from baselines import b4_pa_query as PQ
-        return PQ.designer_query(client, problem, d)
-    return " ".join(str(d.get(k) or "") for k in QUERY_FIELDS.get(mode, QUERY_FIELDS["full"]))
+        q = PQ.designer_query(client, problem, d)
+        if q or d is None:
+            return q, not q
+        mode = "full"
+        return " ".join(str(d.get(k) or "") for k in QUERY_FIELDS[mode]), True
+    return " ".join(str(d.get(k) or "") for k in QUERY_FIELDS.get(mode, QUERY_FIELDS["full"])), False
 
 
 def render(items: list[dict], chars: int = CHARS) -> str:

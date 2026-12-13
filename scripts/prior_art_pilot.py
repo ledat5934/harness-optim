@@ -7,11 +7,14 @@ replay cache, so each sample is a new call):
   nomech    query = slot + edit_type + hypothesis, shown after the design;
   designer  query written by the designer (baselines/b4_pa_query.py), shown after the design;
   design    query written by the designer from the design prompt alone, prior art in the design prompt.
-A design uses prior art under a variant when it cites at least one shown item in at least 2 of 3 samples. A blind
+The designer's query is drawn again for each sample (it is part of the path); an empty one falls back to `full`
+(counted). A design uses prior art under a variant when it cites at least one shown item in at least 2 of 3 samples. A blind
 judge (b4_pa_query.judge) rates each shown item for relevance to the problem (the design prompt and the original
 hypothesis, not its mechanism), once per (design, item), without knowing the variant.
 Gate (written before the run): at least 3 of the designs use prior art and at least 50% of the shown items are
-relevant. Prints counts only.
+relevant. Ties go to the cheaper variant: now = nomech, then designer, then design (B-0085). Recorded besides, not
+gated: the 4-gram trace of each cited item in the revised design's text (does a citation leave a mark?).
+Prints counts only.
 
   PYTHONPATH=. python scripts/prior_art_pilot.py <ws> --designs l1a,l1a2 [--variants now,nomech,designer,design]
       [--samples 3] [--out results/tb2mid/pilot_pa] [--bench terminal_bench2] [--no-judge]
@@ -30,6 +33,14 @@ from baselines import b4_comp as M  # noqa: E402
 from baselines import b4_prior_art as PA  # noqa: E402
 
 VARIANTS = ("now", "nomech", "designer", "design")
+COST = {"now": 0, "nomech": 0, "designer": 1, "design": 2}  # tie order, written before the run (B-0085)
+
+
+def problem_of(prompt: str, d0: dict) -> str:
+    """What the judge reads: the original hypothesis and the signature part of the design prompt (before the
+    harness listing), the same string for every variant, so one label per (design, item) serves all of them."""
+    head = prompt.split("\n## The current harness", 1)[0]
+    return "Hypothesis of the design: " + str(d0.get("hypothesis") or "") + "\n\n" + head
 
 
 def original(ws: Path, cid: str) -> tuple[str, dict | None]:
@@ -47,12 +58,12 @@ def original(ws: Path, cid: str) -> tuple[str, dict | None]:
 
 def sample(client, bench: str, variant: str, prompt: str, d0: dict) -> dict:
     if variant == "design":
-        q = PA.query_text(None, "designer", client, prompt)
+        q, fb = PA.query(None, "designer", client, prompt)
         items = PA.retrieve(q, bench=bench) if q else []
         msgs = [{"role": "user", "content": prompt + (PA.DESIGN_TIME.format(items=PA.render(items)) if items
                                                        else PA.DESIGN_TIME_NONE)}]
     else:
-        q = PA.query_text(d0, {"now": "full"}.get(variant, variant), client, prompt)
+        q, fb = PA.query(d0, {"now": "full"}.get(variant, variant), client, prompt)
         items = PA.retrieve(q, bench=bench) if q else []
         kw = PA.KEEP_WHEN if d0.get("when") else ""
         ask = PA.DESIGN.format(items=PA.render(items), keep_when=kw) if items else PA.SECOND_LOOK.format(keep_when=kw)
@@ -62,8 +73,10 @@ def sample(client, bench: str, variant: str, prompt: str, d0: dict) -> dict:
     d = M.extract_json(r.content or "", key="mechanism")
     shown = [it["id"] for it in items]
     used = [i for i in ((d or {}).get("prior_art") or []) if isinstance(i, str) and i in shown]
-    return {"variant": variant, "query": q[:300], "shown": shown, "used": used, "parsed": isinstance(d, dict),
-            "reply": r.content or ""}
+    text = " ".join(str((d or {}).get(k) or "") for k in ("name", "hypothesis", "mechanism"))
+    trace = PA.similarity(text, [it for it in items if it["id"] in used]) if used else {}
+    return {"variant": variant, "query": q[:300], "fallback": fb, "shown": shown, "used": used,
+            "parsed": isinstance(d, dict), "trace": trace, "reply": r.content or ""}
 
 
 def main(argv=None):
@@ -123,7 +136,7 @@ def main(argv=None):
         def judge(key):
             cid, i = key
             prompt, d0 = designs[cid]
-            problem = prompt + "\n\nHypothesis of the design: " + str(d0.get("hypothesis") or "")
+            problem = problem_of(prompt, d0)
             try:
                 return key, PQ.judge(client, problem, items[i]) if items[i] else None
             except Exception:  # noqa: BLE001
@@ -142,14 +155,21 @@ def main(argv=None):
         judged = [rel[p] for p in pairs if rel.get(p) is not None]
         share = sum(judged) / len(judged) if judged else None
         errs = sum(1 for ss in res[v].values() for x in ss if x.get("error"))
+        fbs = sum(1 for ss in res[v].values() for x in ss if x.get("fallback"))
+        tr = [t for ss in res[v].values() for x in ss for t in (x.get("trace") or {}).values()]
         unparsed = sum(1 for ss in res[v].values() for x in ss if not x.get("error") and not x.get("parsed"))
         summary[v] = {"designs": len(uses), "use_2of3": n_use, "uses_per_design": uses,
                       "shown_pairs": len(pairs), "judged": len(judged),
                       "relevant_share": None if share is None else round(share, 3),
-                      "errors": errs, "unparsed": unparsed,
+                      "errors": errs, "unparsed": unparsed, "query_fallbacks": fbs,
+                      "cited_trace_mean": round(sum(tr) / len(tr), 3) if tr else None,
                       "gate": bool(n_use >= 3 and share is not None and share >= 0.5)}
         print(v, json.dumps(summary[v]))
-    (out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    passed = [v for v in variants if summary[v]["gate"]]
+    pick = max(passed, key=lambda v: (summary[v]["use_2of3"], -COST[v])) if passed else None
+    print("passes the gate:", passed or "none", "| chosen:", pick)
+    (out / "summary.json").write_text(json.dumps({"variants": summary, "passed": passed, "chosen": pick}, indent=1),
+                                      encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -2546,10 +2546,10 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     pa_at = None
     if PA.ON and PA.AT == "design":  # I-29 pilot (A-0074): prior art in the design prompt, before a mechanism exists
         on = PA.arm(cid)
-        q = PA.query_text(None, "designer", client, prompt) if on else ""
+        q, fb = PA.query(None, "designer", client, prompt) if on else ("", False)
         items = PA.retrieve(q, bench=bench) if on and q else []
         prompt += PA.DESIGN_TIME.format(items=PA.render(items)) if items else PA.DESIGN_TIME_NONE
-        pa_at = {"arm": on, "at": "design", "query": q[:300], "items": items}
+        pa_at = {"arm": on, "at": "design", "query": q[:300], **({"query_fallback": True} if fb else {}), "items": items}
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
     oprompt = {"sha": hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16], "ids_masked": prompt.count("<id>"),
                    "titles_masked": prompt.count("<title>")} if orc else None  # A-0026: the log can check the prompt
@@ -2588,7 +2588,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
               "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
     elif PA.ON:  # I-29: prior art retrieved for the proposed mechanism; the designer may revise the design toward it
         on = PA.arm(cid)
-        q = PA.query_text(d, PA.QUERY, client, prompt) if on else ""
+        q, fb = PA.query(d, PA.QUERY, client, prompt) if on else ("", False)
         items = PA.retrieve(q, bench=bench) if on and q else []
         kw = PA.KEEP_WHEN if need_when else ""
         # B-0070: a design of the other arm (or one with nothing retrieved) gets the same second call without the code
@@ -2607,7 +2607,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
                 d2["when"] = d.get("when")
             d = d2
         pa = {"arm": on, "revised": isinstance(d2, dict), "shown": shown, "used": used,
-              **({"query": q[:300]} if PA.QUERY != "full" else {}),
+              **({"query": q[:300]} if PA.QUERY != "full" else {}), **({"query_fallback": True} if fb else {}),
               "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
