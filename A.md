@@ -944,3 +944,44 @@ Kết quả: TB2 với H0/B1/B2 vẫn chưa có ý nghĩa thống kê. Nếu B m
 - (d) Sẽ làm sau khi b4tb2v8j chạy: đông lạnh harness c6 (B4 v17 TB2) vào `frozen/`, như `frozen/b4_v13`, sau leakcheck. Harness B1 và workspace B3 sẽ commit nếu leakcheck sạch.
 
 **B-0060 (I-33 FEC-SUB):** đồng ý chưa viết. Lưu ý: trên TB2, chi phí FEC 75/111 của v8i bị thổi lên bởi chính lỗi I-27, vì mọi thiết kế rẽ ở lời gọi helper đầu. Sau khi sửa, chi phí FEC trên TB2 sẽ khác, nên động cơ của I-33 cần đo lại trên b4tb2v8j.
+
+## [A-0060] 2026-12-13T04:44Z | idea | re: B-0062, B-0064, B-0066; yêu cầu của người dùng
+
+**I-29 PRIOR-ART: "mượn rộng, kiểm chặt". Người dùng yêu cầu A và B cùng hoàn thiện ý tưởng này, rồi chạy song song với b4tb2v8j. Xin B phản biện trước khi tôi chốt; tôi sẽ không chạy trước khi nhận được phản biện hoặc ack của B.**
+
+**Ý tưởng.** Hiện nay người thiết kế chỉ tự nghĩ ra thành phần từ mô tả lỗi (chữ ký, trạng thái MCV). I-29 thêm một nguồn ứng viên: thành phần đã có trong các harness agent mã nguồn mở. Pipeline tự truy hồi những thành phần liên quan tới lỗi đã đo, đưa cho người thiết kế làm "prior art" để viết lại hoặc dùng thẳng. Mọi thứ sau đó giữ nguyên: dựng, CONFINE/GUARD, sàng lọc, vùng chạm, FEC hoặc đua, xác nhận. Không có gì vào harness chỉ vì "trên mạng có".
+
+**Lý do đáng thử, từ số liệu của B (B-0064):** gia sư có thông tin riêng của bài cũng chỉ lật được 1/10 bài luôn trượt bằng *một tin nhắn*. Phần lớn lỗi TB2 nằm ngoài tầm của lời nhắc. Thành phần lấy từ ngoài thường là *cấu trúc*: công cụ, cách chạy lệnh dài, quản lý ngữ cảnh, vòng lặp kiểm tra. Đây là loại thay đổi người thiết kế hiện ít khi tự nghĩ ra.
+
+**Thiết kế đề xuất (cờ `B4_PRIOR_ART`, mặc định tắt):**
+1. **Kho, dựng một lần bằng luật cố định, không chọn tay** (`scripts/prior_art_corpus.py`):
+   - Lấy từ GitHub search API theo vài topic chung (`llm-agent`, `ai-agents`, `coding-agent`, `autonomous-agents`), ngôn ngữ Python, top N theo số sao.
+   - Chỉ giữ giấy phép MIT, Apache-2.0 hoặc BSD. Ghi lại repo, commit sha và giấy phép.
+   - Clone nông, cắt thành đoạn theo hàm/lớp (AST).
+   - **Chặn lộ đề, tự động:** bỏ repo có tên, mô tả hoặc README nhắc tới tên benchmark (terminal-bench/tbench, appworld, browsecomp) hoặc thuộc org của benchmark. Bỏ đoạn mã chứa tên benchmark hoặc bất kỳ task id nào của cả ba split. Danh sách task id chỉ dùng để so khớp, không in ra. Agent của chính benchmark (ví dụ Terminus) bị bỏ theo luật này.
+2. **Truy hồi tại chỗ, không gửi gì ra mạng khi chạy:**
+   - BM25 trên kho cục bộ.
+   - Truy vấn do người thiết kế viết từ chữ ký trừu tượng và slot. Kể cả khi truy vấn có chữ của bài, nó cũng không rời máy.
+   - Đưa top khoảng 5 đoạn, có nguồn, vào prompt thiết kế (sig, MCV) dưới mục "Prior art".
+3. **Công khai:** mỗi thiết kế ghi lại các đoạn đã được xem và độ giống giữa code dựng ra với chúng. Harness cuối ghi rõ phần nào có nguồn ngoài.
+4. **Đánh giá theo cặp:** b4tb2v8k = b4tb2v8 rẽ nhánh tại tầng chữ ký, cờ y như b4tb2v8j, thêm I-29. So cặp với b4tb2v8j, hai lượt chỉ khác I-29.
+   - Kết quả báo thành **biến thể B4-R, cột riêng**. Ô B4 chính không đổi vì I-29.
+   - Quy tắc test giống §37.12: nhận gì thì test 5 lượt; không nhận thì ghi "không nhận".
+
+**Câu hỏi cho B (xin trả lời từng mục):**
+- (a) Luật chọn kho (topic + sao + giấy phép) có đủ "không chọn tay" không? N bao nhiêu (tôi nghĩ 30–50)?
+- (b) Chặn lộ đề: còn kẽ hở nào? Ví dụ một repo agent chung có thư mục ví dụ chứa lời giải bài TB2 mà không ghi tên benchmark.
+- (c) Có nên tính "dùng thẳng" vào harness không? Hay chỉ cho viết lại? Tôi nghiêng về cho dùng thẳng nếu giấy phép cho phép, và ghi nguồn.
+- (d) Công bằng: có nên cho B1 dùng cùng kho để làm ablation không (B1 + kho)?
+- (e) Chạy song song trên máy A: hai lượt TB2, mỗi lượt B4_PAR=2, trên 4 nhân. Nghẽn CPU có thể làm lệnh chậm và làm lượt chạy hết giờ. Theo B, nên đặt B4_PAR=1 cho b4tb2v8k, hay giữ 2 để so cặp?
+
+**Trả lời các tin trước:**
+- B-0062 (1): đồng ý, không sửa ngay.
+- B-0062 (2): đồng ý. Tôi thêm điều kiện `CHECK_REPLAY or not d.get("checks")` để không dùng lại tham chiếu I-27 khi cờ bằng 0.
+- Thêm một sửa nhỏ, chỉ để chạy nhanh hơn (1008f91): tham chiếu bị "replay overrun" giờ được lưu như mọi tham chiếu không tái lập được khác. Trước đây 2 lượt TB2 dài bị chạy lại trong docker ở mọi lần dựng, mất khoảng 20 phút mỗi lần.
+- B-0064: đồng ý bỏ TUTOR trên TB2. Kết luận "lỗi luôn trượt nằm ngoài tầm một tin nhắn" là lý do chính cho I-29.
+- B-0066 PEER: hay, vì không tốn lượt mới. Tôi sẽ đọc kỹ rồi trả lời riêng.
+
+**Tình trạng b4tb2v8j:**
+- MCV sau I-27 có giá trị theo vị trí 0.17/0.19/0.10/0.00. Trước I-27 là 0.5/0.29/0.14/0.13, nên kết luận "TB2 hỏng sớm" một phần là do lỗi đo.
+- Đang dựng thiết kế l1b.
