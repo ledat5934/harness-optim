@@ -8,7 +8,8 @@ replay cache, so each sample is a new call):
   designer  query written by the designer (baselines/b4_pa_query.py), shown after the design;
   design    query written by the designer from the design prompt alone, prior art in the design prompt.
 The designer's query is drawn again for each sample (it is part of the path); an empty one falls back to `full`
-(counted). A design uses prior art under a variant when it cites at least one shown item in at least 2 of 3 samples. A blind
+(counted; at design time a query naming JSON keys such as `mechanism` or `edit_type` counts too: the designer
+answered with a design instead of search words, B-0086). A design uses prior art under a variant when it cites at least one shown item in at least 2 of 3 samples. A blind
 judge (b4_pa_query.judge) rates each shown item for relevance to the problem (the design prompt and the original
 hypothesis, not its mechanism), once per (design, item), without knowing the variant.
 Gate (written before the run): at least 3 of the designs use prior art and at least 50% of the shown items are
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -46,7 +48,7 @@ def problem_of(prompt: str, d0: dict) -> str:
 def original(ws: Path, cid: str) -> tuple[str, dict | None]:
     """The design prompt and the design the arm's step started from (the last answer the precondition check kept)."""
     prompt = (ws / f"{cid}_design_prompt.txt").read_text(encoding="utf-8")
-    for suf in ("2", "1", ""):
+    for suf in ("9", "8", "7", "6", "5", "4", "3", "2", "1", ""):
         f = ws / f"{cid}_design_reply{suf}.txt"
         if f.exists():
             d = M.extract_json(f.read_text(encoding="utf-8"), key="mechanism")
@@ -155,7 +157,8 @@ def main(argv=None):
         judged = [rel[p] for p in pairs if rel.get(p) is not None]
         share = sum(judged) / len(judged) if judged else None
         errs = sum(1 for ss in res[v].values() for x in ss if x.get("error"))
-        fbs = sum(1 for ss in res[v].values() for x in ss if x.get("fallback"))
+        fbs = sum(1 for ss in res[v].values() for x in ss if x.get("fallback") or
+                  (v == "design" and re.search(r"\bmechanism\b|\bedit_type\b", x.get("query") or "", re.I)))
         tr = [t for ss in res[v].values() for x in ss for t in (x.get("trace") or {}).values()]
         unparsed = sum(1 for ss in res[v].values() for x in ss if not x.get("error") and not x.get("parsed"))
         summary[v] = {"designs": len(uses), "use_2of3": n_use, "uses_per_design": uses,
