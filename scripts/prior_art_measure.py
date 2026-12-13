@@ -82,6 +82,14 @@ def used_of(entry: dict) -> int | None:
     return len(u) if isinstance(u, (list, tuple, set, dict)) else int(bool(u)) if isinstance(u, bool) else int(u or 0)
 
 
+def shown_of(entry: dict) -> int | None:
+    pa = entry.get("prior_art")
+    if not isinstance(pa, dict) or "shown" not in pa:
+        return None
+    v = pa["shown"]
+    return len(v) if isinstance(v, (list, tuple, set, dict)) else int(v or 0)
+
+
 def verbatim_of(entry: dict) -> float | None:
     pa = entry.get("prior_art")
     if not isinstance(pa, dict):
@@ -107,7 +115,8 @@ def designs(sig: dict, derive: bool = False) -> list[dict]:
                 row = {"id": e.get("id"), "round": r.get("round"), "sig": f"{r.get('round')}:{p[0] if p else e.get('id')}",
                        "arm": arm, "derived": derived, "built": built,
                        "touched": int(e.get("touched") or 0) if built else 0, "n": e.get("n"),
-                       "used": used_of(e), "verbatim": verbatim_of(e)}
+                       "used": used_of(e), "shown": shown_of(e), "verbatim": verbatim_of(e),
+                       "first": bool(p) and p[2] == 0}
                 s = scr.get(e.get("id"))
                 if isinstance(s, dict):
                     raw = s.get("raw") or s
@@ -271,6 +280,8 @@ def measure(runs: list[tuple[dict, list]], graded: bool = False, derive: bool = 
         if not g:
             continue
         pa_used = [d["used"] for d in g if d["used"] is not None]
+        pa_shown = [d["used"] for d in g if d["used"] is not None and (d.get("shown") or 0) > 0]
+        first = [d for d in g if d.get("first")]
         arms[a] = {"designs": len(g), "built": sum(d["built"] for d in g),
                    "m1": round(mean([d["m1"] for d in g]), 3),
                    "screened": sum(1 for d in g if d.get("screened")),
@@ -282,6 +293,12 @@ def measure(runs: list[tuple[dict, list]], graded: bool = False, derive: bool = 
                    "timeouts": [sum(d["timeouts"] for d in g), sum(d["live_forks"] for d in g)],
                    **({"m3": round(sum(1 for u in pa_used if u > 0) / len(pa_used), 3), "m3_n": len(pa_used)}
                       if a == "pa" and pa_used else {}),
+                   **({"m3_when_shown": round(sum(1 for u in pa_shown if u > 0) / len(pa_shown), 3),
+                       "m3_when_shown_n": len(pa_shown)} if a == "pa" and pa_shown else {}),
+                   # B-0070 (b): the first design of a signature never sees a design of the other arm
+                   "first": {"designs": len(first), "m1": _r(mean([d["m1"] for d in first])),
+                             "m2_adj_mean": _r(mean([d["adj"] for d in first])),
+                             "m2_net_mean": _r(mean([d["net"] for d in first]))},
                    **({"verbatim_mean": _r(mean([d["verbatim"] for d in g]))}
                       if any(d["verbatim"] is not None for d in g) else {})}
     test = {k: perm_p(allrows, k) for k in ("m1", "net", "adj")}

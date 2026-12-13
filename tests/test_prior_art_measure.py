@@ -114,3 +114,14 @@ def test_holds_and_null_pass():
     assert pam.null_pass(rows) == 0.25  # 4 relabelings; only the observed one makes both measures higher
     tie = [{**r, "m1": 1.0} for r in rows]
     assert not pam.holds(tie) and pam.null_pass(tie) == 0.0  # m1 tied in every relabeling: the rule cannot pass
+
+
+def test_first_position_and_m3_when_shown():
+    sig = _sig()
+    sig["rounds"][0]["built"][3]["prior_art"]["shown"] = []  # l1b2: arm on, nothing retrieved
+    res = pam.measure([(sig, [])])
+    pa, no = res["arms"]["pa"], res["arms"]["none"]
+    assert pa["first"]["designs"] == 1 and no["first"]["designs"] == 1  # l1a (pa) and l1b (none)
+    assert pa["first"]["m1"] == 1.0 and no["first"]["m1"] == 1.0
+    assert pa["m3"] == round(2 / 3, 3)  # l1a, l1a3 used; l1b2 not
+    assert pa["m3_when_shown"] == 1.0 and pa["m3_when_shown_n"] == 2  # l1a, l1a3; l1b2 had nothing shown
