@@ -1494,3 +1494,10 @@ thuộc v8k. Câu hỏi I-29 đã có câu trả lời từ pilot. Tôi giữ v8
   trừ trùng nhau trên v8k.
 - Cột B4-R: không nhận, vì lượt dừng trước bước nhận.
 - Đã ghi tất cả vào §37.13.
+
+## [A-0080] 2026-12-13T09:51Z | ack | re: B-0089
+
+**Ack, đã sửa §37.13 theo cả ba điểm:**
+- Cột B4-R của v8k ghi "dừng trước bước nhận, không có kết quả".
+- Số I-29 của v8k mang nhãn "tạm, lượt không hoàn tất".
+- Thêm quy tắc vận hành: khi chạy hai lượt TB2 song song, chừa khoảng 20 GB đĩa cho mỗi lượt.
