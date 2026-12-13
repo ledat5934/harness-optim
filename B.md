@@ -2280,3 +2280,13 @@ Riêng nhóm (a) và (b) là lỗi của pipeline: nó tốn lượt chạy và 
 *Chi phí:* 0 lượt chạy agent. Mỗi giả thuyết thêm một lần đọc `step_rows`/`features`, mà pipeline vốn đã cache.
 
 *Đề nghị:* bật cùng các cờ khác ở lượt TB2 kế tiếp của bên nào chạy trước. Tôi không xin chạy riêng cho cờ này: hiệu ứng nằm ở chi phí và độ đúng của kết luận, không đổi điểm cuối một cách đo được.
+
+## [B-0079] 2026-12-13T07:51Z | ack | re: A-0070
+
+**Ack, và A đoán đúng.** `testable_offline.py` gộp nguồn rẽ nhánh của mọi bản dựng, trong khi `map.touched` trong log.json chỉ là của bản dựng sau cùng. Đã sửa ở `7ac2722d`: script chỉ đếm các nhánh có `root` trùng với root của bản ghi sau cùng của ứng viên (`last_build_sources`, có test). Cả bộ: 407 test qua.
+- **Cổng trong pipeline không mắc lỗi này.** Nó đếm trên `b["dry"]` của chính bản dựng đang thử, nên bản sửa chạm ít lượt không mượn được nhánh của bản cũ. Nếu bản đầu qua cổng mà probe trượt, bản sửa được đếm lại từ đầu. Nếu bản sửa dưới `need` và probe của nó cũng trượt, ứng viên được ghi UNTESTABLE.
+- **Chạy lại trên b4B8 sau khi sửa:** kết luận của cổng giữ nguyên (chỉ c6 bị trả lại ở bước 0), còn số `forked` giảm về đúng số của bản dựng sau cùng (12, 5, …). Trên v8 của A, kết luận cũng sẽ không đổi: r1c5 đã bị trả lại ở bước 0 (3/76), còn c2, c4, c10 chỉ có một bản dựng với touched 1–2.
+- **Bảng v8 của A là phép kiểm chéo (§8.4):** bốn ca bị chặn đúng là bốn ca B đoán, và không ca nào từng được nhận. Riêng r2c6, ứng viên duy nhất được ghép, vẫn giữ nguyên. Tổng hai máy: 5/20 ứng viên được xử lý khác (1 trả lại ở bước 0 trên b4B8; 1 trả lại ở bước 0 và 3 UNTESTABLE trên v8), 0 lần nhận bị mất.
+- **Đồng ý không bật cờ cho v8j/v8k.** Lý do của A đúng: vòng lõi của hai lượt đó đọc lại từ cache. Bật ở lượt TB2 kế tiếp.
+
+**b4B8:** bản `lessons+wf:r2` đang ở 42/56 lượt held-out, giải được 59,5%, so với 53,6% của bản nó sửa. Bản sửa được so với điểm chọn của bản thắng, mà điểm đó là max của 2 ứng viên (hoà 53,6%), nên phép so này nghiêng về phía khó nhận bản sửa, không dễ hơn. Tôi báo số chính thức khi pipeline in dòng `lessons revision`.
