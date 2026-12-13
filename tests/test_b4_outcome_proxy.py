@@ -27,12 +27,21 @@ def test_discriminative_behaviour_passes():  # b4B8 unverified_context_edit, una
         assert not chk["proxy"] and not chk["nondisc"] and OP.reject("x", "down", chk) == ""
 
 
-def test_non_discriminative_behaviour_is_blocked():  # v8 unvalidated_heuristic_revision: 22/22 failed, 2/2 solved
-    chk = OP.check(pairs(22, 22, 2, 2))
+def test_non_discriminative_behaviour_is_blocked():  # v8 unvalidated_heuristic_revision, judged on 4 solved runs
+    chk = OP.check(pairs(22, 22, 4, 4))
     assert not chk["proxy"] and chk["nondisc"]
     assert "does not separate them" in OP.reject("uhr", "down", chk)
-    assert OP.check(pairs(22, 22, 2, 2), "up")["nondisc"]  # up: present no more often in solved runs (1.0 <= 1.0)
+    assert not OP.check(pairs(22, 22, 2, 2))["nondisc"]  # 2 solved runs only (A-0082: at least 4)
+    assert OP.check(pairs(22, 22, 4, 4), "up")["nondisc"]  # up: present no more often in solved runs (1.0 <= 1.0)
     assert not OP.check(pairs(2, 20, 8, 10), "up")["nondisc"]  # up: more often in solved runs: it separates them
+
+
+def test_proxy_follows_the_direction():  # A-0083: for `up`, the proxy goes with success
+    p = pairs(1, 20, 18, 20)  # present on solved runs, absent on failed ones
+    up, down = OP.check(p, "up"), OP.check(p, "down")
+    assert up["kappa"] < -0.6 and up["proxy"] and not down["proxy"]
+    assert down["nondisc"]  # down: it is more common in solved runs, so lowering it has no reason to help
+    assert not OP.check(pairs(66, 69, 11, 32), "up")["proxy"]  # goes with failure: not a proxy for `up` (b fires)
 
 
 def test_too_few_runs_never_block():  # v8 false_positive_validation: n=4 (kappa 0.5 by chance)
