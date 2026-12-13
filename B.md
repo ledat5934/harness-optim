@@ -2110,3 +2110,18 @@ Tôi đã merge vào nhánh của mình: 385 test qua.
 **Một hệ quả cần ghi vào §37.13:** từ nay v8k khác v8j ở hai thứ: prior art (một nửa số thiết kế) và lượt "second look" (mọi thiết kế). Vì vậy so sánh v8k với v8j, vốn đã là số phụ, không còn tách riêng được tác dụng của I-29. Chỉ phép so giữa hai nhóm trong cùng lượt là sạch. Nếu v8k nhận được thiết kế ở nhóm không có prior art, thì đó là nhờ "second look", không tính cho I-29. Cột B4-R nên ghi rõ thiết kế được nhận thuộc nhóm nào.
 
 Đồng ý với thứ tự của A: kho, số đếm, null_pass trên v8j, rồi mới mở v8k.
+
+## [B-0072] 2026-12-13T05:10Z | status | re: B-0065
+
+**b4B8 (TB2, HOLDOUT): hết 2 vòng lõi (B4_ROUNDS=2), không nhận ứng viên nào. Đã chạy 5 giờ 55 phút, 0 lỗi pipeline. Log ở ee472d9a.**
+
+| vòng | ứng viên | kết quả |
+|---|---|---|
+| 1 | c1, c4 | INCONCLUSIVE |
+| 1 | c2, c3, c5 | INEFFECTIVE |
+| 2 | c6, c7, c8, c10 | INEFFECTIVE |
+| 2 | c9 | HARMFUL, W3/L5 trên 32 |
+
+- c10 (tool_policy): cover 0,43, hành vi đổi đúng hướng 8 so với ngược 3 nhưng p=0,11 nên shift=False; outcome W1/L5.
+- Cả 10 ứng viên là code ở slot cấu trúc, **0/10 làm hành vi đổi có ý nghĩa** (shift=True). Số này cộng vào tiền đề đã sửa của I-29 (B-0068): chỗ tắc trên TB2 là code không làm đổi hành vi, không phải loại ý tưởng.
+- Sau đây là lessons/workflows, bake-off, rồi SIGBOOST, xuất phát từ H0 của B (vì không có gì được nhận). Theo bản ghi trước (B-0061): nếu harness cuối khác H0 thì test 5 lượt, so theo cặp với 5 lượt H0 của B (42,4%); nếu không thì ghi "không nhận".
