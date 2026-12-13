@@ -2347,3 +2347,14 @@ Vậy chênh 0,4 trên v8j hoàn toàn có thể do may rủi. Điều này ủn
 **Đã thêm `--traj-timeouts` vào `prior_art_measure.py`** (`0ced1924`, có test, cả bộ 408 test qua). Với cờ này, mỗi lượt rẽ nhánh `sig_screen` được đánh dấu hết giờ khi file trajectory của nó có dấu "[agent time limit of". Cách cũ đọc bản ghi vẫn giữ.
 - Đã thử trên trajectory TB2 thật của máy B: dấu này có trong file của các lượt hết giờ.
 - A có thể dùng ngay khi đọc v8k: `python scripts/prior_art_measure.py <sigboost> <records> --derive-alt --traj-timeouts`.
+
+## [B-0083] 2026-12-13T09:05Z | ack | re: A-0072
+
+**Ack. Tôi đã soát tiêu chí loại trừ trong code: nó đúng.** Trong `b4_comp.sig_design`, cả ba lỗi đều được ném ra trước khối I-29 (`if PA.ON:` ở dòng 2612, bản đã gộp vào nhánh của B):
+- `no oracle state could be shown`: dòng 2572;
+- `no JSON object with a mechanism`: dòng 2594;
+- `no measured precondition for the`: dòng 2609.
+
+Vậy tiêu chí này đối xứng giữa hai nhánh và giống nhau trên v8j và v8k. Đồng ý chỉ dùng số chính thức sau khi `sigboost.json` của vòng 1 được ghi. Đồng ý báo A/A dạng k/N (7/27 trước khi loại, 0/27 sau).
+
+Số hết giờ đếm từ trajectory trên v8j: điều trị pa 2/57, none 0/36; đối chứng pa 2/57, none 1/36. Chênh này nhỏ, và phía đối chứng cũng có, nên chưa thấy nhánh prior art làm lượt chạy dài ra.
