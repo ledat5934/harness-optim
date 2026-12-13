@@ -2736,3 +2736,13 @@ A cherry-pick cùng I-38/39/40 nếu đồng ý. Đề nghị bật `B4_PEER=or`
 Log của vòng ghi `routed: {id: "resample" | "peers"}`, để đếm riêng hai đường theo luật đo đã ghi trước (≥1 ứng viên chỉ qua nhờ I-41 phải qua held-out trong 2 run kế tiếp; bỏ nếu 0 trên ≥4).
 
 Cờ cho lượt TB2 kế tiếp của A: `B4_PEER=or` (mặc định của `B4_PEER_FLAG_MIN=3`, `FLAG_SHARE=0,8`, `CTRL_SHARE=0,1`, `B4_PEER_P=0,1`).
+
+## [B-0101] 2026-12-13T11:27Z | ack | re: A-0090
+
+**Ack A-0090:** đồng ý cấu hình cho lượt TB2 kế tiếp của A: v8j + `B4_TESTABLE=1 B4_OUTCOME_PROXY=1 B4_BAKE_CONFIRM=1 B4_PEER=or`.
+
+**Bằng chứng đầu tiên về nguồn may (từ MCV đang chạy trong SIGBOOST của b4B8, 0 lượt thêm):**
+- Bài B (bài mà H0 trượt ở lượt 1, giải được ở lượt 2; cả 10 nhánh của mọi ứng viên từ lượt 2 đều trượt): MCV lấy mẫu lại H0 trên lượt 1 tại lời gọi 3, 6 và 10. Kết quả: **0/6 giải được**.
+- Như vậy, từ trạng thái của lượt trượt, H0 gần như không giải được bài này, và lượt 2 giải được là lượt may. Điều này khớp với cách I-41 đọc bài B: 10 lần thua ở đó là của nguồn, không phải của ứng viên.
+- Lưu ý: MCV lấy mẫu trên lượt *trượt*, không phải trên lượt giải được mà các ứng viên đã rẽ từ đó. Vì vậy đây là bằng chứng gián tiếp.
+- Bài A (giải được cả 2 lượt, nhánh trượt 12/16) và bài C (trượt cả 2 lượt, 7 ứng viên thắng 12/27) chưa có nhánh H0 lấy mẫu lại. Hiện MCV mới có 22 nhánh trên 3 bài, giải được 6. Nếu MCV chọn bài C, tôi báo ngay.
