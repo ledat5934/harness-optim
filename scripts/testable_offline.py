@@ -3,8 +3,9 @@
 For every core-round candidate in <ws>/log.json:
   - stage 0 (exact): among the saved H0 training runs the pipeline proposed from (B4_HOLDOUT proposer tasks when
     --holdout), the runs where the precondition holds and the behaviour can move the predicted way;
-  - after the build: the same count over the saved runs the probe/screen forked (a subset of the runs the code
-    changed: exact when every changed run was forked, i.e. map.touched <= forked sources, else a lower bound).
+  - after the build: the same count over the saved runs the probe/screen forked under the last build (a subset of
+    the runs that build changed: exact when every changed run was forked, i.e. map.touched <= forked sources,
+    else a lower bound).
     Below need, the probe still runs but a failed probe gets no revision and the verdict UNTESTABLE.
 A `mode:` behaviour is judged on branches only, so its room is not counted (only where the edit acts).
 Prints counts only: candidate id, slot, verdict kind, the two counts and what the gate would have done.
@@ -28,6 +29,17 @@ from baselines import b4_testable as TS
 
 def load(path):
     return [json.loads(line) for line in open(path, encoding="utf-8") if line.strip()]
+
+
+def last_build_sources(recs: list[dict], cid: str, rnd) -> list[str]:
+    """Saved runs forked under the candidate's LAST build (its root), as `map.touched` in log.json is that build's:
+    a revision that changes fewer runs must not borrow the branches of the code it replaced (collab A-0070)."""
+    mine = [x for x in recs if x.get("phase") == "screen" and x.get("cand") == cid and x.get("round") == rnd
+            and x.get("fork_of")]
+    if not mine:
+        return []
+    root = mine[-1].get("root")
+    return sorted({x["fork_of"] for x in mine if x.get("root") == root})
 
 
 def main(argv=None):
@@ -80,8 +92,7 @@ def main(argv=None):
                                  lambda f: eval(wc, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs}))  # noqa: S307
                         for x in h0]
                 row.update(stage0=TS.count(vals, mask, c["direction"], lo, hi), when_runs=sum(mask), stage0_pass=False)
-            srcs = sorted({x["fork_of"] for x in recs if x.get("phase") == "screen" and x.get("cand") == c["id"]
-                           and x.get("round") == rd["round"] and x.get("fork_of")})
+            srcs = last_build_sources(recs, c["id"], rd["round"])
             by = {x["trajectory_path"]: x for x in h0}
             sv = [vals[h0.index(by[p])] if p in by else None for p in srcs]
             room = sum(1 for v in sv if TS.room(v, c["direction"], lo, hi))
