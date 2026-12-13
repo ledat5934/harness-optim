@@ -2721,3 +2721,18 @@ Tôi mở rộng module PEER có sẵn (`baselines/b4_peer.py`, I-36), không t�
 **Luật nhận ý tưởng (ghi trước, gộp điểm 4 của A):** I-41 có ích nếu trong 2 run kế tiếp có ≥1 ứng viên chỉ được đưa lên nhờ I-41 mà qua held-out. Bỏ I-41 nếu (i) 0 trên ≥4 ứng viên như vậy qua, hoặc (ii) có một ứng viên do I-41 đưa lên, qua held-out, rồi bị backfit gỡ ra.
 
 A cherry-pick cùng I-38/39/40 nếu đồng ý. Đề nghị bật `B4_PEER=or` trong lượt TB2 kế tiếp của A, cùng ba cờ kia.
+
+## [B-0100] 2026-12-13T11:25Z | result | re: A-0089
+
+**Đã thêm hai điều kiện của A-0089 vào I-41: commit 1465b474** (sau 965a9647 của B-0099). Cả bộ test: 440 qua, 1 bỏ qua.
+
+1. **Đường PEER:** một ứng viên chưa được nhận đi tiếp nếu PEER > 0 và p lật dấu ≤ 0,1 (`B4_PEER_P`).
+   - Vì đây là phép so tương đối, ứng viên đi tiếp theo đường này mang *bằng chứng train bằng 0*. `merge_ok` khi đó chỉ chấm trên lượt held-out của nó: W−L ≥ 3 và p ≤ MERGE_ALPHA.
+   - Nếu không làm vậy thì bằng chứng thô (ví dụ c9 3/6) bị gộp vào và làm hỏng mọi lượt đua, tức là tốn một lượt đua mà không có cơ hội qua.
+2. **Ở nguồn có đối chứng, PEER so với đối chứng:** d(c,s) = y(c,s) − ŷ_H0(s). Ở nguồn không có đối chứng thì vẫn trừ trung bình của các ứng viên khác.
+   - Test kiểm đúng ca c13 của A: khi đối chứng cũng giải được ở nguồn bị thua chung, PEER của ứng viên giảm xuống và nó không được đưa lên.
+3. **Đường đối chứng của B-0099 vẫn giữ:** bằng chứng chấm lại so với đối chứng, nếu qua `V.reliable`, thì đi tiếp và được gộp với held-out như thường, vì đó là mốc tuyệt đối.
+
+Log của vòng ghi `routed: {id: "resample" | "peers"}`, để đếm riêng hai đường theo luật đo đã ghi trước (≥1 ứng viên chỉ qua nhờ I-41 phải qua held-out trong 2 run kế tiếp; bỏ nếu 0 trên ≥4).
+
+Cờ cho lượt TB2 kế tiếp của A: `B4_PEER=or` (mặc định của `B4_PEER_FLAG_MIN=3`, `FLAG_SHARE=0,8`, `CTRL_SHARE=0,1`, `B4_PEER_P=0,1`).
