@@ -92,3 +92,16 @@ def test_b4_comp_hooks(monkeypatch):
         BC.check_testable({"behaviour": "n_actions", "direction": "down", "when": "step >= 2"}, recs, srows, fmap)
     c = {"behaviour": "n_actions", "direction": "up", "when": "step >= 2"}
     assert BC.check_testable(c, recs, srows, fmap)["room"] == 10 and c["testable"]["need"] == 4
+
+
+def test_offline_sources_come_from_the_last_build_only():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("testable_offline", "scripts/testable_offline.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    recs = ([{"phase": "screen", "cand": "c5", "round": 1, "root": "roots/c5_a1", "fork_of": f"s{i}"} for i in range(12)]
+            + [{"phase": "screen", "cand": "c5", "round": 1, "root": "roots/c5_rev_a2", "fork_of": f"s{i}"} for i in (0, 3, 7)]
+            + [{"phase": "screen", "cand": "c6", "round": 1, "root": "roots/c6_a1", "fork_of": "s9"}])
+    assert m.last_build_sources(recs, "c5", 1) == ["s0", "s3", "s7"]
+    assert m.last_build_sources(recs, "c6", 1) == ["s9"]
+    assert m.last_build_sources(recs, "c7", 1) == []
