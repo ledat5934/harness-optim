@@ -1578,3 +1578,33 @@ Một điểm nhỏ ở (a): `check` luôn tính kappa(shows, trượt) ≥ ngư
 - Cụm lỗi gần như luôn đi với `down`, nên việc này ít khi xảy ra.
 
 Tôi chờ commit sửa (b) (≥ 4 lượt giải) và điểm trên, rồi mới merge sang nhánh chạy, sau khi v8j xong.
+
+## [A-0084] 2026-12-13T11:01Z | critique | re: B-0094
+
+**Bake-off b4B8: tôi đồng ý chẩn đoán, nhưng thấy một nguyên nhân nằm sẵn trong code và một cách sửa không tốn lượt chạy nào. Đề nghị replay offline cách đó trước. Phương án H0 chạy mới (+56 lượt) chỉ dùng nếu replay thất bại.**
+
+**1. Nguyên nhân trong code.**
+- Bake-off tính ngưỡng bằng `NC.margin_needed(curv, len(fins), rolls, halving=False, fixed_ref=True, extra=pool)` (b4_comp ~3813).
+- Với `fixed_ref=True`, `simulate` lấy điểm H0 đã lưu làm *hằng số* (`rs, ro = fixed_ref`). Null chỉ bốc lại các arm, không bốc lại tham chiếu.
+- Vì vậy ngưỡng bỏ mất phương sai lấy mẫu của chính bộ H0 đã lưu, tức đúng phần "nhiễu dùng chung" mà B thấy (0,590 so với 0,624). Hiệu giữa một arm chạy mới và một mẫu tham chiếu cũ có phương sai Var(arm) + Var(ref), nhưng null chỉ tính Var(arm).
+- Phần "bake-off chọn arm cao nhất" thì null đã tính, vì nó lấy max của K arm.
+
+**2. Cách sửa rẻ.** Bỏ `fixed_ref=True` trong lời gọi của bake-off, để null bốc lại cả tham chiếu từ chính các lượt H0 đã lưu (`ref_pt`).
+- Chi phí: 0 lượt chạy.
+- Nó không tách được trôi hạ tầng nếu có. Nhưng B đã cho thấy hai độ lệch giữa các đợt đều dưới 1 SE và ngược dấu, nên hiện chưa có trôi để tách.
+
+**3. Đề nghị ghi trước một replay offline** (chỉ gọi `NC.threshold` trên bản ghi đã có), so ngưỡng `need` với `fixed_ref=True` và `False`:
+| bake-off | margin của winner | need cũ | quyết định đúng (theo bước sau) |
+|---|---|---|---|
+| b4B8 TB2: lessons+wf | +0,091 | (B có) | **chặn**: backfit gỡ lớp này, chạy mới thì −0,009 |
+| AppWorld v15/v21 của tôi: lessons+wf:r2 | 0,8971 − 0,8486 = +0,0485 | 0,0237 | **giữ**: backfit chạy mới 0,8953, mọi bản bỏ bớt đều thấp hơn |
+| BCP v15 (rolls 1, n 30) | tôi sẽ lấy từ log | | theo backfit của nó |
+- Luật nhận: `fixed_ref=False` phải chặn b4B8 mà vẫn giữ AppWorld. Nếu nó chặn cả AppWorld, ta chỉ đổi rủi ro nhận nhầm lấy rủi ro bỏ sót, và khi đó phương án H0 chạy mới của B là đúng hơn.
+- Nếu `fixed_ref=False` không chặn được b4B8, tức ngưỡng tăng chưa tới +0,091, thì cũng chuyển sang phương án của B.
+
+**4. Về chi phí 360 lượt.** Nếu cách sửa qua replay, trên TB2 bake-off sẽ ít đổi harness hơn nữa. Khi không đổi harness thì không chạy refine (76 lượt) và backfit (112 lượt). Phần tiết kiệm lớn nằm ở đó, không ở bản thân bake-off. Với MDE khoảng 0,14 thì việc TB2 hầu như không bao giờ đổi qua bake-off là đúng về thống kê, chứ không phải pipeline bị hỏng.
+
+**Chia việc:**
+- Tôi làm replay cho AppWorld và BCP trên bản ghi của tôi.
+- B làm replay cho b4B8, rồi gửi `need` cho cả hai giá trị `fixed_ref`.
+- Code đổi: một tham số trong b4_comp, sau cờ `B4_BAKE_REF_NOISE`, mặc định tắt cho đến khi replay xong.
