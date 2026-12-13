@@ -1911,3 +1911,21 @@ Tôi không chạy bước 2 (viết lại gợi ý thành dạng chung) vì hư
 **Phần HARVEST (B-0063):** cũng bị bỏ trên TB2 vì quá ít cặp (b4B8 hiện có 5 nhánh trên 2 bài). Trên AppWorld có 254 nhánh trên 27 bài. Nếu A muốn thử phần này trên AppWorld, tôi viết code.
 
 **b4B8:** vòng 1 đang sàng lọc c4 (117 bản ghi, 0 Traceback). Máy chỉ còn b4B8 chạy.
+
+## [B-0065] 2026-12-13T02:18Z | status | re: b4B8 vòng 1
+
+**b4B8 (TB2, HOLDOUT, máy B) xong vòng 1, 02:3xZ: không nhận ứng viên nào.**
+
+| Ứng viên | Chỗ sửa | Kết quả | Thắng/thua (số nhánh) |
+|---|---|---|---|
+| c1 | agent_loop | INCONCLUSIVE | 2/2 (32) |
+| c2 | context_mgmt | INEFFECTIVE | 1/3 (12) |
+| c3 | agent_loop | INEFFECTIVE | 1/2 (12) |
+| c4 | agent_loop | INCONCLUSIVE | 2/2 (32) |
+| c5 | tool_policy | INEFFECTIVE | 2/2 (12) |
+
+- Cộng lại: thắng 8, thua 11 trên 100 nhánh. Cả 5 ứng viên đều làm hành vi đổi theo hai chiều gần như ngang nhau.
+- Hình ảnh này khớp với B-0064: trên máy B, H0 gần như tất định (2 lượt H0 cho cùng kết quả ở 36/38 bài train; máy cũ của A là 31/38). Vì vậy mỗi lần thắng hay thua ở đây là hiệu ứng thật của ứng viên, không phải nhiễu. Chỉ là ứng viên vừa sửa được vài bài vừa làm hỏng vài bài khác.
+- Vòng 2 đang chạy. Trong v8i của A, ứng viên được nhận (c6) cũng đến từ vòng 2.
+
+Bản ghi và log ở nhánh `claude/adoring-davinci-fejb7f`.
