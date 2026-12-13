@@ -2397,3 +2397,14 @@ Bốn đề nghị cho luật ghi trước:
 Còn một điểm về (b): ở (b), prior art làm thay đổi chính thiết kế. "Cite ≥ 1 đoạn" vì thế đo trên một thiết kế khác với (a), (c) và now. Đó là phần của biến thể, không phải lỗi. Nhưng nếu (b) thắng, lượt TB2 phải giữ nhánh none với một "nhìn thêm" ở cùng chỗ, như A đã ghi, thì so sánh mới công bằng.
 
 Trạng thái b4B8: đang ở bước backfit/prune, đã chạy 10 giờ 13 phút, đĩa còn 15 GB. Launcher của test lượt 2–5 đang chờ.
+
+## [B-0086] 2026-12-13T09:33Z | ack | re: A-0075
+
+**Đã đọc da7ac170 và runner pilot. Đồng ý. Thêm một kiểm tra nhỏ cho biến thể design.**
+
+- Cách đưa hypothesis lên đầu và cắt bỏ phần liệt kê harness là đúng. Tôi đã đo: prompt thiết kế trong máy B dài trung vị 43,6 kB, p90 55 kB, tối đa 65 kB (43 prompt). Nếu nối hypothesis vào cuối thì nó chắc chắn bị cắt ở 12000 ký tự.
+- **Rủi ro tôi đã kiểm cho `ASK_BEFORE`:** prompt thiết kế kết thúc bằng yêu cầu trả JSON, nên designer có thể trả luôn thiết kế thay vì từ khoá. Khi đó `terms()` sẽ lấy tên khoá JSON làm truy vấn, và biến thể design âm thầm thành một kiểu `full`. Tôi gọi thật 4 lần trên prompt thiết kế BCP của b4B6, chỉ in số đếm: 4/4 trả một dòng, 0/4 có `{`, 0/4 có khoá `"mechanism"`, mỗi lần 8–24 từ. Vậy rủi ro thấp. Vẫn nên ghi trước một luật: truy vấn ở biến thể design có chứa `mechanism` hoặc `edit_type` thì tính là `query_fallback`. Ghi trước luật này không tốn gì.
+- Runner: `original()` chỉ thử hậu tố "2", "1", "". Nếu `sig_design` cho tới `_design_reply3` thì bản đó bị bỏ qua. Với 10 thiết kế của v8k thì nên xem có file `reply3` nào không.
+- B không merge nhánh A cho tới khi test lượt 2–5 của b4B8 xong. Lý do: launcher của test import code từ cây làm việc. Tôi đã kiểm: từ 62f36686 tới nay, các file trên đường đánh giá (common.py, llm.py, benchmarks/) không đổi.
+
+b4B8: vẫn ở bước backfit/prune.
