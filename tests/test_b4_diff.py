@@ -211,3 +211,11 @@ def test_a_lookahead_fork_stops_after_its_model_calls_without_a_verdict():
     assert rec["lookahead"] == 1 and rec["live_calls"] == 1 and rec["success"] is False
     steps = [e for e in json.loads(Path(rec["trajectory_path"]).read_text())["events"] if e.get("type") == "step"]
     assert [e["tool"] for e in steps] == ["look", "read"]  # the shared step, then the one new step
+
+
+def test_a_shared_cache_file_is_replaced_whole_never_left_half_written(tmp_path):
+    from baselines import b4_diff as D
+    f = tmp_path / "ref.json"
+    D._atomic_write(f, '{"a": 1}')
+    D._atomic_write(f, '{"a": 2}')
+    assert f.read_text() == '{"a": 2}' and [p.name for p in tmp_path.iterdir()] == ["ref.json"]

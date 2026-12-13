@@ -278,6 +278,13 @@ def _has_checks(src: dict) -> bool:
         return True
 
 
+def _atomic_write(f: Path, text: str) -> None:
+    """Shared caches (references, dry-replay memos) may be written by two runs at once: never leave a half file."""
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, f)
+
+
 def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     """Request hashes of a saved run under the harness that produced it: {"hashes": [...], "faithful": bool}.
     `faithful` is False when the replay does not reproduce the saved run's actions and observations (the
@@ -295,7 +302,7 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     ev = V.load_events(src["trajectory_path"])
     bl = DiffLLM(None, ev)
     res = C.adapter(bench).run_episode(src["task_id"], C.LazyHarness(src_root), bl, split=split,
-                                       run_tag=f"ref_{V._fid(src['trajectory_path'])}")
+                                       run_tag=f"ref_{V._fid(src['trajectory_path'])}_p{os.getpid()}")  # own path per run
     new = V.load_events(res.trajectory_path)
     obs = lambda evs: [volatile_norm(str(e.get("observation"))) for e in evs if e.get("type") == "step"]  # noqa: E731
     ok = not res.error and bl.i == len(bl.saved) and _steps(new) == _steps(ev) and obs(new) == obs(ev)
@@ -305,7 +312,7 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     # replay's own finding (the run is not reproduced): kept, as any unfaithful reference is.
     if not res.error or bl.overrun:
         cache.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(out), encoding="utf-8")
+        _atomic_write(f, json.dumps(out))
     return out
 
 
@@ -423,7 +430,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
             recs = list(ex.map(one, srcs))
     if memo is not None and not any(x.get("error") or x.get("ref_error") for x in recs):  # as reference(): no error kept
         memo.parent.mkdir(parents=True, exist_ok=True)
-        memo.write_text(json.dumps(recs, default=str), encoding="utf-8")
+        _atomic_write(memo, json.dumps(recs, default=str))
     return recs
 
 
