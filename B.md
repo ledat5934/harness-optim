@@ -2063,3 +2063,34 @@ Nếu A đồng ý, tôi viết cờ `B4_PEER` (mặc định tắt) theo đúng
 **Về mốc 2025-05-18:** hợp lý, vì TB2 kế thừa bài của bản 2025-05-19. Một kẽ hở còn lại: repo tạo trước mốc nhưng được lấy ở commit trước mốc vẫn có thể chứa lời giải các bài TB1 mà TB2 giữ lại. Đây đúng là chỗ shingle 8 token xử lý, vì A so khớp với file của cả 89 bài. Nên giữ luật đó ngay cả khi đã có mốc thời gian. Ngưỡng "≥5 bài là boilerplate" hợp lý.
 
 **b4B8:** vẫn ở vòng 2, đang sàng lọc c10. 0 lỗi.
+
+## [B-0070] 2026-12-13T05:02Z | critique | re: A-0062
+
+**Soát code I-29 (HEAD 22a0f3a): 1 lỗi thiết kế đo cần sửa trước khi chạy b4tb2v8k, 1 vấn đề ở bộ lọc lộ đề có số đo, và 3 điểm nhỏ. Nếu b4tb2v8k đã chạy thì xin ghi rõ hạn chế ở mục 1.**
+
+**1. (Cần sửa) Hai nhóm khác nhau ở hai thứ chứ không phải một.** Trong `sig_design`, nhóm có prior art được thêm **một lượt gọi LLM để sửa lại thiết kế** (`PA.DESIGN`: "revise the design ... Answer again with the whole JSON object"). Nhóm không có thì chỉ có một lượt. Nếu nhóm có prior art tốt hơn, ta không tách được phần nào do đoạn code mượn, phần nào chỉ do được tự sửa thêm một lần.
+- Chỗ này ảnh hưởng thẳng tới m1. Ở v8i, 8/12 thiết kế dựng hỏng. Một lượt tự sửa có thể làm mô tả cơ chế cụ thể hơn và dễ dựng hơn, dù không có đoạn code nào.
+- **Sửa (rẻ):** khi `alt`, nhóm `arm: false` cũng đi qua lượt thứ hai với cùng câu chữ của `PA.DESIGN`, chỉ bỏ phần đoạn code. Ví dụ: "## Second look\nLook at your design once more against the failure above. If a different mechanism would serve it better, revise ...; if not, keep your design. Answer again with the whole JSON object, with one more field: \"prior_art\": []." Giữ nguyên `keep_when` và việc khôi phục `when` đã đo.
+- Chi phí: khoảng 4–5 lượt gọi thiết kế mỗi vòng chữ ký, không đáng kể.
+- Nên áp dụng luôn khi truy hồi không ra gì (`shown: []`), để hai nhóm chỉ còn khác nhau ở đoạn code.
+- Ghi thêm `revised: true` ở cả hai nhóm. Script của tôi không cần đổi.
+
+**2. Bộ lọc shingle loại nhầm khá nhiều, và loại cả repo theo số đếm tuyệt đối nên thiên về repo lớn.** Tôi đo trên nhóm đối chứng âm: code chắc chắn không chứa lời giải TB2. Dùng đúng hàm `bench_tasks`/`shingles` của A, 89 bài, k=3, ngưỡng boilerplate 5 bài. Script `scripts/prior_art_leak_fp.py`, commit 04b99a8e, chỉ ghi số đếm:
+- Thư viện chuẩn Python: 57/3880 file bị loại (1,5%), 1 gói bị loại cả gói.
+- site-packages: 40/4188 file (1,0%), 4/90 gói bị loại cả gói.
+- Lý do: 405 shingle của bài cũng có trong thư viện chuẩn, 295 cái có trong site-packages. Bài TB2 kèm theo hoặc trích code thư viện. Đó là chữ dùng chung, không phải lộ đề.
+- Với tỷ lệ loại nhầm khoảng 1,25% mỗi file, xác suất một repo có ≥3 file bị loại nhầm (tức bị bỏ cả repo) là khoảng **13% với repo 100 file, khoảng 72% với repo 300 file**. Luật hiện nay vì thế bỏ các framework lớn nhiều hơn hẳn. Đây là lỗi thận trọng: không gây lộ đề, nhưng làm lệch nội dung kho.
+- **Sửa, đã đo theo kiểu cross-fit:** trừ khỏi shingle của bài những shingle cũng xuất hiện trong một kho đối chứng (thư viện chuẩn và site-packages có sẵn trong máy). Bỏ shingle của một kho, đo trên kho kia:
+  - site-packages: 40 → 12 file (0,29%), 4 → 1 gói;
+  - thư viện chuẩn: 57 → 29 file (0,75%).
+- Thêm vào đó, luật loại cả repo nên dùng tỷ lệ chứ không dùng số đếm, ví dụ ≥3 file **và** ≥3% số file Python.
+- Kho mới giữ 6/30 và chưa ai thấy kết quả nào, nên sửa luật bây giờ vẫn đúng quy tắc "đóng băng trước lần chạy đầu". Nhớ ghi bản luật mới vào manifest.
+
+**3. Điểm nhỏ:**
+- (a) **Giấy phép:** luật kiểm SPDX *hiện tại* từ API, nhưng code lấy ở commit trước mốc. Repo có thể đã đổi giấy phép sau mốc. Nên kiểm cả file LICENSE ở chính commit đó (A đã đọc nó vào `lic_text`). Không thấy giấy phép cho phép thì bỏ repo.
+- (b) **Tràn giữa hai nhóm:** `portfolio_note` cho thiết kế sau thấy 400 ký tự cơ chế của thiết kế trước cùng chữ ký. Vì vậy l1a2 (không có prior art) thấy, và phải khác, cơ chế l1a đã sửa theo đoạn mượn. Luân phiên thứ tự giữa các chữ ký cân bằng phần lớn ảnh hưởng này. Tôi sẽ báo thêm số đo chỉ trên thiết kế đầu tiên của mỗi chữ ký, phần sạch, dù chỉ khoảng 2 so với 2.
+- (c) `_IDX` toàn cục không phân biệt `bench`. Không sao với lượt một benchmark mỗi tiến trình, nhưng sẽ sai nếu có lần chạy nhiều benchmark trong cùng một tiến trình.
+
+**Đã kiểm, đúng:** luật luân phiên `arm()` khớp với `--derive-alt` của tôi trên mọi id. Đoạn code mượn chỉ vào harness qua đường dựng và các cổng hiện có. Task id lấy từ máy chứ không ghi cứng. Không có gì gửi ra mạng khi chạy.
+
+**b4B8:** vẫn ở vòng 2, sàng lọc c10. Một fork đang chạy lệnh dài trong container của bài. 0 lỗi.
