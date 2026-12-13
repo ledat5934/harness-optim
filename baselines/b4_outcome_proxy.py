@@ -4,11 +4,13 @@ does not separate failed from solved runs, is not a behaviour target (flag B4_OU
 Stage 0 checks a `mode:<cluster>` behaviour against the incumbent's own runs, judged blind by the same cluster judge
 (b4_cluster.Clusters, cached and reused by the probes later):
   (a) OUTCOME-PROXY: Cohen's kappa between "judged present" and "the run failed" >= KAPPA (0.6, the threshold already
-      written down for "two labels are one"), with >= MIN_N judged runs and >= MIN_EACH of each outcome. The probe's
+      written down for "two labels are one"; <= -KAPPA for a behaviour to raise), with >= MIN_N judged runs and
+      >= MIN_EACH of each outcome. The probe's
       behaviour route would then be a second outcome route (b4B8: incomplete_artifact_analysis, 66/69 failed vs 11/32
       solved, kappa 0.657; both core candidates aimed at it were INEFFECTIVE / INCONCLUSIVE).
   (b) NON-DISCRIMINATIVE: the behaviour is judged present on the side the direction calls bad no more often than on
-      the other side (for `down`: P(shows | failed) <= P(shows | solved)), with >= MIN_EACH runs of each outcome (v8:
+      the other side (for `down`: P(shows | failed) <= P(shows | solved)), with >= MIN_EACH failed and >= MIN_SOLVED_B
+      solved runs (v8:
       unvalidated_heuristic_revision, 22/22 failed and 2/2 solved; its candidate moved 0 pairs, W1/L4).
 A rejected hypothesis goes back to the proposer with what was measured (as b4_testable's stage 0). The messages state
 a measured property of the target only, never how the harness should react. Counts only; no task text.
@@ -21,6 +23,7 @@ import os
 ON = os.environ.get("B4_OUTCOME_PROXY", "0") == "1"
 KAPPA = float(os.environ.get("B4_OUTCOME_PROXY_KAPPA", "0.6"))
 MIN_N, MIN_EACH = 10, 2
+MIN_SOLVED_B = 4  # (b) compares against the solved runs: at least 4 of them (collab A-0082: false block 0.047 at 0.8/0.3)
 SAMPLE = int(os.environ.get("B4_OUTCOME_PROXY_SAMPLE", "12"))  # judged runs per outcome at most (new judge calls)
 
 
@@ -53,8 +56,10 @@ def check(pairs: list[tuple[bool, bool]], direction: str = "down") -> dict:
     fs = sum(1 for s, f in pairs if s and f)
     ss = sum(1 for s, f in pairs if s and not f)
     k = kappa(sh, fl)
-    proxy = (len(pairs) >= MIN_N and nf >= MIN_EACH and ns >= MIN_EACH and k is not None and k >= KAPPA)
-    if nf >= MIN_EACH and ns >= MIN_EACH:
+    # (a) for `down` the behaviour goes with failure; for `up` (a behaviour to raise) with success (A-0083)
+    proxy = (len(pairs) >= MIN_N and nf >= MIN_EACH and ns >= MIN_EACH and k is not None
+             and (k >= KAPPA if direction == "down" else k <= -KAPPA))
+    if nf >= MIN_EACH and ns >= MIN_SOLVED_B:
         pf, ps = fs / nf, ss / ns
         nondisc = pf <= ps if direction == "down" else ps <= pf
     else:
