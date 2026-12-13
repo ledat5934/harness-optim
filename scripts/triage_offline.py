@@ -5,7 +5,7 @@ A later roll of a contender on a task can only move the comparison where (a) the
 are mixed, or (b) the contender's rolls so far differ from the incumbent's constant outcome. Elsewhere (contender
 and incumbent agree, the incumbent never varies) it repeats a known value unless the contender is itself random
 there. TRIAGE runs roll k >= 2 only on informative tasks plus an audit share of the others (whose flip rate bounds the
-error of reusing roll 1 there), and scores a contender by the mean over tasks of its per-task mean.
+spread of the estimate there), and scores a contender with the unbiased stratified estimate of b4_triage.
 
 For each contender with at least two rolls this reports runs used against the full design, the score both ways,
 and the flip rate the audit would see. Usage:
@@ -36,6 +36,7 @@ def main(argv=None):
     ap.add_argument("--inc-file", default=None)
     ap.add_argument("--audit", type=float, default=0.2)
     ap.add_argument("--seeds", type=int, default=200)
+    ap.add_argument("--min-inc", type=int, default=TR.MIN_INC)
     a = ap.parse_args(argv)
     recs = [r for r in load(a.records) if r.get("phase") == "bakeoff" and not r.get("error")]
     by = defaultdict(lambda: defaultdict(list))  # cand -> task -> outcomes in run order
@@ -49,21 +50,22 @@ def main(argv=None):
         for r in load(a.inc_file):
             if r["task_id"] in tasks and not r.get("error"):
                 inc[r["task_id"]].append(1.0 if r.get("success") else 0.0)
-    inc_score = TR.task_mean({t: v for t, v in inc.items()})
+    inc_score = sum(sum(v) / len(v) for v in inc.values() if v) / max(1, sum(1 for v in inc.values() if v))
     print(f"incumbent: {round(inc_score, 4)} over {len(inc)} tasks")
     tot_full = tot_used = 0
     for c, rows in sorted(by.items()):
         if c.endswith(":fresh") or max((len(v) for v in rows.values()), default=0) < 2:
             continue
         rows = {t: v for t, v in rows.items() if t in inc}
-        full = TR.task_mean(rows)
-        used, scores, flips, audited = [], [], 0, 0
+        full = sum(sum(v) / len(v) for v in rows.values() if v) / max(1, sum(1 for v in rows.values() if v))
+        used, scores, flips, audited, fulls = [], [], 0, 0, 0
         for s in range(a.seeds):
-            kept, n, st = TR.simulate(rows, inc, a.audit, random.Random(s))
-            used.append(n)
-            scores.append(TR.task_mean(kept))
-            flips += st["audit_flips"]
-            audited += st["audited"]
+            res = TR.simulate(rows, inc, a.audit, random.Random(s), a.min_inc)
+            used.append(res["runs"])
+            scores.append(res["solve"])
+            audited += sum(x[0] for x in res["audit"])
+            flips += sum(x[1] for x in res["audit"])
+            fulls += res["full_from"] is not None
         n_full = sum(len(v) for v in rows.values())
         mu = sum(used) / len(used)
         tot_full += n_full
@@ -71,7 +73,8 @@ def main(argv=None):
         same = sum(1 for x in scores if (x > inc_score) == (full > inc_score)) / len(scores)
         print(f"{c:42s} runs {mu:5.1f}/{n_full:3d} ({mu / n_full:.0%}) score full {full:.3f} triage "
               f"{sum(scores) / len(scores):.3f} (min {min(scores):.3f} max {max(scores):.3f}); same side of the "
-              f"incumbent in {same:.0%} of audit draws; audit flips {flips}/{audited}")
+              f"incumbent in {same:.0%} of audit draws; audit flips {flips}/{audited}; switched to full in "
+              f"{fulls}/{a.seeds}")
     if tot_full:
         print(f"all contenders: {tot_used:.0f}/{tot_full} runs ({tot_used / tot_full:.0%})")
 
