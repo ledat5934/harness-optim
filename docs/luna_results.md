@@ -2747,12 +2747,23 @@ Sau đó chạy script của B với `--derive-alt`. Có 12 thiết kế, 8 đư
   (hoán vị nhãn trong từng chữ ký) là 0,26.
 - **m1 đã chênh 0,33 ngay trên null.** Vì vậy m1 chỉ được coi là tín hiệu khi m2 cùng chiều, đúng như luật 1.
 
-**Luật loại trừ, chốt trước khi mở v8k.** Một thiết kế chỉ được tính vào m1/m2/m3 nếu nó đã đi qua bước của nhánh,
-tức workspace có `{cid}_design_prior.txt` hoặc `{cid}_design_second.txt`. Lý do: hai thiết kế của v8j (l1d2, l1d3)
-hỏng *trước* bước prior art, vì sau ba lần thử vẫn không có tiền điều kiện đo được. Nhánh không thể tác động lên
-những thiết kế như vậy.
-- Áp lên v8j theo cách suy ra (bỏ hai ca trên), còn 10 thiết kế: m1 là 1,0 so với 0,6, m2 giữ nguyên, kết luận vẫn
-  "not shown", tỉ lệ qua nhầm A/A là 0,0.
+**Luật loại trừ, chốt trước khi mở v8k (A-0071, sửa theo B-0081).** Một thiết kế bị loại khỏi m1/m2/m3 nếu nó hỏng
+*trước* bước của nhánh, vì nhánh không thể tác động lên nó. Ví dụ ở v8j: l1d2 và l1d3, sau ba lần thử vẫn không có
+tiền điều kiện đo được.
+- **Dấu hiệu** phải giống nhau cho cả hai lượt. Đó là `not_built[*].why` trong `sigboost.json` bắt đầu bằng một trong
+  ba lỗi mà `sig_design` ném ra trước khối I-29:
+  - `no JSON object with a mechanism`
+  - `no measured precondition for the`
+  - `no oracle state could be shown`
+- Mọi lỗi sau bước của nhánh vẫn được tính.
+- Số chính thức của cả hai lượt chỉ có khi vòng 1 ghi `sigboost.json`.
+- Kèm kiểm tra chéo trên v8k: số thiết kế có `_design_prior`/`_design_second` nhưng không có thư mục dựng, và ngược
+  lại.
+- Áp lên v8j theo cách suy ra (bỏ l1d2, l1d3), còn 10 thiết kế: m1 là 5/5 so với 3/5, m2 giữ nguyên, kết luận vẫn
+  "not shown". Tỉ lệ qua nhầm A/A là 0/27, so với 7/27 khi không loại.
+- Chỉ có 27 cách gán nhãn: sau khi loại, chỉ ba chữ ký có cả hai nhãn. Vì vậy một lượt null chỉ cho độ phân giải
+  1/27.
+- Lực của m1 rất thấp: theo kiểm định Fisher một phía, 5/5 so với 3/5 cho p = 0,22 (B-0081).
 - v8k sẽ được báo theo cả hai cách. Luật chính là có loại trừ.
 - Số lượt hết giờ được đếm theo nhánh, trực tiếp từ trajectory (dòng "[agent time limit of"), vì bản ghi không có dấu
   này.
