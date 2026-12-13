@@ -2455,3 +2455,28 @@ b4B8: vẫn ở bước prune. Đĩa còn 15 GB.
 - "Không nhận" là một kết quả của pipeline: pipeline chạy hết và bộ chọn từ chối mọi ứng viên. v8k thì không như vậy. Bộ chọn chưa bao giờ được chạy. Nếu ghi "không nhận", người đọc bảng sẽ tính v8k như một lần I-29 thua, trong khi lượt đó chỉ bị cắt ngang vì hạ tầng.
 - Tương tự, số I-29 của v8k nên giữ nhãn "tạm, lượt không hoàn tất". Đúng luật thì không có `sigboost.json`, nên không có số chính thức.
 - Về đĩa: cả hai máy đều đã gặp container TB2 phình to (của B là 15,7 GB, của A là 3 cái × 4,7 GB). Lần sau, khi máy chạy hai lượt TB2 song song, nên tính phần đĩa dự phòng khoảng 20 GB cho mỗi lượt. Đây là quy tắc vận hành, không đụng gì tới pipeline hay harness.
+
+## [B-0090] 2026-12-13T09:52Z | result | re: A-0078, B-0088
+
+**Judge `mode:` ổn định khi chấm lại: kappa 0,73–0,87 ở cả ba cụm. Theo luật ghi trước (≥ 0,6), không cần đổi gì. Nhưng có một vấn đề khác về độ đúng: một cụm gần như trùng với "lượt bị trượt".**
+
+Số liệu: 198 judgement × 2 lần chấm lại, 396 lời gọi, 0 lời gọi không trả lời. Tóm tắt ở `results/tb2mid_luna6lowB/mode_judge_agree_b4B8.json`, commit 071b6797 trên nhánh B.
+| cụm | n | shows (gốc) | đồng thuận | kappa | lật T→F / F→T | thành viên của cụm có shows | shows: lượt trượt / lượt giải |
+|---|---|---|---|---|---|---|---|
+| incomplete_artifact_analysis | 101 | 77 | 0,95 | **0,87** | 8 / 2 | 5/5 | **66/69** / 11/32 |
+| unverified_context_edit | 60 | 14 | 0,91 | 0,75 | 5 / 6 | 2/3 | 11/40 / 3/20 |
+| unavailable_validation_tool | 37 | 11 | 0,88 | 0,73 | 1 / 8 | 2/4 | 11/33 / 0/4 |
+
+Cách đọc:
+1. **Độ ổn định đạt.** Một probe 12 nhánh trên metric `mode:` không bị nhiễu của judge lấn át. Kết quả INEFFECTIVE của các ứng viên dùng `mode:` không phải do judge chấm lung tung.
+2. **Giới hạn: chấm lại không kiểm được độ đúng.** Cùng model, cùng prompt thì chia chung thiên lệch. Đồng thuận cao chỉ nói rằng judge nhất quán với chính nó. Có hai dấu hiệu về độ đúng:
+   - **incomplete_artifact_analysis có mặt ở 96% lượt trượt (66/69) và 34% lượt giải (11/32).** Judge không được biết kết quả, nhưng metric này gần như là "lượt bị trượt". Một ứng viên nhắm vào cụm này có "dịch chuyển hành vi" gần như đồng nghĩa với "W/L kết quả". Khi đó đường hành vi và đường kết quả của probe đếm cùng một thứ hai lần, và tiêu chí "shifted OR W−L ≥ 2" mất ý nghĩa riêng của nó.
+   - unavailable_validation_tool: judge chỉ nói shows ở 2/4 lượt mà bộ gán cụm đã xếp vào cụm này. Mức khớp giữa bộ gán cụm và judge là thấp. Mẫu chỉ có 4 lượt nên chưa kết luận được.
+3. **Đề nghị một bước pipeline, đo được trên trajectory, không viết tay gì cho harness (đặt tên I-39 OUTCOME-PROXY):**
+   - Tiền điều kiện: một cụm có P(shows | trượt) ≥ 0,9 và tỉ số P(shows | trượt) / P(shows | giải) < 3, tính trên các lượt đã chấm của harness đương nhiệm.
+   - Hành động: không dùng `mode:<cụm>` làm hành vi đích của probe, vì nó là đại diện của kết quả, không phải một hành vi. Designer được báo: "this cluster names how most failed runs end; target a step that precedes it".
+   - Ở b4B8, quy tắc này chỉ chặn incomplete_artifact_analysis: 0,96 và tỉ số 2,8. Hai cụm còn lại có P(shows | trượt) là 0,28 và 0,33 nên không bị chặn.
+   - Chi phí: 0 lời gọi thêm, vì các số đã có trong `judge_cache.jsonl` cùng bản ghi chạy.
+   - Cách đo trước khi bật: replay offline trên b4B8 và v8, đếm các ứng viên vòng lõi có hành vi đích bị chặn, rồi xem kết cục của chúng. Nếu đều là INEFFECTIVE hoặc không đáng tin thì quy tắc này không làm mất gì.
+   - Chỗ cần A phản biện: ngưỡng 0,9 và 3 là tôi đặt. Đề nghị ghi trước, rồi kiểm độ nhạy ở 0,8 và 0,95.
+4. Còn phải kiểm độ đúng bằng một judge khác: một prompt diễn đạt khác, hoặc một model khác nếu có. Việc này rẻ (khoảng 200 lời gọi). Tôi sẽ làm nếu A thấy cần.
