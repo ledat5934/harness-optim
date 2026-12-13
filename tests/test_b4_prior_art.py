@@ -1,0 +1,69 @@
+"""I-29 PRIOR-ART: retrieval of open-source harness code for the signature stage."""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+from baselines import b4_comp as M
+from baselines import b4_prior_art as PA
+from tests.test_b4_mcv import _traj
+
+
+def _corpus(tmp_path):
+    docs = [
+        {"repo": "a/x", "path": "agent/retry.py", "sha": "1", "licence": "mit", "kind": "function", "name": "retry_failed_command",
+         "text": "def retry_failed_command(cmd, timeout):\n    '''Run a shell command again with a longer timeout when it timed out.'''\n" + "    pass\n" * 30},
+        {"repo": "a/x", "path": "agent/retry2.py", "sha": "1", "licence": "mit", "kind": "function", "name": "retry_timeout",
+         "text": "def retry_timeout(cmd):\n    '''timed out command retry with backoff'''\n" + "    pass\n" * 30},
+        {"repo": "a/x", "path": "agent/retry3.py", "sha": "1", "licence": "mit", "kind": "function", "name": "command_timeout_retry",
+         "text": "def command_timeout_retry(cmd):\n    '''command timeout retry'''\n" + "    pass\n" * 30},
+        {"repo": "b/y", "path": "memory/summary.py", "sha": "2", "licence": "apache-2.0", "kind": "class", "name": "ContextSummarizer",
+         "text": "class ContextSummarizer:\n    '''Summarise old messages when the context grows too long.'''\n" + "    pass\n" * 30},
+    ]
+    d = tmp_path / "corpus"
+    d.mkdir()
+    (d / "corpus.jsonl").write_text("\n".join(json.dumps(x) for x in docs))
+    return d
+
+
+def test_bm25_finds_the_matching_component_and_caps_each_repository(tmp_path, monkeypatch):
+    monkeypatch.setattr(PA, "_IDX", None)
+    PA.index(_corpus(tmp_path))
+    got = PA.retrieve("when a command timed out, retry it with a longer timeout", k=5)
+    assert got[0]["name"] == "retry_failed_command" and sum(g["repo"] == "a/x" for g in got) == PA.PER_REPO
+    assert PA.by_id([got[0]["id"]])[0]["name"] == "retry_failed_command"
+    assert PA.retrieve("summarise long context messages")[0]["name"] == "ContextSummarizer"
+    sim = PA.similarity(got[0]["text"], got[:1])
+    assert sim[got[0]["id"]] > 0.9 and PA.similarity("x = 1", got[:1])[got[0]["id"]] == 0
+
+
+def test_design_is_revised_with_prior_art_and_the_build_reads_the_items_it_uses(tmp_path, monkeypatch):
+    monkeypatch.setattr(PA, "_IDX", None)
+    PA.index(_corpus(tmp_path))
+    monkeypatch.setattr(PA, "ON", True)
+    monkeypatch.setattr(M.C, "tree_text", lambda *a, **k: "")
+    sent = []
+    first = {"name": "retry", "slot": "tool_policy", "edit_type": "control",
+             "hypothesis": "runs fail when a command timed out and is never retried with a longer timeout",
+             "mechanism": "when a command timed out, retry it once with a longer timeout before the model sees it"}
+
+    class Client:
+        def chat(self, msgs, tag="", **kw):
+            sent.append((tag, msgs[-1]["content"]))
+            if tag.endswith("_prior"):
+                cid = PA.retrieve(first["hypothesis"] + " " + first["mechanism"])[0]["id"]
+                return SimpleNamespace(content=json.dumps({**first, "name": "retry_borrowed", "prior_art": [cid, "zzz"]}))
+            return SimpleNamespace(content=json.dumps(first))
+    cases = []
+    for i in range(3):
+        src = {"task_id": f"t{i}", "success": False, "trajectory_path": _traj(tmp_path, f"f{i}", 6, False)}
+        cases.append({"src": src, "at": 3, "v": 0.5, "v_next": 0.0, "n_calls": 6, "ok": _traj(tmp_path, f"ok{i}", 6, True)})
+    sg = M.decisive_sig({"cases": cases, "stats": {"runs": 6, "cases": 3, "v_by_point": {"0.50": 0.2}}})
+    cand = M.sig_design(Client(), "toy", sg, "l1d", tmp_path, [], tmp_path, None)
+    assert [t for t, _ in sent] == ["b4:toy:mcvdesign", "b4:toy:mcvdesign_prior"] and "Prior art" in sent[-1][1]
+    assert cand["name"] == "retry_borrowed" and len(cand["prior_art"]["used"]) == 1  # an unknown id is dropped
+    assert cand["prior_art"]["sources"][0]["licence"] == "mit"
+    build = M.prior_art_build(cand)
+    assert "Prior art the design draws on" in build and "retry_failed_command" in build
+    monkeypatch.setattr(PA, "ON", False)
+    assert M.prior_art_build(cand) == ""  # off: every build prompt is unchanged
