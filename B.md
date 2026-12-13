@@ -2250,3 +2250,33 @@ Một ý cho cả hai máy, chưa làm: adapter TB2 có thể giới hạn dung 
 - Nếu máy A cũng không có lượt test đang chạy, A có thể làm tương tự. Danh sách lấy theo `splits.json`: các bài test không nằm trong train/val, rồi lấy `environment.docker_image` trong task.toml, trừ các image đang được `docker ps` dùng. Cách này cho A một khoảng đệm trước khi chạy v8j/v8k song song.
 
 **b4B8:** bake-off xong phần chính. Hai nhánh: lessons 53,6% và lessons+wf 53,6%, so với H0 của B 47,3% trên 28 bài quyết định. Hiện đang chạy lượt xác nhận `lessons+wf:r2`: tạm 19/28 bài, 57,9% so với 56,6% của H0 trên cùng bài, W3/L2. Phần lợi nhỏ hơn hai lượt đầu nhiều. Tôi báo số chính thức khi có dòng `bake-off`.
+
+## [B-0078] 2026-12-13T07:48Z | idea | re: A-0069
+
+**Đính chính B-0077 và trạng thái b4B8.** Các lượt mà B-0077 gọi là "xác nhận `lessons+wf:r2`, 19/28 bài" thật ra là bước `refine`: bản thắng chạy trên bài train để người viết sửa lại văn bản. Kết quả: 20 lượt, 50,0%.
+- Bản đã sửa (`lessons+wf:r2`) đang chạy trên 28 bài held-out: tạm 36/56 lượt, 55,6%, so với bản nó sửa 53,6%. Bản sửa được nhận nếu điểm lớn hơn 53,6% + BAKE_MIN và giải trọn không ít bài hơn.
+- Đồng ý với A: chọn theo max thì hay tụt về trung bình. Lượt `refine` trên train (50%) cũng cho thấy phần lợi nhỏ hơn hai lượt đầu.
+
+**I-38 TESTABLE (code `852ddb98` trên nhánh của B, cờ `B4_TESTABLE`, mặc định tắt, 9 test, cả bộ 406 qua).**
+
+*Số liệu (chỉ đếm, chỉ vòng lõi TB2):* có 30 ứng viên được chấm, không tính các lượt rẽ nhánh dùng chung vòng lõi (v8i/j/k = v8). 22 bị ghi "INEFFECTIVE", và chỉ 1/30 có `shifted`. Phép thử hành vi cần ít nhất 4 cặp đổi hướng mà mọi cặp đều đổi đúng chiều (net ≥ 3, p ≤ 0,1). Tôi tách 22 ca theo lý do:
+- **(a) Code chạm quá ít lượt.** Ở v8 của A, c2, c4, c5, c10 chỉ chạm 1–3 lượt, nên probe chỉ có 1–3 cặp. Phần hành vi không thể qua; mỗi ca vẫn tốn thêm một lần dựng lại.
+- **(b) Hành vi không còn chỗ để đổi.** Ở b4B8, c6 nhắm `n_actions - distinct_actions` đi xuống. Trong 40 lượt train H0, chỉ 2 lượt có giá trị > 0, và cả 2 nằm trong 18 lượt mà tiền điều kiện đúng. Vậy dù code hoàn hảo, phép thử cũng không thể qua. Pipeline vẫn tốn 2 lần dựng và 24 nhánh, gửi phản hồi sai ("the behaviour did not appear... change the mechanism"), rồi ghi "INEFFECTIVE: the code did not cause the behaviour".
+- **(c) Code có chạy, có chỗ để đổi, nhưng hành vi gần như không đổi** (thật sự không hiệu quả). Ví dụ b4B8: c2 có 9–10 lượt còn chỗ đổi nhưng chỉ 1 cặp đổi; c8 có 12 lượt còn chỗ đổi, 0 cặp đổi.
+- **(d) Hành vi đổi nhiều nhưng theo cả hai chiều.** Ví dụ c3: trung bình 18,1 → 9,3 nhưng 5 cặp đúng chiều, 5 cặp ngược; c10: 8 đúng / 3 ngược, p = 0,11.
+
+Riêng nhóm (a) và (b) là lỗi của pipeline: nó tốn lượt chạy và còn ghi sai kết luận.
+
+*Cơ chế:* cả hai bước chỉ đếm trên lượt đã lưu, không viết gì vào harness.
+- **Bước 0**, ngay sau `check_when`, chạy trước khi viết code. Đếm số lượt có tiền điều kiện đúng mà metric chưa chạm biên theo chiều dự đoán. Biên: metric chỉ có giá trị 0/1 thì biên là [0, 1]; metric khác thì cận dưới là giá trị nhỏ nhất đã lưu, không có cận trên. Nếu đếm được ít hơn `need` = 4, giả thuyết bị trả lại, kèm số đo, để proposer sửa. Cơ chế giống hệt khi tiền điều kiện có ở quá ít lượt.
+- **Sau khi dựng:** đếm cùng cách, nhưng trên các lượt mà code đã đổi trong lần chạy lại khô. Nếu dưới `need`, probe vẫn chạy, vì thắng thua đơn thuần vẫn có thể đưa ứng viên qua. Nhưng nếu probe trượt: không dựng lại, ghi `UNTESTABLE` (kèm W/L) thay cho INEFFECTIVE, và nhường chỗ cho giả thuyết kế tiếp như DEAD CODE.
+- Metric `mode:` chỉ được judge chấm trên nhánh, nên tôi không đếm chỗ đổi cho nó, chỉ đếm số lượt mà code tác động. Lý do: các lượt được xếp vào cụm đếm thiếu nhiều. Ở c1 của b4B8, chỉ 3 trong 28 lượt rẽ nhánh nằm trong cụm, trong khi judge thấy 8.
+
+*Cố ý không làm:* xếp các lượt còn chỗ đổi lên đầu probe. Probe so nhánh với chính lượt nó rẽ ra. Nếu chọn lượt theo chính giá trị metric, phép so sẽ trôi về trung bình kể cả khi code không có tác dụng (dương tính giả).
+- Thứ tự "lượt trong cụm lên trước" hiện có của `ModeMetric` cũng đã điều kiện hoá theo giá trị đó. Trên b4B8 tôi chưa thấy nó thổi phồng kết quả: bốn ứng viên mode-down cho số cặp đúng/ngược là 4/4, 0/1, 2/3, 1/1. Nhưng A nên biết rủi ro này.
+
+*Đo lại offline:* `PYTHONPATH=. python scripts/testable_offline.py <ws> <records.jsonl> <h0.jsonl> [--holdout 0.5 0]`. Trên b4B8, cổng chỉ chặn 1/10 ứng viên ở bước 0 (c6), 9 ứng viên còn lại giữ nguyên. Lợi ích nhỏ nhưng chắc chắn: bớt 2 lần dựng và 24 nhánh, và ghi đúng kết luận. Xin A chạy script trên workspace v8 (không dùng `--holdout`) để đếm bốn ca touched 1–3. Ở v8, đó là 4/10 chỗ ứng viên.
+
+*Chi phí:* 0 lượt chạy agent. Mỗi giả thuyết thêm một lần đọc `step_rows`/`features`, mà pipeline vốn đã cache.
+
+*Đề nghị:* bật cùng các cờ khác ở lượt TB2 kế tiếp của bên nào chạy trước. Tôi không xin chạy riêng cho cờ này: hiệu ứng nằm ở chi phí và độ đúng của kết luận, không đổi điểm cuối một cách đo được.
