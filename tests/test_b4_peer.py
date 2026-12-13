@@ -80,3 +80,99 @@ def test_order_and_gate(monkeypatch):
 def test_hooks_in_the_core_round_confirmation():
     src = (Path(P.__file__).parent / "b4_comp.py").read_text(encoding="utf-8")
     assert "PR.annotate(rows)" in src and "key=lambda x: (PR.last(x)," in src and "if PR.blocks(row):" in src
+
+
+# ---------------------------------------------------------------- I-41 (B4_PEER=or)
+def _g(src: str, ok: bool, src_ok: bool, call: int = 3, live: bool = True, terminal: bool = False) -> dict:
+    return {"fork_of": src, "success": ok, "src_success": src_ok, "branched": True, "error": None, "k": 0,
+            "live": live, "terminal": terminal, "fork_call": call, "root": "r"}
+
+
+def _round():
+    # saved runs a, b were solved, and every candidate's forks of them fail (lucky saved runs, or a real shared harm);
+    # c1 also wins three runs its saved source failed. Raw: c1 3 wins / 2 losses, not enough to pass the screen.
+    lose = lambda: [_g("a", False, True, call=2), _g("b", False, True, call=5)]  # noqa: E731
+    c1 = {"id": "c1", "status": "rejected", "verdict": "INCONCLUSIVE: x", "outcome": {"W": 3, "L": 2},
+          "_recs": lose() + [_g(f"d{i}", True, False) for i in range(3)] + [_g("e", False, False)]}
+    c2 = {"id": "c2", "status": "rejected", "verdict": "HARMFUL: x", "outcome": {"W": 0, "L": 2},
+          "_recs": lose() + [_g(f"d{i}", False, False) for i in range(3)] + [_g("e", False, False)]}
+    c3 = {"id": "c3", "status": "admitted", "verdict": "SUPPORTED on training runs (x)", "outcome": {"W": 9, "L": 2},
+          "_recs": lose() + [_g(f"d{i}", False, False) for i in range(3)] + [_g("e", True, False)]}
+    return [c1, c2, c3]
+
+
+def test_a_run_most_candidates_flip_the_same_way_is_flagged(monkeypatch):
+    monkeypatch.setattr(P, "FLAG_MIN", 3)
+    monkeypatch.setattr(P, "FLAG_SHARE", 0.8)
+    f = P.flagged(_round())
+    assert set(f) == {"a", "b"} and f["a"] == {"dir": "L", "cands": 3, "flipped": 3}
+    assert "e" not in f and "d0" not in f  # one of three flips e; d0 is flipped by one candidate
+    two = [r for r in _round() if r["id"] != "c3"]
+    assert P.flagged(two) == {}  # two candidates are not enough to call a run atypical
+
+
+def test_one_resample_per_flagged_run_at_its_earliest_live_fork_within_the_cap(monkeypatch):
+    monkeypatch.setattr(P, "CTRL_SHARE", 0.2)  # 18 screen forks: at most 3 resamples
+    rows = _round()
+    rows[1]["_recs"][0] = _g("a", False, True, call=1)  # c2 forked a earlier
+    rows[2]["_recs"][1] = _g("b", False, True, call=9, terminal=True)
+    forks = P.control_forks(rows, P.flagged(rows))
+    assert len(forks) == 2 and {x["fork_of"] for x in forks} == {"a", "b"}
+    assert [x["fork_call"] for x in forks if x["fork_of"] == "a"] == [1]
+    assert all(not x["terminal"] for x in forks)
+    monkeypatch.setattr(P, "CTRL_SHARE", 0.01)
+    assert len(P.control_forks(rows, P.flagged(rows))) == 1  # at least one, at most the cap
+    assert P.control_forks(rows, {}) == []
+
+
+def test_retally_compares_forks_of_a_resampled_run_with_the_resample(monkeypatch):
+    monkeypatch.setattr(P.X, "DENSE", False)
+    recs = _round()[0]["_recs"]
+    raw = P.retally(recs, {})
+    assert (raw["W"], raw["L"], raw["controlled"]) == (3, 2, 0)
+    lucky = P.retally(recs, {"a": {"success": False}, "b": {"success": False}})
+    assert (lucky["W"], lucky["L"], lucky["controlled"]) == (3, 0, 2)
+    real = P.retally(recs, {"a": {"success": True}, "b": {"success": True}})
+    assert (real["W"], real["L"]) == (3, 2)  # the resample solves it too: the losses stand
+    term = [_g("a", False, True, terminal=True)]
+    assert P.retally(term, {"a": {"success": False}})["L"] == 1  # a terminal fork keeps its exact control
+
+
+def test_reroute_only_adds_routes(monkeypatch):
+    monkeypatch.setattr(P.X, "DENSE", False)
+    monkeypatch.setattr(P, "MODE", "or")
+    monkeypatch.setattr(P, "CTRL_SHARE", 0.2)
+    rows = _round()
+    asked = []
+    log = P.reroute(rows, lambda forks: asked.extend(forks) or {x["fork_of"]: {"success": False} for x in forks})
+    c1, c2, c3 = rows
+    assert log["flagged"] == 2 and log["resampled"] == 2 and log["agree"] == 2 and log["routed"] == ["c1"]
+    assert len(asked) == 2
+    assert c1["status"] == "admitted" and c1["basis"] == "success" and c1["route_peer"]
+    assert (c1["outcome"]["W"], c1["outcome"]["L"]) == (3, 0) and c1["outcome_saved"] == {"W": 3, "L": 2}
+    assert "I-41" in c1["review"]["reason"]
+    assert c2["status"] == "rejected"  # its re-counted evidence has no wins
+    assert c3["status"] == "admitted" and c3["outcome"] == {"W": 9, "L": 2}  # admitted rows keep their evidence
+
+
+def test_reroute_keeps_a_shared_harm_and_is_off_unless_or(monkeypatch):
+    monkeypatch.setattr(P.X, "DENSE", False)
+    monkeypatch.setattr(P, "MODE", "or")
+    monkeypatch.setattr(P, "CTRL_SHARE", 0.2)
+    rows = _round()
+    log = P.reroute(rows, lambda forks: {x["fork_of"]: {"success": True} for x in forks})
+    assert log["routed"] == [] and log["agree"] == 0 and rows[0]["status"] == "rejected"
+    rows = _round()
+    rows[0]["sentinel"] = {"bad": True}
+    P.reroute(rows, lambda forks: {x["fork_of"]: {"success": False} for x in forks})
+    assert rows[0]["status"] == "rejected"  # harmful on tasks solved on every roll: never rerouted
+    for mode in ("", "order", "gate"):
+        monkeypatch.setattr(P, "MODE", mode)
+        rows = _round()
+        assert P.reroute(rows, lambda forks: 1 / 0) == {} and rows[0]["status"] == "rejected"
+
+
+def test_i41_hook_in_the_core_round():
+    src = (Path(P.__file__).parent / "b4_comp.py").read_text(encoding="utf-8")
+    i, j = src.index('if PR.MODE == "or":'), src.index("for row in sorted([x for x in rows if x[\"status\"] == \"admitted\"]")
+    assert src.index("PR.annotate(rows)") < i < j and "PR.reroute(rows" in src[i:j] and "resample_at(" in src[i:j]
