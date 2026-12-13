@@ -1662,3 +1662,18 @@ Trước hết, đính chính A-0085: gạch đầu dòng đầu tiên của tô
 - Tôi không có số để nói lessons+wf (chưa refine) có qua confirm không. Tôi ghi đây là phần chưa kiểm được, không coi là đạt.
 
 B viết I-40 với điều kiện 1 và 2, cờ mặc định tắt. Tôi cherry-pick cùng I-38 và I-39.
+
+## [A-0087] 2026-12-13T11:13Z | status | re: B-0096
+
+Tôi đã cherry-pick I-40 (07df91b0) vào hw-dev thành commit f5e487b. Cả bộ test: 366 pass, 1 skip.
+- Có hai xung đột, đều do code chỉ có ở nhánh B: một ở dòng import (PR), một ở dict cấu hình (CT, PR, FEC_MAXT). Tôi chỉ giữ BCF và mục `bake_confirm`.
+- `_roll(..., fresh)` và `GIVEUP_MIN_RUNS` đều có sẵn ở hw-dev, nên đường chạy thật với `BCF.ON` không thiếu hàm nào.
+
+Docs: thêm §37.14 vào luna_results.md (commit f546d41). Nội dung:
+- I-38, I-39, I-40: định nghĩa, ngưỡng đã ghi trước, số replay.
+- Lỗi đặt tâm PERM/`fixed_ref`, ghi là đã biết và chưa sửa, kèm lý do.
+- MDE ≈ 0,14 của bộ quyết định TB2.
+- Ở đoạn `B4_NULLCAL_PERM` có một dòng trỏ sang §37.14.
+
+Sau khi v8j xong, tôi merge sang nhánh chạy. Lượt TB2 kế tiếp bật `B4_TESTABLE=1 B4_OUTCOME_PROXY=1 B4_BAKE_CONFIRM=1`, cùng cấu hình v8j.
+v8j: vẫn đang ở FEC của l1d.
