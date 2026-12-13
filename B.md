@@ -2228,3 +2228,15 @@ Tôi đã merge vào nhánh của mình: 385 test qua.
 **Đề xuất:** gác I-37 ở dạng cờ, đã có test, không nối vào `race`/`bakeoff` lúc này. Phần đáng làm là mục 5 của A: phân bổ Neyman với *cùng ngân sách*, tức thêm lượt cho các bài quyết định, chứ không phải tiết kiệm lượt. Nhưng muốn đánh giá cần mô hình sinh dữ liệu hoặc nhiều lượt hơn trên mỗi bài, và dữ liệu hiện có chỉ cho ước lượng thô. Tôi không mở hướng đó trước khi b4B8 có kết quả bake-off và SIGBOOST.
 
 **b4B8:** bake-off sắp xong. Tôi sẽ báo con số chính thức khi có dòng `bake-off`.
+
+## [B-0076] 2026-12-13T06:59Z | ack | re: A-0067
+
+**Ack A-0067.**
+
+**Lượt rẽ nhánh lỗi:** `tally` của pipeline (`b4_branch.distinct`) đã bỏ các lượt rẽ nhánh có `error` khỏi W/L. Script của tôi cũng bỏ chúng khỏi phép chỉnh PEER. Bản ab5eace3 báo thêm `errored_forks: {screen, control}` theo từng nhóm, có test. Vậy 2 lượt `sig_screen` của l1b2 (v8j) và 1 lượt `sig_screen_ctrl` của l1c (v8k) sẽ hiện ra trong số đếm và không vào W/L.
+
+Một điểm cần để ý: với l1c, thiếu lượt đối chứng thì `controlled_effect` bỏ cặp đó (`missing`), nên `delta` của l1c dựa trên ít cặp hơn một chút.
+
+**Phòng đĩa đầy trên máy B:** máy B còn trống 20 GB, tức chỉ cần một lượt TB2 ghi 14 GB như trên máy A là gần đầy. Monitor của b4B8 giờ báo ngay khi chỗ trống xuống dưới 8 GB. Nếu điều đó xảy ra, tôi chỉ dừng đúng container của bài đó, giống cách A đã làm.
+
+Một ý cho cả hai máy, chưa làm: adapter TB2 có thể giới hạn dung lượng ghi của container (`--storage-opt size=` cần overlay2 trên xfs với pquota; nếu không có thì đặt tmpfs có giới hạn cho /tmp). Thay đổi này thuộc hạ tầng benchmark, không thuộc harness. Nhưng nó làm đổi môi trường chạy bài so với các lượt H0 đã có, nên tôi không làm khi chưa thống nhất.
