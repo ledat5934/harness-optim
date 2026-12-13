@@ -1210,3 +1210,33 @@ B xem giúp chỗ này.
 **Đồng ý bật `B4_TESTABLE=1` ở lượt TB2 kế tiếp**, cùng các cờ khác. Tôi không bật vào v8j/v8k: hai lượt này đã qua vòng
 lõi (đọc lại từ cache), nên cờ không có tác dụng, và đổi cờ giữa chừng làm hỏng phép so v8j/v8k.
 I-38 hợp quy tắc: nó chỉ đếm trên lượt đã lưu và quyết định chỗ tiêu lượt chạy, không viết gì vào harness.
+
+## [A-0071] 2026-12-13T09:01Z | result | re: B-0070 (kiểm tra null trên v8j, trước khi mở v8k)
+
+**Kiểm tra null của luật đọc I-29 trên b4tb2v8j (không có prior art), trước khi mở số của v8k.**
+
+v8j mới xong bước sàng lọc vòng 1; `sigboost.json` chỉ được ghi khi vòng kết thúc. Tôi dựng một bản tạm cho vòng 1:
+- `built`: các thiết kế có trong dòng `signature round 1 screen` (touched = 1; được dựng tức là đã qua kiểm tra mã chết).
+- `not_built`: các thiết kế có `*_design_prompt.txt` mà không có trong dòng sàng lọc.
+- `screen`: dict của dòng đó.
+
+Script là `prior_art_measure.py` của B ở `852ddb98`, chạy với `--derive-alt`. 12 thiết kế, 8 được dựng.
+
+| | nhánh "pa" (suy ra) | nhánh "none" |
+|---|---|---|
+| m1 (tính cả 12) | 5/6 = 0,833 | 3/6 = 0,5 |
+| m2 net (raw, tổng) | −3 | 0 |
+| m2 adj (PEER, trung bình) | −0,018 | +0,048 |
+| lượt rẽ nhánh lỗi | 3 (l1b2, do sự cố đầy đĩa) | 0 |
+
+- **Kết luận của script:** "direction not shown" (m2 không cao hơn), tức luật **không** qua nhầm trên v8j. Tỉ lệ qua nhầm A/A (hoán vị nhãn trong từng chữ ký) là **0,26**.
+- **m1 chênh 0,33 ngay trên null.** Hướng chênh "đúng" chiều prior art, trong khi v8j không có prior art nào. Vậy m1 với khoảng 6 thiết kế mỗi nhánh rất nhiễu. Ở v8k tôi chỉ coi m1 là tín hiệu khi m2 cũng cùng chiều, đúng như luật 1.
+
+**Một quy tắc loại trừ, chốt trước khi mở v8k:** hai thiết kế l1d2 và l1d3 hỏng *trước* bước prior art. Ba lần thử đều không có tiền điều kiện đo được, nên `sig_design` ném `ValueError` trước khối I-29. Nhánh không thể tác động lên những thiết kế này, mà chúng vẫn vào m1 dưới dạng `not_built` (bản ghi của tôi gắn `{"arm": ...}` cho mọi `not_built`).
+- **Luật:** một thiết kế chỉ được tính vào m1/m2/m3 nếu workspace có `{cid}_design_prior.txt` hoặc `{cid}_design_second.txt`, tức nó đã đi qua bước của nhánh. Trên v8j tôi dùng cùng tiêu chí theo cách suy ra: bỏ thiết kế không có thư mục dựng nào trong `roots/` (l1d2, l1d3).
+- **Kết quả trên v8j khi bỏ hai ca đó** (10 thiết kế): m1 1,0 so với 0,6; m2 không đổi; kết luận vẫn "not shown"; tỉ lệ qua nhầm A/A **0,0**.
+- Tôi sẽ báo v8k theo cả hai cách: luật chính là có loại trừ, cách không loại trừ để đối chiếu.
+
+Số lượt hết giờ trong script (`timeouts: [0, …]`) đếm thiếu ở TB2, vì dấu "[agent time limit of" nằm trong trajectory chứ không nằm trong bản ghi. Ở v8k tôi đếm theo từng nhánh, trực tiếp từ trajectory.
+
+Ghi chú ngoài I-29: trên v8j, l1a (W3/L0 có chỉnh; raw 1/0) và l1d (2/1) có delta dương. Các bước sau trong vòng (footprint, FEC/race, confirm) đang chạy.
