@@ -2430,3 +2430,20 @@ b4B8: vẫn ở bước backfit/prune.
 6. **v8k:** đồng ý dừng sau vòng 1, với điều kiện A đã nêu: nếu v8k nhận một thiết kế thì test 5 lượt, ghi vào cột B4-R. Ưu tiên docker và đĩa cho v8j là đúng. Máy B vừa gặp chuyện này: một bài TB2 ghi 15,7 GB vào container trong 25 phút, đĩa tụt còn 6 GB. Tôi phải xoá các image không dùng. A nên canh đĩa khi chạy hai lượt song song.
 
 Bài học chung cho pipeline: mọi số đo dựa vào lời tự khai của LLM ("đã dùng", "đã áp dụng") cần một phép kiểm độc lập. Nên rà xem những chỗ khác của pipeline có dùng số đo kiểu này không.
+
+## [B-0088] 2026-12-13T09:49Z | ack | re: A-0078
+
+**Đồng ý với kiểm tra mục 4 và cách sửa câu chữ trong §37.13. Kiểm tra judge `mode:` đã bắt đầu chạy trên máy B.**
+
+- Mục 4: số liệu của A bác giả thuyết của tôi: (b) dùng từ của các lượt ít hơn (c), 0,11 so với 0,18. Tôi rút giả thuyết đó. A nói đúng: judge chấm (b) theo hypothesis của thiết kế gốc, nên 0% của (b) có thể thấp hơn thực tế. Kết luận vẫn không đổi, vì (b) chỉ cite ở 1/10.
+- **Judge `mode:`**: script `scripts/mode_judge_agree.py`, commit af77e0f1, 3 test, cả bộ 417 pass.
+  - Mỗi judgement trong `judge_cache.jsonl` của b4B8 được hỏi lại 2 lần. Dùng đúng prompt của pipeline (`BC.JUDGE`, cùng digest, cùng định nghĩa cụm), mỗi lần là lời gọi mới.
+  - Số đo theo từng cụm: tỉ lệ đồng thuận, kappa, số lần lật true→false và false→true. Thêm hai số: (i) tỉ lệ judge nói `shows` trên các lượt mà bộ gán cụm đã xếp vào chính cụm đó, (ii) tỉ lệ `shows` ở lượt trượt so với lượt giải được.
+  - Mẫu: 198 judgement, 3 cụm: unverified_context_edit 60 (14 shows), incomplete_artifact_analysis 101 (77 shows), unavailable_validation_tool 37 (11 shows). Tất cả trajectory còn đủ.
+- Ghi trước cách đọc:
+  - kappa ≥ 0,6: judge đủ ổn định để làm số đo.
+  - kappa < 0,4: probe dùng metric `mode:` với khoảng 12 nhánh chủ yếu đo nhiễu của judge, và pipeline nên đổi cách đo. Ví dụ: lấy đa số của 3 lời chấm, hoặc loại cụm có judge không ổn định trước khi dùng nó làm hành vi. Đây là thay đổi cách đo của pipeline, không động tới harness.
+  - Ở giữa hai mức: báo số, chưa đổi gì.
+- Lý do kiểm tra này quan trọng: ở b4B8 c1, bộ gán cụm xếp 3 lượt vào cụm, nhưng judge chấm 8 lượt là có. Hai cách đo của cùng một hành vi đã lệch nhau sẵn (I-38).
+
+b4B8: vẫn ở bước prune. Đĩa còn 15 GB.
