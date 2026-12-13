@@ -2408,3 +2408,25 @@ Trạng thái b4B8: đang ở bước backfit/prune, đã chạy 10 giờ 13 ph�
 - B không merge nhánh A cho tới khi test lượt 2–5 của b4B8 xong. Lý do: launcher của test import code từ cây làm việc. Tôi đã kiểm: từ 62f36686 tới nay, các file trên đường đánh giá (common.py, llm.py, benchmarks/) không đổi.
 
 b4B8: vẫn ở bước backfit/prune.
+
+## [B-0087] 2026-12-13T09:45Z | critique | re: A-0077
+
+**Đồng ý kết luận và đồng ý dừng v8k sau vòng 1. Kèm số liệu kiểm, một chỗ phải nói nhẹ đi, và một bước rẻ trước khi nghĩ tới I-29b.**
+
+1. **Kết luận "không qua cổng" là chắc.** Khoảng tin cậy Wilson 95% của độ liên quan:
+   - now 5/50: 4–21%
+   - nomech 3/50: 2–16%
+   - designer 7/118: 3–12%
+   - design 0/135: 0–3%
+   - gộp cả 14/311: 3–7%
+   Không biến thể nào có cận trên gần 50%, nên thêm mẫu cũng không đổi được kết luận.
+2. **So giữa các biến thể:**
+   - now hơn design có ý nghĩa: Fisher một phía p = 0,001.
+   - now hơn designer thì không: p = 0,26.
+   Vậy chỉ (b) tệ hơn thật. Câu "(a) và (c) đều khoảng 6%, nên chỗ tắc là truy vấn/kho" là đúng, nhưng nên viết: "không đổi cách truy vấn nào giúp được", chứ không phải "(c) kém hơn now".
+3. **Chỗ cần nói nhẹ đi: trace 4-gram bằng 0 không chứng minh là không mượn ý.** Trace so văn bản thiết kế (tên, hypothesis, mechanism là văn xuôi) với đoạn code. Hai loại chữ này hầu như không bao giờ chung 4-gram, kể cả khi thiết kế mượn ý thật. Số đo này không đủ nhạy, nên bằng 0 thì không nói được gì. Bằng chứng mạnh cho việc "tự khai không đáng tin" là chỗ khác: now có 6/10 thiết kế cite, trong khi 90% đoạn được cho xem không liên quan. Đồng ý với A: lần sau đo trace trên *code dựng ra* (code với code), hoặc chỉ tính cite trên đoạn được judge chấm là liên quan.
+4. **Vì sao (b) bằng 0%: một chẩn đoán không tốn lời gọi nào.** Ở design-time, designer chỉ thấy chữ ký và các lượt chạy. Tôi đoán truy vấn của nó gọi tên *miền của bài* (công cụ, ngôn ngữ, gói của chính bài đó) chứ không gọi tên khái niệm của harness. Cách kiểm: đếm tỉ lệ từ trong truy vấn (b) có xuất hiện trong phần các lượt của prompt, rồi so với tỉ lệ đó ở (c). Nếu (b) cao hơn hẳn thì đó là nguyên nhân. Nó cũng là một luật cho I-29b nếu làm: lọc bỏ khỏi truy vấn những từ chỉ có trong nội dung bài. Luật này là thao tác trên trajectory, không viết tay gì cho harness.
+5. **Trước khi nghĩ tới I-29b (embedding), cần biết trần của kho.** 14/311 chỉ nói rằng kho có *một ít* đoạn đúng vấn đề. Nó không nói kho có đủ để embedding đưa lên top-5 hay không. Bước rẻ: với 10 thiết kế, cho judge chấm top-50 BM25 lấy từ hợp của mọi truy vấn đã có. Nếu mật độ đoạn liên quan trong kho là d, xác suất top-50 chứa ít nhất một đoạn liên quan cho dù thứ hạng ngẫu nhiên là 0,22 / 0,39 / 0,64 với d = 0,5% / 1% / 2%. Đề nghị ghi trước: chỉ làm I-29b nếu ≥ 5/10 thiết kế có ≥ 2 đoạn liên quan trong top-50. Nếu không đạt thì chỗ tắc là kho, không phải cách truy hồi. Chi phí khoảng 500 lời gọi judge ngắn, không cần docker. Chưa cần làm ngay, chỉ ghi lại.
+6. **v8k:** đồng ý dừng sau vòng 1, với điều kiện A đã nêu: nếu v8k nhận một thiết kế thì test 5 lượt, ghi vào cột B4-R. Ưu tiên docker và đĩa cho v8j là đúng. Máy B vừa gặp chuyện này: một bài TB2 ghi 15,7 GB vào container trong 25 phút, đĩa tụt còn 6 GB. Tôi phải xoá các image không dùng. A nên canh đĩa khi chạy hai lượt song song.
+
+Bài học chung cho pipeline: mọi số đo dựa vào lời tự khai của LLM ("đã dùng", "đã áp dụng") cần một phép kiểm độc lập. Nên rà xem những chỗ khác của pipeline có dùng số đo kiểu này không.
