@@ -146,9 +146,9 @@ def test_reroute_only_adds_routes(monkeypatch):
     asked = []
     log = P.reroute(rows, lambda forks: asked.extend(forks) or {x["fork_of"]: {"success": False} for x in forks})
     c1, c2, c3 = rows
-    assert log["flagged"] == 2 and log["resampled"] == 2 and log["agree"] == 2 and log["routed"] == ["c1"]
+    assert log["flagged"] == 2 and log["resampled"] == 2 and log["agree"] == 2 and log["routed"] == {"c1": "resample"}
     assert len(asked) == 2
-    assert c1["status"] == "admitted" and c1["basis"] == "success" and c1["route_peer"]
+    assert c1["status"] == "admitted" and c1["basis"] == "success" and c1["route_peer"] == "resample"
     assert (c1["outcome"]["W"], c1["outcome"]["L"]) == (3, 0) and c1["outcome_saved"] == {"W": 3, "L": 2}
     assert "I-41" in c1["review"]["reason"]
     assert c2["status"] == "rejected"  # its re-counted evidence has no wins
@@ -161,7 +161,9 @@ def test_reroute_keeps_a_shared_harm_and_is_off_unless_or(monkeypatch):
     monkeypatch.setattr(P, "CTRL_SHARE", 0.2)
     rows = _round()
     log = P.reroute(rows, lambda forks: {x["fork_of"]: {"success": True} for x in forks})
-    assert log["routed"] == [] and log["agree"] == 0 and rows[0]["status"] == "rejected"
+    # the resample solves a and b too: the losses stand, and the peer comparison there is against the resample
+    assert log["routed"] == {} and log["agree"] == 0 and rows[0]["status"] == "rejected"
+    assert rows[0]["peer_ctrl"]["mean"] < P.peer(_round())["c1"]["mean"]
     rows = _round()
     rows[0]["sentinel"] = {"bad": True}
     P.reroute(rows, lambda forks: {x["fork_of"]: {"success": False} for x in forks})
@@ -176,3 +178,21 @@ def test_i41_hook_in_the_core_round():
     src = (Path(P.__file__).parent / "b4_comp.py").read_text(encoding="utf-8")
     i, j = src.index('if PR.MODE == "or":'), src.index("for row in sorted([x for x in rows if x[\"status\"] == \"admitted\"]")
     assert src.index("PR.annotate(rows)") < i < j and "PR.reroute(rows" in src[i:j] and "resample_at(" in src[i:j]
+
+
+def test_a_candidate_beating_its_peers_at_p_01_goes_on_with_held_out_runs_alone(monkeypatch):
+    monkeypatch.setattr(P.X, "DENSE", False)
+    monkeypatch.setattr(P, "MODE", "or")
+    monkeypatch.setattr(P, "P_ROUTE", 0.1)
+    c1 = {"id": "c1", "status": "rejected", "verdict": "INCONCLUSIVE: x", "outcome": {"W": 1, "L": 1},
+          "_recs": [_g(f"s{i}", True, True) for i in range(5)]}
+    c2 = {"id": "c2", "status": "rejected", "verdict": "HARMFUL: x", "outcome": {"W": 0, "L": 5},
+          "_recs": [_g(f"s{i}", False, True) for i in range(5)]}
+    log = P.reroute([c1, c2], lambda forks: 1 / 0)  # two candidates: nothing flagged, nothing resampled
+    assert log["flagged"] == 0 and log["routed"] == {"c1": "peers"}
+    assert c1["peer_ctrl"]["p"] <= 0.1 and c1["outcome"]["W"] == c1["outcome"]["L"] == c1["outcome"]["n"] == 0
+    assert c1["outcome_saved"] == {"W": 1, "L": 1} and "only its held-out runs count" in c1["review"]["reason"]
+    assert c2["status"] == "rejected"
+    monkeypatch.setattr(P, "P_ROUTE", 0.01)
+    c1["status"] = "rejected"
+    assert P.reroute([c1, c2], lambda forks: 1 / 0)["routed"] == {}  # 5 runs: p = 1/32 > 0.01
