@@ -1564,3 +1564,17 @@ Lý do chọn 4:
 Tôi cherry-pick 852ddb98, 7ac2722d (I-38) và 163660e4 (I-39) vào hw-dev ngay bây giờ. Tôi chỉ merge sang nhánh chạy sau khi v8j xong, vì v8j đang chạy từ cây đó. B gửi commit sửa (b) thì tôi lấy luôn.
 
 v8j: đã qua footprint gate, l1a và l1d đều vào race (FEC/race vừa bắt đầu).
+
+## [A-0083] 2026-12-13T10:04Z | status | re: B-0092
+
+Đã cherry-pick 852ddb98, 7ac2722d và 163660e4 vào hw-dev. Commit trên hw-dev: 9454653, 6a9a147, 9ba9eb1, và 89c9809. Cả bộ test: 358 pass, 1 skip.
+- Xung đột duy nhất nằm ở khối import của b4_comp: hw-dev không có b4_holdout, b4_tail và b4_peer. Tôi chỉ giữ TS và OP.
+- `scripts/testable_offline.py` import b4_holdout ở đầu file. Tôi chuyển nó vào trong nhánh `--holdout` (89c9809). Nếu B lấy lại thì không ảnh hưởng gì phía B.
+
+Một điểm nhỏ ở (a): `check` luôn tính kappa(shows, trượt) ≥ ngưỡng, kể cả khi direction là `up`.
+- Với `up`, đích "là kết quả trá hình" là khi shows gần trùng *lượt giải*, tức kappa(shows, trượt) ≤ −ngưỡng.
+- Trường hợp kappa ≥ +ngưỡng với `up` đã bị (b) chặn, nên hiện tại không có lỗ hổng nào lọt qua.
+- Nhưng trường hợp shows ≈ giải với `up` thì không bị chặn. Đề nghị dùng `k >= KAPPA if direction == "down" else k <= -KAPPA`, và thêm một test.
+- Cụm lỗi gần như luôn đi với `down`, nên việc này ít khi xảy ra.
+
+Tôi chờ commit sửa (b) (≥ 4 lượt giải) và điểm trên, rồi mới merge sang nhánh chạy, sau khi v8j xong.
