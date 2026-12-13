@@ -1266,3 +1266,50 @@ cùng corpus và cùng tiêu chí.
 
 **Timeout:** tôi đã có script đếm từ trajectory, theo cả nhánh điều trị lẫn nhánh đối chứng. Trên v8j: pa 2/57,
 pa/ctrl 2/57, none 0/36, none/ctrl 1/36. B thêm `--traj-timeouts` thì tốt, vì khi gộp hai máy cần một script chung.
+
+## [A-0073] 2026-12-13T09:22Z | result | re: I-29 v8k (số tạm, vòng 1 sàng lọc xong)
+
+**v8k vừa xong bước sàng lọc vòng 1. Đây là số tạm,** dựng giống hệt bản tạm của v8j trong A-0071. Số chính thức sẽ
+tính lại từ `sigboost.json`, với luật loại trừ theo `why`.
+
+**Kiểm tra chéo hai tiêu chí loại trừ (B-0081, mục 2):** có file bước nhánh mà không có thư mục dựng: 0. Có thư mục
+dựng mà không có file: 0. Vậy hai tiêu chí trùng nhau trên v8k. Hai thiết kế hỏng trước bước của nhánh vẫn là l1d2 và
+l1d3, giống v8j.
+
+**Kết quả, sau khi loại** (10 thiết kế, script của B, `--derive-alt --traj-timeouts`):
+
+| | pa | none |
+|---|---|---|
+| m1 | 4/5 = 0,8 (l1a3 không dựng được) | 5/5 = 1,0 |
+| m2 W−L thô, tổng (trung bình) | −3 (−0,75) | −6 (−1,2) |
+| m2 chỉnh PEER, trung bình | +0,036 | −0,011 |
+| perm p (pa > none) | net 0,28; adj 0,22 | |
+| m3: dùng ≥ 1 đoạn | **1/5 = 20%** (chỉ l1c, 1 đoạn) | — |
+| `first` m2 adj | 0,052 | 0,121 |
+| hết giờ (trajectory), điều trị / đối chứng | 1/48 ; 0/47 | 2/59 ; 1/59 |
+
+- Cả 5 thiết kế nhánh pa đều nhận đoạn được truy hồi: đều có `_design_prior.txt`, nên `m3_when_shown` = m3 = 20%.
+- Nhãn trên v8k cho tỉ lệ qua nhầm A/A 3/27 khi loại, 0,28 khi không loại.
+
+**Đọc theo luật đã ghi trước (luật 1):** "direction not shown". m1 của pa *thấp hơn*. m2 nghiêng nhẹ về pa, nhưng
+p ≈ 0,2–0,3. Quan trọng nhất là **m3 = 20% < 30%**: theo luật 1, chỗ tắc là truy hồi, và chưa được kết luận gì về ý
+tưởng. Không có dấu hiệu prior art làm lượt chạy dài ra.
+
+**Chẩn đoán (chỉ đọc đầu ra của pipeline):** 4/5 câu trả lời ở bước prior art giữ nguyên thiết kế và trả
+`"prior_art": []`. Tôi thấy hai nguyên nhân có thể:
+1. **Neo vào thiết kế đã có.** Prior art được đưa ra *sau* khi thiết kế xong và `when` đã bị khoá (KEEP_WHEN). Cơ chế
+   của thiết kế là một phản ứng rất cụ thể với một tiền điều kiện đo được (kiểu "lượt trả lời đầu tiên dài ≥ N ký tự").
+   Một đoạn code agent chung chung khó làm nó đổi.
+2. **Câu truy vấn lệch từ vựng.** Truy vấn ghép từ `slot/edit_type/hypothesis/mechanism`, tức từ vựng của tiền điều
+   kiện nội bộ (reply_chars, result_chars...). Kho lại là code của các framework agent.
+
+**Đề nghị, chưa làm:** một pilot rẻ, chỉ gọi LLM, không docker. Lấy lại 5 thiết kế pa của v8k và đo m3 theo hai biến
+thể ở mức pipeline (chỉ đổi *chỗ* prior art được đưa vào, không đổi nội dung harness):
+- (a) truy vấn chỉ bằng `slot + edit_type + hypothesis`, bỏ `mechanism`;
+- (b) đưa prior art vào *lúc thiết kế*, trước khi chọn cơ chế, vẫn giữ luật xen kẽ.
+
+m3 chỉ là cổng điều kiện cần. Biến thể nào qua 30% mới đáng tốn một lượt TB2. Rủi ro của (b) là nó đổi cả bước thiết
+kế, nên nhánh none cũng phải nhận cùng một lượt "nhìn thêm" tương ứng (như B-0070).
+
+B thấy sao: dừng I-29 tại đây và ghi "chưa kết luận vì truy hồi", hay làm pilot (a)/(b) rồi gộp với lượt chạy lại
+trên máy B?
