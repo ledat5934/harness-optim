@@ -135,3 +135,18 @@ def test_errored_forks_are_counted_per_arm_and_left_out():
     assert res["arms"]["pa"]["errored_forks"] == {"screen": 1, "control": 0}
     assert res["arms"]["none"]["errored_forks"] == {"screen": 1, "control": 0}
     assert all(d["adj_n"] == 0 for d in res["designs"])  # only l1a has a usable fork: no peer on s1
+
+
+def test_traj_timeouts_read_from_the_trajectory(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pam", "scripts/prior_art_measure.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    hit = tmp_path / "a.json"
+    hit.write_text('{"events": [{"text": "[agent time limit of 1800s reached]"}]}')
+    miss = tmp_path / "b.json"
+    miss.write_text('{"events": [{"text": "done"}]}')
+    recs = [{"phase": "sig_screen", "branched": True, "cand": "l1a", "fork_of": "s", "success": False,
+             "trajectory_path": str(p)} for p in (hit, miss, tmp_path / "gone.json")]
+    assert [r["timeout"] for r in m.fork_rows(recs)] == [False, False, False]
+    assert [r["timeout"] for r in m.fork_rows(recs, traj=True)] == [True, False, False]

@@ -22,7 +22,8 @@ b4tb2v8j). --derive-alt assigns arms from the alternation rule instead (signatur
 even), for designs that carry no field.
 
 Usage: python scripts/prior_art_measure.py <sigboost.json> <records.jsonl> [<sigboost.json> <records.jsonl> ...]
-           [--graded] [--derive-alt] [--json]
+           [--graded] [--derive-alt] [--traj-timeouts] [--json]
+--traj-timeouts also reads each fork's trajectory file for the agent time-limit marker (TB2 keeps it there only).
 """
 from __future__ import annotations
 
@@ -136,18 +137,31 @@ def outcome(x: dict, graded: bool) -> float:
     return float(bool(x.get("success")))
 
 
-def fork_rows(recs, graded: bool = False) -> list[dict]:
+def fork_rows(recs, graded: bool = False, traj: bool = False) -> list[dict]:
     """Signature-screen forks that branched (the screen's treatment arm)."""
     rows = []
     for x in recs:
         if x.get("phase") != "sig_screen" or not x.get("branched") or x.get("error") or x.get("unfaithful"):
             continue
         rows.append({"cand": x.get("cand"), "src": x.get("fork_of"), "y": outcome(x, graded),
-                     "timeout": is_timeout(x)})
+                     "timeout": is_timeout(x, traj)})
     return rows
 
 
-def is_timeout(x: dict) -> bool:
+TRAJ_TIMEOUT = re.compile(r"\[agent time limit of|agent time limit exceeded", re.I)
+
+
+def traj_timeout(path) -> bool:
+    """The run hit the agent time limit, as its trajectory says (TB2 writes the marker there, not in the record)."""
+    try:
+        return bool(path) and bool(TRAJ_TIMEOUT.search(open(path, encoding="utf-8", errors="replace").read()))
+    except OSError:
+        return False
+
+
+def is_timeout(x: dict, traj: bool = False) -> bool:
+    if traj and traj_timeout(x.get("trajectory_path")):
+        return True
     info = (x.get("extra") or {}).get("eval_info") or {}
     blob = " ".join(str(v) for v in (x.get("error"), x.get("stop_reason"), x.get("finish_reason"),
                                      info.get("failure_mode"), info.get("timed_out")) if v)
@@ -254,13 +268,13 @@ def null_pass(rows: list[dict], n: int = 20000, seed: int = 0) -> float | None:
     return sum(run([rng.choice(c) for c in choices]) for _ in range(n)) / n
 
 
-def measure(runs: list[tuple[dict, list]], graded: bool = False, derive: bool = False) -> dict:
+def measure(runs: list[tuple[dict, list]], graded: bool = False, derive: bool = False, traj: bool = False) -> dict:
     """runs: [(sigboost dict, records list)] -> per-design rows and per-arm summary."""
     allrows = []
     for ri, (sig, recs) in enumerate(runs):
         ds = designs(sig, derive)
         round_of = {d["id"]: d["round"] for d in ds}
-        fr = fork_rows(recs, graded)
+        fr = fork_rows(recs, graded, traj)
         adj = peer_adjust([r for r in fr if r["cand"] in round_of], round_of)
         errs = defaultdict(lambda: [0, 0])  # cand -> [errored screen forks, errored control forks] (A-0067)
         for x in recs:
@@ -338,7 +352,7 @@ def main(argv):
         sig = json.load(open(sp, encoding="utf-8"))
         recs = [json.loads(l) for l in open(rp, encoding="utf-8") if l.strip()]
         runs.append((sig, recs))
-    res = measure(runs, graded="--graded" in flags, derive="--derive-alt" in flags)
+    res = measure(runs, graded="--graded" in flags, derive="--derive-alt" in flags, traj="--traj-timeouts" in flags)
     if "--json" in flags:
         print(json.dumps(res, indent=1, default=str))
         return
