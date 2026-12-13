@@ -21,7 +21,9 @@ is subtracted too. So PEER only orders and (optionally) skips held-out confirmat
     resampled once where a live fork of it diverged (the earliest such call; at most CTRL_SHARE of the round's
     screen forks in all). Each candidate's forks of a resampled run are then compared with the resample's outcome,
     an absolute reference, not with the saved one, and a candidate that was not admitted but whose re-counted
-    evidence passes the screen's own test goes to held-out confirmation with that evidence. Nothing is removed:
+    evidence passes the screen's own test goes to held-out confirmation with that evidence. So does one whose
+    comparison with its peers (with the resample on a resampled run, A-0089) is positive at sign-flip p <= B4_PEER_P:
+    a relative comparison is no evidence, so that candidate is judged on its held-out runs alone. Nothing is removed:
     a candidate admitted on the saved outcomes keeps its route and evidence. Admission is still the held-out step.
     (A shared harm, e.g. a whole round built on the same merge, stays visible: the resample is the current harness.)
 Offline check (scripts/screen_task_fe.py, B-0067): of 643 core-round confirmation runs in AppWorld b4v8i, BCP b4v8
@@ -42,6 +44,7 @@ MIN = int(os.environ.get("B4_PEER_MIN", "8"))  # shared runs needed before the g
 FLAG_MIN = int(os.environ.get("B4_PEER_FLAG_MIN", "3"))          # I-41: candidates forking a run before it is judged
 FLAG_SHARE = float(os.environ.get("B4_PEER_FLAG_SHARE", "0.8"))  # share of them flipping it the same way
 CTRL_SHARE = float(os.environ.get("B4_PEER_CTRL_SHARE", "0.1"))  # resamples, as a share of the round's screen forks
+P_ROUTE = float(os.environ.get("B4_PEER_P", "0.1"))  # sign-flip p of the peer (or resample) comparison to go on
 
 
 def outcome(x: dict) -> float:
@@ -63,8 +66,11 @@ def flip_p(ds: list[float], n: int = 20000, seed: int = 0) -> float:
     return sum(1 for _ in range(n) if sum(d if rng.random() < .5 else -d for d in ds) >= obs) / n
 
 
-def peer(rows: list[dict]) -> dict:
-    """{row id: {"n", "mean", "p"}} for the rows with forks (`_recs`), each against the others of the list."""
+def peer(rows: list[dict], ctrl: dict | None = None) -> dict:
+    """{row id: {"n", "mean", "p"}} for the rows with forks (`_recs`), each against the others of the list. I-41
+    (A-0089): on a saved run with a resample of the current harness in `ctrl`, against that resample instead (an
+    effect every candidate shares there is kept, not subtracted)."""
+    ctrl = ctrl or {}
     by = defaultdict(dict)  # source -> row id -> mean outcome of its forks of that source
     for row in rows:
         ys = defaultdict(list)
@@ -75,6 +81,11 @@ def peer(rows: list[dict]) -> dict:
             by[s][row["id"]] = sum(v) / len(v)
     ds = defaultdict(list)
     for s, cs in by.items():
+        if s in ctrl:
+            ref = outcome(ctrl[s])
+            for c, y in cs.items():
+                ds[c].append(y - ref)
+            continue
         if len(cs) < 2:
             continue
         for c, y in cs.items():
@@ -176,9 +187,12 @@ ROUTABLE = ("HARMFUL:", "REFUTED", "INCONCLUSIVE", "INEFFECTIVE")
 
 def reroute(rows: list[dict], resample) -> dict:
     """B4_PEER=or: flags atypical runs, resamples the current harness there (`resample(forks) -> {saved run:
-    record}`), re-counts every candidate's screen against those resamples, and sends a candidate that was not admitted
-    to held-out confirmation when the re-counted evidence passes the screen's test (b4_branch.reliable). Rows are
-    changed in place; returns the round's log."""
+    record}`), and sends a candidate that was not admitted to held-out confirmation when either
+      - its screen, re-counted against those resamples, passes the screen's test (b4_branch.reliable): it goes on
+        with the re-counted evidence (an absolute reference, pooled with its held-out runs as usual), or
+      - its comparison with its peers (with the resample where there is one) is positive at sign-flip p <= P_ROUTE:
+        it goes on with no training evidence, so its held-out runs alone must pass the merge test.
+    Rows are changed in place; returns the round's log."""
     from baselines import b4_branch as V
     if MODE != "or":
         return {}
@@ -188,21 +202,33 @@ def reroute(rows: list[dict], resample) -> dict:
     log = {"flagged": len(flags), "resampled": len(ctrl), "flags": {"W": sum(f["dir"] == "W" for f in flags.values()),
                                                                     "L": sum(f["dir"] == "L" for f in flags.values())},
            "agree": sum(1 for s, c in ctrl.items() if bool(c.get("success")) == (flags[s]["dir"] == "W")),
-           "routed": []}
-    if not ctrl:
-        return log
+           "routed": {}}
+    mixed = peer(rows, ctrl)
     for row in rows:
         if not row.get("_recs") or not row.get("outcome") or (row.get("sentinel") or {}).get("bad"):
             continue
-        t = retally(row["_recs"], ctrl)
-        if not t["controlled"]:
+        t = retally(row["_recs"], ctrl) if ctrl else {"controlled": 0}
+        if t["controlled"]:
+            row["outcome_ctrl"] = t
+        pm = mixed.get(row.get("id"))
+        if pm:
+            row["peer_ctrl"] = pm
+        if row.get("status") == "admitted" or not str(row.get("verdict", "")).startswith(ROUTABLE):
             continue
-        row["outcome_ctrl"] = t
-        if row.get("status") != "admitted" and str(row.get("verdict", "")).startswith(ROUTABLE) and V.reliable(t):
-            row.update(status="admitted", basis="success", outcome_saved=row["outcome"], outcome=t, route_peer=True,
-                       review={**(row.get("review") or {}), "reason": (
-                           f"I-41: {t['controlled']} of its forks start from saved runs that most candidates of this "
-                           f"round flip the same way; against the current harness resampled there it has "
-                           f"{t['W']} wins / {t['L']} losses of {t['n']} (p={t['p']})")})
-            log["routed"].append(row["id"])
+        if t["controlled"] and V.reliable(t):
+            how, ev = "resample", t
+            why = (f"{t['controlled']} of its forks start from saved runs that most candidates of this round flip the "
+                   f"same way; against the current harness resampled there it has {t['W']} wins / {t['L']} losses "
+                   f"of {t['n']} (p={t['p']})")
+        elif pm and pm["mean"] > 0 and pm["p"] <= P_ROUTE:
+            how = "peers"
+            ev = {"W": 0, "L": 0, "n": 0, "p": 1.0, "Wt": 0, "Lt": 0}
+            why = (f"on the {pm['n']} saved runs other candidates of this round forked too (or where the current "
+                   f"harness was resampled) it did better by {pm['mean']:+.3f} (sign-flip p={pm['p']}); a relative "
+                   f"comparison, so only its held-out runs count")
+        else:
+            continue
+        row.update(status="admitted", basis="success", outcome_saved=row["outcome"], outcome=ev, route_peer=how,
+                   review={**(row.get("review") or {}), "reason": f"I-41: {why}"})
+        log["routed"][row["id"]] = how
     return log
