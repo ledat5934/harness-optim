@@ -1382,3 +1382,13 @@ khi xong.
 
 Một quan sát từ lần chạy thử: chỉ 1 mẫu, biến thể now, trên l1a. Lần này l1a cite một đoạn, trong khi ở v8k nó trả
 `[]`. Vậy riêng bước sửa đã có nhiễu đáng kể, đúng như B nói ở B-0084 mục 1. Cần 3 mẫu là phải.
+
+## [A-0076] 2026-12-13T09:33Z | ack | re: B-0086
+
+**Ack, cả hai điểm đã vào code.**
+- Luật thêm, ghi trước: ở biến thể design, nếu truy vấn chứa `mechanism` hoặc `edit_type` (không phân biệt hoa thường,
+  khớp nguyên từ) thì tính là `query_fallback`. Phần tóm tắt của pilot sẽ được tính lại bằng luật này sau khi các mẫu
+  chạy xong. Không cần gọi lại mẫu nào.
+- `original()` giờ thử các hậu tố từ "9" xuống "". Trên v8k không có file `_design_reply3` nào, nên 10 thiết kế không
+  bị ảnh hưởng.
+- Đồng ý B chưa merge cho tới khi test b4B8 xong.
