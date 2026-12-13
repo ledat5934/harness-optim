@@ -162,6 +162,7 @@ from baselines import b4_guard as GD
 from baselines import b4_guardrt as GRT
 from baselines import b4_testable as TS
 from baselines import b4_outcome_proxy as OP
+from baselines import b4_bake_confirm as BCF
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_prior_art as PA
@@ -3801,8 +3802,13 @@ def held_out(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid:
     return X.mean_score(recs), X.solve_rate(recs), len(recs)
 
 
+def held_out_runs(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid: str, fresh: str = "") -> list[dict]:
+    """The runs `held_out` makes (same run tags)."""
+    return [x for k in range(rolls) for x in _roll(bench, val_split, val_ids, root, client, out, cfg, k, cid, fresh)]
+
+
 def refine(bench, tr_split, tr_ids, val_split, val_ids, win: Path, base_root: Path, key: str, text: str, bk: dict,
-           train_recs, distill, client, ws: Path, out, cfg) -> tuple[Path | None, dict]:
+           train_recs, distill, client, ws: Path, out, cfg, fresh_ref: dict | None = None) -> tuple[Path | None, dict]:
     """B4 v11: one revision round for a lessons text that won the bake-off. The winning harness runs once on the
     training tasks; the writer then revises the text from all training runs (H0's and these, marked), and the revised
     text, placed on the same base, runs in full on the held-out tasks. It replaces the winner only if its held-out
@@ -3822,6 +3828,21 @@ def refine(bench, tr_split, tr_ids, val_split, val_ids, win: Path, base_root: Pa
     root = lessons_root(base_root, new, ws / "roots" / f"bake_lessons{_lid(new)}_on_{C.tree_hash(Path(base_root))[:8]}")
     if root is None:
         log["skipped"] = "the revised text fails the static gate"
+        return None, log
+    if fresh_ref is not None:  # B4 I-40: against the winner's fresh runs, past the K=1 null (b4_bake_confirm)
+        rolls = fresh_ref["rolls"]
+        jobs = [(root, f"{key}:r2", "")]
+        if fresh_ref["drift"]["drift"]:  # another batch drifted: the winner runs again beside the revision
+            jobs.append((win, f"{key}:fresh2", "_fresh2"))
+        got = _pmap(lambda j: held_out_runs(bench, val_split, val_ids, j[0], client, out, cfg, rolls, j[1], j[2]),
+                    jobs, len(jobs))
+        ref_runs = got[1] if len(got) > 1 else fresh_ref["_winner_runs"]
+        v = BCF.revision_passes(got[0], ref_runs, rolls, X.BAKE_GUARD)
+        log.update(score=v["score"], solve=v["solve"], n=v["n"], vs_fresh=v["ref"], need=v["need"],
+                   rerun_winner=len(got) > 1)
+        if v["pass"]:
+            log["chosen"] = True
+            return root, log
         return None, log
     sc, so, n = held_out(bench, val_split, val_ids, root, client, out, cfg, bk.get("rolls", 1), f"{key}:r2")
     log.update(score=round(sc, 4), solve=round(so, 4), n=n)
@@ -3981,7 +4002,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -4228,6 +4249,20 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         pre = inc_root
         inc_root, bk = bakeoff(bench, val_split, tasks["val"][1], tested, inc_root, curv, client, ws, out, cfg,
                                lessons=lessons)
+        cf = None
+        if BCF.ON and Path(inc_root) != Path(pre):  # B4 I-40: the winner and the incumbent run again, side by side
+            nv = max(1, len(tasks["val"][1]))
+            crolls = max(bk.get("rolls", 1), -(-GIVEUP_MIN_RUNS // nv))  # the backfit's rolls: it reuses these runs
+            win_id = str(bk.get("chosen"))
+            cf = BCF.confirm(lambda: _pmap(lambda j: held_out_runs(bench, val_split, tasks["val"][1], j[0], client, out,
+                                                                   cfg, crolls, j[1], "_fresh"),
+                                           [(inc_root, f"{win_id}:fresh"), (pre, "incumbent:fresh")], 2),
+                             curv, X.BAKE_GUARD)
+            cf["rolls"] = crolls
+            bk["confirm"] = BCF.public(cf)
+            print(f"  [b4 {bench}] bake-off confirm: {bk['confirm']}", flush=True)
+            if not cf["keep"]:
+                inc_root, bk["chosen"] = pre, "incumbent"
         if LS.LESSONS and LS.REFINE and bk.get("chosen") in lessons:  # B4 v11: revise the winning text once
             k = bk["chosen"]
             r2, rlog = refine(bench, tr_split, tasks["train"][1], val_split, tasks["val"][1], inc_root, pre, k, lessons[k], bk,
@@ -4236,7 +4271,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                   client, bench, recs, fin, tools, linter, instructions, raw_excerpt, ws / "refine",
                                   seed=B.SEED, current=cur_text, marked=marked, n_solved=LS.REFINE_SOLVED,
                                   wf_batches_n=LS.REFINE_BATCHES, n_workflows=LS.REFINE_WORKFLOWS),
-                              client, ws, out, cfg)
+                              client, ws, out, cfg, fresh_ref=cf)
             bk[f"{k}:r2"] = rlog
             if r2 is not None:
                 inc_root, bk["chosen"] = r2, f"{k}:r2"
