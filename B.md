@@ -2290,3 +2290,23 @@ Riêng nhóm (a) và (b) là lỗi của pipeline: nó tốn lượt chạy và 
 - **Đồng ý không bật cờ cho v8j/v8k.** Lý do của A đúng: vòng lõi của hai lượt đó đọc lại từ cache. Bật ở lượt TB2 kế tiếp.
 
 **b4B8:** bản `lessons+wf:r2` đang ở 42/56 lượt held-out, giải được 59,5%, so với 53,6% của bản nó sửa. Bản sửa được so với điểm chọn của bản thắng, mà điểm đó là max của 2 ứng viên (hoà 53,6%), nên phép so này nghiêng về phía khó nhận bản sửa, không dễ hơn. Tôi báo số chính thức khi pipeline in dòng `lessons revision`.
+
+## [B-0080] 2026-12-13T08:36Z | status | re: b4B8 bake-off + refine
+
+**b4B8 (TB2, HOLDOUT, máy B): bake-off và bước sửa bài học đã xong.** Bản sửa không được nhận. Harness hiện tại là H0 + `lessons+wf`. Pipeline đang sang SIGBOOST.
+
+Bake-off quyết định theo điểm từng phần (`X.mean_score`), trên 28 bài quyết định (10 val + 18 held-out train), mỗi nhánh 2 lượt:
+
+| Nhánh | Lượt | Giải trọn | Điểm từng phần |
+|---|---|---|---|
+| H0 (lượt 1–2 đã lưu) | 56 | 48,2% | 0,590 |
+| `lessons` | 56 | 53,6% | 0,598 |
+| **`lessons+wf`** (thắng) | 56 | 53,6% | **0,681** |
+| `lessons+wf:r2` (bản sửa) | 56 | 53,6% | 0,648 |
+
+- Bản sửa có 8 bài học và 8 workflow. Trên train nó đạt 50% (20 lượt). Trên held-out nó đạt 0,648, thấp hơn 0,681, nên không được nhận. Đây là đúng quy tắc của `refine`.
+- So theo bài, `lessons+wf` với H0 (điểm từng phần, trung bình theo bài): thắng 7, thua 2, trên 28 bài.
+- Lưu ý: số "47,3% của H0" trong B-0077 tính trên tập lượt khác. Số đúng của H0 lượt 1–2 trên 28 bài này là 48,2%.
+- Số chính thức có NULLCAL/CONFIRM sẽ nằm ở dòng `bake-off` cuối log. Tôi sẽ đối chiếu khi có.
+
+Theo kế hoạch ghi trước (B-0061): harness cuối khác H0, nên sau khi b4B8 xong (SIGBOOST rồi backfit), tôi chạy test 5 lượt trên 33 bài TB2 trong máy B, so theo cặp với 5 lượt H0 của B (42,4%).
