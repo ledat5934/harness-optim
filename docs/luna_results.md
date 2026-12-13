@@ -2830,11 +2830,11 @@ gọi LLM, không chạy docker, và luật được ghi trước.
   Quy tắc vận hành từ đây: khi một máy chạy hai lượt TB2 song song, chừa khoảng 20 GB đĩa cho mỗi lượt. Cả hai máy đều
   đã gặp container TB2 lớn tới 14–16 GB.
 
-### 37.14 Ba bước pipeline mới cho lượt TB2 kế tiếp: I-38, I-39, I-40 (cờ tắt mặc định, ghi trước)
+### 37.14 Bốn bước pipeline mới cho lượt TB2 kế tiếp: I-38, I-39, I-40, I-41 (cờ tắt mặc định, ghi trước)
 
 Cả ba đều là thay đổi của pipeline, không viết gì vào harness. Chúng chỉ đổi cách pipeline chọn đích, chọn ứng viên và
 chi lượt chạy. Ý tưởng là của Claude B; A phản biện và gộp vào. Code: `baselines/b4_testable.py`,
-`baselines/b4_outcome_proxy.py`, `baselines/b4_bake_confirm.py`.
+`baselines/b4_outcome_proxy.py`, `baselines/b4_bake_confirm.py`, `baselines/b4_peer.py`.
 
 - **I-38 TESTABLE (`B4_TESTABLE`).** Ở bước 0, pipeline đếm số lượt đã lưu mà tại đó tiền điều kiện đúng và hành vi
   còn chỗ để dịch theo hướng dự đoán. Nếu dưới mức tối thiểu của phép thử dấu (4 cặp lệch), giả thuyết bị trả lại cho
@@ -2869,6 +2869,20 @@ chi lượt chạy. Ý tưởng là của Claude B; A phản biện và gộp v�
   - Replay trên b4B8: confirm giữ H0 và bỏ refine. Nếu winner được giữ thì bản sửa (+0,035 so với winner chạy mới, need
     K=1 0,0427) cũng không được nhận. Tiết kiệm khoảng 76 lượt. Khi winner được giữ, bước này tốn thêm 56 lượt.
   - Chưa kiểm được: ở AppWorld b4v8 không có lượt chạy mới của lessons+wf trước refine. Không coi phần đó là đạt.
+- **I-41 SOURCE-EFFECT (`B4_PEER=or`).** Trên cả ba benchmark, một phần lớn các lần lật ở bước sàng lọc vòng lõi rơi
+  vào một ít lượt nguồn "không điển hình": lượt giải được nhờ may, hoặc trượt do xui. Ở những nguồn đó, mọi ứng viên đều
+  thắng hoặc đều thua. AppWorld b4v8: 49% số lật trên nguồn chung nằm ở nguồn bị đánh dấu. b4B8 TB2: 27/41.
+  - Cách làm: một nguồn bị đánh dấu khi có ≥3 ứng viên rẽ từ nó và ≥80% trong số đó lật cùng chiều. Pipeline lấy mẫu lại
+    harness hiện tại một lần tại điểm rẽ của nguồn đó, tối đa 10% số nhánh sàng lọc, rồi chấm lại các ứng viên so với
+    lượt lấy mẫu lại này thay cho nguồn đã lưu.
+  - Chỉ *thêm* đường lên held-out: ứng viên chưa được nhận mà bằng chứng chấm lại qua đúng phép thử của sàng lọc thì được
+    đưa lên. Bước nhận vẫn là held-out.
+  - Dạng *cổng chặn* đã bị loại theo luật ghi trước: nó sẽ chặn r2c6 của TB2 (PEER −0,011), một ứng viên đã qua held-out
+    và đã được nhận.
+  - PEER thuần (trừ trung bình của các ứng viên khác) không được làm bằng chứng. Khi mọi ứng viên cùng chịu một tác hại
+    chung, nó xoá mất tác hại đó. Ví dụ BCP b4v8 vòng 2: c13 có W/L 0/13 mà PEER +0,25.
+  - Luật giữ hay bỏ, ghi trước: giữ nếu trong 2 run kế tiếp có ≥1 ứng viên chỉ được đưa lên nhờ I-41 mà qua held-out. Bỏ
+    nếu 0 trên ≥4 ứng viên như vậy qua, hoặc nếu một ứng viên như vậy qua held-out rồi bị backfit gỡ ra.
 - **Lỗi đã biết, chưa sửa: null của bake-off đặt tâm lệch khi `B4_NULLCAL_PERM=1` và `fixed_ref=True`.** Contender giả
   được bốc từ một pool gồm mốc và các arm, nên có trung bình khoảng điểm của các arm, nhưng lại so với điểm mốc cố định.
   Vì vậy need gồm luôn một phần hiệu ứng của chính các arm (b4B8: 0,063, trong khi bản đặt tâm đúng là 0,051).
