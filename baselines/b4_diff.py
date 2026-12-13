@@ -287,7 +287,8 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
             if d.get("volatile", False) == VOLATILE and "prefix" in d and \
-                    ("checks" in d or not CHECK_REPLAY or not _has_checks(src)):  # made under the same comparison
+                    ("checks" in d or not CHECK_REPLAY or not _has_checks(src)) and \
+                    (CHECK_REPLAY or not d.get("checks")):  # made under the same comparison (I-27 on or off)
                 return d
         except Exception:
             pass
