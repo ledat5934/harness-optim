@@ -2875,8 +2875,12 @@ chi lượt chạy. Ý tưởng là của Claude B; A phản biện và gộp v�
   - Cách làm: một nguồn bị đánh dấu khi có ≥3 ứng viên rẽ từ nó và ≥80% trong số đó lật cùng chiều. Pipeline lấy mẫu lại
     harness hiện tại một lần tại điểm rẽ của nguồn đó, tối đa 10% số nhánh sàng lọc, rồi chấm lại các ứng viên so với
     lượt lấy mẫu lại này thay cho nguồn đã lưu.
-  - Chỉ *thêm* đường lên held-out: ứng viên chưa được nhận mà bằng chứng chấm lại qua đúng phép thử của sàng lọc thì được
-    đưa lên. Bước nhận vẫn là held-out.
+  - Chỉ *thêm* đường lên held-out, có hai đường:
+    - (i) ứng viên chưa được nhận, mà bằng chứng chấm lại so với lượt lấy mẫu lại qua đúng phép thử của sàng lọc, thì được
+      đưa lên, kèm bằng chứng đó.
+    - (ii) ứng viên có PEER > 0 với p lật dấu ≤ 0,1 thì được đưa lên với bằng chứng train bằng 0 (PEER là phép so tương
+      đối). Ở nguồn có lượt lấy mẫu lại, PEER so với lượt đó; ở nguồn không có thì so với trung bình của các ứng viên khác.
+    - Bước nhận vẫn là held-out. Log ghi riêng từng đường (`routed`).
   - Dạng *cổng chặn* đã bị loại theo luật ghi trước: nó sẽ chặn r2c6 của TB2 (PEER −0,011), một ứng viên đã qua held-out
     và đã được nhận.
   - PEER thuần (trừ trung bình của các ứng viên khác) không được làm bằng chứng. Khi mọi ứng viên cùng chịu một tác hại
