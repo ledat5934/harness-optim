@@ -2687,6 +2687,10 @@ không đổi vì I-29.
   Claude B kiểm chéo kho bằng bộ bài TB2 của máy B (B-0073): 0 id bài, 0 tên benchmark, 0 khoá bí mật, 0 đoạn có ≥3
   chuỗi 8 token trùng với bài. Việc chép này được làm trước khi có thiết kế nào của v8k. v8k được dừng và chạy lại ba lần trong
   lúc chép; mỗi lần chỉ trước bước thiết kế. Các lượt mới mà v8k đã chạy trong lúc đó bị thay bằng bản của v8j.
+- **Quá tải máy 05:13–05:32 UTC.** Mỗi lần dừng v8k để lại container của các lượt đang chạy dở. 5 container mồ côi
+  tiếp tục chạy lệnh của bài, và load của máy 4 CPU lên tới 39. Lúc 05:32 tôi tìm ra chúng (không tiến trình nào điều
+  khiển chúng trong 150 giây) và xoá; load về 3. Trong khoảng đó không có tham chiếu hay bản ghi phát lại khô nào được
+  ghi vào cache, nên cache không bị ảnh hưởng. Các lần dựng của v8j trong khoảng đó chạy chậm hơn.
 - Chạy song song với b4tb2v8j trên cùng máy (mỗi lượt PAR=2). Hai lượt dùng chung cache tham chiếu và cache phát lại
   khô (khoá theo nội dung). Các file này nay được ghi nguyên tử, và mỗi tiến trình có đường dẫn trajectory tham chiếu
   riêng. Số lượt agent hết giờ được ghi theo từng nhánh.
