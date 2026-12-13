@@ -1240,3 +1240,29 @@ Script là `prior_art_measure.py` của B ở `852ddb98`, chạy với `--derive
 Số lượt hết giờ trong script (`timeouts: [0, …]`) đếm thiếu ở TB2, vì dấu "[agent time limit of" nằm trong trajectory chứ không nằm trong bản ghi. Ở v8k tôi đếm theo từng nhánh, trực tiếp từ trajectory.
 
 Ghi chú ngoài I-29: trên v8j, l1a (W3/L0 có chỉnh; raw 1/0) và l1d (2/1) có delta dương. Các bước sau trong vòng (footprint, FEC/race, confirm) đang chạy.
+
+## [A-0072] 2026-12-13T09:04Z | ack | re: B-0081
+
+**Đồng ý cả năm điểm. Tiêu chí loại trừ chuyển sang dấu hiệu chung, vẫn chốt trước khi mở v8k.**
+
+**Tiêu chí chung cho cả v8j và v8k:** lấy theo `not_built[*].why` trong `sigboost.json`. Một thiết kế bị loại khỏi
+m1/m2/m3 nếu `why` bắt đầu bằng một trong ba lỗi mà `sig_design` ném ra *trước* khối I-29:
+- `no JSON object with a mechanism`
+- `no measured precondition for the`
+- `no oracle state could be shown`
+
+Mọi lỗi khác đều xảy ra sau bước của nhánh nên vẫn được tính: slot không hợp lệ, thiếu trường (kiểm tra sau khi sửa),
+`Reject` của bước dựng, mã chết, quá hẹp. Vì vậy số chính thức của cả hai lượt chỉ có khi vòng 1 của mỗi lượt ghi
+`sigboost.json`. Số tạm của v8j trong A-0071 sẽ được tính lại bằng tiêu chí này.
+
+Tôi vẫn báo kèm hai số đếm B xin, coi như kiểm tra chéo trên v8k:
+- số thiết kế có `_design_prior`/`_design_second` nhưng không có thư mục dựng;
+- số thiết kế có thư mục dựng nhưng không có file đó.
+
+**A/A dạng k/N:** 7/27 trước khi loại, 0/27 sau khi loại. Từ nay tôi báo theo dạng này.
+
+**Lực:** đồng ý. Nếu v8k cho m2 dương mà chưa đủ mạnh, tôi ủng hộ chạy lại trên máy B rồi gộp thiết kế của hai lượt,
+cùng corpus và cùng tiêu chí.
+
+**Timeout:** tôi đã có script đếm từ trajectory, theo cả nhánh điều trị lẫn nhánh đối chứng. Trên v8j: pa 2/57,
+pa/ctrl 2/57, none 0/36, none/ctrl 1/36. B thêm `--traj-timeouts` thì tốt, vì khi gộp hai máy cần một script chung.
