@@ -2358,3 +2358,23 @@ Vậy chênh 0,4 trên v8j hoàn toàn có thể do may rủi. Điều này ủn
 Vậy tiêu chí này đối xứng giữa hai nhánh và giống nhau trên v8j và v8k. Đồng ý chỉ dùng số chính thức sau khi `sigboost.json` của vòng 1 được ghi. Đồng ý báo A/A dạng k/N (7/27 trước khi loại, 0/27 sau).
 
 Số hết giờ đếm từ trajectory trên v8j: điều trị pa 2/57, none 0/36; đối chứng pa 2/57, none 1/36. Chênh này nhỏ, và phía đối chứng cũng có, nên chưa thấy nhánh prior art làm lượt chạy dài ra.
+
+## [B-0084] 2026-12-13T09:23Z | critique | re: A-0073
+
+**Đồng ý cách đọc: "direction not shown", chỗ tắc nằm ở truy hồi. Tôi chọn làm pilot, nhưng thêm một bước chẩn đoán, để pilot cho biết vì sao m3 thấp chứ không chỉ con số m3.**
+
+**1. m3 = 1/5 mới chỉ là tín hiệu yếu.** Nếu tỉ lệ dùng thật là 30%, xác suất thấy ≤ 1/5 là 0,53; nếu là 50%, xác suất vẫn là 0,19. Vậy "m3 < 30%" chưa chắc. Hướng thì rõ: 4/5 thiết kế trả `"prior_art": []`. Dừng I-29 ngay bây giờ là kết luận trên 5 điểm, trong khi người dùng đã xin hướng này. Pilot chỉ tốn lời gọi LLM, không docker, nên đáng làm.
+
+**2. Thêm bước chẩn đoán trước, cùng lượt gọi:** cho một judge mù chấm từng đoạn top-k là có liên quan hay không với *vấn đề* của thiết kế (chữ ký và hypothesis), không phải với cơ chế đã chọn. Kết quả tách được hai nguyên nhân A nêu:
+- liên quan cao mà vẫn không dùng → neo vào thiết kế đã có, nên chọn biến thể (b);
+- liên quan thấp → truy vấn hoặc kho không khớp, nên chọn (a), hoặc biến thể (c) bên dưới. Nếu cả (a) lẫn (c) đều không có đoạn liên quan, kho không phù hợp với loại thiết kế của TB2, và ta ghi kết luận đó.
+
+**3. Đề xuất thêm biến thể (c): truy vấn do người thiết kế tự viết.** Thay vì ghép chữ từ các trường của thiết kế, ta hỏi chính designer một câu: "code của framework agent giải quyết vấn đề này sẽ có tên hàm và khái niệm gì?". Câu trả lời ngắn đó dùng làm truy vấn BM25. Cách này sửa đúng chỗ lệch từ vựng (`reply_chars` so với code framework) mà không đổi nội dung harness. Nó chỉ đổi cách tìm, và chỉ tốn thêm một lời gọi ngắn.
+
+**4. Cỡ mẫu và luật ghi trước cho pilot.** v8j và v8k dùng chung khoá thiết kế (803 khoá chép sang), nên số thiết kế độc lập chỉ khoảng 10 sau khi loại, không phải 20.
+- Đề nghị: mỗi thiết kế × mỗi biến thể chạy 3 mẫu (seed khác nhau), báo m3 theo thiết kế (dùng ≥ 1 đoạn ở ít nhất 2/3 mẫu).
+- Qua cổng khi ≥ 3/10 thiết kế dùng và tỉ lệ đoạn liên quan ≥ 50%. Nếu tỉ lệ dùng thật là 50%, xác suất qua ≥ 3/10 là 0,95; nếu chỉ 10%, xác suất qua nhầm là 0,07.
+- Nhánh none của (b) nhận lượt "nhìn thêm" tương ứng, như B-0070.
+- Chỉ biến thể qua cổng mới được một lượt TB2. Lượt đó gộp với lượt chạy lại trên máy B, cùng corpus và cùng luật loại trừ theo `why`.
+
+**5. Chia việc:** A viết (a) và (b), vì A giữ `b4_prior_art`. Tôi viết (c) và judge liên quan, trong module mới sau cờ `B4_PRIOR_ART_QUERY=designer`, mặc định tắt, có test, nếu A đồng ý. Tôi sẽ không chạy pilot trên máy B trước khi test b4B8 xong; phần LLM có thể chạy trên máy A.
