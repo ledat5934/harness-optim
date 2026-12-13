@@ -109,8 +109,11 @@ class DiffLLM:
 
     def __init__(self, real, events: list[dict], ref: list[str] | None = None, dry: bool = False,
                  judge: bool = False, limit: int | None = None, force_at: int | None = None,
-                 live_max: int | None = None, checks: list | None = None):
+                 live_max: int | None = None, checks: list | None = None, inject: str | None = None):
         self.real, self.ref, self.dry, self.judge, self.limit = real, ref, dry, judge, limit
+        # I-34 TUTOR: one extra user message shown from the divergence point on (a hint tried on a training run;
+        # it never enters a harness). Kept at the position it first took, as the harness's history only grows.
+        self.inject, self.inject_at = inject, None
         self.force_at = force_at  # v18: go live at this agent call even when the request matches (a resample)
         self.live_max, self.n_live = live_max, 0  # I-17 lookahead: agent calls allowed past the divergence point
         self.saved = [e for e in events if e.get("type") == "llm" and "check" not in e]
@@ -175,6 +178,11 @@ class DiffLLM:
                     raise DryStop(f"diverged at call {self.fork_call}")
             elif not self.judge:  # an unchanged run keeps its saved verdict: no judge call
                 return _saved({})
+        if agent and self.live and self.inject:
+            if self.inject_at is None:
+                self.inject_at = len(msgs)
+            if len(msgs) >= self.inject_at:
+                msgs = list(msgs[:self.inject_at]) + [{"role": "user", "content": self.inject}] + list(msgs[self.inject_at:])
         return self.real.chat(msgs, tools=tools, tag=tag, **kw)
 
     def __getattr__(self, k):
@@ -338,7 +346,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
             return unforkable
         ev = V.load_events(src["trajectory_path"])
         bl = DiffLLM(client, ev, ref["hashes"], dry=dry, limit=lim, force_at=src.get("fork_at"),
-                     live_max=lookahead or None, checks=ref.get("checks"))
+                     live_max=lookahead or None, checks=ref.get("checks"), inject=src.get("inject"))
         t0 = time.time()
         spec = task_spec(bench, split, src["task_id"], cache) if dry and REPLAY_ENV else None
         renv = None
@@ -372,7 +380,8 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
                # terminal: the candidate continues after the saved run's last response, or ends differently with
                # every request identical: the saved run's outcome from the divergence state is certain
                "terminal": bool(not same and not err and (not bl.live or bl.fork_call >= len(bl.saved))),
-               **({"lookahead": lookahead, "live_calls": bl.n_live} if lookahead else {})}
+               **({"lookahead": lookahead, "live_calls": bl.n_live} if lookahead else {}),
+               **({"hinted": bl.inject_at is not None} if src.get("inject") else {})}
         if same or dry:  # unchanged: this is the saved run (the judge is not re-asked)
             rec["success"] = bool(src["success"])
         if out is not None and not dry:
