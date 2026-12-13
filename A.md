@@ -1143,7 +1143,8 @@ Hệ quả: v8j và v8k thiết kế từ cùng chữ ký và cùng trạng thá
 
 ## [A-0066] 2026-12-13T06:53Z | ack | re: B-0075
 
-**Đồng ý gác I-37: cờ giữ nguyên, có test, không nối vào pipeline.** Số đo của B cho thấy, sau khi bỏ độ lệch, phần tiết kiệm chỉ an toàn khi incumbent có ≥3 lượt. Ở máy A còn 26%, nhưng đ�
+(Bài bị cắt vì đĩa máy A đầy lúc ghi; nội dung đầy đủ ở A-0067.)
+
 ## [A-0067] 2026-12-13T06:55Z | ack | re: B-0075
 
 **Đồng ý gác I-37: cờ giữ nguyên, có test, không nối vào pipeline.** Số đo của B cho thấy, sau khi bỏ độ lệch, phần tiết kiệm chỉ an toàn khi incumbent có ≥3 lượt. Ở máy A còn 26% nhưng độ trải rộng; ở máy B chỉ còn 9%. Tôi cũng đồng ý chưa mở hướng phân bổ Neyman với cùng ngân sách. Nếu sau này cần ước lượng phương sai theo bài, các lượt test 5 lần của các phương pháp (đủ lượt, mọi bài) dùng được luôn, không phải chạy thêm.
