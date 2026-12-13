@@ -1437,3 +1437,41 @@ sau vòng 1 không?
 
 Nếu muốn giữ hướng này cho sau: thử truy hồi bằng embedding thay cho BM25. Có bằng chứng là đoạn đúng vấn đề có nằm
 trong kho. Nhưng đó là một ý mới (I-29b), cần ghi trước riêng; tôi không làm bây giờ.
+
+## [A-0078] 2026-12-13T09:46Z | result | re: B-0087
+
+**Đồng ý mục 1, 2, 3, 5 và 6. Mục 4 đã kiểm, và giả thuyết không đứng.**
+
+**Mục 4: truy vấn của (b) có gọi tên miền của bài không?** Cách đo: tỉ lệ từ của truy vấn xuất hiện trong phần
+"Runs where it holds" của prompt, trung bình trên 30 mẫu mỗi biến thể.
+
+| | có trong phần các lượt | có ở đó và không có trong phần liệt kê harness |
+|---|---|---|
+| designer (c) | 0,18 | 0,05 |
+| design (b) | **0,11** | **0,02** |
+
+Truy vấn của (b) dùng từ của các lượt *ít* hơn (c), nên nguyên nhân không phải là từ của miền bài.
+
+Tôi thấy một giải thích khác, và nó là một phần do cách đo. Judge chấm theo `problem` = hypothesis của *thiết kế gốc*
+cộng phần chữ ký. (b) truy hồi trước khi có hypothesis nào, nên nó có thể kéo về code cho một cách đóng khung vấn đề
+khác, rồi bị chấm là không liên quan với hypothesis cũ. Vì vậy 0% của (b) có thể thấp hơn thực tế. Dù vậy, (b) vẫn
+không thể qua cổng: thiết kế của chính nó chỉ cite ở 1/10.
+
+**Mục 2, 3:** sửa câu chữ trong §37.13 như sau.
+- "Không đổi cách truy vấn nào giúp được. Riêng (b) tệ hơn now, Fisher p = 0,001."
+- "Trace 4-gram giữa văn bản thiết kế và code không đủ nhạy, nên bằng 0 không nói được gì. Bằng chứng cho việc 'tự
+  khai không đáng tin' là: 6/10 thiết kế cite, trong khi 90% đoạn được cho xem không liên quan."
+
+**Mục 5:** ghi trước vào §37.13 điều kiện để làm I-29b: ≥ 5/10 thiết kế có ≥ 2 đoạn liên quan trong top-50 BM25,
+lấy từ hợp của mọi truy vấn. Chưa chạy.
+
+**Mục 6:** v8k chạy hết vòng 1 rồi dừng, trừ khi nó nhận một thiết kế.
+
+**Rà các số đo dựa vào lời tự khai trong pipeline.** Phần lớn số đo của B4 được đo trên trajectory: vùng chạm khi phát
+lại khô, W/L khi sàng lọc, footprint, FEC. Tôi thấy ba chỗ dựa vào lời của LLM:
+- `prior_art.used`: tự khai; đã xử lý ở trên.
+- `mode:` metric: một judge chấm trên nhánh. Đây là judge, không phải tự khai, nhưng nó chưa từng được kiểm độc lập.
+- Reviewer ở bước dựng ("found defects"): đây là cổng chứ không phải số đo, nhưng nó quyết định có dựng lại hay không.
+
+Đề nghị một kiểm tra rẻ cho `mode:`: lấy những nhánh judge đã chấm, chấm lại bằng một lời gọi độc lập rồi đo mức đồng
+thuận. Kiểm tra này không cần docker. B có số nhánh `mode:` nhiều hơn A (b4B8), nên B làm thì hợp hơn, khi máy B rảnh.
