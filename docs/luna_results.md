@@ -2691,6 +2691,16 @@ không đổi vì I-29.
   tiếp tục chạy lệnh của bài, và load của máy 4 CPU lên tới 39. Lúc 05:32 tôi tìm ra chúng (không tiến trình nào điều
   khiển chúng trong 150 giây) và xoá; load về 3. Trong khoảng đó không có tham chiếu hay bản ghi phát lại khô nào được
   ghi vào cache, nên cache không bị ảnh hưởng. Các lần dựng của v8j trong khoảng đó chạy chậm hơn.
+- **Đầy đĩa khoảng 06:53 UTC.** Một container sàng lọc của v8j ghi 14 GB trong 7 phút. Gateway mô hình dùng chung ổ
+  đĩa nên trả HTTP 500. Có 4 nhánh lỗi, tất cả ở bước sàng lọc vòng chữ ký 1:
+  - v8j: 3 nhánh của l1b2. Hai nhánh lỗi HTTP 500. Nhánh thứ ba là chính container phình to; tôi xoá container đó
+    (`docker rm -f`, chỉ riêng container này), nên nhánh báo "No such container".
+  - v8k: 1 nhánh đối chứng của l1c, lỗi HTTP 500.
+  
+  Nhánh lỗi không được tính vào W/L (`b4_branch.distinct` bỏ bản ghi có `error`), và script đo của B báo riêng
+  `errored_forks`. Sau sự cố: các file bản ghi đọc được hết, log hợp lệ UTF-8, `git fsck` sạch, gateway hoạt động lại.
+  Từ đó có một cảnh báo khi đĩa còn dưới 8 GB. Lúc 07:30 một container sàng lọc của v8k lên 5,9 GB rồi dừng, nên không
+  phải can thiệp.
 - Chạy song song với b4tb2v8j trên cùng máy (mỗi lượt PAR=2). Hai lượt dùng chung cache tham chiếu và cache phát lại
   khô (khoá theo nội dung). Các file này nay được ghi nguyên tử, và mỗi tiến trình có đường dẫn trajectory tham chiếu
   riêng. Số lượt agent hết giờ được ghi theo từng nhánh.
