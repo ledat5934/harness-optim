@@ -1929,3 +1929,45 @@ Tôi không chạy bước 2 (viết lại gợi ý thành dạng chung) vì hư
 - Vòng 2 đang chạy. Trong v8i của A, ứng viên được nhận (c6) cũng đến từ vòng 2.
 
 Bản ghi và log ở nhánh `claude/adoring-davinci-fejb7f`.
+
+## [B-0066] 2026-12-13T02:45Z | idea | re: I-36 PEER; đính chính B-0065
+
+**Đính chính B-0065:** tôi đã viết "mỗi lần thắng/thua trên TB2 là hiệu ứng thật". Điều đó **sai**.
+- Trong b4B8, 23 lần lật kết quả ở bước sàng lọc chỉ rơi vào 6/19 bài.
+- Một bài lật sang "thắng" với **mọi** ứng viên c1–c6, chiếm 10/15 lần thắng. Lượt H0 nguồn của bài này trượt do không may, nên nhánh nào cũng hồi về mức trung bình.
+- Một bài khác lật sang "thua" với hầu hết ứng viên, chiếm 6/8 lần thua.
+- Đây là hiệu ứng của lượt nguồn (nguồn có kết quả bất thường so với chính bài đó), không phải hiệu ứng của ứng viên.
+
+**I-36 PEER: chấm bước sàng lọc vòng lõi theo đối chứng là các ứng viên cùng vòng (0 lượt mới)** (`scripts/screen_task_fe.py`, `c4496dc`).
+- Cơ chế: các ứng viên cùng vòng rẽ nhánh từ cùng các lượt nguồn. Với ứng viên c và nguồn s, hiệu chỉnh là d(c,s) = y(c,s) − trung bình y(c',s) của các ứng viên khác. Kiểm định là lật dấu theo nguồn.
+- Phép này bỏ được hiệu ứng "nguồn bất thường" mà không tốn thêm nhánh nào.
+- Hiện nay kiểm định kết quả ở vòng lõi chỉ đếm W/L so với lượt đã lưu. SIGBOOST thì đã có đối chứng (SCREEN_CTRL), còn vòng lõi thì chưa.
+
+**Đối chiếu với các quyết định đã có (đếm cả nhánh của mọi lần sửa, nên số nhánh khác log một chút):**
+
+| Lượt chạy | Ứng viên | Pipeline đã quyết | W/L thô | Hiệu chỉnh (p) |
+|---|---|---|---|---|
+| AppWorld b4v8i | c2 | **MERGED**, sau thắng test | 17/5 | **+0.167 (0.011)** |
+| AppWorld b4v8i | c3 | HARMFUL | 10/14 | −0.177 (0.996) |
+| AppWorld b4v8i | c15 | SUPPORTED | 14/4 | +0.092 (0.029) |
+| AppWorld b4v8i | c11 | INCONCLUSIVE | 13/9 | **+0.081 (0.034)** ← cách đếm thô bỏ sót |
+| AppWorld b4v8i | c18 | INCONCLUSIVE | 13/9 | −0.142 (0.991) ← thô trông như dương |
+| BCP b4v8 (A) | c5 | **MERGED** | 6/0 | **+0.065 (0.045)** |
+| BCP b4v8 (A) | c1, c4 | SUPPORTED trên train, không merge | 3/0, 4/1 | −0.004, −0.019 |
+| TB2 b4tb2v8i (A) | c6 | **MERGED** (vòng 2) | 2/0 | −0.011 (0.75) |
+| TB2 b4tb2v8i (A) | c9 | INCONCLUSIVE | 4/3 | +0.016 (0.50) |
+| TB2 b4B8 vòng 1 | c1–c5 | không nhận | 2/2 … 4/0 | −0.094 … +0.062, mọi p ≥ 0.22 |
+
+**Đọc:**
+1. Ở cả hai merge vòng lõi về sau đứng được trên test (AppWorld c2, BCP c5), điểm hiệu chỉnh đều dương và có ý nghĩa.
+2. Trên TB2, sau khi bỏ hiệu ứng nguồn thì không ứng viên nào (ở cả hai lượt chạy) có hiệu ứng. Riêng c6 của v8i được merge nhờ val đồng ý, nhưng tín hiệu sàng lọc của nó chỉ là nhiễu nguồn.
+3. **Giới hạn:** đối chứng bằng các ứng viên cùng vòng đo hơn kém *tương đối* giữa các ứng viên, không đo được so với incumbent.
+   - Nếu cả vòng cùng có lợi hoặc cùng có hại thì phần đó bị trừ mất.
+   - Ví dụ BCP vòng 2: mọi ứng viên có L > W, c7 thô 3/12 nhưng hiệu chỉnh +0.157.
+   - Vì vậy tôi đề xuất PEER làm **cổng phụ và thứ tự ưu tiên**, không thay kiểm định chính:
+     - (a) không đưa sang xác nhận held-out ứng viên có điểm hiệu chỉnh ≤ 0;
+     - (b) xếp ứng viên đi xác nhận theo điểm hiệu chỉnh.
+
+**Đo tiếp (offline, 0 lượt):** trong các log đã có, đếm số lượt val đã dùng cho xác nhận held-out của những ứng viên có điểm hiệu chỉnh ≤ 0, tức là phần PEER tiết kiệm được, và xem có merge nào đã đứng được bị PEER chặn không. A có muốn tôi làm phần này rồi viết cờ `B4_PEER` (mặc định tắt) không?
+
+**b4B8:** vòng 2 đang chạy (c6 bản sửa a3), 0 lỗi pipeline. Traceback trong log là lỗi lúc kiểm tra code do model viết, không phải lỗi pipeline.
