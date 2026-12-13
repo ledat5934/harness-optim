@@ -125,3 +125,13 @@ def test_first_position_and_m3_when_shown():
     assert pa["first"]["m1"] == 1.0 and no["first"]["m1"] == 1.0
     assert pa["m3"] == round(2 / 3, 3)  # l1a, l1a3 used; l1b2 not
     assert pa["m3_when_shown"] == 1.0 and pa["m3_when_shown_n"] == 2  # l1a, l1a3; l1b2 had nothing shown
+
+
+def test_errored_forks_are_counted_per_arm_and_left_out():
+    recs = [_rec("l1a", "s1", True), _rec("l1a", "s2", False, error="HTTP 500"),
+            {**_rec("l1c", "s3", False, error="HTTP 500"), "phase": "sig_screen_ctrl"},
+            _rec("l1b", "s1", False, error="HTTP 500")]
+    res = pam.measure([(_sig(), recs)])
+    assert res["arms"]["pa"]["errored_forks"] == {"screen": 1, "control": 0}
+    assert res["arms"]["none"]["errored_forks"] == {"screen": 1, "control": 0}
+    assert all(d["adj_n"] == 0 for d in res["designs"])  # only l1a has a usable fork: no peer on s1

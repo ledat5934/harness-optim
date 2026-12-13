@@ -262,6 +262,10 @@ def measure(runs: list[tuple[dict, list]], graded: bool = False, derive: bool = 
         round_of = {d["id"]: d["round"] for d in ds}
         fr = fork_rows(recs, graded)
         adj = peer_adjust([r for r in fr if r["cand"] in round_of], round_of)
+        errs = defaultdict(lambda: [0, 0])  # cand -> [errored screen forks, errored control forks] (A-0067)
+        for x in recs:
+            if x.get("error") and x.get("phase") in ("sig_screen", "sig_screen_ctrl"):
+                errs[x.get("cand")][x["phase"] == "sig_screen_ctrl"] += 1
         tout = defaultdict(lambda: [0, 0])
         for r in fr:
             tout[r["cand"]][0] += r["timeout"]
@@ -273,6 +277,7 @@ def measure(runs: list[tuple[dict, list]], graded: bool = False, derive: bool = 
             d["adj_n"] = len(adj.get(d["id"], []))
             d["net"] = (d["W"] - d["L"]) if d.get("screened") else None
             d["timeouts"], d["live_forks"] = tout[d["id"]]
+            d["errored"] = list(errs[d["id"]])
             allrows.append(d)
     arms = {}
     for a in ("pa", "none", "unknown"):
@@ -291,6 +296,9 @@ def measure(runs: list[tuple[dict, list]], graded: bool = False, derive: bool = 
                    "delta_mean": _r(mean([d.get("delta") for d in g])),
                    "passed": sum(1 for d in g if d.get("passed")),
                    "timeouts": [sum(d["timeouts"] for d in g), sum(d["live_forks"] for d in g)],
+                   # left out of W/L (the screen's tally skips them) and of the PEER adjustment
+                   "errored_forks": {"screen": sum(d["errored"][0] for d in g),
+                                     "control": sum(d["errored"][1] for d in g)},
                    **({"m3": round(sum(1 for u in pa_used if u > 0) / len(pa_used), 3), "m3_n": len(pa_used)}
                       if a == "pa" and pa_used else {}),
                    **({"m3_when_shown": round(sum(1 for u in pa_shown if u > 0) / len(pa_shown), 3),
