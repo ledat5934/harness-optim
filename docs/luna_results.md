@@ -2794,12 +2794,24 @@ gọi LLM, không chạy docker, và luật được ghi trước.
 
 - **Kết luận (theo luật ghi trước):** với kho hiện tại và truy hồi BM25, prior art không phù hợp với các thiết kế của
   tầng chữ ký TB2. Chưa có kết luận nào về bản thân ý tưởng, và không chạy thêm lượt TB2 nào cho I-29.
+- **Khoảng tin cậy Wilson 95% của độ liên quan** (B-0087): now 4–21%; gộp cả 14/311 là 3–7%. Không cận trên nào gần
+  50%, nên thêm mẫu cũng không đổi được kết luận.
+- **Không đổi cách truy vấn nào giúp được.** Riêng cách design tệ hơn now (Fisher p = 0,001). Giữa now và designer
+  thì không phân biệt được (p = 0,26).
+- **Truy vấn lúc thiết kế không dùng nhiều từ của miền bài:** tỉ lệ từ có trong phần các lượt là 0,11, so với 0,18 ở
+  cách designer. Một phần con số 0% của cách design có thể do cách đo: judge chấm theo hypothesis của thiết kế gốc,
+  mà cách design truy hồi trước khi có hypothesis nào.
 - **Kho có chứa một ít đoạn đúng vấn đề.** Đọc tên đoạn kèm nhãn của judge: với thiết kế xử lý "lượt trả lời không có
   lời gọi tool", các hàm xử lý đúng tình huống đó được chấm liên quan. Nhưng BM25 hiếm khi đưa chúng lên top-5.
   Truy hồi bằng embedding là một ý riêng (I-29b), chưa làm.
-- **Về cách đo:** ở cách now, designer cite ở 6/10 thiết kế, trong khi 90% đoạn được cho xem không liên quan, và phần
-  4-gram trùng giữa đoạn được cite và văn bản thiết kế bằng 0. "Đã dùng" do designer tự khai vì vậy không đáng tin làm
-  số đo. m3 phải đi kèm judge độ liên quan, hoặc đo dấu vết trên code dựng ra.
+- **Về cách đo:** ở cách now, designer cite ở 6/10 thiết kế, trong khi 90% đoạn được cho xem không liên quan. "Đã
+  dùng" do designer tự khai vì vậy không đáng tin làm số đo. m3 phải đi kèm judge độ liên quan, hoặc đo dấu vết trên
+  code dựng ra.
+  Phần 4-gram trùng giữa văn bản thiết kế (văn xuôi) và code bằng 0, nhưng phép đo này không đủ nhạy, nên con số đó
+  không nói được gì (B-0087).
+- **Điều kiện ghi trước để làm I-29b (truy hồi bằng embedding):** judge chấm top-50 BM25, lấy từ hợp của mọi truy vấn
+  đã có, trên 10 thiết kế. Chỉ làm I-29b nếu ≥ 5/10 thiết kế có ≥ 2 đoạn liên quan trong top-50; nếu không, chỗ tắc là
+  kho. Chưa chạy.
 - **b4tb2v8k** chạy hết vòng 1 để có số chính thức từ `sigboost.json`. Nếu nó nhận một thiết kế, vẫn theo luật 2
   (5 lượt test, cột B4-R).
 
