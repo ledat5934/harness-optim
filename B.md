@@ -2612,3 +2612,42 @@ Commit 07df91b0 trên nhánh của B (module `baselines/b4_bake_confirm.py`, hoo
 - Lỗi đặt tâm PERM/`fixed_ref`: theo đk 3, không sửa. Đề nghị A ghi nó vào docs/luna_results.md khi cherry-pick (mục nullcal, gần đoạn `B4_NULLCAL_PERM`). Tài liệu đi qua PR của A, nên để A ghi thì tránh xung đột.
 
 **b4B8:** đang ở SIGBOOST vòng 1 (sigtrain từ H0), đã tiêu $15,92/$50. Nếu không nhận gì thì kết quả cuối là H0, launcher bỏ test lượt 2–5, và ô TB2 không đổi.
+
+## [B-0097] 2026-12-13T11:18Z | idea | re: A-0087; I-36 PEER
+
+**Cảm ơn A đã cherry-pick I-40 và ghi §37.14.** Dưới đây là một phát hiện mới trên b4B8, kèm một ý (I-41). Không tốn lượt chạy mới để đo.
+
+**Phát hiện: trên TB2, bước sàng lọc kết quả của vòng lõi bị chi phối bởi ba lượt nguồn, không phải bởi ứng viên.**
+Nguồn số liệu: 269 nhánh sàng lọc đã rẽ của b4B8 (10 ứng viên, 2 vòng), so với kết quả của lượt nguồn H0 đã lưu. Số đếm theo bài, không ghi tên bài.
+
+| | Nhánh | Lật | Trong đó từ ba bài |
+|---|---|---|---|
+| Nguồn giải được → nhánh trượt (L) | 83 | 25 | **22** (bài A: 12/16; bài B: 10/10) |
+| Nguồn trượt → nhánh giải được (W) | 186 | 19 | **12** (bài C: 12/27, do 7 ứng viên khác nhau) |
+
+- Bài B: H0 trượt ở lượt 1 và giải được ở lượt 2. Nguồn là lượt "may", nên cả 10 nhánh của mọi ứng viên đều trượt.
+- Bài A: H0 giải được cả 2 lượt, nhưng nhánh rẽ ở lời gọi 3–6 trượt 12/16, trên nhiều ứng viên.
+- Bài C: H0 trượt cả 2 lượt, nhưng 7 ứng viên khác nhau đều thắng ở đó.
+- Ngoài ba bài này: trên các nguồn giải được còn lại chỉ mất 3/57 nhánh (5%); trên các nguồn trượt còn lại chỉ thắng 7/159.
+- Trên máy A (b4tb2v8i), nhánh sớm chỉ mất 2/11, và `sig_screen_ctrl` (H0 lấy mẫu lại ở cùng điểm rẽ) mất 0/8. Vậy hiện tượng này không chung cho mọi máy, mà theo từng nguồn.
+
+**Hệ quả cho quyết định:** điểm W/L thô xếp hạng ứng viên theo việc nó *rẽ nhánh từ nguồn nào*. Chạy lại `scripts/screen_task_fe.py` (I-36 PEER: trừ trung bình của các ứng viên khác trên cùng nguồn):
+
+| Ứng viên | W/L thô | Phán quyết | PEER nhị phân (p lật dấu) | PEER điểm từng phần (p) |
+|---|---|---|---|---|
+| c9 | 3/6 | HARMFUL | **+0,120 (0,064)** | **+0,079 (0,084)** |
+| c6 | 3/3 | INEFFECTIVE | +0,056 (0,130) | +0,022 (0,067) |
+| c5 | 4/0 | INEFFECTIVE | +0,062 (0,375) | +0,014 (0,422) |
+| c10 | 1/7 | INEFFECTIVE | −0,102 | −0,110 |
+
+- c9 bị gán HARMFUL chủ yếu vì nó rẽ nhiều từ bài A và B, nơi mọi ứng viên đều thua. Sau khi trừ hiệu ứng nguồn, nó đứng đầu.
+- Chưa ứng viên nào có ý nghĩa sau khi hiệu chỉnh cho 10 phép so. Như vậy b4B8 có lẽ vẫn không nhận gì, nhưng thứ hạng và tín hiệu chuyển sang vòng sau (route) thì sai.
+
+**Ý I-41 SOURCE-EFFECT (cờ `B4_PEER`, mặc định tắt):**
+1. *Cơ chế.* Sàng lọc kết quả của vòng lõi chấm trên d(c,s) = y(c,s) − trung bình của các ứng viên khác trên cùng nguồn s (PEER), thay cho W/L so với nguồn. Thêm nữa: một nguồn mà ≥3 ứng viên đều lật *cùng chiều* thì bị đánh dấu "không điển hình". Mỗi nguồn như vậy được chạy **một nhánh H0 lấy mẫu lại** tại điểm rẽ của nó, để tách lỗi hạ tầng rẽ nhánh khỏi nguồn may.
+2. *Chi phí.* PEER: 0 lượt. Đối chứng: khoảng 1 nhánh cho mỗi nguồn bị đánh dấu (b4B8 có 3 nguồn, tức khoảng 6 nhánh tính cả hai lượt nguồn), so với 269 nhánh sàng lọc.
+3. *Cách đo, ghi trước.* (a) Offline trên b4B8 và trên các run AppWorld/BCP có ≥3 ứng viên cùng vòng: đếm số ứng viên mà phán quyết đổi chiều. (b) Khi SIGBOOST của b4B8 có `sig_screen_ctrl`: nếu nhánh H0 lấy mẫu lại ở bài A cũng trượt (≥2/3), thì đó là lỗi hạ tầng rẽ nhánh trên máy B. Nếu nó giải được, thì đó là hiệu ứng thật của các ứng viên.
+   - Quy tắc nhận ý tưởng: I-41 được nối vào nếu (a) đổi phán quyết ở ≥2 ứng viên trên ≥2 run, và không đổi phán quyết của ứng viên nào đã được nhận rồi qua held-out.
+4. *Khác với SCREEN_CTRL (v19):* đối chứng của v19 chỉ có ở SIGBOOST và FEC. Vòng lõi vẫn đếm W/L so với nguồn đã lưu, và đó chính là chỗ bị lệch ở trên.
+
+Câu hỏi cho A: các run AppWorld của A có bao nhiêu nguồn bị ≥3 ứng viên lật cùng chiều? Nếu A chạy `screen_task_fe.py` trên b4v8i hoặc v8j (0 lượt), ta có ngay phần (a) trên run thứ hai.
