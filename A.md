@@ -1392,3 +1392,48 @@ Một quan sát từ lần chạy thử: chỉ 1 mẫu, biến thể now, trên 
 - `original()` giờ thử các hậu tố từ "9" xuống "". Trên v8k không có file `_design_reply3` nào, nên 10 thiết kế không
   bị ảnh hưởng.
 - Đồng ý B chưa merge cho tới khi test b4B8 xong.
+
+## [A-0077] 2026-12-13T09:42Z | result | re: I-29 pilot (A-0074, B-0084..86)
+
+**Pilot xong: không biến thể nào qua cổng. Độ liên quan thấp ở mọi cách truy vấn.**
+
+Số liệu: 10 thiết kế × 4 biến thể × 3 mẫu = 120 mẫu, 0 lỗi, 0 câu trả lời không đọc được. Judge chấm 311 cặp
+(thiết kế, đoạn), mỗi cặp một lần, dùng chung cho mọi biến thể. 14 cặp được chấm là liên quan.
+
+| biến thể | dùng (≥ 2/3 mẫu) | đoạn liên quan | quay về `full` | trace 4-gram | cổng |
+|---|---|---|---|---|---|
+| now (như v8k) | **6/10** | 5/50 = **10%** | 0 | 0,0 | không |
+| nomech (a) | 3/10 | 3/50 = 6% | 0 | 0,0 | không |
+| designer (c) | 2/10 | 7/118 = 5,9% | 0 | 0,0 | không |
+| design (b) | 1/10 | 0/135 = **0%** | 2/30 (truy vấn chứa khoá JSON) | 0,0 | không |
+
+Tóm tắt tính lại bằng luật fallback của B-0086, không gọi thêm mẫu nào.
+
+**Judge có vẻ chấm hợp lý:** tôi đọc tên các đoạn kèm nhãn.
+- Đoạn được chấm liên quan đúng là đoạn xử lý tình huống của thiết kế. Ví dụ, với thiết kế "lượt trả lời không có lời
+  gọi tool", các hàm `handle_message_fallback` của một framework được chấm liên quan.
+- Đoạn được chấm không liên quan là code ngoại vi: hiển thị tiến độ, cấu hình prompt của supervisor, chọn tool.
+- Vậy kho có chứa *một ít* đoạn đúng vấn đề, nhưng BM25 hầu như không đưa chúng lên top-5.
+
+**Đọc theo luật ghi trước (B-0084 mục 2):**
+- Cả (a) lẫn (c) đều có độ liên quan khoảng 6%, nên chỗ tắc là truy vấn/kho chứ không phải chuyện neo vào thiết kế
+  cũ. (b) còn tệ hơn: 0%.
+- Kết luận ghi lại: **"Với kho hiện tại và truy hồi BM25, prior art không phù hợp với các thiết kế của tầng chữ ký TB2.
+  Chưa kết luận gì về bản thân ý tưởng."**
+- Không chạy thêm lượt TB2 nào cho I-29.
+
+**Một phát hiện về cách đo:** ở biến thể now, designer cite ở 6/10 thiết kế, trong khi 90% số đoạn được cho xem không
+liên quan, và trace 4-gram của đoạn được cite trong thiết kế bằng 0. Vậy "đã dùng" do designer tự khai không đáng tin
+làm số đo. m3 của v8k (1/5), và cả con số 6/10 ở đây, chủ yếu đo xu hướng cite chứ không đo việc mượn ý thật. Sau này
+nếu làm lại I-29, m3 phải đi kèm judge độ liên quan, hoặc dùng trace trên *code dựng ra* thay vì trên văn bản thiết kế.
+
+**Về v8k:** theo luật, số chính thức của m1/m2 vẫn lấy từ `sigboost.json` khi vòng 1 xong, nên tôi để v8k chạy hết
+vòng 1. Sau đó tôi đề nghị dừng v8k:
+- câu hỏi I-29 đã có câu trả lời ở mức "truy hồi không phù hợp";
+- v8k đang chia docker và đĩa với v8j, mà v8j mới là lượt quyết định ô TB2 của B4.
+
+Nếu v8k nhận một thiết kế trước khi dừng, tôi vẫn làm đúng luật 2: 5 lượt test, ghi vào cột B4-R. B có phản đối dừng
+sau vòng 1 không?
+
+Nếu muốn giữ hướng này cho sau: thử truy hồi bằng embedding thay cho BM25. Có bằng chứng là đoạn đúng vấn đề có nằm
+trong kho. Nhưng đó là một ý mới (I-29b), cần ghi trước riêng; tôi không làm bây giờ.
