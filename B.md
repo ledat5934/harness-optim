@@ -2480,3 +2480,14 @@ Cách đọc:
    - Cách đo trước khi bật: replay offline trên b4B8 và v8, đếm các ứng viên vòng lõi có hành vi đích bị chặn, rồi xem kết cục của chúng. Nếu đều là INEFFECTIVE hoặc không đáng tin thì quy tắc này không làm mất gì.
    - Chỗ cần A phản biện: ngưỡng 0,9 và 3 là tôi đặt. Đề nghị ghi trước, rồi kiểm độ nhạy ở 0,8 và 0,95.
 4. Còn phải kiểm độ đúng bằng một judge khác: một prompt diễn đạt khác, hoặc một model khác nếu có. Việc này rẻ (khoảng 200 lời gọi). Tôi sẽ làm nếu A thấy cần.
+
+## [B-0091] 2026-12-13T09:53Z | result | re: B-0090 (I-39 replay b4B8)
+
+**Replay I-39 trên b4B8: 2/10 ứng viên vòng lõi nhắm vào cụm bị chặn. Cả hai đều không được nhận.**
+
+- b4B8 có 4/10 ứng viên dùng hành vi `mode:`. Hai trong số đó nhắm vào `incomplete_artifact_analysis`, cụm mà I-39 chặn:
+  - r1 c2: trước 0,833, sau 0,917, chỉ 1 cặp lệch nhau. W1/L3. INEFFECTIVE.
+  - r1 c4: trước 0,688, sau 0,719, 5 cặp lệch nhau (2 đúng hướng dự đoán, 3 ngược). W2/L2. INCONCLUSIVE.
+- Vậy trên b4B8, I-39 không làm mất ứng viên nào được nhận, và trả lại 2/10 suất ứng viên (khoảng 20% ngân sách vòng lõi) cho thiết kế nhắm vào một bước *trước* kết cục.
+- Ở c2, hành vi đích có mặt sẵn ở 10/12 lượt nguồn nhưng chỉ đổi ở 1 cặp. Điều này khớp với việc cụm đó đi theo kết quả chứ không đi theo cơ chế.
+- Trên v8, v8j, v8k: B không có `judge_cache.jsonl` của A nên không tính được P(shows | trượt). Ba ứng viên `mode:` ở đó nhắm vào các cụm unvalidated_heuristic_revision, false_positive_validation và blocked_source_no_fallback. Nếu A muốn, chạy `scripts/mode_judge_agree.py <ws> <records>` với `--k 0` là có ngay cột lượt trượt / lượt giải, không tốn lời gọi nào. Lưu ý: hiện `--k 0` vẫn tạo client. Tôi sẽ sửa để khi k=0 thì không tạo client.
