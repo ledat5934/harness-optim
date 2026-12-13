@@ -25,6 +25,12 @@ ALT = MODE == "alt"  # B-0068: half the designs (alternating, see arm()) get pri
 K = int(os.environ.get("B4_PRIOR_ART_K", "5"))
 PER_REPO = 2
 CHARS = int(os.environ.get("B4_PRIOR_ART_CHARS", "2500"))  # per chunk shown
+# I-29 pilot (A-0074, B-0084): what the retrieval query is made of, and where the prior art enters the design.
+# QUERY: full = slot + edit_type + hypothesis + mechanism (v8k); nomech = without the mechanism; designer = a short
+# query the designer writes (baselines/b4_pa_query.py). AT: revise = after the design (v8k); design = in the design
+# prompt, before a mechanism is chosen (the query then comes from the designer, from the prompt alone).
+QUERY = os.environ.get("B4_PRIOR_ART_QUERY", "full")
+AT = os.environ.get("B4_PRIOR_ART_AT", "revise")
 CORPUS = Path(os.environ.get("B4_PRIOR_ART_CORPUS", str(Path(__file__).resolve().parents[1] / "third_party" / "prior_art")))
 # one corpus per benchmark (its repositories are taken before that benchmark's first release): CORPUS / <bench>
 
@@ -147,6 +153,18 @@ def by_id(ids: list[str], bench: str = "") -> list[dict]:
     return sorted(got, key=lambda d: want[d["id"]])
 
 
+QUERY_FIELDS = {"full": ("slot", "edit_type", "hypothesis", "mechanism"), "nomech": ("slot", "edit_type", "hypothesis")}
+
+
+def query_text(d: dict | None, mode: str = "", client=None, problem: str = "") -> str:
+    """The retrieval query for design `d` (None at design time). `designer` asks the designer for it (one short call)."""
+    mode = mode or QUERY
+    if mode == "designer" or d is None:
+        from baselines import b4_pa_query as PQ
+        return PQ.designer_query(client, problem, d)
+    return " ".join(str(d.get(k) or "") for k in QUERY_FIELDS.get(mode, QUERY_FIELDS["full"]))
+
+
 def render(items: list[dict], chars: int = CHARS) -> str:
     out = []
     for it in items:
@@ -177,6 +195,23 @@ Answer again with the whole JSON object, with one more field: "prior_art": [].{k
 # B-0070: the arm without prior art gets the same second call, without the code, so the arms differ only in the code
 
 KEEP_WHEN = " Keep the same `when`: the pipeline measured it already."
+
+DESIGN_TIME = """
+
+## Prior art: code from open-source agent harnesses
+The pipeline retrieved these components from open-source agent harnesses (permissive licences) for the failure above.
+They were written for other agents and other tasks. You may adapt or reuse one of them, or an idea in one, in your
+design: the edit still goes into ONE slot of THIS harness, under the same rules.
+
+{items}
+
+Add one more field to your JSON object: "prior_art": [the ids of the items your design uses, or [] for none]."""
+
+DESIGN_TIME_NONE = """
+
+## Prior art
+No components were retrieved for this design. Add one more field to your JSON object: "prior_art": []."""
+# AT=design: the arm without prior art gets the same section without the code (as SECOND_LOOK for AT=revise)
 
 BUILD = """
 ## Prior art the design draws on

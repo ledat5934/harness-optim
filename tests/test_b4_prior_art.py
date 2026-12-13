@@ -125,3 +125,65 @@ def test_corpus_rule_reads_the_licence_file_at_the_commit():
     assert all(any(r.search(t) for r in P.PERMISSIVE) for t in ok)
     assert not any(r.search(t) for r in P.PERMISSIVE for t in ("", "GNU GENERAL PUBLIC LICENSE Version 3", "All rights reserved."))
     assert P.RULE["leak_share"] > 0 and P.RULE["licence_at_commit"]
+
+
+def test_query_modes_choose_the_fields_or_ask_the_designer(monkeypatch):
+    """A-0074: `nomech` leaves the mechanism out of the query; `designer` (and any query at design time) asks."""
+    d = {"slot": "tool_policy", "edit_type": "control", "hypothesis": "hyp words", "mechanism": "mech words"}
+    assert PA.query_text(d, "full") == "tool_policy control hyp words mech words"
+    assert PA.query_text(d, "nomech") == "tool_policy control hyp words"
+    import sys
+    asked = []
+    fake = SimpleNamespace(designer_query=lambda client, problem, design: asked.append((problem, design)) or "q words")
+    monkeypatch.setitem(sys.modules, "baselines.b4_pa_query", fake)
+    import baselines
+    monkeypatch.setattr(baselines, "b4_pa_query", fake, raising=False)
+    assert PA.query_text(d, "designer", None, "the problem") == "q words"
+    assert PA.query_text(None, "full", None, "the problem") == "q words"
+    assert asked == [("the problem", d), ("the problem", None)]
+
+
+def test_design_time_prior_art_enters_the_design_prompt_and_the_other_arm_gets_the_section_without_code(tmp_path, monkeypatch):
+    """A-0074 (b): with AT=design the arm's design prompt carries the retrieved code before a mechanism exists; the
+    other arm's carries the same section without code; there is no second call; `used` keeps only shown ids."""
+    import sys
+    import baselines
+    monkeypatch.setattr(PA, "_IDX", {})
+    PA.index(_corpus(tmp_path), bench="toy")
+    monkeypatch.setattr(PA, "ON", True)
+    monkeypatch.setattr(PA, "ALT", True)
+    monkeypatch.setattr(PA, "AT", "design")
+    monkeypatch.setattr(M.C, "tree_text", lambda *a, **k: "")
+    fake = SimpleNamespace(designer_query=lambda client, problem, design: "retry a command that timed out")
+    monkeypatch.setitem(sys.modules, "baselines.b4_pa_query", fake)
+    monkeypatch.setattr(baselines, "b4_pa_query", fake, raising=False)
+    sent = []
+
+    class Client:
+        def chat(self, msgs, tag="", **kw):
+            sent.append((tag, msgs[-1]["content"]))
+            ids = [ln.split("]")[0].split("[")[-1] for ln in msgs[0]["content"].splitlines() if ln.startswith("### [")]
+            return SimpleNamespace(content=json.dumps({
+                "name": "retry", "slot": "tool_policy", "edit_type": "control",
+                "hypothesis": "runs fail when a command timed out and is never retried with a longer timeout",
+                "mechanism": "when a command timed out, retry it once with a longer timeout before the model sees it",
+                "prior_art": ids[:1] + ["not-shown"]}))
+    cases = []
+    for i in range(3):
+        src = {"task_id": f"t{i}", "success": False, "trajectory_path": _traj(tmp_path, f"f{i}", 6, False)}
+        cases.append({"src": src, "at": 3, "v": 0.5, "v_next": 0.0, "n_calls": 6, "ok": _traj(tmp_path, f"ok{i}", 6, True)})
+    sg = M.decisive_sig({"cases": cases, "stats": {"runs": 6, "cases": 3, "v_by_point": {"0.50": 0.2}}})
+    assert PA.arm("l1a") and not PA.arm("l1a2")
+    cand = M.sig_design(Client(), "toy", sg, "l1a", tmp_path, [], tmp_path, None)
+    assert [t for t, _ in sent] == ["b4:toy:mcvdesign"]  # no second call
+    assert "## Prior art: code from open-source agent harnesses" in sent[0][1] and "```python" in sent[0][1]
+    pa = cand["prior_art"]
+    assert pa["at"] == "design" and pa["arm"] and pa["shown"] and pa["used"] == pa["shown"][:1]
+    assert pa["query"] == "retry a command that timed out" and not pa["revised"]
+    sent.clear()
+    cand2 = M.sig_design(Client(), "toy", sg, "l1a2", tmp_path, [], tmp_path, None)
+    assert [t for t, _ in sent] == ["b4:toy:mcvdesign"]
+    assert "No components were retrieved" in sent[0][1] and "```python" not in sent[0][1]
+    assert cand2["prior_art"] == {"arm": False, "at": "design", "query": "", "revised": False, "shown": [],
+                                  "used": [], "sources": []}
+    monkeypatch.setattr(PA, "ON", False)
