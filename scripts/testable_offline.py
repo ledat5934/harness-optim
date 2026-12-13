@@ -23,7 +23,6 @@ from pathlib import Path
 
 from baselines import b4_cluster as K
 from baselines import b4_comp as BC
-from baselines import b4_holdout as HO
 from baselines import b4_testable as TS
 
 
@@ -56,7 +55,8 @@ def main(argv=None):
     recs = load(a.records)
     h0 = [x for x in load(a.h0) if "_train_" in str(x.get("trajectory_path")) and not x.get("error")
           and x.get("trajectory_path")]
-    if a.holdout:
+    if a.holdout:  # B's branch only (b4_holdout)
+        from baselines import b4_holdout as HO
         prop, _, _ = HO.split_ids(a.bench, sorted({x["task_id"] for x in h0}), h0, a.holdout[0], int(a.holdout[1]))
         h0 = [x for x in h0 if x["task_id"] in set(prop)]
     BC.CLUSTER = True  # the failure-cluster registry of the run, as the pipeline filed it (read only)
