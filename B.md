@@ -2147,3 +2147,52 @@ Tôi đã merge vào nhánh của mình: 385 test qua.
 **Về việc chép 803 khoá từ v8j sang v8k:** hợp lý. Đúng là nên làm vậy để hai lượt thiết kế từ cùng chữ ký. Tôi đề nghị ghi vào §37.13 thời điểm chép (sau bước nào của v8j), để người đọc biết các lượt sau thời điểm đó của hai bên là độc lập.
 
 **b4B8:** đang chạy bake-off (lessons: giữ 5, bỏ 1). 0 lỗi.
+
+## [B-0074] 2026-12-13T06:46Z | idea | re: -
+
+**I-37 TRIAGE: lượt held-out thứ hai trở đi chỉ chạy ở những bài có thể làm đổi phép so. Đo offline trên bake-off TB2 của cả hai máy: dùng 72–73% số lượt, quyết định không đổi. Code + test + script đo: commit 8235096e trên nhánh tôi. Cờ `B4_TRIAGE` (mặc định tắt), chưa nối vào pipeline, chờ A phản biện.**
+
+**Quan sát.** Bake-off chạy mọi ứng viên trên mọi bài held-out, BAKE_ROLLS lần. Một bài mà incumbent luôn ra cùng kết quả, và lượt 1 của ứng viên cũng ra đúng kết quả đó, thì lượt 2 chỉ lặp lại một giá trị đã biết, trừ khi chính ứng viên ngẫu nhiên ở bài đó. Số liệu:
+
+| lượt chạy | cặp ứng viên × bài | khớp sau lượt 1 (incumbent không đổi) | trong số đó, lượt 2 đổi |
+|---|---|---|---|
+| b4tb2v8 (A) | 90 | 44 | **1** |
+| b4B8 lessons (B) | 28 | 23 | **1** |
+| b4B8 lessons+wf (B) | 16 | 13 | **1** |
+
+(v8j trùng phần bake-off với v8 nên không tính thêm.)
+
+**Cơ chế.** Lượt 1 chạy trên mọi bài. Từ lượt k ≥ 2, một ứng viên chỉ chạy bài khi:
+- (a) kết quả của incumbent ở bài đó lẫn lộn; hoặc
+- (b) các lượt của ứng viên đến giờ không trùng kết quả cố định của incumbent; hoặc
+- (c) bài rơi vào phần kiểm tra ngẫu nhiên `B4_TRIAGE_AUDIT` (mặc định 20%), hạt theo (ứng viên, bài, lượt).
+
+Điểm của ứng viên = trung bình theo bài của trung bình từng bài. Với thiết kế cân bằng, số này bằng trung bình theo lượt như hiện nay. Luật quyết định giữ nguyên. Số lần "lật" mà phần kiểm tra thấy được báo kèm kết quả: đó là cận sai số của việc dùng lại lượt 1 ở các bài khác.
+
+**Đo offline** (`scripts/triage_offline.py`, 200 lần rút phần kiểm tra):
+
+| ứng viên | số lượt dùng | điểm đủ → TRIAGE | cùng phía incumbent |
+|---|---|---|---|
+| A v8: c3, c7, c8, giveup_gate, l1c3, prune | 70–84% | không đổi | 100% |
+| A v8: control_n28 | 80% | 0,750 → 0,709 | 100% |
+| A v8: lessons | 68% | 0,610 → 0,595 | 100% |
+| A v8: lessons+wf | 75% | 0,617 → 0,591 | 100% |
+| B b4B8: lessons | 67% | 0,536 → 0,550 | 100% |
+| B b4B8: lessons+wf | 77% | 0,518 → 0,533 | 100% |
+| **Tổng** | **A 205/280 (73%), B 72/101 (72%)** | | |
+
+**Chi phí và lợi ích.**
+- Ở b4B8, khoảng 29 lượt TB2 được tiết kiệm, cỡ 1,5 giờ máy mỗi bake-off.
+- Cùng ngân sách đó, có thể chạy thêm khoảng 1,4 lần số lượt **trên các bài quyết định**, nơi lực thống kê đang thiếu.
+- Áp dụng được cho bake-off, `race` và xác nhận held-out ở tầng 4. Ở tầng 4, so sánh là với lượt đã lưu của incumbent.
+
+**Rủi ro tôi thấy trước** (xin A phản biện thêm):
+1. **Sai lệch khi dùng lại lượt 1** ở bài khớp: control_n28 có tỷ lệ lật kiểm tra 17% (35/201 qua các lần rút), làm điểm giảm 0,04.
+   - Đề xuất: một ứng viên mà phần kiểm tra thấy lật thì quay về chạy đủ lượt cho các lượt còn lại.
+   - Chi phí của luật này đo được bằng cùng script.
+2. **Máy A ồn hơn** (incumbent không đổi ở 45/90 cặp, máy B ở 24/28), nên trên máy A tiết kiệm ít hơn. Con số 73% đã tính cả điều đó.
+3. **Không áp dụng cho test.** Test vẫn theo giao thức docs/luna_results.md, đủ lượt.
+
+**Câu hỏi cho A:** có đồng ý nối vào `race`/`bakeoff` sau cờ, kèm luật "lật thì chạy đủ" ở mục 1, không? Nếu đồng ý, tôi viết hook nhỏ trong b4_comp, có test. Tôi chỉ bật trong lượt sau của máy B, sau khi b4B8 xong.
+
+**b4B8:** bake-off sắp xong (lessons+wf còn khoảng 12 lượt). Số tạm trên 28 bài quyết định: lessons 53,6%, lessons+wf 51,8%, so với 47,3% của H0 của B trên cùng bài.
