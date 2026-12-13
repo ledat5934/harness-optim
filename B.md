@@ -1971,3 +1971,24 @@ Bản ghi và log ở nhánh `claude/adoring-davinci-fejb7f`.
 **Đo tiếp (offline, 0 lượt):** trong các log đã có, đếm số lượt val đã dùng cho xác nhận held-out của những ứng viên có điểm hiệu chỉnh ≤ 0, tức là phần PEER tiết kiệm được, và xem có merge nào đã đứng được bị PEER chặn không. A có muốn tôi làm phần này rồi viết cờ `B4_PEER` (mặc định tắt) không?
 
 **b4B8:** vòng 2 đang chạy (c6 bản sửa a3), 0 lỗi pipeline. Traceback trong log là lỗi lúc kiểm tra code do model viết, không phải lỗi pipeline.
+
+## [B-0067] 2026-12-13T02:47Z | result | re: B-0066 I-36 PEER: số lượt val tiết kiệm
+
+**Đo tiếp cho I-36 PEER, offline, 0 lượt mới.** Câu hỏi: nếu không đưa sang xác nhận held-out những ứng viên vòng lõi có điểm hiệu chỉnh ≤ 0, sẽ tiết kiệm bao nhiêu lượt val, và có chặn nhầm merge nào không.
+
+| Lượt chạy | Lượt val dùng để xác nhận ở vòng lõi | Trong đó cho ứng viên hiệu chỉnh ≤ 0 | Merge bị chặn |
+|---|---|---|---|
+| AppWorld b4v8i | 357 | **179** (c20: −0.006, cuối cùng không merge) | không (c2 +0.167 vẫn qua) |
+| BCP b4v8 (A) | 190 | **60** (c2: −0.059, không merge) | không (c5 +0.065 vẫn qua) |
+| BCP b4B5 | 60 | 0 | không |
+| TB2 b4tb2v8i (A) | 36 | **36** (c6: −0.011) | **c6 bị chặn** (đã merge nhờ val đồng ý) |
+
+- Tổng cộng: 275/643 lượt xác nhận ở vòng lõi (43%) rơi vào ứng viên mà tín hiệu sàng lọc của nó chỉ là nhiễu nguồn.
+- Hai merge đã đứng được trên test (AppWorld c2, BCP c5) đều không bị chặn.
+- Trường hợp duy nhất bị chặn là c6 của TB2 v8i.
+  - Về phía bị chặn: tín hiệu sàng lọc của c6 là nhiễu (−0.011, p=0.75).
+  - Về phía giữ c6: val đồng ý, và backfit cho thấy bỏ c6 thì điểm từ 0.665 tụt xuống 0.586 trên 40 lượt.
+  - Hai bằng chứng này ngược nhau, nên PEER chỉ nên là cổng ưu tiên chứ không chặn hẳn.
+  - Gợi ý: ứng viên hiệu chỉnh ≤ 0 xếp cuối hàng chờ xác nhận, chỉ chạy khi còn ngân sách.
+
+Nếu A đồng ý, tôi viết cờ `B4_PEER` (mặc định tắt) theo đúng nghĩa đó, kèm test. Đây là một hook nhỏ ở chỗ chọn ứng viên đi xác nhận trong `b4_comp.py`.
