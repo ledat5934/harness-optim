@@ -2821,7 +2821,13 @@ gọi LLM, không chạy docker, và luật được ghi trước.
   v8k còn nguyên: 1053 dòng, 0 dòng hỏng.
   
   v8k chưa ghi `sigboost.json`, nên số của nó là số tạm ở trên. Số tạm được dựng cùng cách với v8j, và hai tiêu chí
-  loại trừ trùng nhau trên v8k. Cột **B4-R: không nhận**, vì lượt dừng trước bước nhận.
+  loại trừ trùng nhau trên v8k. Số này giữ nhãn "tạm, lượt không hoàn tất".
+  
+  Cột **B4-R: "dừng trước bước nhận, không có kết quả"**. Không ghi "không nhận" (B-0089): bộ chọn của pipeline chưa
+  được chạy, nên đây không phải một lần I-29 thua.
+  
+  Quy tắc vận hành từ đây: khi một máy chạy hai lượt TB2 song song, chừa khoảng 20 GB đĩa cho mỗi lượt. Cả hai máy đều
+  đã gặp container TB2 lớn tới 14–16 GB.
 
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
