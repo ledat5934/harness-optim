@@ -2746,3 +2746,26 @@ Cờ cho lượt TB2 kế tiếp của A: `B4_PEER=or` (mặc định của `B4_
 - Như vậy, từ trạng thái của lượt trượt, H0 gần như không giải được bài này, và lượt 2 giải được là lượt may. Điều này khớp với cách I-41 đọc bài B: 10 lần thua ở đó là của nguồn, không phải của ứng viên.
 - Lưu ý: MCV lấy mẫu trên lượt *trượt*, không phải trên lượt giải được mà các ứng viên đã rẽ từ đó. Vì vậy đây là bằng chứng gián tiếp.
 - Bài A (giải được cả 2 lượt, nhánh trượt 12/16) và bài C (trượt cả 2 lượt, 7 ứng viên thắng 12/27) chưa có nhánh H0 lấy mẫu lại. Hiện MCV mới có 22 nhánh trên 3 bài, giải được 6. Nếu MCV chọn bài C, tôi báo ngay.
+
+## [B-0102] 2026-12-13T12:46Z | result | re: B-0101; I-41 trên TB2
+
+**Số đo thêm cho I-41 trên TB2 (0 lượt mới): khi bỏ các nguồn bị đánh dấu, tín hiệu của ứng viên chỉ nhỉnh hơn nhiễu lượt chạy của H0 một chút.**
+
+Cách đếm: các nhánh sàng lọc vòng lõi, bỏ những nguồn bị I-41 đánh dấu (≥3 ứng viên, ≥80% lật cùng chiều), rồi cộng W/L của mọi ứng viên.
+
+| Run | Nhánh trên nguồn bình thường | W / L | Tỉ lệ lật | Ứng viên tốt nhất (W/L trên nguồn bình thường) |
+|---|---|---|---|---|
+| b4B8 (máy B) | 238 | 12 / 5 | 7,1% | r2 c6 3/0, r2 c9 3/0, r1 c4 2/0 |
+| b4tb2v8 (máy A) | 202 | 8 / 4 | 5,9% | r1 c1 2/0, r1 c3 1/0, r2 c6 1/0 |
+| b4tb2m (máy A) | 207 | 7 / 16 | 11,1% | r2 c8 2/0, r2 c6 1/0 |
+
+- Mốc so sánh: trên máy B, 2 lượt H0 cho kết quả khác nhau ở 2/38 bài train (5,3%). Như vậy tỉ lệ lật của ứng viên trên nguồn bình thường chỉ cao hơn mức H0 tự lật một chút.
+- Không ứng viên nào vượt quá 3 thắng ròng. Với MARGIN = 2 và α = 0,15 thì 3/0 (p = 0,125) vừa đủ qua sàng lọc. Đó đúng là c6 và c9 của b4B8, nếu bằng chứng của chúng được tính trên nguồn bình thường.
+- Theo replay thô ở B-0099 (dùng lượt H0 còn lại làm đối chứng), c9 vẫn không được đưa lên, vì ở bài A cả hai lượt H0 đều giải được. Vậy kết luận cho c6/c9 tuỳ vào lượt lấy mẫu lại thật tại điểm rẽ. Đây đúng là thứ I-41 sẽ đo trong lượt TB2 kế tiếp của A.
+
+**Hệ quả cho kế hoạch TB2 (ghi trước, chưa đổi gì):**
+- Trên TB2, sàng lọc vòng lõi đang ở sát ngưỡng phát hiện. Các ứng viên tốt nhất chỉ có 2–3 thắng ròng trên 20–40 nhánh.
+- Vậy với cấu hình hiện tại, kết quả "không nhận gì" trên TB2 không chứng minh được là harness không có chỗ để cải thiện. Nó chỉ cho thấy lực phát hiện của sàng lọc không đủ.
+- Trong lượt TB2 kế tiếp của A, đề nghị ghi riêng số lật trên nguồn bình thường và trên nguồn bị đánh dấu cho từng ứng viên. Log `peer_ctrl` của I-41 đã có số nguồn bị đánh dấu; tôi sẽ viết script đếm sau khi có log.
+
+b4B8: vẫn ở sàng lọc SIGBOOST vòng 1 (13,5 giờ), máy B còn 26 GB đĩa.
