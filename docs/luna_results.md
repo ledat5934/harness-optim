@@ -2604,6 +2604,14 @@ vậy (0/40). Kết quả AppWorld và BCP giữ nguyên.
    §37.11.
 4. b4tb2v8i (chạy với lỗi này) không được dùng làm kết quả trong cả hai trường hợp.
 
+**Khởi động lại giữa chừng, chỉ để chạy nhanh hơn.** Khi dựng thiết kế, mỗi lần dựng mất khoảng 30 phút, so với 7 phút
+ở b4tb2v8i. Nguyên nhân là 2 lượt train dài mà phép ghi tham chiếu báo "replay overrun": harness đòi nhiều câu trả lời
+hơn số lượt chạy đã lưu. Tham chiếu có lỗi thì không được lưu cache, vì lỗi có thể do môi trường. Vì vậy hai lượt này
+bị chạy lại trong docker ở mọi lần dựng. Overrun là kết luận của chính phép phát lại, không phải lỗi môi trường. Nay
+nó được lưu như mọi tham chiếu không tái lập được khác, kèm phần tiền tố còn khớp. Phán quyết không đổi: trước và sau
+khi sửa, các lượt này đều chỉ rẽ được trong tiền tố. Lượt chạy được dừng ở lần dựng l1b thứ 2 rồi chạy tiếp ở chế độ
+resume. Các lời gọi model đã làm được đọc lại từ cache, cờ không đổi.
+
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
 **B4 trong một đoạn.** B4 coi mỗi thay đổi harness là một *can thiệp* lên các lượt chạy đã lưu. Pipeline đo xem can

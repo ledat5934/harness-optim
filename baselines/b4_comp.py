@@ -165,6 +165,7 @@ from baselines import b4_tail as CT
 from baselines import b4_peer as PR
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
+from baselines import b4_prior_art as PA
 from baselines import b4_oracle as O
 from baselines import b4_modes as G
 from baselines import b4_repertoire as B
@@ -1540,6 +1541,7 @@ def implement(client, bench: str, cand: dict, parent: Path, dest: Path, feedback
                          history=("\n## Earlier edits that aimed at the same behaviour and failed (other code than "
                                   "yours: do not repeat what made them fail)\n" + history + "\n") if history else "",
                          feedback=("\n## Your previous attempt was rejected\n" + feedback + "\n") if feedback else "")
+    prompt += prior_art_build(cand)
     C.new_candidate(dest, parent, {"method": "b4", "cand": cand["id"], "slot": slot, "variant": vname})
     resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:impl", max_tokens=12000,
                        fallback_no_reasoning=True)
@@ -1561,6 +1563,13 @@ def implement(client, bench: str, cand: dict, parent: Path, dest: Path, feedback
     return True, ""
 
 
+def prior_art_build(cand: dict) -> str:
+    """I-29: the prior art a design says it uses, for its build ("" otherwise: the prompt is unchanged)."""
+    used = ((cand.get("prior_art") or {}).get("used") or []) if PA.ON else []
+    items = PA.by_id(used, bench=cand.get("bench", "")) if used else []
+    return PA.BUILD.format(items=PA.render(items)) if items else ""
+
+
 def implement_guard(client, bench: str, cand: dict, parent: Path, dest: Path, feedback: str = "",
                     shapes: str = "", history: str = "") -> tuple[bool, str]:
     """I-18 GUARD: one proposer call that writes the reaction of a guarded response; the pipeline writes the agent
@@ -1570,6 +1579,7 @@ def implement_guard(client, bench: str, cand: dict, parent: Path, dest: Path, fe
     wv = when_view(cand["when"], cand["when_obs"]) if cand.get("when") and cand.get("when_obs") else ""
     prompt = GD.prompt(cand, feats, ", ".join(sorted(IMPORTS - {"__future__"})), MAX_LITERAL, wv, shapes, history,
                        feedback)
+    prompt += prior_art_build(cand)
     C.new_candidate(dest, parent, {"method": "b4", "cand": cand["id"], "slot": "agent_loop", "variant": cand["vname"],
                                    "guard": True})
     resp = client.chat([{"role": "user", "content": prompt}], tag=f"b4:{bench}:impl", max_tokens=12000,
@@ -2571,6 +2581,29 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
         if kept is None:
             raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
         d, wcost = kept
+    pa = None
+    if PA.arm(cid):  # I-29: prior art retrieved for the proposed mechanism; the designer may revise the design toward it
+        items = PA.retrieve(" ".join(str(d.get(k) or "") for k in ("slot", "edit_type", "hypothesis", "mechanism")),
+                            bench=bench)
+        if items:
+            m2 = msgs[:1] + [{"role": "assistant", "content": json.dumps(d, ensure_ascii=False)},
+                             {"role": "user", "content": PA.DESIGN.format(
+                                 items=PA.render(items), keep_when=PA.KEEP_WHEN if need_when else "")}]
+            r2 = client.chat(m2, tag=f"b4:{bench}:{tg}_prior", max_tokens=4000, fallback_no_reasoning=True)
+            (ws / f"{cid}_design_prior.txt").write_text(r2.content or "", encoding="utf-8")
+            d2 = extract_json(r2.content or "", key="mechanism")
+            shown = [it["id"] for it in items]
+            if isinstance(d2, dict):
+                used = [i for i in (d2.get("prior_art") or []) if isinstance(i, str) and i in shown]
+                if need_when:  # the measured precondition stays as measured
+                    d2["when"] = d.get("when")
+                d = d2
+            else:
+                used = []
+            pa = {"arm": True, "shown": shown, "used": used,
+                  "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
+        else:
+            pa = {"arm": True, "shown": [], "used": []}  # the arm's design, with nothing retrieved
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
     if kind in ("composite tool", "harness tool"):
@@ -2594,6 +2627,10 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
              "which no harness can read: " + sg["text"] + ". The component cannot test for the reference; it acts "
              "at the moment the mechanism describes")
             + (f": where `{d['when']}` holds, with\n{when_defs(d['when'])}\n" if need_when else ".\n")}
+    if pa is None and PA.ALT:
+        pa = {"arm": False}  # the other arm of the paired comparison (B-0068)
+    if pa is not None:
+        cand["prior_art"], cand["bench"] = pa, bench
     if orc:
         cand["oracle"], cand["oracle_prompt"] = True, oprompt
     if ending_sig(sg):  # I-21: where the build is told it can act; the reaction of a guarded build does not re-test it
@@ -4357,9 +4394,11 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                      "target", "inside", "early", "outside", "precision", "recall")}}
                                     if got.get("confine") else {}),
                                  **({"oracle_precision": cand["oracle_precision"],
-                                     "oracle_prompt": cand.get("oracle_prompt")} if cand.get("oracle") else {})})
+                                     "oracle_prompt": cand.get("oracle_prompt")} if cand.get("oracle") else {}),
+                                 **({"prior_art": cand["prior_art"]} if cand.get("prior_art") else {})})
                         except (ValueError, Reject) as e:
-                            rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
+                            rlog.setdefault("not_built", []).append(
+                                {"id": cid, "why": str(e)[:300], **({"prior_art": {"arm": PA.arm(cid)}} if PA.ON else {})})
                 if built and SIG_SCREEN > 0:  # v17: counterfactual screen on training forks, before held-out runs
                     scr = _pmap(lambda b: sig_screen(bench, tr_split, b[0], b[1], inc_root, rtr, sigs[b[2]],
                                                      client, out, cfg), built, 1 if bench == "appworld" else PAR)

@@ -123,6 +123,7 @@ class DiffLLM:
         self.saved_checks = [e for e in events if e.get("type") == "llm" and "check" in e] if CHECK_REPLAY else []
         self.ref_checks, self.check_hashes, self.j = checks, [], 0
         self.i, self.live, self.fork_call, self.beyond = 0, False, None, False
+        self.overrun = False  # recording: the harness asked for more agent responses than the saved run holds
         self.view = None  # what the harness sent at the divergence point (for whoever reviews the code)
 
     def _go_live(self):
@@ -146,6 +147,7 @@ class DiffLLM:
                 return SimpleNamespace(content="", tool_calls=[], message={}, prompt_tokens=0, completion_tokens=0,
                                        cost=0.0, latency_s=0.0, raw={})
             if self.i >= len(self.saved):
+                self.overrun = True
                 raise RuntimeError("replay overrun: the source harness asks for more responses than were saved")
             self.hashes.append(req_hash(msgs, tools, kw))
             self.i += 1
@@ -284,6 +286,13 @@ def _has_checks(src: dict) -> bool:
         return True
 
 
+def _atomic_write(f: Path, text: str) -> None:
+    """Shared caches (references, dry-replay memos) may be written by two runs at once: never leave a half file."""
+    tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, f)
+
+
 def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     """Request hashes of a saved run under the harness that produced it: {"hashes": [...], "faithful": bool}.
     `faithful` is False when the replay does not reproduce the saved run's actions and observations (the
@@ -293,22 +302,25 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
             if d.get("volatile", False) == VOLATILE and "prefix" in d and \
-                    ("checks" in d or not CHECK_REPLAY or not _has_checks(src)):  # made under the same comparison
+                    ("checks" in d or not CHECK_REPLAY or not _has_checks(src)) and \
+                    (CHECK_REPLAY or not d.get("checks")):  # made under the same comparison (I-27 on or off)
                 return d
         except Exception:
             pass
     ev = V.load_events(src["trajectory_path"])
     bl = DiffLLM(None, ev)
     res = C.adapter(bench).run_episode(src["task_id"], C.LazyHarness(src_root), bl, split=split,
-                                       run_tag=f"ref_{V._fid(src['trajectory_path'])}")
+                                       run_tag=f"ref_{V._fid(src['trajectory_path'])}_p{os.getpid()}")  # own path per run
     new = V.load_events(res.trajectory_path)
     obs = lambda evs: [volatile_norm(str(e.get("observation"))) for e in evs if e.get("type") == "step"]  # noqa: E731
     ok = not res.error and bl.i == len(bl.saved) and _steps(new) == _steps(ev) and obs(new) == obs(ev)
     out = {"hashes": bl.hashes, "checks": bl.check_hashes, "faithful": bool(ok), "error": res.error, "volatile": VOLATILE,
            "prefix": len(bl.saved) if ok else min(len(bl.hashes), faithful_prefix(new, ev))}
-    if not res.error:  # an error may be the environment's (a missing service), not the run's: judge it again next time
+    # An error may be the environment's (a missing service), not the run's: judge it again next time. An overrun is the
+    # replay's own finding (the run is not reproduced): kept, as any unfaithful reference is.
+    if not res.error or bl.overrun:
         cache.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(out), encoding="utf-8")
+        _atomic_write(f, json.dumps(out))
     return out
 
 
@@ -427,7 +439,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
             recs = list(ex.map(one, srcs))
     if memo is not None and not any(x.get("error") or x.get("ref_error") for x in recs):  # as reference(): no error kept
         memo.parent.mkdir(parents=True, exist_ok=True)
-        memo.write_text(json.dumps(recs, default=str), encoding="utf-8")
+        _atomic_write(memo, json.dumps(recs, default=str))
     return recs
 
 

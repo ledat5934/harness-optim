@@ -159,6 +159,27 @@ def test_a_reference_replay_that_ends_in_an_error_is_not_cached():
     assert again["faithful"]
 
 
+def test_a_reference_replay_that_overruns_the_saved_run_is_kept_as_unfaithful():
+    """An overrun (the harness asks for more responses than the run saved) is the replay's own finding, not the
+    environment's: it is kept, as any unfaithful reference is, so it is not replayed again for every design."""
+    tmp, src = _setup()
+
+    class Over:
+        @staticmethod
+        def run_episode(task_id, harness, llm, split=None, run_tag="adhoc", max_steps=None):
+            res = Adapter.run_episode(task_id, harness, llm, split=split, run_tag=run_tag)
+            try:
+                llm.chat([{"role": "user", "content": "one more"}], tag="h:toy")
+            except RuntimeError as e:
+                res.error = f"RuntimeError: {e}"
+            return res
+    C.adapter = lambda bench: Over
+    ref = D.reference("toy", None, src, C.H0_ROOT, tmp / "ref_over")
+    C.adapter = lambda bench: Adapter
+    assert not ref["faithful"] and "overrun" in ref["error"] and len(list((tmp / "ref_over").glob("*.json"))) == 1
+    assert D.reference("toy", None, src, C.H0_ROOT, tmp / "ref_over") == ref  # read back, not replayed
+
+
 def test_a_dry_replay_over_an_errored_reference_is_not_memoised(monkeypatch):
     """The dry memo (resume) must not keep a verdict that rests on a reference replay that ended in an error."""
     tmp, src = _setup()
@@ -190,3 +211,11 @@ def test_a_lookahead_fork_stops_after_its_model_calls_without_a_verdict():
     assert rec["lookahead"] == 1 and rec["live_calls"] == 1 and rec["success"] is False
     steps = [e for e in json.loads(Path(rec["trajectory_path"]).read_text())["events"] if e.get("type") == "step"]
     assert [e["tool"] for e in steps] == ["look", "read"]  # the shared step, then the one new step
+
+
+def test_a_shared_cache_file_is_replaced_whole_never_left_half_written(tmp_path):
+    from baselines import b4_diff as D
+    f = tmp_path / "ref.json"
+    D._atomic_write(f, '{"a": 1}')
+    D._atomic_write(f, '{"a": 2}')
+    assert f.read_text() == '{"a": 2}' and [p.name for p in tmp_path.iterdir()] == ["ref.json"]
