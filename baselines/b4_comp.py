@@ -160,6 +160,10 @@ from baselines import b4_fec as F
 from baselines import b4_graph as GR
 from baselines import b4_guard as GD
 from baselines import b4_guardrt as GRT
+from baselines import b4_testable as TS
+from baselines import b4_outcome_proxy as OP
+from baselines import b4_bake_confirm as BCF
+from baselines import b4_peer as PR
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_prior_art as PA
@@ -629,6 +633,43 @@ def check_when(c: dict, recs: list[dict], srows) -> dict:
                          f"{need} runs. Pick the situation from the step-level table")
     c["when_obs"] = w
     return w
+
+
+def testable_values(code, direction: str, recs: list[dict], feat) -> tuple[list, bool | None]:
+    """B4 I-38 (b4_testable): the behaviour metric on every saved run, free. A cluster measure is judged on branches
+    only, so every run counts as having room (only where the edit acts is counted)."""
+    if isinstance(code, K.ModeMetric):
+        return [0.0 if direction == "up" else 1.0] * len(recs), True
+    return [metric(code, feat(x["trajectory_path"])) for x in recs], None
+
+
+def check_testable(c: dict, recs: list[dict], srows, fmap: dict) -> dict:
+    """B4 I-38 stage 0, after `check_when`: enough runs where the precondition holds and the behaviour can move the
+    predicted way. Sets c['testable']; raises ValueError with what was measured (the proposer answers again)."""
+    vals, binary = testable_values(compile_metric(c["behaviour"]), c["direction"], recs, fmap.__getitem__)
+    wc = compile_when(c["when"])
+    test = lambda f: eval(wc, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs})  # noqa: E731,S307
+    mask = [TS.holds(srows(x["trajectory_path"]), test) for x in recs]
+    c["testable"] = TS.stage0(c["behaviour"], c["direction"], vals, mask, TS.need(SHIFT_MARGIN, SHIFT_ALPHA), binary)
+    return c["testable"]
+
+
+def check_outcome_proxy(c: dict, recs: list[dict], client, bench: str) -> dict | None:
+    """B4 I-39 stage 0 (b4_outcome_proxy): a `mode:` target judged on a sample of the incumbent's runs (cached, the
+    probes reuse it) must not be the outcome in disguise nor fail to separate failed from solved runs. Raises
+    ValueError with what was measured (the proposer answers again)."""
+    code = compile_metric(c["behaviour"])
+    if not isinstance(code, K.ModeMetric) or CL is None:
+        return None
+    paths = {x["trajectory_path"] for x in OP.sample(recs)}
+    CL.prejudge(client, bench, sorted(paths), code.name)
+    pairs = [(bool(v), OP.failed(x)) for x in recs if x.get("trajectory_path")
+             for v in [CL.judged(x["trajectory_path"], code.name)] if v is not None]  # cached judgements count too
+    c["outcome_proxy"] = chk = OP.check(pairs, c["direction"])
+    msg = OP.reject(code.name, c["direction"], chk)
+    if msg:
+        raise ValueError(msg)
+    return chk
 
 
 def step_facts(recs: list[dict], srows) -> str:
@@ -1970,6 +2011,10 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
         root, dmap = b["root"], b["map"]
         touched = [s for s, x in zip(cur, b["dry"]) if x.get("branched")]
         row.update(coverage=dmap["coverage"], map=dmap, variant=cand["vname"])
+        if TS.TESTABLE:  # I-38: how many changed runs where the behaviour can move
+            vals, binary = testable_values(code, cand["direction"], cur, feats)
+            row["testable"] = TS.after_build(vals, [bool(x.get("branched")) for x in b["dry"]], cand["direction"],
+                                             TS.need(SHIFT_MARGIN, SHIFT_ALPHA), binary=binary)
         if cand.get("when_obs"):  # runs the code changed against runs where its stated situation holds
             row["when_touched"] = f"{dmap['touched']} runs changed / {cand['when_obs']['runs']} where the precondition holds"
         order = list(touched)
@@ -1996,6 +2041,9 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
             if not sh["shifted"]:  # on to the screen for its wins, through whatever mechanism
                 row["route"] = "outcome without the predicted behaviour"
             break
+        if TS.TESTABLE and not row["testable"]["ok"]:  # I-38: the behaviour could not have moved: no revision
+            row.update(verdict=TS.verdict(row["testable"], t))
+            return row
         if rev == 0:  # the code did not cause the behaviour: one revision, told what was measured
             fb = (f"The component ran and changed {dmap['touched']} of {dmap['n']} saved runs, but the behaviour it was "
                   f"meant to cause did not appear: `{beh_text(cand['behaviour'])}` went from {sh['before']} to {sh['after']} over "
@@ -3755,8 +3803,13 @@ def held_out(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid:
     return X.mean_score(recs), X.solve_rate(recs), len(recs)
 
 
+def held_out_runs(bench, val_split, val_ids, root, client, out, cfg, rolls: int, cid: str, fresh: str = "") -> list[dict]:
+    """The runs `held_out` makes (same run tags)."""
+    return [x for k in range(rolls) for x in _roll(bench, val_split, val_ids, root, client, out, cfg, k, cid, fresh)]
+
+
 def refine(bench, tr_split, tr_ids, val_split, val_ids, win: Path, base_root: Path, key: str, text: str, bk: dict,
-           train_recs, distill, client, ws: Path, out, cfg) -> tuple[Path | None, dict]:
+           train_recs, distill, client, ws: Path, out, cfg, fresh_ref: dict | None = None) -> tuple[Path | None, dict]:
     """B4 v11: one revision round for a lessons text that won the bake-off. The winning harness runs once on the
     training tasks; the writer then revises the text from all training runs (H0's and these, marked), and the revised
     text, placed on the same base, runs in full on the held-out tasks. It replaces the winner only if its held-out
@@ -3776,6 +3829,21 @@ def refine(bench, tr_split, tr_ids, val_split, val_ids, win: Path, base_root: Pa
     root = lessons_root(base_root, new, ws / "roots" / f"bake_lessons{_lid(new)}_on_{C.tree_hash(Path(base_root))[:8]}")
     if root is None:
         log["skipped"] = "the revised text fails the static gate"
+        return None, log
+    if fresh_ref is not None:  # B4 I-40: against the winner's fresh runs, past the K=1 null (b4_bake_confirm)
+        rolls = fresh_ref["rolls"]
+        jobs = [(root, f"{key}:r2", "")]
+        if fresh_ref["drift"]["drift"]:  # another batch drifted: the winner runs again beside the revision
+            jobs.append((win, f"{key}:fresh2", "_fresh2"))
+        got = _pmap(lambda j: held_out_runs(bench, val_split, val_ids, j[0], client, out, cfg, rolls, j[1], j[2]),
+                    jobs, len(jobs))
+        ref_runs = got[1] if len(got) > 1 else fresh_ref["_winner_runs"]
+        v = BCF.revision_passes(got[0], ref_runs, rolls, X.BAKE_GUARD)
+        log.update(score=v["score"], solve=v["solve"], n=v["n"], vs_fresh=v["ref"], need=v["need"],
+                   rerun_winner=len(got) > 1)
+        if v["pass"]:
+            log["chosen"] = True
+            return root, log
         return None, log
     sc, so, n = held_out(bench, val_split, val_ids, root, client, out, cfg, bk.get("rolls", 1), f"{key}:r2")
     log.update(score=round(sc, 4), solve=round(so, 4), n=n)
@@ -3935,7 +4003,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL], "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     stall, n_c = 0, 0
     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
@@ -3986,6 +4054,10 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     c = validate_hyp(h, ledger)
                     if WHEN:
                         check_when(c, cur, srows)
+                        if TS.TESTABLE:  # I-38: and the behaviour can move there
+                            check_testable(c, cur, srows, fmap)
+                    if OP.ON and CLUSTER:  # I-39: a cluster target that is the outcome itself, or separates nothing
+                        check_outcome_proxy(c, cur, client, bench)
                     c["observational"] = observe(compile_metric(c["behaviour"]), c["direction"], cur, fmap)
                     hyps.append(c)
                 except Exception as e:
@@ -4022,7 +4094,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
             i = queue.pop(0) if queue else deferred.pop(0)
             # a candidate whose code never ran on a real run cost no agent runs: the next hypothesis takes its place
             if sum(1 for x in rows if not x["id"].endswith("r")
-                   and not x["verdict"].startswith(("DEAD CODE", "NOT BUILT"))) >= N_CAND:
+                   and not x["verdict"].startswith(("DEAD CODE", "NOT BUILT", "UNTESTABLE"))) >= N_CAND:
                 break
             # not all of a round in one slot while another slot has a candidate; otherwise the deferred one runs
             # (composite and harness tools, restarts and phases all live in agent_loop)
@@ -4074,10 +4146,23 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         # edit of another slot is placed on the new harness and confirmed against it (its training evidence was
         # measured on the harness before that merge; the held-out branches are measured on the new one).
         merged, results = False, []
+        PR.annotate(rows)  # B4_PEER (I-36): each candidate against the others of this round on the same saved runs
+        if PR.MODE == "or":  # I-41: atypical saved runs get a resample of the current harness as their reference
+            rd["peer_ctrl"] = PR.reroute(rows, lambda forks: resample_at(
+                bench, tr_split, forks, cur, inc_root, client, out, cfg, f"peerctl_r{r}",
+                {"method": "b4", "phase": "peer_ctrl", "round": r}))
+            if rd["peer_ctrl"]:
+                print(f"  [b4 {bench}] round {r} source effects: {rd['peer_ctrl']}", flush=True)
         for row in sorted([x for x in rows if x["status"] == "admitted"],
-                          key=lambda x: (x.get("basis") != "success", -(x["outcome"]["W"] - x["outcome"]["L"]),
+                          key=lambda x: (PR.last(x), x.get("basis") != "success", -(x["outcome"]["W"] - x["outcome"]["L"]),
                                          x["outcome"]["p"], -x.get("gain", 0))):
             root, composed = row["_root"], False
+            if PR.blocks(row):
+                row.update(status="not_confirmed", decision=(
+                    f"NOT SENT TO HELD-OUT CONFIRMATION: on the {row['peer']['n']} saved runs other candidates of this "
+                    f"round forked too, it did no better than they did (mean {row['peer']['mean']:+.3f}): its training "
+                    f"evidence is what any change shows on those runs"))
+                continue
             if CONTROL and not merged:  # is the gain more than what the same extra steps buy blindly?
                 row["vs_control"] = vs_control(bench, tr_split, row, cur, inc_root, client, ws, out, cfg, feats, fin)
                 vc = row["vs_control"]
@@ -4178,6 +4263,20 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
         pre = inc_root
         inc_root, bk = bakeoff(bench, val_split, tasks["val"][1], tested, inc_root, curv, client, ws, out, cfg,
                                lessons=lessons)
+        cf = None
+        if BCF.ON and Path(inc_root) != Path(pre):  # B4 I-40: the winner and the incumbent run again, side by side
+            nv = max(1, len(tasks["val"][1]))
+            crolls = max(bk.get("rolls", 1), -(-GIVEUP_MIN_RUNS // nv))  # the backfit's rolls: it reuses these runs
+            win_id = str(bk.get("chosen"))
+            cf = BCF.confirm(lambda: _pmap(lambda j: held_out_runs(bench, val_split, tasks["val"][1], j[0], client, out,
+                                                                   cfg, crolls, j[1], "_fresh"),
+                                           [(inc_root, f"{win_id}:fresh"), (pre, "incumbent:fresh")], 2),
+                             curv, X.BAKE_GUARD)
+            cf["rolls"] = crolls
+            bk["confirm"] = BCF.public(cf)
+            print(f"  [b4 {bench}] bake-off confirm: {bk['confirm']}", flush=True)
+            if not cf["keep"]:
+                inc_root, bk["chosen"] = pre, "incumbent"
         if LS.LESSONS and LS.REFINE and bk.get("chosen") in lessons:  # B4 v11: revise the winning text once
             k = bk["chosen"]
             r2, rlog = refine(bench, tr_split, tasks["train"][1], val_split, tasks["val"][1], inc_root, pre, k, lessons[k], bk,
@@ -4186,7 +4285,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                   client, bench, recs, fin, tools, linter, instructions, raw_excerpt, ws / "refine",
                                   seed=B.SEED, current=cur_text, marked=marked, n_solved=LS.REFINE_SOLVED,
                                   wf_batches_n=LS.REFINE_BATCHES, n_workflows=LS.REFINE_WORKFLOWS),
-                              client, ws, out, cfg)
+                              client, ws, out, cfg, fresh_ref=cf)
             bk[f"{k}:r2"] = rlog
             if r2 is not None:
                 inc_root, bk["chosen"] = r2, f"{k}:r2"

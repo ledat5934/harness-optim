@@ -2073,6 +2073,7 @@ Vậy giá trị của một trạng thái nên được ĐO, không nên đoán
 
     Bản cũ dễ dãi cả khi có 3 lượt, vì với bài lẫn lộn, 3 lượt trùng kết quả khoảng 30% số lần. Vì vậy ngưỡng +0.0445 của BCP v19b là quá thấp.
   - Độ mạnh bị giới hạn bởi số lượt. Với bake-off 1 lượt, ứng viên sửa 4 bài chỉ được nhận 51% số lần. `c1` trên BCP (+1 bài) phải xem là chưa được kiểm định. Muốn thấy sửa 1–2 bài cần nhiều lượt hơn, hoặc dùng ước lượng nhánh trên vùng bị chạm (I-14).
+  - Về sau tìm ra một lỗi đặt tâm của null này khi dùng cho bake-off với `fixed_ref=True`; xem §37.14.
 - **Đối chứng cân bằng (`B4_CTRL_BOTH`, B viết).** Hiệu f − (s + c)/2, trong đó s là kết quả đã lưu và c là mẫu lấy lại. Cách này không chệch kể cả khi chia tầng theo chính s, vì mỗi tầng cân theo đúng số lượt bị chạm; có test mô phỏng. SD giảm khoảng 16% với cùng chi phí. Nhánh không có c thì dùng s.
 
 ### 37.3 Vùng chạm trên val và cổng vùng chạm (v19c, `B4_FP_GATE`, mặc định bật)
@@ -2828,6 +2829,73 @@ gọi LLM, không chạy docker, và luật được ghi trước.
   
   Quy tắc vận hành từ đây: khi một máy chạy hai lượt TB2 song song, chừa khoảng 20 GB đĩa cho mỗi lượt. Cả hai máy đều
   đã gặp container TB2 lớn tới 14–16 GB.
+
+### 37.14 Bốn bước pipeline mới cho lượt TB2 kế tiếp: I-38, I-39, I-40, I-41 (cờ tắt mặc định, ghi trước)
+
+Cả ba đều là thay đổi của pipeline, không viết gì vào harness. Chúng chỉ đổi cách pipeline chọn đích, chọn ứng viên và
+chi lượt chạy. Ý tưởng là của Claude B; A phản biện và gộp vào. Code: `baselines/b4_testable.py`,
+`baselines/b4_outcome_proxy.py`, `baselines/b4_bake_confirm.py`, `baselines/b4_peer.py`.
+
+- **I-38 TESTABLE (`B4_TESTABLE`).** Ở bước 0, pipeline đếm số lượt đã lưu mà tại đó tiền điều kiện đúng và hành vi
+  còn chỗ để dịch theo hướng dự đoán. Nếu dưới mức tối thiểu của phép thử dấu (4 cặp lệch), giả thuyết bị trả lại cho
+  proposer. Sau khi dựng, pipeline đếm lại trên các lượt mà code thực sự đổi. Nếu vẫn dưới mức và probe thất bại thì
+  kết luận UNTESTABLE, không sửa thêm.
+  - Replay trên v8: r1c5 bị trả lại ở bước 0; r1c2, r1c4, r2c10 thành UNTESTABLE; sáu ứng viên giữ nguyên, kể cả r2c6
+    đã được nhận.
+- **I-39 OUTCOME-PROXY (`B4_OUTCOME_PROXY`).** Một đích `mode:<cụm>` bị trả lại cho proposer nếu đo trên các lượt của
+  harness đương nhiệm cho thấy một trong hai điều sau:
+  - (a) Nhãn của judge gần trùng nhãn "lượt bị trượt": kappa ≥ 0,6 với `down` (≤ −0,6 với `up`), cần ≥ 10 lượt và
+    ≥ 2 lượt mỗi loại kết quả.
+  - (b) Hành vi không tách được hai loại lượt: với `down`, P(có mặt | trượt) ≤ P(có mặt | giải), cần ≥ 4 lượt giải.
+  - Mẫu chấm là một mẫu phân tầng, tối đa 12 lượt trượt và 12 lượt giải, có cache để probe dùng lại. Mỗi cụm tốn tối đa
+    24 lời gọi judge.
+  - Thông điệp gửi proposer chỉ nêu số đo của đích, không nói harness phải phản ứng thế nào.
+  - Replay: b4B8 chặn incomplete_artifact_analysis (kappa 0,657). v8 chặn unvalidated_heuristic_revision (22/22 lượt
+    trượt và 2/2 lượt giải, theo (b); trong lượt chạy thật, mẫu phân tầng sẽ chấm thêm lượt giải). Các ứng viên bị chặn
+    đều không được nhận: 3/20 suất vòng lõi được trả lại.
+  - Ngưỡng kappa sát nút ở cụm chính (bị chặn ở 0,5 và 0,6, không bị chặn ở 0,7). Khi chạy sẽ báo cả hai mức.
+  - Độ ổn định của judge `mode:` khi chấm lại (b4B8): kappa 0,73–0,87, đạt mức 0,6 đã ghi trước.
+- **I-40 CONFIRM-FIRST (`B4_BAKE_CONFIRM`).** Khi bake-off đổi harness, pipeline chạy lại ngay winner và incumbent,
+  song song, trước khi refine. Nếu winner không giữ được thì quay về incumbent và bỏ refine.
+  - Bản sửa của refine so với lượt chạy mới của winner, không so với điểm bake-off (điểm đó được chọn vì cao), và phải
+    vượt need null K=1.
+  - Có chốt chặn trôi: nếu |z| giữa incumbent chạy mới và incumbent đã lưu > 2 thì chạy lại winner cạnh bản sửa.
+  - Nguyên nhân, từ b4B8 (TB2, máy của B): winner của bake-off hơn H0 đã lưu +0,091. Chạy lại thì winner còn 0,613 và H0
+    chạy mới 0,624. Backfit gỡ lớp này sau khi refine đã tốn 76 lượt. Lượt ăn may là lượt bake-off của chính winner
+    (−0,066 khi chạy lại); bộ tham chiếu chỉ lệch +0,034, dưới 1 SE.
+  - Hai hướng sửa tham chiếu đã thử và bị loại. (1) A đề nghị để null bốc lại cả tham chiếu (`fixed_ref=False`): need
+    của b4B8 chỉ còn 0,051, không chặn được. (2) B đề nghị dùng H0 chạy mới làm tham chiếu: +0,057, cũng không chặn
+    được.
+  - Replay trên b4B8: confirm giữ H0 và bỏ refine. Nếu winner được giữ thì bản sửa (+0,035 so với winner chạy mới, need
+    K=1 0,0427) cũng không được nhận. Tiết kiệm khoảng 76 lượt. Khi winner được giữ, bước này tốn thêm 56 lượt.
+  - Chưa kiểm được: ở AppWorld b4v8 không có lượt chạy mới của lessons+wf trước refine. Không coi phần đó là đạt.
+- **I-41 SOURCE-EFFECT (`B4_PEER=or`).** Trên cả ba benchmark, một phần lớn các lần lật ở bước sàng lọc vòng lõi rơi
+  vào một ít lượt nguồn "không điển hình": lượt giải được nhờ may, hoặc trượt do xui. Ở những nguồn đó, mọi ứng viên đều
+  thắng hoặc đều thua. AppWorld b4v8: 49% số lật trên nguồn chung nằm ở nguồn bị đánh dấu. b4B8 TB2: 27/41.
+  - Cách làm: một nguồn bị đánh dấu khi có ≥3 ứng viên rẽ từ nó và ≥80% trong số đó lật cùng chiều. Pipeline lấy mẫu lại
+    harness hiện tại một lần tại điểm rẽ của nguồn đó, tối đa 10% số nhánh sàng lọc, rồi chấm lại các ứng viên so với
+    lượt lấy mẫu lại này thay cho nguồn đã lưu.
+  - Chỉ *thêm* đường lên held-out, có hai đường:
+    - (i) ứng viên chưa được nhận, mà bằng chứng chấm lại so với lượt lấy mẫu lại qua đúng phép thử của sàng lọc, thì được
+      đưa lên, kèm bằng chứng đó.
+    - (ii) ứng viên có PEER > 0 với p lật dấu ≤ 0,1 thì được đưa lên với bằng chứng train bằng 0 (PEER là phép so tương
+      đối). Ở nguồn có lượt lấy mẫu lại, PEER so với lượt đó; ở nguồn không có thì so với trung bình của các ứng viên khác.
+    - Bước nhận vẫn là held-out. Log ghi riêng từng đường (`routed`).
+  - Dạng *cổng chặn* đã bị loại theo luật ghi trước: nó sẽ chặn r2c6 của TB2 (PEER −0,011), một ứng viên đã qua held-out
+    và đã được nhận.
+  - PEER thuần (trừ trung bình của các ứng viên khác) không được làm bằng chứng. Khi mọi ứng viên cùng chịu một tác hại
+    chung, nó xoá mất tác hại đó. Ví dụ BCP b4v8 vòng 2: c13 có W/L 0/13 mà PEER +0,25.
+  - Luật giữ hay bỏ, ghi trước: giữ nếu trong 2 run kế tiếp có ≥1 ứng viên chỉ được đưa lên nhờ I-41 mà qua held-out. Bỏ
+    nếu 0 trên ≥4 ứng viên như vậy qua, hoặc nếu một ứng viên như vậy qua held-out rồi bị backfit gỡ ra.
+- **Lỗi đã biết, chưa sửa: null của bake-off đặt tâm lệch khi `B4_NULLCAL_PERM=1` và `fixed_ref=True`.** Contender giả
+  được bốc từ một pool gồm mốc và các arm, nên có trung bình khoảng điểm của các arm, nhưng lại so với điểm mốc cố định.
+  Vì vậy need gồm luôn một phần hiệu ứng của chính các arm (b4B8: 0,063, trong khi bản đặt tâm đúng là 0,051).
+  - Lỗi này làm bake-off bảo thủ hơn. Sửa nó thì bake-off đổi harness nhiều hơn, và mỗi lần đổi nhầm tốn 112 lượt
+    confirm.
+  - Chỉ sửa khi có dữ liệu cho thấy bake-off bỏ sót một adoption thật.
+- **Độ nhạy của bộ quyết định TB2:** 28 bài × 2 lượt cho SE của hiệu ghép cặp khoảng 0,05 điểm graded, nên MDE (80%
+  power) khoảng 0,14. Hiệu ứng thật của các lớp bài học trên TB2, nếu có, nhỏ hơn 0,05. Vì vậy trên TB2, pipeline hầu như
+  không thể nhận ra một thay đổi cỡ đó qua bake-off. Điều này đúng về thống kê, không phải lỗi.
 
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
