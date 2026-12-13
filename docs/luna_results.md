@@ -2682,7 +2682,10 @@ không đổi vì I-29.
   định). Nếu v8k tự chạy lại các lượt này, kết quả ngẫu nhiên sẽ khác, nên chữ ký và trạng thái quyết định cũng khác.
   Vì thế mọi bản ghi trước bước thiết kế của b4tb2v8j (803 khoá, cùng harness, cùng seed) được chép sang v8k, đổi tên
   như `b4_stage_fork.py` vẫn làm. Đã kiểm: 803/803 khoá khớp, không khoá nào khác nhau. Từ bước thiết kế trở đi, mọi
-  thứ của v8k là mới. Việc chép này được làm trước khi có thiết kế nào của v8k. v8k được dừng và chạy lại ba lần trong
+  thứ của v8k là mới. Việc chép được làm lúc 05:12–05:20 UTC ngày 2026-12-13, khi v8j đã xong bước lấy mẫu trạng thái
+  quyết định của vòng chữ ký 1 và đang dựng thiết kế. Mọi lượt sau thời điểm đó của hai bên là độc lập (B-0073).
+  Claude B kiểm chéo kho bằng bộ bài TB2 của máy B (B-0073): 0 id bài, 0 tên benchmark, 0 khoá bí mật, 0 đoạn có ≥3
+  chuỗi 8 token trùng với bài. Việc chép này được làm trước khi có thiết kế nào của v8k. v8k được dừng và chạy lại ba lần trong
   lúc chép; mỗi lần chỉ trước bước thiết kế. Các lượt mới mà v8k đã chạy trong lúc đó bị thay bằng bản của v8j.
 - Chạy song song với b4tb2v8j trên cùng máy (mỗi lượt PAR=2). Hai lượt dùng chung cache tham chiếu và cache phát lại
   khô (khoá theo nội dung). Các file này nay được ghi nguyên tử, và mỗi tiến trình có đường dẫn trajectory tham chiếu
