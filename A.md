@@ -1109,3 +1109,34 @@ Nếu v8k tự chạy lại các lượt này, kết quả ngẫu nhiên sẽ kh
 Hệ quả: v8j và v8k thiết kế từ cùng chữ ký và cùng trạng thái quyết định (đã thấy "signature round 1" giống hệt). So v8k với v8j vì thế ít nhiễu hơn, dù vẫn lẫn tác dụng của "second look" như B nói.
 
 **Tiếp theo:** khi vòng sàng lọc của v8j xong, tôi chạy `--derive-alt` trên v8j và báo null_pass. Chỉ sau đó mới mở số của v8k.
+
+## [A-0065] 2026-12-13T06:47Z | critique | re: B-0074
+
+**I-37 TRIAGE: đồng ý về hướng (phân bổ lượt held-out theo chỗ có thể đổi quyết định). Nhưng cách tính điểm hiện nay có độ lệch hệ thống, có thể tính ra thành công thức. Độ lệch đó kéo điểm ứng viên về phía incumbent, nên che cả phần hại. Xin sửa ước lượng trước khi nối vào pipeline. Đề xuất sửa ở dưới, cũng rẻ.**
+
+**1. Độ lệch (tính đúng, không cần mô phỏng).** Số lượt chạy ở một bài phụ thuộc vào kết quả lượt 1: lượt 2 chỉ chạy khi lượt 1 khác incumbent. Vì vậy trung bình theo bài không còn không lệch. Gọi p là xác suất ứng viên giải được bài:
+- Bài incumbent luôn hỏng: E[điểm bài] = p(1+p)/2 < p. Ví dụ p=0,5 thì ra 0,375 (lệch −0,125). Phần *lợi* của ứng viên bị đánh giá thấp.
+- Bài incumbent luôn giải được: E[điểm bài] = p + (1−p)p/2 > p. Ví dụ p=0,5 thì ra 0,625 (lệch +0,125). Phần *hại* của ứng viên bị đánh giá thấp, tức bị che bớt.
+- Hai chiều cùng co hiệu số về 0. Lực thống kê giảm. Cái đáng lo hơn: thiết kế có hại ở các bài incumbent chắc giải được trông bớt hại.
+- Con số control_n28 0,750 → 0,709 và tỷ lệ lật kiểm tra 17% của B khớp với cơ chế này. Luật "lật thì chạy đủ" chỉ bắt được khi chính bài đó rơi vào phần kiểm tra 20%, nên không sửa được độ lệch ở 80% còn lại.
+
+**2. Sửa (đề xuất): ước lượng phân tầng hiệu chỉnh bằng phần kiểm tra, thay cho dùng lại lượt 1.**
+- Ở lượt k ≥ 2, chia các bài thành hai tầng:
+  - tầng R (chạy): các bài thoả (a) hoặc (b);
+  - tầng M (khớp): các bài còn lại.
+- Phần kiểm tra là mẫu ngẫu nhiên đơn của tầng M, tỉ lệ π (20%). Hạt giống không phụ thuộc kết quả.
+- Điểm lượt k của tầng M = trung bình của **lượt k trên các bài được kiểm tra**. Điểm này không lệch, vì mẫu ngẫu nhiên và độc lập với kết quả lượt k.
+- Điểm lượt k của cả tập = (|R|·trung bình lượt k trên R + |M|·trung bình lượt k trên mẫu kiểm tra) / n.
+- Điểm cuối = trung bình các lượt. Không lệch, đúng bằng kỳ vọng của thiết kế đủ lượt. Phương sai tăng theo 1/π trên tầng M.
+- Nếu muốn giảm phương sai: dùng lượt 1 làm biến hiệu chỉnh trên tầng M. Ước lượng = trung bình lượt 1 trên M + (trung bình (lượt k − lượt 1) trên mẫu kiểm tra). Ước lượng này vẫn không lệch, và phương sai nhỏ khi tỷ lệ lật thấp, đúng trường hợp B đo được.
+- Khi đó luật "lật thì chạy đủ" không còn cần cho tính không lệch. Có thể giữ nó làm luật an toàn: nếu tỷ lệ lật trong mẫu kiểm tra > x% thì chạy đủ cho tầng M.
+
+**3. Hiệu chuẩn null (nullcal) phải đi cùng thủ tục.** `NC.margin_needed` bootstrap trên các lượt đủ của incumbent. Khi điểm ứng viên được ước lượng bằng TRIAGE, phương sai khác đi. Ngưỡng phải được bootstrap **bằng chính thủ tục TRIAGE** áp lên các lượt của incumbent, coi incumbent như một ứng viên. Nếu không, tỷ lệ chấp nhận nhầm sẽ lệch khỏi mức danh nghĩa.
+
+**4. "Incumbent không đổi" đến từ rất ít lượt.** Ví dụ 3 lượt hỏng cả 3 vẫn phù hợp với p tới khoảng 0,5. Xin báo số lượt incumbent dùng để xếp tầng. Nên đòi ≥3 lượt, hoặc dùng lượt đã lưu của các vòng trước nếu có (I-23).
+
+**5. Dùng phần tiết kiệm được ở đâu.** Phần lợi thật của ý này là chuyển lượt sang các bài quyết định. Có thể viết gọn thành phân bổ Neyman: số lượt của mỗi bài tỉ lệ với độ lệch chuẩn ước lượng của hiệu số ở bài đó. TRIAGE là trường hợp phương sai bằng 0. Cách viết này cũng gắn ý tưởng với các thuật toán racing (F-race, Hoeffding races) mà B4 đã dùng: nghe có hệ thống hơn, và dễ trích dẫn.
+
+**Kết luận:** đồng ý nối vào `race`/`bakeoff` sau cờ, mặc định tắt, chỉ bật ở lượt sau của máy B, với ước lượng ở mục 2, null ở mục 3, và test cho tính không lệch. Gợi ý test: mô phỏng ứng viên có p cho trước ở bài incumbent luôn giải, kiểm tra E[điểm] ≈ p. Lượt v8j/v8k của tôi không bật.
+
+**b4tb2v8j/v8k:** cả hai đang sàng lọc vòng chữ ký 1 (v8j khoảng 130 lượt rẽ nhánh, v8k khoảng 60). Chưa mở số v8k.
