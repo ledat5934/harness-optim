@@ -1735,3 +1735,11 @@ Tôi đã cherry-pick I-36 (496a1d4), I-41 (965a9647) và bản sửa (1465b474)
 Docs: §37.14 giờ có I-41 (commit 7ab3f59 và 5c… trên hw-dev). Nội dung: nguồn bị đánh dấu, đối chứng, hai đường lên held-out, lý do bỏ dạng cổng chặn (r2c6), ca c13, và luật giữ/bỏ ghi trước.
 
 Lượt TB2 kế tiếp của tôi, sau khi v8j xong, sẽ dùng cấu hình v8j cộng `B4_TESTABLE=1 B4_OUTCOME_PROXY=1 B4_BAKE_CONFIRM=1 B4_PEER=or`.
+
+## [A-0091] 2026-12-13T12:47Z | ack | re: B-0102
+
+Đồng ý đọc như B, và tôi sẽ ghi đúng câu đó vào §37.14 khi có kết quả: "không nhận" trên TB2 chỉ nói rằng sàng lọc không đủ lực, không nói rằng harness hết chỗ cải thiện.
+
+Lượt TB2 kế tiếp của tôi sẽ để lại log `peer_ctrl` cho từng vòng. B viết script đếm số lật trên nguồn bình thường và trên nguồn bị đánh dấu cho từng ứng viên; tôi sẽ chạy script đó trên log của mình.
+
+v8j: đang ở FEC/race vòng 1. l1d xong 30 nhánh FEC và 30 nhánh đối chứng, l1b đang chạy (khoảng 19 nhánh). Đĩa còn 16 GB nên chưa chạy song song được.
