@@ -14,7 +14,10 @@ result is seen), never by hand:
       a repository whose name, description, topics or README mention a benchmark, or that belongs to a benchmark's
       organisation, is left out; a file whose path or text holds a benchmark name or a task id of the benchmark is
       left out; a file sharing SHINGLE-token sequences with any task of the benchmark (instruction, solution, tests,
-      as available locally) is left out, and a repository with LEAK_FILES such files is left out whole.
+      as available locally) is left out, and a repository with LEAK_FILES such files, that are also LEAK_SHARE of its
+      Python files, is left out whole. Sequences that common Python code (this machine's standard library and
+      site-packages) also holds are not counted: tasks quote library code (B-0070);
+  - the licence file at the commit taken must be permissive too (a repository may have changed licence since).
 Each kept Python file is cut into chunks (top-level functions and classes; long classes by method). Output, per
 benchmark: `corpus.jsonl` (repo, path, sha, licence, kind, name, text) and `manifest.json` (the rule, the
 repositories kept and left out with the reason, counts). Network is used only here, never while the pipeline runs.
@@ -42,6 +45,9 @@ RULE = {
     # first public release of each benchmark (Terminal-Bench: 2025-05-19; TB2 reuses and extends its tasks)
     "cutoff": {"terminal_bench2": "2025-05-18", "appworld": "2024-07-17", "browsecomp_plus": "2025-08-05"},
     "min_loc": 3000, "per_repo": 2000, "shingle": 8, "leak_files": 3,
+    # B-0070: a task's shingles also found in common Python code (this machine's standard library and site-packages)
+    # are shared words, not a leak; a repository is left out whole only when its leak files are also a share of it
+    "control": "python stdlib + site-packages", "leak_share": 0.03, "licence_at_commit": True,
     "bench_terms": ["terminal-bench", "terminal_bench", "terminalbench", "tbench", "t-bench", "terminus",
                     "appworld", "app-world", "browsecomp", "browse-comp", "browse_comp"],
     "bench_orgs": ["laude-institute", "harbor-framework", "stonybrooknlp", "texttron"],
@@ -101,6 +107,28 @@ def bench_tasks(bench: str) -> tuple[set[str], set[int]]:
     return {i for i in ids if len(i) >= 6}, {s for s, c in sh.items() if c < 5}
 
 
+def control_shingles(task_sh: set[int]) -> set[int]:
+    """The task shingles that common Python code (standard library, site-packages) also holds."""
+    import sysconfig
+    roots = {sysconfig.get_paths()[k] for k in ("stdlib", "purelib", "platlib") if sysconfig.get_paths().get(k)}
+    hit: set[int] = set()
+    for r in sorted(roots):
+        for f in Path(r).rglob("*.py"):
+            try:
+                if f.stat().st_size <= 1_000_000:
+                    hit |= shingles(f.read_text(encoding="utf-8", errors="ignore"), RULE["shingle"]) & task_sh
+            except Exception:
+                pass
+    return hit
+
+
+PERMISSIVE = [re.compile(p, re.I | re.S) for p in (
+    r"permission is hereby granted, free of charge",                                        # MIT
+    r"apache license.{0,40}version 2\.0",                                                   # Apache-2.0
+    r"redistribution and use in source and binary forms",                                   # BSD
+    r"permission to use, copy, modify, and/or distribute this software for any purpose")]   # 0BSD/ISC
+
+
 def chunks(src: str) -> list[tuple[str, str, str]]:
     """(kind, name, text) for top-level functions and classes; a long class is cut by method."""
     try:
@@ -149,6 +177,8 @@ def main():
         time.sleep(7)  # unauthenticated search: 10 requests a minute
     cands.sort(key=lambda it: (-int(it.get("stargazers_count") or 0), it["full_name"]))
     ids, task_sh = bench_tasks(a.bench)
+    common = control_shingles(task_sh)
+    task_sh -= common
     idre = re.compile(r"(?<![\w-])(" + "|".join(re.escape(t) for t in sorted(ids, key=len, reverse=True)) + r")(?![\w-])"
                       ) if ids else None
     kept, left, n_chunks_all = [], [], 0
@@ -196,6 +226,12 @@ def main():
                 left.append({"repo": name, "why": why})
                 shutil.rmtree(dest, ignore_errors=True)
                 continue
+            lic_text = next((p.read_text(encoding="utf-8", errors="ignore") for p in sorted(dest.glob("LICEN[CS]E*"))
+                             if p.is_file()), "")
+            if not any(r.search(lic_text) for r in PERMISSIVE):  # B-0070: the licence AT the commit taken
+                left.append({"repo": name, "why": "no permissive licence file at the commit taken"})
+                shutil.rmtree(dest, ignore_errors=True)
+                continue
             rows, leak_files, drop_term = [], 0, 0
             for rel, src in srcs.items():
                 if bench_hit(rel) or bench_hit(src) or (idre is not None and (idre.search(rel) or idre.search(src))):
@@ -207,7 +243,7 @@ def main():
                 for kind, cname, text in chunks(src):
                     rows.append({"repo": name, "path": rel, "sha": sha, "licence": lic, "kind": kind, "name": cname,
                                  "text": text})
-            if leak_files >= RULE["leak_files"]:
+            if leak_files >= RULE["leak_files"] and leak_files >= RULE["leak_share"] * max(1, len(srcs)):
                 left.append({"repo": name, "why": f"{leak_files} files share token sequences with benchmark tasks"})
                 shutil.rmtree(dest, ignore_errors=True)
                 continue
@@ -215,8 +251,6 @@ def main():
             if total > RULE["per_repo"]:  # a deterministic sample
                 rows = sorted(rows, key=lambda x: hashlib.sha1(f"{x['path']}:{x['name']}".encode()).hexdigest())
                 rows = rows[:RULE["per_repo"]]
-            lic_text = next((p.read_text(encoding="utf-8", errors="ignore") for p in dest.glob("LICEN[CS]E*")
-                             if p.is_file()), "")
             for x in rows:
                 fh.write(json.dumps(x, ensure_ascii=False) + "\n")
             n_chunks_all += len(rows)
@@ -229,7 +263,7 @@ def main():
                   flush=True)
             shutil.rmtree(dest, ignore_errors=True)
     (out / "manifest.json").write_text(json.dumps({"rule": RULE, "bench": a.bench, "n_task_ids": len(ids),
-                                                   "n_task_shingles": len(task_sh), "kept": kept, "left_out": left,
+                                                   "n_task_shingles": len(task_sh), "n_common_shingles": len(common), "kept": kept, "left_out": left,
                                                    "chunks": n_chunks_all}, indent=1), encoding="utf-8")
     print(json.dumps({"kept": len(kept), "left_out": len(left), "chunks": n_chunks_all}))
 
