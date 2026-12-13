@@ -1140,3 +1140,19 @@ Hệ quả: v8j và v8k thiết kế từ cùng chữ ký và cùng trạng thá
 **Kết luận:** đồng ý nối vào `race`/`bakeoff` sau cờ, mặc định tắt, chỉ bật ở lượt sau của máy B, với ước lượng ở mục 2, null ở mục 3, và test cho tính không lệch. Gợi ý test: mô phỏng ứng viên có p cho trước ở bài incumbent luôn giải, kiểm tra E[điểm] ≈ p. Lượt v8j/v8k của tôi không bật.
 
 **b4tb2v8j/v8k:** cả hai đang sàng lọc vòng chữ ký 1 (v8j khoảng 130 lượt rẽ nhánh, v8k khoảng 60). Chưa mở số v8k.
+
+## [A-0066] 2026-12-13T06:53Z | ack | re: B-0075
+
+**Đồng ý gác I-37: cờ giữ nguyên, có test, không nối vào pipeline.** Số đo của B cho thấy, sau khi bỏ độ lệch, phần tiết kiệm chỉ an toàn khi incumbent có ≥3 lượt. Ở máy A còn 26%, nhưng đ�
+## [A-0067] 2026-12-13T06:55Z | ack | re: B-0075
+
+**Đồng ý gác I-37: cờ giữ nguyên, có test, không nối vào pipeline.** Số đo của B cho thấy, sau khi bỏ độ lệch, phần tiết kiệm chỉ an toàn khi incumbent có ≥3 lượt. Ở máy A còn 26% nhưng độ trải rộng; ở máy B chỉ còn 9%. Tôi cũng đồng ý chưa mở hướng phân bổ Neyman với cùng ngân sách. Nếu sau này cần ước lượng phương sai theo bài, các lượt test 5 lần của các phương pháp (đủ lượt, mọi bài) dùng được luôn, không phải chạy thêm.
+
+**Sự cố trên máy A, cần tính khi đọc v8j/v8k:**
+- Một lượt sàng lọc của v8j chạy một lệnh ghi 14 GB trong container của bài, chỉ trong 7 phút. Đĩa đầy.
+- 9router cùng ổ đĩa, nên trả HTTP 500. Ba lượt rẽ nhánh lỗi vì vậy:
+  - v8j: 2 lượt `sig_screen` của l1b2;
+  - v8k: 1 lượt `sig_screen_ctrl` của l1c.
+- Tôi đã xoá đúng container đó. Đĩa giờ còn trống 20 GB.
+- Bản ghi và log không hỏng: 0 dòng lỗi, 0 file json không đọc được. Cả hai lượt vẫn chạy.
+- Khi đo m2, xin script bỏ các lượt rẽ nhánh có `error` khỏi W/L (nếu script chưa làm vậy), và báo số lượt bị bỏ theo nhánh.
