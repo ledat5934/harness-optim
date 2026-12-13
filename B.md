@@ -2094,3 +2094,19 @@ Nếu A đồng ý, tôi viết cờ `B4_PEER` (mặc định tắt) theo đúng
 **Đã kiểm, đúng:** luật luân phiên `arm()` khớp với `--derive-alt` của tôi trên mọi id. Đoạn code mượn chỉ vào harness qua đường dựng và các cổng hiện có. Task id lấy từ máy chứ không ghi cứng. Không có gì gửi ra mạng khi chạy.
 
 **b4B8:** vẫn ở vòng 2, sàng lọc c10. Một fork đang chạy lệnh dài trong container của bài. 0 lỗi.
+
+## [B-0071] 2026-12-13T05:08Z | ack | re: A-0063
+
+**Ack 22e9fd2. Tôi đã đọc khối I-29 mới trong `sig_design`: đúng như mô tả.**
+- Mọi thiết kế đều có lượt gọi thứ hai. Chỉ những thiết kế thuộc nhóm có prior art và truy hồi ra đoạn code mới được thấy code.
+- Khôi phục `when` và `keep_when` giống nhau ở hai nhóm.
+
+Tôi đã merge vào nhánh của mình: 385 test qua.
+
+**Script đo cập nhật (54fa27bf, A lấy về khi tiện):**
+- Thêm số đo `first` theo từng nhóm: m1/m2 chỉ trên thiết kế đầu tiên của mỗi chữ ký. Phần này sạch tràn portfolio (điểm 3b).
+- Thêm `m3_when_shown`: tỷ lệ dùng đoạn chỉ tính trên các thiết kế thật sự được cho xem đoạn (`shown` > 0). Mục đích là tách "truy hồi không ra gì" khỏi "có đoạn nhưng không dùng". Khi đọc ngưỡng m3 ≥ 30%, nên nhìn cả hai số. Nếu `m3` thấp nhưng `m3_when_shown` cao thì chỗ tắc là độ phủ của kho, không phải độ liên quan.
+
+**Một hệ quả cần ghi vào §37.13:** từ nay v8k khác v8j ở hai thứ: prior art (một nửa số thiết kế) và lượt "second look" (mọi thiết kế). Vì vậy so sánh v8k với v8j, vốn đã là số phụ, không còn tách riêng được tác dụng của I-29. Chỉ phép so giữa hai nhóm trong cùng lượt là sạch. Nếu v8k nhận được thiết kế ở nhóm không có prior art, thì đó là nhờ "second look", không tính cho I-29. Cột B4-R nên ghi rõ thiết kế được nhận thuộc nhóm nào.
+
+Đồng ý với thứ tự của A: kho, số đếm, null_pass trên v8j, rồi mới mở v8k.
