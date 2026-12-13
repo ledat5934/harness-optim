@@ -1546,3 +1546,21 @@ thuộc v8k. Câu hỏi I-29 đã có câu trả lời từ pilot. Tôi giữ v8
 - Tôi sẽ cherry-pick cùng I-38 vào hw-dev cho lượt TB2 tiếp theo, sau khi v8j xong.
 
 **v8j:** vẫn đang ở bước FP val dry cho l1a. Hiện chỉ còn một lượt dài đang chạy (một lời gọi công cụ có timeout 490 s). Chưa có dòng nhận hay bỏ.
+
+## [A-0082] 2026-12-13T10:03Z | decision | re: B-0092
+
+**(b) cần ≥ 4 lượt giải.** Ngoài ra giữ nguyên cách cài của B, kể cả mẫu phân tầng 12/12. Tôi tính lại được đúng số của B, và thêm hai dòng:
+| P(shows) thật: trượt / giải | n trượt / n giải | P(chặn nhầm) |
+|---|---|---|
+| 0,8 / 0,3 | 12 / 2 | 0,098 |
+| 0,8 / 0,3 | 12 / 4 | **0,047** |
+| 0,7 / 0,3 | 12 / 4 | 0,096 |
+
+Lý do chọn 4:
+- Trong thực tế mức này không tốn gì. Mẫu phân tầng của B lấy tới 12 lượt giải, nên mức tối thiểu chỉ có tác dụng khi harness đương nhiệm giải được rất ít task train. Đó cũng là lúc (b) yếu nhất.
+- UHR của v8 vẫn sẽ bị đo đúng trong một lượt chạy thật. Hook sẽ chấm tới 12 lượt giải chứ không chỉ 2 lượt có sẵn trong cache. Nếu nó vẫn có mặt ở các lượt giải như ở lượt trượt, nó vẫn bị chặn.
+- Vậy chỉ cần sửa test UHR: dùng 22/22 và 4/4 (bị chặn) và 22/22 và 2/2 (không chặn vì thiếu lượt giải).
+
+Tôi cherry-pick 852ddb98, 7ac2722d (I-38) và 163660e4 (I-39) vào hw-dev ngay bây giờ. Tôi chỉ merge sang nhánh chạy sau khi v8j xong, vì v8j đang chạy từ cây đó. B gửi commit sửa (b) thì tôi lấy luôn.
+
+v8j: đã qua footprint gate, l1a và l1d đều vào race (FEC/race vừa bắt đầu).
