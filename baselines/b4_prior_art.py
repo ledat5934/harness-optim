@@ -19,11 +19,14 @@ import re
 from collections import Counter
 from pathlib import Path
 
-ON = os.environ.get("B4_PRIOR_ART", "0") == "1"
+MODE = os.environ.get("B4_PRIOR_ART", "0")
+ON = MODE in ("1", "alt")
+ALT = MODE == "alt"  # B-0068: half the designs (alternating, see arm()) get prior art, the other half do not
 K = int(os.environ.get("B4_PRIOR_ART_K", "5"))
 PER_REPO = 2
 CHARS = int(os.environ.get("B4_PRIOR_ART_CHARS", "2500"))  # per chunk shown
 CORPUS = Path(os.environ.get("B4_PRIOR_ART_CORPUS", str(Path(__file__).resolve().parents[1] / "third_party" / "prior_art")))
+# one corpus per benchmark (its repositories are taken before that benchmark's first release): CORPUS / <bench>
 
 _STOP = set("""self cls return def class import from none true false if else elif for while in is not and or try except
 finally with as pass raise lambda yield async await the a an of to and in is it this that be on for with by args kwargs
@@ -85,10 +88,24 @@ class Index:
 _IDX = None
 
 
-def index(corpus: Path = CORPUS) -> Index | None:
+def arm(cid: str) -> bool:
+    """Whether design `cid` gets prior art. All of them with B4_PRIOR_ART=1; with `alt`, designs alternate within a
+    signature (l1a yes, l1a2 no, l1a3 yes) and the starting arm alternates between signatures (l1b no, l1b2 yes)."""
+    if not ON:
+        return False
+    if not ALT:
+        return True
+    m = re.match(r"^[ls]\d+([a-z])(\d*)$", cid or "")
+    if not m:
+        return int(hashlib.sha1((cid or "").encode()).hexdigest(), 16) % 2 == 1
+    return (ord(m.group(1)) - 97 + int(m.group(2) or 1)) % 2 == 1
+
+
+def index(corpus: Path | None = None, bench: str = "") -> Index | None:
     global _IDX
     if _IDX is not None:
         return _IDX
+    corpus = corpus or (CORPUS / bench if bench else CORPUS)
     f = corpus / "corpus.jsonl"
     if not f.exists():
         return None
@@ -112,16 +129,16 @@ def chunk_id(d: dict) -> str:
     return hashlib.sha1(f"{d['repo']}:{d['path']}:{d['name']}".encode()).hexdigest()[:8]
 
 
-def retrieve(query: str, k: int = K) -> list[dict]:
-    idx = index()
+def retrieve(query: str, k: int = K, bench: str = "") -> list[dict]:
+    idx = index(bench=bench)
     if idx is None:
         return []
     return [{**d, "id": chunk_id(d), "score": round(s, 2)} for s, d in idx.search(query, k)]
 
 
-def by_id(ids: list[str]) -> list[dict]:
+def by_id(ids: list[str], bench: str = "") -> list[dict]:
     """The chunks with these ids, in that order (a design keeps only ids; the build reads the code again)."""
-    idx = index()
+    idx = index(bench=bench)
     if idx is None:
         return []
     want = {i: n for n, i in enumerate(ids)}

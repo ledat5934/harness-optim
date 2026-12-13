@@ -1557,7 +1557,7 @@ def implement(client, bench: str, cand: dict, parent: Path, dest: Path, feedback
 def prior_art_build(cand: dict) -> str:
     """I-29: the prior art a design says it uses, for its build ("" otherwise: the prompt is unchanged)."""
     used = ((cand.get("prior_art") or {}).get("used") or []) if PA.ON else []
-    items = PA.by_id(used) if used else []
+    items = PA.by_id(used, bench=cand.get("bench", "")) if used else []
     return PA.BUILD.format(items=PA.render(items)) if items else ""
 
 
@@ -2573,8 +2573,9 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
             raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
         d, wcost = kept
     pa = None
-    if PA.ON:  # I-29: prior art retrieved for the proposed mechanism; the designer may revise the design toward it
-        items = PA.retrieve(" ".join(str(d.get(k) or "") for k in ("slot", "edit_type", "hypothesis", "mechanism")))
+    if PA.arm(cid):  # I-29: prior art retrieved for the proposed mechanism; the designer may revise the design toward it
+        items = PA.retrieve(" ".join(str(d.get(k) or "") for k in ("slot", "edit_type", "hypothesis", "mechanism")),
+                            bench=bench)
         if items:
             m2 = msgs[:1] + [{"role": "assistant", "content": json.dumps(d, ensure_ascii=False)},
                              {"role": "user", "content": PA.DESIGN.format(
@@ -2590,7 +2591,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
                 d = d2
             else:
                 used = []
-            pa = {"shown": shown, "used": used,
+            pa = {"arm": True, "shown": shown, "used": used,
                   "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
@@ -2615,8 +2616,10 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
              "which no harness can read: " + sg["text"] + ". The component cannot test for the reference; it acts "
              "at the moment the mechanism describes")
             + (f": where `{d['when']}` holds, with\n{when_defs(d['when'])}\n" if need_when else ".\n")}
+    if pa is None and PA.ALT:
+        pa = {"arm": False}  # the other arm of the paired comparison (B-0068)
     if pa is not None:
-        cand["prior_art"] = pa
+        cand["prior_art"], cand["bench"] = pa, bench
     if orc:
         cand["oracle"], cand["oracle_prompt"] = True, oprompt
     if ending_sig(sg):  # I-21: where the build is told it can act; the reaction of a guarded build does not re-test it

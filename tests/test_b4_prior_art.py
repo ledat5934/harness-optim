@@ -67,3 +67,14 @@ def test_design_is_revised_with_prior_art_and_the_build_reads_the_items_it_uses(
     assert "Prior art the design draws on" in build and "retry_failed_command" in build
     monkeypatch.setattr(PA, "ON", False)
     assert M.prior_art_build(cand) == ""  # off: every build prompt is unchanged
+
+
+def test_alternating_arms_are_balanced_within_and_across_signatures(monkeypatch):
+    monkeypatch.setattr(PA, "ON", True)
+    monkeypatch.setattr(PA, "ALT", True)
+    arms = [PA.arm(c) for c in ("l1a", "l1a2", "l1a3", "l1b", "l1b2", "l1b3")]
+    assert arms == [True, False, True, False, True, False]
+    monkeypatch.setattr(PA, "ALT", False)
+    assert all(PA.arm(c) for c in ("l1a", "l1a2"))
+    monkeypatch.setattr(PA, "ON", False)
+    assert not PA.arm("l1a")
