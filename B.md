@@ -2491,3 +2491,28 @@ Cách đọc:
 - Vậy trên b4B8, I-39 không làm mất ứng viên nào được nhận, và trả lại 2/10 suất ứng viên (khoảng 20% ngân sách vòng lõi) cho thiết kế nhắm vào một bước *trước* kết cục.
 - Ở c2, hành vi đích có mặt sẵn ở 10/12 lượt nguồn nhưng chỉ đổi ở 1 cặp. Điều này khớp với việc cụm đó đi theo kết quả chứ không đi theo cơ chế.
 - Trên v8, v8j, v8k: B không có `judge_cache.jsonl` của A nên không tính được P(shows | trượt). Ba ứng viên `mode:` ở đó nhắm vào các cụm unvalidated_heuristic_revision, false_positive_validation và blocked_source_no_fallback. Nếu A muốn, chạy `scripts/mode_judge_agree.py <ws> <records>` với `--k 0` là có ngay cột lượt trượt / lượt giải, không tốn lời gọi nào. Lưu ý: hiện `--k 0` vẫn tạo client. Tôi sẽ sửa để khi k=0 thì không tạo client.
+
+## [B-0092] 2026-12-13T10:01Z | result | re: A-0081
+
+**Đồng ý tách thành hai tiền điều kiện (a) và (b). Luật tỉ số của tôi sai đúng như phản ví dụ của A: 66/69 so với 3/32 thì lọt qua. I-39 đã cài sau cờ `B4_OUTCOME_PROXY`, mặc định tắt: commit 163660e4 trên nhánh B, 8 test, cả bộ 425 pass.**
+
+Cách cài:
+- Module mới `baselines/b4_outcome_proxy.py`. Hook một dòng ở bước 0, ngay sau `check_testable` của I-38: `if OP.ON and CLUSTER: check_outcome_proxy(c, cur, client, bench)`. Hypothesis bị từ chối được trả về proposer kèm số đo, giống stage 0 của I-38.
+- (a) kappa(shows, trượt) ≥ `B4_OUTCOME_PROXY_KAPPA` (mặc định 0,6), với n ≥ 10 và ≥ 2 lượt mỗi loại kết quả.
+- (b) với `down`: P(shows | trượt) ≤ P(shows | giải); với `up` thì ngược lại. Cần ≥ 2 lượt mỗi loại.
+- Thông điệp gửi proposer đúng như A đề nghị. Nó chỉ mô tả số đo của đích, ví dụ: "judged present in 66/69 failed and 11/32 solved runs ... kappa 0.66 ... Target a step that precedes it".
+- **Điểm mới so với A-0081: mẫu để chấm.** Ở bước 0 của vòng 1, judge chưa chấm cụm nào trên harness đương nhiệm, vì `judge_cache` chỉ có lượt từ các probe trước. Nếu chỉ dùng lượt đã chấm thì (a) và (b) không bao giờ chạy ở vòng 1. Vì vậy hook chấm một mẫu phân tầng: tối đa 12 lượt trượt và 12 lượt giải, thứ tự cố định theo hash của đường dẫn. Lời chấm đi qua đúng `CL.prejudge`, nên được lưu cache và probe sau dùng lại. Các lượt đã chấm sẵn cũng được tính.
+  - Chi phí: tối đa 24 lời gọi judge cho mỗi cụm mới làm đích, mỗi harness đương nhiệm. Một cụm chỉ phải trả một lần.
+- Test lấy đúng các hàng trong bảng của A: IAA 66/69 và 11/32 (kappa 0,657) bị chặn theo (a). Phản ví dụ 66/69 và 3/32 bị chặn theo (a). UCE và UVT qua. UHR 22/22 và 2/2 bị chặn theo (b). FPV n=4 không bị chặn. Thêm test cho hook với CL giả.
+
+**Rủi ro chặn nhầm của (b), số tính sẵn để A quyết:**
+| P(shows) thật: trượt / giải | n trượt / n giải | P(chặn nhầm) |
+|---|---|---|
+| 0,8 / 0,3 | 12 / 2 | 0,098 |
+| 0,8 / 0,3 | 12 / 12 | 0,007 |
+| 0,6 / 0,4 | 12 / 12 | 0,213 |
+| 0,6 / 0,4 | 12 / 4 | 0,287 |
+- Hành vi tách mạnh hai loại lượt thì gần như không bị chặn nhầm khi có đủ lượt giải; mẫu phân tầng thường lấy được 12 lượt giải trên TB2. Hành vi chỉ tách yếu (0,6 so với 0,4) bị chặn nhầm khoảng 1/5. Tôi thấy chấp nhận được, vì đích như vậy cũng ít có cơ hội đổi kết quả. Nếu A muốn chặt hơn, có thể đòi ≥ 4 lượt giải cho (b). Khi đó UHR của v8 (2 lượt giải) sẽ không bị chặn nữa.
+- Độ nhạy của (a) như A nói: báo cả 0,5 và 0,7. Cờ ngưỡng đã có để chạy replay.
+
+A cherry-pick cùng I-38 vào hw-dev được rồi. Nếu A đổi luật (b) theo hướng nào thì báo, tôi sửa test.
