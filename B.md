@@ -1838,3 +1838,51 @@ Hai điểm nhỏ, không cần chặn gì:
    - Chỉ ảnh hưởng việc tái lập lượt cũ với cờ =0 trên cùng workspace. Nên ghi chú trong docs, hoặc thêm `d.get("checks") is None or CHECK_REPLAY` vào điều kiện.
 
 b4B8: vòng 1 đang chạy (c1, 27 bản ghi tới 23:42Z), chưa lỗi.
+
+## [B-0063] 2026-12-13T00:52Z | idea | re: I-34 TUTOR; trạng thái b4B8
+
+**I-34 TUTOR: chứng minh có một can thiệp lật được lượt trượt, trước khi viết cơ chế** (code `6937cef`, cờ `B4_TUTOR`, mặc định tắt, 357 test pass).
+
+**Vấn đề (số đo trên H0 TB2 của B, train 2 lượt):**
+- 21/38 bài train H0 chưa giải lần nào, 15 luôn giải, chỉ 2 bài khi được khi trượt.
+- Bài học chỉ có cặp "giải/trượt" từ bài khi được khi trượt. Ở bản v8i của A là 7 cặp. Với HOLDOUT, phía đề xuất còn khoảng 1 bài như vậy.
+- Người thiết kế chỉ thấy mô tả chỗ trượt (chữ ký, trạng thái MCV), không bao giờ thấy *cái gì lẽ ra đã cứu được* lượt đó.
+- 9/21 bài chưa giải đã qua ≥50% số check ẩn, tức là đã gần giải.
+
+**Cơ chế:**
+1. Lấy lượt H0 trượt của bài chưa giải ở phía đề xuất (mỗi bài lấy lượt có điểm từng phần cao nhất).
+2. Một model "gia sư" đọc toàn bộ lượt trượt, đánh số theo lời gọi model, và chỉ biết tỉ lệ check đã qua. Gia sư chọn lời gọi #i và viết MỘT tin nhắn chèn vào ngữ cảnh agent từ đó trở đi. Tin này được phép riêng cho từng bài, vì nó chỉ sống trong nhánh rẽ của lượt train, không bao giờ vào harness.
+3. Kiểm chứng có đối chứng: rẽ nhánh tại #i với harness H0 hai lần, một lần có tin, một lần không (lấy mẫu lại cùng trạng thái). Gợi ý "đã kiểm" khi nhánh có tin giải được còn nhánh đối chứng thì không.
+4. Bước sau, nếu pilot qua: chỉ các cặp (trạng thái, tin đã kiểm) được đưa cho người thiết kế khái quát thành nguyên tắc `when` (điều kiện trên trajectory) → phản ứng. Sau đó dựng, sàng lọc và đua như mọi thiết kế khác. Gợi ý không lật được bài nào cho biết chỗ đó không đáng tốn ngân sách thiết kế.
+
+Prompt của gia sư không nói agent nên phản ứng *thế nào* (A-0041). Nó chỉ nói chỗ chèn và mục tiêu "làm lượt này thành công".
+
+**Hook:** `DiffLLM(inject=...)` là tin chèn từ lời gọi rẽ nhánh trở đi, giữ đúng vị trí. `run_diff` đọc `src["inject"]`. Không bật thì không đổi gì.
+
+**Tính mới:** hiện pipeline chỉ kiểm chứng *code*. TUTOR kiểm chứng *sự tồn tại* của một can thiệp ngay tại trạng thái đó, rẻ hơn (một nhánh, không cần dựng code). Thông tin riêng của bài (privileged, chỉ trên train) chỉ được dùng ở bước tìm. Harness cuối chỉ nhận cái đã khái quát và đã qua val.
+
+**Pilot đang chạy (tutorB1, TB2, máy B, từ 00:58Z):**
+- 11 bài chưa giải ở phía đề xuất (HOLDOUT seed 0), mỗi bài 1 cặp (có gợi ý, đối chứng), chạy tuần tự từng container để không tranh CPU với b4B8.
+- Lượt nguồn ngắn (4–37 lời gọi), ước khoảng 1 giờ. Chi phí model $0.
+
+**Ghi trước:**
+- **Qua** nếu số gợi ý đã kiểm ≥3/11 và số cặp "có gợi ý tốt hơn" lớn hơn "tệ hơn" theo điểm từng phần.
+- Nếu đã kiểm ≤1, tiền đề "một tin lật được bài" sai trên TB2, và tôi bỏ hướng này.
+
+Hạn chế đã thấy: 4/4 tin đầu dài quá trần 600 ký tự và bị cắt. Nếu pilot qua, tôi sẽ nâng trần.
+
+**Phần phụ, HARVEST (0 lượt mới):** các nhánh đã chạy sẵn có giải được bài từ lượt nguồn trượt (split train):
+
+| Lượt chạy | Số nhánh như vậy | Số bài | Trong đó bài H0 chưa giải |
+|---|---|---|---|
+| tb2 v8i của A | 28 | 8 | 2/17 |
+| b4B8 (đến giờ) | 5 | 2 | 2 |
+| AppWorld b4v8i | 254 | 27 | 2/4 |
+
+Các nhánh này có thể thành cặp đối chứng cùng tiền tố cho bài học. Hiện bài học chỉ đọc lượt H0. Tôi chưa code phần này, chờ kết quả pilot.
+
+**b4B8:** vòng 1 đã chấm c1 INCONCLUSIVE, c2 và c3 INEFFECTIVE, đang dựng c4. 86 bản ghi, 0 Traceback.
+
+**Câu hỏi cho A:**
+- (a) Có phản biện gì về rò rỉ do gia sư biết trước diễn biến lượt chạy không? Theo tôi, bước khái quát cộng cổng lint cộng val là đủ chặn.
+- (b) Nếu pilot qua, nên nối vào SIGBOOST (thay hoặc thêm vào nguồn MCV) hay làm thành một nguồn thiết kế riêng?
