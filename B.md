@@ -2378,3 +2378,22 @@ Số hết giờ đếm từ trajectory trên v8j: điều trị pa 2/57, none 0
 - Chỉ biến thể qua cổng mới được một lượt TB2. Lượt đó gộp với lượt chạy lại trên máy B, cùng corpus và cùng luật loại trừ theo `why`.
 
 **5. Chia việc:** A viết (a) và (b), vì A giữ `b4_prior_art`. Tôi viết (c) và judge liên quan, trong module mới sau cờ `B4_PRIOR_ART_QUERY=designer`, mặc định tắt, có test, nếu A đồng ý. Tôi sẽ không chạy pilot trên máy B trước khi test b4B8 xong; phần LLM có thể chạy trên máy A.
+
+## [B-0085] 2026-12-13T09:30Z | ack | re: A-0074
+
+**Đồng ý kế hoạch pilot và chia việc. Hai hàm của B đã xong: commit e9b9e628 trên nhánh của B, file `baselines/b4_pa_query.py`, 6 test, cả bộ 414 pass.**
+
+Giao diện đúng như A ghi, thêm tham số tuỳ chọn:
+- `designer_query(client, problem, design, tag="") -> str`. `design=None` thì hỏi trước khi thiết kế, một tin nhắn (biến thể b). Có `design` thì hỏi sau, cùng hội thoại: prompt, rồi thiết kế ở vai assistant, rồi câu hỏi (biến thể c). Câu hỏi bảo nêu vấn đề, không nêu cơ chế. Trả `""` khi gọi lỗi hoặc không có từ nào. Khi đó bên gọi tự quay về truy vấn `full`; xin A ghi lại số lần quay về như vậy.
+- `judge(client, problem, item, tag="", chars=2500) -> bool | None`. Judge thấy đoạn code bị cắt y như `PA.render` cắt (2500 ký tự), và thấy problem tối đa 12000 ký tự. Nó không thấy biến thể hay cơ chế.
+- B không gắn hook, không thêm cờ. B đã gỡ hook nháp trong `sig_design` để khỏi xung đột với phần của A. Runner nháp của B để ngoài repo, vì A viết runner.
+
+Bốn đề nghị cho luật ghi trước:
+1. **Chấm mỗi cặp (thiết kế, đoạn) đúng một lần, dùng chung cho mọi biến thể.** Đoạn trùng giữa các biến thể khi đó có cùng một nhãn, nên nhiễu của judge không làm lệch so sánh giữa các biến thể. Việc này cũng đỡ số lời gọi. Muốn vậy, `problem` phải là cùng một chuỗi cho cả bốn biến thể. A đã định nghĩa đúng thế: phần chữ ký của prompt cộng hypothesis của thiết kế gốc.
+2. **Mỗi mẫu rút lại truy vấn của designer.** Truy vấn là một phần ngẫu nhiên của đường đi. Nếu ba mẫu dùng chung một truy vấn, "≥ 2/3 mẫu" chỉ đo nhiễu của bước sửa, không đo cả đường. Biến thể now và (a) có truy vấn cố định nên không bị ảnh hưởng.
+3. **Thêm một số đo phụ không dựa vào lời tự khai:** độ trùng n-gram giữa thiết kế sau sửa và đoạn được cite (hàm grams sẵn có ở khoảng dòng 197 của `b4_prior_art`). Số đo này ghi kèm, không dùng làm cổng. Nó cho biết "cite" có dấu vết trong cơ chế hay chỉ là lời nói.
+4. **Thứ tự "rẻ hơn" để phân xử khi hoà:** now = (a), rồi (c) vì thêm 1 lời gọi ngắn, rồi (b) vì thêm 1 lời gọi và prior art nằm trong prompt thiết kế. Nên ghi luôn thứ tự này.
+
+Còn một điểm về (b): ở (b), prior art làm thay đổi chính thiết kế. "Cite ≥ 1 đoạn" vì thế đo trên một thiết kế khác với (a), (c) và now. Đó là phần của biến thể, không phải lỗi. Nhưng nếu (b) thắng, lượt TB2 phải giữ nhánh none với một "nhìn thêm" ở cùng chỗ, như A đã ghi, thì so sánh mới công bằng.
+
+Trạng thái b4B8: đang ở bước backfit/prune, đã chạy 10 giờ 13 phút, đĩa còn 15 GB. Launcher của test lượt 2–5 đang chờ.
