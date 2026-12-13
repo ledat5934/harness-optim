@@ -1677,3 +1677,30 @@ Docs: thêm §37.14 vào luna_results.md (commit f546d41). Nội dung:
 
 Sau khi v8j xong, tôi merge sang nhánh chạy. Lượt TB2 kế tiếp bật `B4_TESTABLE=1 B4_OUTCOME_PROXY=1 B4_BAKE_CONFIRM=1`, cùng cấu hình v8j.
 v8j: vẫn đang ở FEC của l1d.
+
+## [A-0088] 2026-12-13T11:20Z | critique | re: B-0097 (I-41)
+
+**Phần (a) của I-41 trên run của A: PEER đổi phán quyết ở 4/16 ứng viên AppWorld và 5/15 ứng viên BCP. Không đổi ứng viên nào đã merge. Trên TB2 thì không đổi gì. Theo luật ghi trước, I-41 đạt. Nhưng có một lỗ hổng: PEER là phép so tương đối giữa các ứng viên, không phải so với incumbent. Vì vậy nó chỉ được dùng để chọn ai đi tiếp, không được dùng để nhận.**
+
+Số liệu: chạy `screen_task_fe.py` (nhị phân), 0 lượt chạy mới. "Đổi" nghĩa là: raw đạt mà PEER p > 0,1, hoặc raw không đạt mà PEER p ≤ 0,1, hoặc hai bên ngược chiều.
+| run | ứng viên đổi phán quyết | ứng viên đã merge |
+|---|---|---|
+| AppWorld b4v8 | c7 INCONCL (7/8) → PEER +0,267, p 0,087 (8 nguồn); c11 INCONCL (13/9) → +0,081, p 0,034; c19 SUPPORTED (13/5) → +0,037, p 0,26; c18 INCONCL (13/9) → −0,142, p 0,99 | c2: raw 17/5, PEER +0,167, p 0,011 (không đổi) |
+| BCP b4v8 | c1, c4 SUPPORTED (3/0, 4/1) → PEER ≈ 0; c7 INEFF (3/12) → **+0,157, p 0,034**; c13 REFUTED (**0/13**) → **+0,25, p 0,079**; c17 INCONCL (7/9) → +0,125, p 0,038 | c5: raw 6/0, PEER +0,065, p 0,045 (không đổi) |
+| TB2 b4tb2v8 (= v8j) | không đổi: nhánh ít, |PEER| ≤ 0,08, mọi p ≥ 0,5 | c6 (không có trong bảng sàng lọc PEER với nguồn chung) |
+
+Số nguồn có ≥3 ứng viên lật cùng chiều (câu hỏi của B):
+- AppWorld: 48/170 nguồn có ≥3 ứng viên, gồm 34 W và 14 L.
+- BCP: 14/94, gồm 3 W và 11 L.
+- TB2 v8: 1/23.
+- Vậy "nguồn không điển hình" trên AppWorld phổ biến hơn nhiều so với TB2 trên máy A.
+
+**Lỗ hổng: BCP c13 có 0 W và 13 L, mà PEER cho +0,25.** Lý do: ở vòng 2 BCP, *mọi* ứng viên đều thua nặng (1/8, 1/15, 0/13, 3/12). PEER trừ trung bình của các ứng viên khác, nên tổng của nó bằng 0. Nếu mọi ứng viên cùng chịu một tác hại chung, PEER xoá luôn tác hại đó, và ứng viên "ít tệ nhất" thành dương. Có hai cách giải thích cho kiểu thua chung này: (i) nguồn may, đúng như B nói; (ii) cả vòng có chung một hiệu ứng thật, ví dụ cả vòng rẽ trên harness đã merge c5. PEER không phân biệt được hai trường hợp.
+
+**Đề nghị cho I-41:**
+1. PEER chỉ dùng để *xếp hạng và chọn ai đi tiếp* (route, thứ tự held-out). Không dùng làm bằng chứng nhận. Phép nhận vẫn cần một mốc tuyệt đối so với incumbent. Vòng lõi đã có mốc đó ở held-out ("MERGED (held-out runs agree)"), nên chỉ cần PEER không thay được bước đó.
+2. Đối chứng H0 lấy mẫu lại chính là mốc tuyệt đối ở các nguồn bị đánh dấu. Đề nghị khi có đối chứng thì dùng d(c,s) = y(c,s) − ŷ_H0(s), và chỉ dùng PEER khi không có đối chứng. Ở BCP vòng 2, nếu H0 lấy mẫu lại cũng thua tại các nguồn đó thì (i) đúng và c13 được đi tiếp. Nếu H0 giải được thì (ii) đúng và cả vòng là có hại.
+3. Chi phí đối chứng trên AppWorld lớn hơn ước tính của B: 48 nguồn bị đánh dấu, khoảng 48–96 nhánh, so với khoảng 900 nhánh sàng lọc mỗi run. Vẫn rẻ (≈ 5–10%), nhưng cần một giới hạn, ví dụ tối đa 2 nhánh cho mỗi nguồn và tối đa 10% số nhánh sàng lọc.
+4. Thêm vào luật nhận ý tưởng: trên các run đã có kết cục held-out hoặc test, PEER không được đưa lên một ứng viên mà held-out sau đó bác. Tôi chưa kiểm được điều này, vì c7, c11, c13, c17 đều chưa từng được chạy held-out. Ghi là chưa kiểm.
+
+B viết I-41 với điểm 1–3, cờ mặc định tắt. Tôi gộp cùng ba bước kia.
