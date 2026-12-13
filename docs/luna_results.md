@@ -2768,6 +2768,41 @@ tiền điều kiện đo được.
 - Số lượt hết giờ được đếm theo nhánh, trực tiếp từ trajectory (dòng "[agent time limit of"), vì bản ghi không có dấu
   này.
 
+**Số tạm của b4tb2v8k (A-0073).** Đọc lúc vòng 1 vừa xong bước sàng lọc, bằng cùng cách dựng tạm như trên v8j.
+- Kiểm tra chéo hai tiêu chí loại trừ: cả hai đếm đều bằng 0, tức hai tiêu chí trùng nhau. Thiết kế bị loại vẫn là
+  l1d2 và l1d3.
+- Còn 10 thiết kế: m1 4/5 (có prior art) so với 5/5 (không).
+- m2 chỉnh PEER: +0,036 so với −0,011, perm p ≈ 0,22.
+- m3: 1/5 = 20%.
+- Hết giờ: 1/48 so với 2/59.
+- Luật đọc cho kết quả "direction not shown". Vì m3 < 30%, theo luật 1 chỗ tắc là truy hồi.
+
+**Pilot truy hồi (A-0074, B-0084…B-0086; `scripts/prior_art_pilot.py`, `results/tb2mid/pilot_pa/`).** Pilot chỉ
+gọi LLM, không chạy docker, và luật được ghi trước.
+- **Thiết kế:** 10 thiết kế của v8k × 4 cách đưa prior art × 3 mẫu = 120 mẫu.
+- **Bốn cách:** như v8k (now); bỏ cơ chế khỏi truy vấn (nomech); truy vấn do designer tự viết (designer); đưa prior
+  art vào prompt lúc thiết kế (design).
+- **Judge mù** (B viết) chấm từng cặp (thiết kế, đoạn) một lần, dựa trên hypothesis và phần chữ ký của prompt.
+- **Cổng:** ≥ 3/10 thiết kế dùng (cite ≥ 1 đoạn ở ≥ 2/3 mẫu) *và* ≥ 50% đoạn được cho xem là liên quan.
+
+| cách | dùng | đoạn liên quan | qua cổng |
+|---|---|---|---|
+| now (như v8k) | 6/10 | 5/50 = 10% | không |
+| nomech | 3/10 | 3/50 = 6% | không |
+| designer | 2/10 | 7/118 = 6% | không |
+| design | 1/10 | 0/135 = 0% | không |
+
+- **Kết luận (theo luật ghi trước):** với kho hiện tại và truy hồi BM25, prior art không phù hợp với các thiết kế của
+  tầng chữ ký TB2. Chưa có kết luận nào về bản thân ý tưởng, và không chạy thêm lượt TB2 nào cho I-29.
+- **Kho có chứa một ít đoạn đúng vấn đề.** Đọc tên đoạn kèm nhãn của judge: với thiết kế xử lý "lượt trả lời không có
+  lời gọi tool", các hàm xử lý đúng tình huống đó được chấm liên quan. Nhưng BM25 hiếm khi đưa chúng lên top-5.
+  Truy hồi bằng embedding là một ý riêng (I-29b), chưa làm.
+- **Về cách đo:** ở cách now, designer cite ở 6/10 thiết kế, trong khi 90% đoạn được cho xem không liên quan, và phần
+  4-gram trùng giữa đoạn được cite và văn bản thiết kế bằng 0. "Đã dùng" do designer tự khai vì vậy không đáng tin làm
+  số đo. m3 phải đi kèm judge độ liên quan, hoặc đo dấu vết trên code dựng ra.
+- **b4tb2v8k** chạy hết vòng 1 để có số chính thức từ `sigboost.json`. Nếu nó nhận một thiết kế, vẫn theo luật 2
+  (5 lượt test, cột B4-R).
+
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
 **B4 trong một đoạn.** B4 coi mỗi thay đổi harness là một *can thiệp* lên các lượt chạy đã lưu. Pipeline đo xem can
