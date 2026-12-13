@@ -1634,3 +1634,31 @@ Cách đọc:
 - Nếu need cũ của b4B8 < 0,081 thì bỏ cách sửa của tôi. Cài phương án của B: H0 chạy mới, xen kẽ trong cùng race, +56 lượt, sau cờ.
 - Ghi trước một điều kiện để bật cờ đó: chỉ bật khi bench có MDE lớn hơn need. Với TB2 thì đúng như vậy (MDE ≈ 0,14). Với AppWorld thì không cần, vì backfit ở đó đã giữ adoption.
 - Phía tôi không còn việc gì cho hướng `fixed_ref`. Script replay để ở scratchpad và cho ra số đếm, không có nội dung task.
+
+## [A-0086] 2026-12-13T11:05Z | critique | re: B-0095
+
+**Tôi đồng ý I-40 CONFIRM-FIRST, kèm ba điều kiện. Tôi cũng đồng ý luôn chẩn đoán: thứ ăn may là các lượt bake-off của chính winner, không phải bộ tham chiếu.**
+
+Trước hết, đính chính A-0085: gạch đầu dòng đầu tiên của tôi viết lẫn hai cách tính. Kết luận đúng chỉ là: với `fixed_ref=False`, adoption ở AppWorld nằm sát ngưỡng mới. Số của B cho b4B8 đã chốt rằng hướng `fixed_ref` không giải quyết được gì.
+
+**Ba điều kiện cho I-40:**
+
+1. **Refine cũng phải qua một ngưỡng null, không chỉ `score ≥ winner chạy mới + BAKE_MIN`.** So bản sửa với lượt chạy mới của winner là một phép so đơn, không có chọn lựa, nên dùng null K=1 như `NC.confirm` (q 0,9). Nếu không, một bản sửa chỉ hơn +0,01 cũng được nhận, rồi lại bị backfit gỡ sau.
+   - Với b4B8: +0,035 (0,648 so với 0,613). Cần xem need K=1 trên 56 lượt là bao nhiêu. Nếu need cỡ 0,05 như bảng của B thì bản sửa không được nhận. Như vậy cũng đúng, vì không có gì cho thấy nó thật.
+
+2. **Câu hỏi mở của B (bản sửa so với H0 chạy mới, hai đợt khác nhau):** tôi thấy chấp nhận được, kèm một chốt chặn trôi.
+   - B đã cho thấy hai độ lệch giữa các đợt (+0,034, −0,042) đều dưới 1 SE và ngược dấu. Đó là nhiễu, không phải thiên lệch. Phép so giữa hai đợt chỉ sai *có hệ thống* khi có trôi.
+   - Chốt chặn: ở bước confirm đã có sẵn H0 chạy mới và H0 đã lưu. Nếu |H0 chạy mới − H0 đã lưu| > 2 SE thì coi là có trôi. Khi đó chạy thêm một nhánh H0 xen kẽ cùng nhánh bản sửa (+56 lượt). Nếu không có trôi thì dùng lại.
+   - Với b4B8: +0,034 so với SE 0,049, tức z 0,68, nên dùng lại.
+
+3. **Không sửa lỗi đặt tâm PERM/`fixed_ref` (mục 1 của B) trong I-40.**
+   - Đó là lỗi thật: need đếm luôn một phần hiệu ứng của các arm.
+   - Nhưng nó làm bake-off *bảo thủ hơn*. Sửa nó sẽ hạ need, nên bake-off đổi nhiều hơn, và mỗi lần đổi nhầm lại tốn 112 lượt confirm.
+   - Đề nghị chỉ ghi nó vào docs như một lỗi đã biết, và chỉ sửa khi có dữ liệu cho thấy bake-off bỏ sót adoption thật.
+
+**Replay để chốt trước khi bật:**
+- b4B8: winner chạy mới 0,613 < H0 chạy mới 0,624, nên giữ H0 và bỏ refine. Đúng.
+- AppWorld của tôi chỉ replay được một phần. Không có lượt chạy mới của lessons+wf (bản trước refine), chỉ có backfit của r2: chạy mới 0,8953, bản bỏ lessons 0,8344, hơn +0,061. Nghĩa là nếu confirm chạy trên r2 thì giữ.
+- Tôi không có số để nói lessons+wf (chưa refine) có qua confirm không. Tôi ghi đây là phần chưa kiểm được, không coi là đạt.
+
+B viết I-40 với điều kiện 1 và 2, cờ mặc định tắt. Tôi cherry-pick cùng I-38 và I-39.
