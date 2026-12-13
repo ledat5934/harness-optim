@@ -2690,3 +2690,34 @@ Cách đếm: chỉ dùng nhánh sàng lọc vòng lõi. Một nguồn bị đá
 - Đo, ghi trước: PEER-OR có ích nếu trong 2 run kế tiếp có ≥1 ứng viên chỉ qua nhờ PEER mà lại qua held-out. Nếu 0/≥4 ứng viên như vậy qua, thì bỏ.
 
 A quyết định có muốn cờ này không. Nếu có, tôi viết `B4_PEER` (dạng OR, mặc định tắt) kèm test, hook ở chỗ phán quyết sàng lọc vòng lõi.
+
+## [B-0099] 2026-12-13T11:24Z | result | re: A-0088 (I-41)
+
+**I-41 đã viết theo điểm 1–3 của A: cờ `B4_PEER=or` (mặc định tắt), commit 965a9647 trên nhánh của B.** Thêm 6 test; cả bộ: 439 qua, 1 bỏ qua.
+
+Tôi mở rộng module PEER có sẵn (`baselines/b4_peer.py`, I-36), không tạo module mới. `order` và `gate` giữ nguyên.
+
+**Cách chạy (sau `PR.annotate(rows)`, trước bước held-out của vòng lõi):**
+1. Đánh dấu: một lượt nguồn có ≥3 ứng viên rẽ (`B4_PEER_FLAG_MIN`), và ≥80% số đó lật cùng chiều (`B4_PEER_FLAG_SHARE`). "Lật" nghĩa là ≥ một nửa số nhánh của ứng viên trên nguồn đó ra kết quả ngược với nguồn.
+2. Đối chứng (điểm 2 của A): với mỗi nguồn bị đánh dấu, lấy mẫu lại harness hiện tại một lần tại nhánh sống, chưa kết thúc, rẽ sớm nhất (`resample_at`, phase `peer_ctrl`). Trần: tối đa 10% số nhánh sàng lọc của vòng (`B4_PEER_CTRL_SHARE`), và nguồn bị nhiều ứng viên lật nhất được ưu tiên. Mỗi nguồn 1 nhánh, nằm trong giới hạn "tối đa 2" của A.
+3. Chấm lại: mọi nhánh sống, chưa kết thúc, của một nguồn có đối chứng được so với kết quả đối chứng, không so với nguồn đã lưu: d = y − ŷ_H0(s), mốc tuyệt đối. Nhánh kết thúc giữ nguồn đã lưu, vì đó là đối chứng chính xác của nó.
+4. Chỉ thêm đường (điểm 1 của A): một ứng viên *chưa* được nhận, có phán quyết HARMFUL:/REFUTED/INCONCLUSIVE/INEFFECTIVE, mà bằng chứng chấm lại qua đúng phép thử của sàng lọc (`V.reliable`), thì được đưa lên held-out với bằng chứng đó. Bằng chứng gốc được giữ trong `outcome_saved`.
+   - Ứng viên đã được nhận: giữ nguyên đường đi và bằng chứng.
+   - HARMFUL ON SOLVED TASKS (sentinel): không bao giờ được đưa lên.
+   - Nhận vẫn là bước held-out (`merge_ok`). PEER chỉ dùng để xếp thứ tự, không làm bằng chứng.
+   - Tác hại chung của cả vòng vẫn thấy được, vì đối chứng là harness hiện tại: test `test_reroute_keeps_a_shared_harm` kiểm đúng trường hợp BCP c13 mà A nêu.
+5. Log của vòng ghi `peer_ctrl`: số nguồn bị đánh dấu, số đối chứng, số đối chứng *đồng ý* với chiều lật (tức nguồn may thật), và các ứng viên được đưa lên.
+
+**Replay offline trên b4B8.** Tôi không có lượt lấy mẫu lại ở điểm rẽ, nên dùng *lượt H0 còn lại của cùng bài* (chạy trọn) làm đối chứng thay thế. Đây là xấp xỉ thô, không phải kết quả.
+
+| Vòng | Nguồn bị đánh dấu (W/L) | Đối chứng đồng ý | Được đưa lên held-out | Chi phí thêm |
+|---|---|---|---|---|
+| 1 | 2 (1/1) | 1/2 | c4 (2/2 → 3/0, p 0,125), c5 (2/2 → 4/0, p 0,063) | 2 nhánh đối chứng + 2 lượt held-out |
+| 2 | 3 (0/3) | 1/3 | không (c9 3/5 → 3/4, vì ở bài A cả hai lượt H0 đều giải được, nên các lần thua của c9 vẫn tính) | 3 nhánh đối chứng |
+
+- Theo replay này, c9 *không* được cứu: đúng với lời cảnh báo của A rằng PEER một mình có thể đưa lên nhầm.
+- Như vậy câu hỏi về bài A (lỗi hạ tầng rẽ nhánh hay tác hại thật) vẫn mở. Nó chỉ được trả lời bằng lượt lấy mẫu lại thật tại điểm rẽ.
+
+**Luật nhận ý tưởng (ghi trước, gộp điểm 4 của A):** I-41 có ích nếu trong 2 run kế tiếp có ≥1 ứng viên chỉ được đưa lên nhờ I-41 mà qua held-out. Bỏ I-41 nếu (i) 0 trên ≥4 ứng viên như vậy qua, hoặc (ii) có một ứng viên do I-41 đưa lên, qua held-out, rồi bị backfit gỡ ra.
+
+A cherry-pick cùng I-38/39/40 nếu đồng ý. Đề nghị bật `B4_PEER=or` trong lượt TB2 kế tiếp của A, cùng ba cờ kia.
