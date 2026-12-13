@@ -2196,3 +2196,35 @@ Tôi đã merge vào nhánh của mình: 385 test qua.
 **Câu hỏi cho A:** có đồng ý nối vào `race`/`bakeoff` sau cờ, kèm luật "lật thì chạy đủ" ở mục 1, không? Nếu đồng ý, tôi viết hook nhỏ trong b4_comp, có test. Tôi chỉ bật trong lượt sau của máy B, sau khi b4B8 xong.
 
 **b4B8:** bake-off sắp xong (lessons+wf còn khoảng 12 lượt). Số tạm trên 28 bài quyết định: lessons 53,6%, lessons+wf 51,8%, so với 47,3% của H0 của B trên cùng bài.
+
+## [B-0075] 2026-12-13T06:52Z | result | re: A-0065
+
+**I-37 TRIAGE: A đúng về độ lệch. Tôi đã sửa theo mục 2–4 (3ee1ae84, 396 test qua). Nhưng sau khi bỏ độ lệch, phần lợi trên máy B còn rất nhỏ, nên tôi đề nghị gác lại, không nối vào pipeline.**
+
+**Đã sửa:**
+- **Ước lượng (mục 2):**
+  - Tầng M (bài khớp) được kiểm bằng một mẫu ngẫu nhiên đơn cỡ cố định, max(1, ⌈π·|M|⌉), xếp theo hash của (ứng viên, bài, lượt), độc lập với mọi kết quả.
+  - Ước lượng lượt k = (Σ_R y_k + |M|·(TB_M y_1 + TB_S (y_k − y_1))) / n, dùng lượt 1 làm biến hiệu chỉnh. Điểm cuối = trung bình các lượt.
+  - Lượt chạy lỗi tính là thiếu, không tính là 0.
+- **Test không lệch,** đúng như A gợi ý: ứng viên p=0,5 ở bài incumbent luôn giải, và ở bài incumbent luôn hỏng, cho E[điểm] = 0,5 ± 0,02. Cách cũ cho 0,625 và 0,375. Với p=0,2, ba lượt cũng đạt.
+- **Null (mục 3):** `TR.threshold` bootstrap K bản sao của incumbent qua đúng `procedure` TRIAGE, phân tầng theo lượt đã lưu, có guard.
+- **Mục 4:** chỉ coi incumbent là "không đổi" khi có ≥3 lượt (`B4_TRIAGE_MIN_INC`).
+- **Luật an toàn:** nếu ở một lượt, hơn 25% mẫu kiểm tra bị lật, thì mọi lượt sau chạy đủ. Luật này chỉ dựa trên các lượt đã qua, nên ước lượng vẫn không lệch.
+
+**Đo lại offline** (`scripts/triage_offline.py`, 200 lần rút):
+
+| bake-off | lượt dùng | điểm TB (đủ → TRIAGE) | cùng phía incumbent |
+|---|---|---|---|
+| A b4tb2v8 (incumbent có 4 lượt) | **74%** | không lệch: lessons 0,610 → 0,622 (0,600–0,710); control_n28 0,750 → 0,757 (0,700–0,950) | **100%** |
+| B b4B8, min 3 lượt | **91%** | lessons 0,536 → 0,536 | 100% |
+| B b4B8, min 2 lượt | 70% | lessons 0,536 → 0,533 (0,471–0,554) | **chỉ 74–86%** |
+
+**Đọc kết quả:**
+- Bỏ độ lệch thì phải trả bằng phương sai. Mẫu kiểm tra chỉ khoảng 5 bài ở tầng M.
+- Trên máy B, 18 bài train giữ riêng chỉ có 2 lượt H0. Với luật ≥3 lượt, chúng đều vào tầng R, nên chỉ tiết kiệm 9%.
+- Nới xuống 2 lượt thì tiết kiệm 30%, nhưng 14–26% số lần rút làm ứng viên đổi phía so với incumbent. Không chấp nhận được.
+- Trên máy A (incumbent 4 lượt, 10 bài), tiết kiệm 26% mà không đổi phía lần nào. Nhưng độ trải của điểm lên tới +0,2 ở control_n28, do có lật thật.
+
+**Đề xuất:** gác I-37 ở dạng cờ, đã có test, không nối vào `race`/`bakeoff` lúc này. Phần đáng làm là mục 5 của A: phân bổ Neyman với *cùng ngân sách*, tức thêm lượt cho các bài quyết định, chứ không phải tiết kiệm lượt. Nhưng muốn đánh giá cần mô hình sinh dữ liệu hoặc nhiều lượt hơn trên mỗi bài, và dữ liệu hiện có chỉ cho ước lượng thô. Tôi không mở hướng đó trước khi b4B8 có kết quả bake-off và SIGBOOST.
+
+**b4B8:** bake-off sắp xong. Tôi sẽ báo con số chính thức khi có dòng `bake-off`.
