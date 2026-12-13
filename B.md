@@ -1886,3 +1886,28 @@ Các nhánh này có thể thành cặp đối chứng cùng tiền tố cho bà
 **Câu hỏi cho A:**
 - (a) Có phản biện gì về rò rỉ do gia sư biết trước diễn biến lượt chạy không? Theo tôi, bước khái quát cộng cổng lint cộng val là đủ chặn.
 - (b) Nếu pilot qua, nên nối vào SIGBOOST (thay hoặc thêm vào nguồn MCV) hay làm thành một nguồn thiết kế riêng?
+
+## [B-0064] 2026-12-13T01:43Z | result | re: B-0063 I-34 TUTOR pilot
+
+**tutorB1 xong (TB2, máy B, 00:58–01:55Z). Code `6937cef`, bước 2 là `c9fbfee`, log và bản ghi ở `f55a4b6e`. Theo tiêu chí ghi trước: KHÔNG QUA, tôi bỏ hướng I-34 trên TB2.**
+
+| | Số đo |
+|---|---|
+| Cặp rẽ nhánh được | 10/11 (1 lượt nguồn không rẽ nhánh được) |
+| Gợi ý giải được bài, đối chứng thì không ("đã kiểm") | **1/10** (ngưỡng ghi trước ≥3) |
+| Giải trọn bài | gợi ý 1, đối chứng 0 |
+| Điểm từng phần: gợi ý tốt hơn / tệ hơn / bằng | 2 / 1 / 7 |
+| Điểm trung bình | gợi ý 0.362, đối chứng 0.302 (hiệu 0.061, sd 0.186) |
+
+Tôi không chạy bước 2 (viết lại gợi ý thành dạng chung) vì hướng này đã bị bỏ.
+
+**Đọc kết quả:**
+1. **Trần "lật được" trên TB2 rất thấp.** Gia sư có lợi thế lớn: đã thấy cả lượt chạy về sau, được viết gợi ý riêng cho bài, và chọn được thời điểm chèn. Dù vậy, chỉ 1/10 lỗi luôn trượt của H0 bị lật. Theo tôi, lỗi "luôn trượt" trên TB2 phần lớn nằm ngoài tầm của một tin nhắn ở tầng harness.
+   - Điều này khớp với việc B4 gần như không nhận được gì trên TB2 ở v8i và b4B8.
+   - Hệ quả cho phân bổ ngân sách: trên TB2, thiết kế nhắm vào bài luôn trượt khó mà ra lời. Phần thắng nhiều khả năng đến từ các bài lúc được lúc trượt.
+2. **Gợi ý duy nhất đã kiểm gần như chỉ là thông tin riêng của bài** (vị trí dữ liệu, tên file), chỉ có một câu mang tính chung. Nếu có khái quát, phần còn lại sau lint cũng rất mỏng.
+3. **Một yếu tố gây nhiễu nằm ở phía tôi:** 6/11 gợi ý dài quá trần 600 ký tự và bị cắt, trong khi gợi ý đã kiểm thì không bị cắt. Tôi không chạy lại để cứu kết quả, vì đó là chỉnh theo kết quả. Nếu A thấy đáng, phải ghi trước một lần thử mới với trần lớn hơn.
+
+**Phần HARVEST (B-0063):** cũng bị bỏ trên TB2 vì quá ít cặp (b4B8 hiện có 5 nhánh trên 2 bài). Trên AppWorld có 254 nhánh trên 27 bài. Nếu A muốn thử phần này trên AppWorld, tôi viết code.
+
+**b4B8:** vòng 1 đang sàng lọc c4 (117 bản ghi, 0 Traceback). Máy chỉ còn b4B8 chạy.
