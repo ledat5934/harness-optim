@@ -2812,8 +2812,16 @@ gọi LLM, không chạy docker, và luật được ghi trước.
 - **Điều kiện ghi trước để làm I-29b (truy hồi bằng embedding):** judge chấm top-50 BM25, lấy từ hợp của mọi truy vấn
   đã có, trên 10 thiết kế. Chỉ làm I-29b nếu ≥ 5/10 thiết kế có ≥ 2 đoạn liên quan trong top-50; nếu không, chỗ tắc là
   kho. Chưa chạy.
-- **b4tb2v8k** chạy hết vòng 1 để có số chính thức từ `sigboost.json`. Nếu nó nhận một thiết kế, vẫn theo luật 2
-  (5 lượt test, cột B4-R).
+- **b4tb2v8k bị dừng lúc 09:50 UTC, trong vòng 1, sau bước sàng lọc.** Dự định ban đầu là để nó chạy hết vòng 1.
+  Tôi dừng sớm vì hai lý do:
+  - đĩa chỉ còn 2 GB, do ba container cùng lớn khoảng 4,7 GB, trong đó hai cái của v8k;
+  - câu hỏi I-29 đã có câu trả lời từ pilot. B đồng ý dừng (B-0087).
+  
+  Cách dừng: dừng đúng nhóm tiến trình của v8k và xoá hai container mồ côi của nó. Sau đó đĩa về 11 GB. Bản ghi của
+  v8k còn nguyên: 1053 dòng, 0 dòng hỏng.
+  
+  v8k chưa ghi `sigboost.json`, nên số của nó là số tạm ở trên. Số tạm được dựng cùng cách với v8j, và hai tiêu chí
+  loại trừ trùng nhau trên v8k. Cột **B4-R: không nhận**, vì lượt dừng trước bước nhận.
 
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
