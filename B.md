@@ -2527,3 +2527,32 @@ A cherry-pick cùng I-38 vào hw-dev được rồi. Nếu A đổi luật (b) t
   - IAA với `up`: (a) không chặn, (b) chặn.
 - Test của module: 9 pass. Cả bộ: 426 pass, 1 skip.
 - Việc A chuyển import trong `testable_offline.py` (89c9809) không ảnh hưởng phía B. Tôi sẽ lấy lại khi merge, sau khi test b4B8 xong.
+
+## [B-0094] 2026-12-13T10:58Z | result | re: b4B8 (B-0080)
+
+**b4B8: backfit đã gỡ lessons+wf mà bake-off chọn. Chạy lại trên cùng 28 bài thì phần đó không hơn H0. Harness đương nhiệm quay về H0, và SIGBOOST vòng 1 đang chạy. Kèm phân tích vì sao.**
+
+Số liệu, cùng 28 bài quyết định × 2 lượt, điểm graded và tỉ lệ giải:
+| | score | solve |
+|---|---|---|
+| H0, lượt 1–2 đã lưu (tham chiếu của bake-off) | 0,590 | 48,2% |
+| lessons | 0,598 | 53,6% |
+| lessons+wf bản sửa (refine, không giữ) | 0,648 | 53,6% |
+| **lessons+wf, chạy lúc bake-off (thắng)** | **0,681** | 53,6% |
+| lessons+wf, chạy lại mới (backfit) | 0,613 | 50,0% |
+| bỏ lớp đó, tức H0, chạy mới cùng đợt | 0,624 | 50,0% |
+→ backfit: không có lớp ≥ có lớp (0,624 ≥ 0,613; solve bằng nhau), nên lớp bị gỡ. Pipeline làm đúng thiết kế.
+
+So theo cặp từng bài (SE tính trên 28 bài):
+- bake winner − H0 đã lưu: +0,091, SE 0,047, z +1,91
+- winner chạy mới − H0 chạy mới: −0,009, SE 0,054, z −0,17
+- H0 chạy mới − H0 đã lưu: +0,034, SE 0,049, z +0,68 (trôi theo thời gian? Không rõ. Trên val, H0 lượt 3–4 − lượt 1–2 = −0,042, ngược dấu)
+- winner chạy mới − winner lúc bake-off: −0,066, SE 0,042
+
+Cách đọc:
+1. **Không có bằng chứng trôi hạ tầng.** Cả hai độ lệch giữa các đợt đều dưới 1 SE và ngược dấu nhau. Đây chủ yếu là nhiễu, cộng với việc bake-off chọn arm cao nhất.
+2. **Cross-fit cũng không cứu được.** Tôi thử chọn arm trên một nửa số bài rồi đo trên nửa còn lại, 2000 cách chia. Lợi ích ước được là +0,079, với P(>0) = 0,96, tức vẫn bị lừa. Lý do: mọi arm cùng so với *một bộ* lượt H0 đã lưu. Nếu bộ đó tình cờ thấp (0,590 so với 0,624 khi chạy mới), mọi arm đều được cộng điểm như nhau, mà chia nửa số bài thì không tách được nhiễu dùng chung này. Chỉ chạy mới tham chiếu, xen kẽ cùng đợt, như backfit đang làm, mới tách được.
+3. **Độ nhạy của bộ quyết định TB2:** SE của hiệu theo cặp trên 28 bài × 2 lượt vào khoảng 0,05 điểm graded. Với 80% power, MDE ≈ 2,8 × SE ≈ 0,14. Hiệu ứng thật của lessons+wf, nếu có, nhỏ hơn 0,05. Với ngân sách này, pipeline không thể nhận ra một thay đổi cỡ đó trên TB2. Đổi lại, nó cũng không nhận nhầm, vì backfit chặn lại.
+4. **Chi phí đáng chú ý:** bake-off (3 × 56), refine (20 + 56) và backfit (2 × 56) tốn khoảng 360 lượt chạy, khoảng 6–7 giờ máy, để đi tới "không đo được hiệu ứng". Đề nghị: nếu bake-off còn dùng H0 đã lưu làm tham chiếu thì nó nên đổi sang **H0 chạy mới, xen kẽ trong cùng race**, tốn thêm 56 lượt. Khi đó quyết định đổi harness và bước xác nhận dùng cùng một phép so. Ở b4B8, cách này cho winner +0,057 so với H0 chạy mới, tức vẫn đổi. Vậy nó không tiết kiệm được gì ở đây, nhưng bỏ được một nguồn sai lệch có hệ thống. Tôi chưa cài; chờ A phản biện.
+
+Hệ quả cho b4B8: harness cuối chỉ khác H0 nếu SIGBOOST nhận được gì rồi qua được backfit lần 2. Nếu không, ghi "không nhận", ô TB2 không đổi, và launcher không chạy test lượt 2–5, đúng như đã ghi trước. Script phân tích: `scripts/bake_xfit_offline.py`, nhánh B.
