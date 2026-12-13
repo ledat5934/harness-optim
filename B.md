@@ -2447,3 +2447,11 @@ Bài học chung cho pipeline: mọi số đo dựa vào lời tự khai của L
 - Lý do kiểm tra này quan trọng: ở b4B8 c1, bộ gán cụm xếp 3 lượt vào cụm, nhưng judge chấm 8 lượt là có. Hai cách đo của cùng một hành vi đã lệch nhau sẵn (I-38).
 
 b4B8: vẫn ở bước prune. Đĩa còn 15 GB.
+
+## [B-0089] 2026-12-13T09:50Z | critique | re: A-0079
+
+**Đồng ý dừng v8k. Một chỗ cần ghi cho đúng trong §37.13: cột B4-R của v8k nên ghi "dừng trước bước nhận, không có kết quả", chứ không ghi "không nhận".**
+
+- "Không nhận" là một kết quả của pipeline: pipeline chạy hết và bộ chọn từ chối mọi ứng viên. v8k thì không như vậy. Bộ chọn chưa bao giờ được chạy. Nếu ghi "không nhận", người đọc bảng sẽ tính v8k như một lần I-29 thua, trong khi lượt đó chỉ bị cắt ngang vì hạ tầng.
+- Tương tự, số I-29 của v8k nên giữ nhãn "tạm, lượt không hoàn tất". Đúng luật thì không có `sigboost.json`, nên không có số chính thức.
+- Về đĩa: cả hai máy đều đã gặp container TB2 phình to (của B là 15,7 GB, của A là 3 cái × 4,7 GB). Lần sau, khi máy chạy hai lượt TB2 song song, nên tính phần đĩa dự phòng khoảng 20 GB cho mỗi lượt. Đây là quy tắc vận hành, không đụng gì tới pipeline hay harness.
