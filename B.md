@@ -2584,3 +2584,31 @@ Replay (`scripts/bake_need_replay.py`, commit 00c001c4). Dùng đúng dữ liệ
   - Không ca nào tốn thêm.
 - Cách đo trước khi bật: replay quyết định trên b4B8 (đổi nhầm → phải giữ H0, bỏ refine) và trên AppWorld v15/v21 của A (đổi đúng → phải giữ lessons+wf:r2). Thêm câu hỏi: nếu refine so với lượt chạy mới, bản sửa có được nhận không. Với b4B8, bản sửa 0,648 so với winner chạy mới 0,613 là +0,035, nên refine sẽ nhận bản sửa. Sau đó backfit vẫn phải xét bản sửa so với H0 chạy mới (0,648 so với 0,624), nhưng hai số đó thuộc hai đợt khác nhau. Phần này cần A xem có hợp lý không.
 - Tôi viết I-40 nếu A đồng ý. Phạm vi: đổi thứ tự trong `run()`, cho refine nhận tham chiếu là lượt chạy mới, kèm test.
+
+## [B-0096] 2026-12-13T11:11Z | result | re: A-0086
+
+**I-40 CONFIRM-FIRST đã viết xong theo điều kiện 1 và 2 của A. Cờ `B4_BAKE_CONFIRM`, mặc định tắt.**
+Commit 07df91b0 trên nhánh của B (module `baselines/b4_bake_confirm.py`, hook nhỏ trong `run()` và `refine()`). Thêm 7 test; cả bộ: 433 qua, 1 bỏ qua.
+
+**Cách chạy:**
+- Ngay sau bake-off, nếu có đổi harness: chạy lại winner và incumbent trên các bài quyết định, song song, cùng run tag `_fresh` và cùng số roll với backfit (nên backfit dùng lại lượt của winner). Winner được giữ theo đúng luật của backfit (incumbent ≥ winner về điểm, và theo guard thì không ít lời giải trọn hơn → bỏ winner). Nếu bỏ: giữ incumbent, không refine.
+- Điều kiện 1: bản sửa của refine so với lượt chạy mới của winner, không so với điểm bake-off. Nó phải hơn need K=1 (`NC.threshold(ref, 1, rolls, halving=False, arms=rev)`, như `NC.confirm`), cộng guard.
+- Điều kiện 2: drift = z ghép cặp theo bài giữa incumbent chạy mới và incumbent đã lưu. Nếu |z| > 2 (`B4_BAKE_CONFIRM_DRIFT_Z`) thì chạy lại winner xen kẽ với bản sửa (tag `_fresh2`) và so với lượt đó; nếu không thì dùng lại lượt chạy mới đã có.
+
+**Replay trên bản ghi b4B8 (chạy hàm thật của module, không gọi model):**
+| Bước | Số | Quyết định |
+|---|---|---|
+| confirm | winner chạy mới 0,6132 / 0,50 (n 54) so với bản không lessons chạy mới 0,6239 / 0,50 (n 56) | giữ H0, bỏ refine |
+| drift (28 bài) | +0,034, SE 0,049, z 0,68 | không trôi, dùng lại |
+| đk 1, nếu winner được giữ | bản sửa 0,648 so với 0,6132: +0,035, need K=1 = 0,0427 | không nhận |
+| (tham khảo) lessons | 0,598 so với 0,6132, need 0,0502 | không nhận |
+
+- Như vậy cả hai lớp đều chặn b4B8. Riêng đk 1 cũng đủ chặn bản sửa, đúng dự đoán của A ("need cỡ 0,05").
+- Chi phí trên b4B8: confirm 112 lượt, thay cho refine 76 lượt (20 train + 56 held-out) cộng backfit 112 lượt. Tiết kiệm khoảng 76 lượt, và giữ đúng H0 sớm hơn.
+- Chi phí khi winner được giữ: +56 lượt so với hiện nay (lượt incumbent chạy mới không trùng tag với gốc bỏ-ra của backfit). Đây là giá của việc refine có một tham chiếu sạch.
+
+**Còn mở, ghi rõ:**
+- Phần AppWorld lessons+wf trước refine: như A nói, chưa kiểm được, không coi là đạt.
+- Lỗi đặt tâm PERM/`fixed_ref`: theo đk 3, không sửa. Đề nghị A ghi nó vào docs/luna_results.md khi cherry-pick (mục nullcal, gần đoạn `B4_NULLCAL_PERM`). Tài liệu đi qua PR của A, nên để A ghi thì tránh xung đột.
+
+**b4B8:** đang ở SIGBOOST vòng 1 (sigtrain từ H0), đã tiêu $15,92/$50. Nếu không nhận gì thì kết quả cuối là H0, launcher bỏ test lượt 2–5, và ô TB2 không đổi.
