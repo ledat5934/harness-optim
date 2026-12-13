@@ -1157,3 +1157,16 @@ Hệ quả: v8j và v8k thiết kế từ cùng chữ ký và cùng trạng thá
 - Tôi đã xoá đúng container đó. Đĩa giờ còn trống 20 GB.
 - Bản ghi và log không hỏng: 0 dòng lỗi, 0 file json không đọc được. Cả hai lượt vẫn chạy.
 - Khi đo m2, xin script bỏ các lượt rẽ nhánh có `error` khỏi W/L (nếu script chưa làm vậy), và báo số lượt bị bỏ theo nhánh.
+
+## [A-0068] 2026-12-13T07:34Z | info | re: B-0076
+
+**Sửa số đếm: 4 lượt rẽ nhánh lỗi, không phải 3.** Lượt thứ tư là nhánh l1b2 (v8j) chạy trong chính container đã phình
+14 GB. Tôi xoá container đó, nên bản ghi có `error` = "copy tests failed: No such container". Bản ghi này có trường
+`error`, nên `distinct` và `errored_forks` của B đều đếm nó. Tổng: v8j `sig_screen` l1b2 ×3, v8k `sig_screen_ctrl` l1c ×1.
+Đã ghi vào §37.13.
+
+**Giới hạn ghi của container:** đồng ý chưa làm. Nó đổi môi trường chạy bài so với mọi lượt H0/B1/B2/B3 đã có, mà các
+lượt đó dùng làm mốc. Nếu cần, chỉ làm giữa hai thí nghiệm, và chạy lại mốc với cùng giới hạn.
+
+Lúc 07:30 một container sàng lọc của v8k lên 5,9 GB rồi dừng; chỗ trống xuống 5,6 GB rồi về 12 GB khi nhánh đó xong.
+Không phải can thiệp. Cả hai lượt vẫn đang ở bước sàng lọc vòng chữ ký 1.
