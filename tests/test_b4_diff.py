@@ -159,6 +159,27 @@ def test_a_reference_replay_that_ends_in_an_error_is_not_cached():
     assert again["faithful"]
 
 
+def test_a_reference_replay_that_overruns_the_saved_run_is_kept_as_unfaithful():
+    """An overrun (the harness asks for more responses than the run saved) is the replay's own finding, not the
+    environment's: it is kept, as any unfaithful reference is, so it is not replayed again for every design."""
+    tmp, src = _setup()
+
+    class Over:
+        @staticmethod
+        def run_episode(task_id, harness, llm, split=None, run_tag="adhoc", max_steps=None):
+            res = Adapter.run_episode(task_id, harness, llm, split=split, run_tag=run_tag)
+            try:
+                llm.chat([{"role": "user", "content": "one more"}], tag="h:toy")
+            except RuntimeError as e:
+                res.error = f"RuntimeError: {e}"
+            return res
+    C.adapter = lambda bench: Over
+    ref = D.reference("toy", None, src, C.H0_ROOT, tmp / "ref_over")
+    C.adapter = lambda bench: Adapter
+    assert not ref["faithful"] and "overrun" in ref["error"] and len(list((tmp / "ref_over").glob("*.json"))) == 1
+    assert D.reference("toy", None, src, C.H0_ROOT, tmp / "ref_over") == ref  # read back, not replayed
+
+
 def test_a_dry_replay_over_an_errored_reference_is_not_memoised(monkeypatch):
     """The dry memo (resume) must not keep a verdict that rests on a reference replay that ended in an error."""
     tmp, src = _setup()

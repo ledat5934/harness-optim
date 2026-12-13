@@ -120,6 +120,7 @@ class DiffLLM:
         self.saved_checks = [e for e in events if e.get("type") == "llm" and "check" in e] if CHECK_REPLAY else []
         self.ref_checks, self.check_hashes, self.j = checks, [], 0
         self.i, self.live, self.fork_call, self.beyond = 0, False, None, False
+        self.overrun = False  # recording: the harness asked for more agent responses than the saved run holds
         self.view = None  # what the harness sent at the divergence point (for whoever reviews the code)
 
     def _go_live(self):
@@ -143,6 +144,7 @@ class DiffLLM:
                 return SimpleNamespace(content="", tool_calls=[], message={}, prompt_tokens=0, completion_tokens=0,
                                        cost=0.0, latency_s=0.0, raw={})
             if self.i >= len(self.saved):
+                self.overrun = True
                 raise RuntimeError("replay overrun: the source harness asks for more responses than were saved")
             self.hashes.append(req_hash(msgs, tools, kw))
             self.i += 1
@@ -298,7 +300,9 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
     ok = not res.error and bl.i == len(bl.saved) and _steps(new) == _steps(ev) and obs(new) == obs(ev)
     out = {"hashes": bl.hashes, "checks": bl.check_hashes, "faithful": bool(ok), "error": res.error, "volatile": VOLATILE,
            "prefix": len(bl.saved) if ok else min(len(bl.hashes), faithful_prefix(new, ev))}
-    if not res.error:  # an error may be the environment's (a missing service), not the run's: judge it again next time
+    # An error may be the environment's (a missing service), not the run's: judge it again next time. An overrun is the
+    # replay's own finding (the run is not reproduced): kept, as any unfaithful reference is.
+    if not res.error or bl.overrun:
         cache.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(out), encoding="utf-8")
     return out
