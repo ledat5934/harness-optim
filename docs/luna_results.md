@@ -2612,6 +2612,99 @@ nó được lưu như mọi tham chiếu không tái lập được khác, kèm
 khi sửa, các lượt này đều chỉ rẽ được trong tiền tố. Lượt chạy được dừng ở lần dựng l1b thứ 2 rồi chạy tiếp ở chế độ
 resume. Các lời gọi model đã làm được đọc lại từ cache, cờ không đổi.
 
+### 37.13 I-29 PRIOR-ART: mượn code harness mã nguồn mở, kiểm như mọi thiết kế (b4tb2v8k, ghi trước)
+
+**Ý tưởng (người dùng đề xuất, hoàn thiện cùng Claude B ở B-0067/B-0068/A-0061).** Ở tầng chữ ký, sau khi người
+thiết kế (model) viết một thiết kế từ chữ ký lỗi, pipeline tìm trong một kho code agent mã nguồn mở những đoạn liên
+quan. Truy hồi dùng BM25 trên slot, loại sửa, giả thuyết và cơ chế của thiết kế. Các đoạn tìm được đưa lại cho người
+thiết kế để nó sửa thiết kế và ghi id những đoạn nó dùng. Khi dựng, chỉ các đoạn đã dùng được đưa vào prompt dựng,
+kèm nguồn. Code dựng ra đi qua đúng các cổng cũ: cổng tĩnh với danh sách import có sẵn, CONFINE/GUARD, sàng lọc,
+FEC/race, xác nhận. Code mượn không có đường riêng nào.
+
+Giả thuyết (viết lại theo B-0068, vì 29/29 thiết kế cũ đã là code cấu trúc nên "thiết kế cấu trúc hơn" không phải chỗ
+tắc):
+- (i) cơ chế đã chạy được ở nơi khác thì làm hành vi đổi thật thường hơn;
+- (ii) code mượn mang vào cơ chế mà người thiết kế không tự viết ra.
+
+**Vì sao vẫn là "pipeline tự làm".** Kho được chọn bằng một luật cố định (`RULE` trong `scripts/prior_art_corpus.py`,
+ghi trong manifest). Không ai chọn tay repo hay đoạn code nào. Truy hồi, quyết định dùng và dựng đều do pipeline làm,
+và harness cuối chỉ có những gì qua cổng. Tuy vậy phần có nguồn ngoài phải được nói rõ. Vì thế kết quả đi vào một
+**cột B4-R riêng**, kèm danh sách đoạn đã dùng, nguồn và giấy phép, cùng tỉ lệ chép nguyên văn. Ô B4 chính ở §38
+không đổi vì I-29.
+
+**Kho cho TB2 (luật cố định, chạy một lần, không có mạng khi pipeline chạy).**
+- Repo lấy từ GitHub search theo 4 topic chung về agent (llm-agent, ai-agents, coding-agent, autonomous-agents),
+  ngôn ngữ Python, xếp theo sao, 100 repo mỗi topic. Bỏ fork. Chỉ nhận MIT, Apache-2.0, BSD. Giữ 30 repo đầu tiên
+  qua hết bộ lọc.
+- Mỗi repo lấy ở commit cuối **trước ngày benchmark công bố lần đầu**. TB2 kế thừa bài của Terminal-Bench (công bố
+  2025-05-19), nên mốc là 2025-05-18. Repo tạo sau mốc, hoặc không có commit nào trước mốc, bị bỏ.
+- Phải là code agent thật: ≥3000 dòng Python, có lời gọi chat tới model và có xử lý tool call (kiểm bằng regex).
+- Tối đa 2000 đoạn mỗi repo, lấy mẫu theo hash. Đoạn được cắt theo AST (hàm và lớp cấp cao; lớp dài thì cắt theo
+  phương thức).
+- Chặn lộ đề, tự động, chỉ ghi số đếm:
+  - tên benchmark hoặc tổ chức của benchmark trong tên, mô tả, topic hay README của repo thì bỏ cả repo;
+  - tên benchmark hoặc id bài TB2 trong đường dẫn hay nội dung file thì bỏ file;
+  - file có ≥3 chuỗi 8 token trùng với file của bài TB2 (mô tả, lời giải, test) thì bỏ file. Không tính các chuỗi có
+    ở ≥5 bài (boilerplate) và các chuỗi mà code Python thông dụng cũng có (thư viện chuẩn và site-packages trong
+    máy). B đo được rằng bài TB2 trích code thư viện: không trừ thì bộ lọc loại nhầm khoảng 1–1,5% file (B-0070);
+  - repo bị bỏ cả repo khi có ≥3 file như vậy **và** chúng chiếm ≥3% số file Python. Luật cũ chỉ đếm số file nên
+    thiên về bỏ các framework lớn;
+  - giấy phép phải cho phép theo cả API lẫn file LICENSE **ở chính commit được lấy** (repo có thể đã đổi giấy phép
+    sau đó). Giấy phép của từng repo được lưu kèm kho.
+  - Luật này được sửa sau khi B soát code (B-0070) và trước lần chạy đầu tiên. Khi đó chưa ai xem kết quả nào.
+- **Số liệu kho TB2** (manifest ở `claude-collab:prior_art/terminal_bench2/`, kho nén 4 MB):
+  - 211 repo xét theo thứ tự sao. Giữ 30 repo (15 MIT, 15 Apache-2.0), tổng 14.803 đoạn. Chỉ 1 repo bị cắt ở 2000
+    đoạn. 3 repo lớn nhất chiếm 28,9% số đoạn.
+  - 181 repo bị loại: 107 tạo sau mốc, 34 vì giấy phép (có 1 repo mà file LICENSE ở commit được lấy không phải giấy
+    phép cho phép), 23 không có vòng agent, 9 có dưới 3000 dòng Python, 5 không có commit trước mốc, 3 nhắc tới
+    benchmark.
+  - Chặn lộ đề: 89 id bài, 214.066 chuỗi 8 token của bài sau khi trừ 434 chuỗi mà code Python thông dụng cũng có.
+    0 file bị loại vì tên hay id bài, 24 file bị loại vì trùng chuỗi, 0 repo bị bỏ cả repo.
+  - Không có khoá thật: kho chỉ có 8 chuỗi dạng khoá, đều là dòng tiêu đề PEM trong code xử lý khoá.
+
+**Thí nghiệm b4tb2v8k.**
+- b4tb2v8 rẽ nhánh tại đầu tầng chữ ký (`scripts/b4_stage_fork.py terminal_bench2 b4tb2v8 b4tb2v8k`), y như
+  b4tb2v8j. Bộ cờ giống hệt b4tb2v8j, chỉ thêm `B4_PRIOR_ART=alt`. Vòng lõi, bake-off và bài học được đọc lại, nên
+  vẫn xuất phát từ H0.
+- **Hai nhánh xen kẽ trong cùng lượt chạy (B-0068).** Trong mỗi chữ ký, các thiết kế luân phiên có và không có prior
+  art: l1a có, l1a2 không, l1a3 có. Chữ ký kế tiếp bắt đầu ngược lại: l1b không, l1b2 có. Mỗi thiết kế ghi
+  `prior_art.arm`, các đoạn được cho xem và các đoạn đã dùng. Hai nhánh vì thế dùng chung chữ ký, chung trạng thái
+  quyết định và chung harness hiện tại.
+- **Hai nhánh chỉ khác nhau ở đoạn code (B-0070).** Nhánh có prior art được thêm một lượt gọi để sửa thiết kế. Nếu
+  nhánh kia không có lượt này, hiệu ứng của "được sửa thêm một lần" lẫn vào hiệu ứng của code mượn. Vì thế nhánh
+  không có prior art cũng được gọi lần hai với cùng câu chữ, chỉ bỏ phần code ("Second look"). Thiết kế thuộc nhánh
+  có prior art mà truy hồi không ra gì cũng đi đường này.
+- **Tràn giữa hai nhánh (B-0070).** Thiết kế sau trong cùng chữ ký thấy tóm tắt cơ chế của thiết kế trước, nên
+  l1a2 (không prior art) thấy cơ chế l1a đã sửa theo code mượn. Thứ tự hai nhánh luân phiên giữa các chữ ký nên phần
+  lớn ảnh hưởng này cân bằng. B báo thêm số đo chỉ trên thiết kế đầu tiên của mỗi chữ ký, phần không bị tràn.
+- Chạy song song với b4tb2v8j trên cùng máy (mỗi lượt PAR=2). Hai lượt dùng chung cache tham chiếu và cache phát lại
+  khô (khoá theo nội dung). Các file này nay được ghi nguyên tử, và mỗi tiến trình có đường dẫn trajectory tham chiếu
+  riêng. Số lượt agent hết giờ được ghi theo từng nhánh.
+
+**Số đo, theo nhánh, trên các thiết kế của tầng chữ ký:**
+- (m1) tỉ lệ thiết kế dựng được *và* làm đổi ít nhất một lượt đã lưu (vùng chạm > 0 khi phát lại khô, sau CONFINE);
+- (m2) W−L ở bước sàng lọc, chỉnh theo nguồn kiểu PEER (B-0066);
+- (m3) tỉ lệ thiết kế của nhánh có prior art ghi rõ là dùng ≥1 đoạn. Báo kèm `m3_when_shown`, tỉ lệ chỉ tính trên các
+  thiết kế thật sự được cho xem đoạn. Nếu m3 thấp mà `m3_when_shown` cao thì chỗ tắc là độ phủ của kho.
+- Báo thêm m1/m2 chỉ trên thiết kế đầu tiên của mỗi chữ ký (`first`), phần không bị tràn.
+
+**Đọc kết quả (ghi trước):**
+1. I-29 được coi là "đi đúng hướng" nếu m1 và m2 của nhánh có prior art đều cao hơn nhánh không có, và m3 ≥ 30%. Nếu
+   m3 < 30% thì chỗ tắc là truy hồi: phải sửa truy hồi trước khi kết luận gì về ý tưởng. Mỗi nhánh chỉ có khoảng 7–9
+   thiết kế, nên đây chỉ là chỉ báo hướng, không phải kiểm định.
+2. Nếu b4tb2v8k nhận một thiết kế, harness cuối được chạy 5 lượt test, và kết quả đi vào cột **B4-R** ở §38. Cột này
+   ghi thiết kế được nhận thuộc nhánh nào, nếu là nhánh có prior art thì kèm đoạn nào, nguồn nào và tỉ lệ chép nguyên
+   văn. Nếu không nhận gì thì ghi "không nhận".
+3. Trước khi mở số của b4tb2v8k, chạy script của B (`scripts/prior_art_measure.py --derive-alt`) trên b4tb2v8j
+   và báo tỉ lệ "qua nhầm" của luật đọc. Nếu m1 ≥ 0,9 ở cả hai nhánh thì ghi rõ m1 không phân biệt được, và chỉ đọc
+   m2/m3 (B-0069).
+4. So với b4tb2v8j chỉ là số phụ, và không tách được tác dụng của I-29. Lý do: v8k khác v8j ở hai thứ, prior art (một
+   nửa số thiết kế) và lượt "second look" (mọi thiết kế). Chỉ phép so giữa hai nhánh trong cùng lượt là sạch (B-0071).
+   Nếu v8k nhận một thiết kế của nhánh không có prior art, đó là công của "second look", không tính cho I-29. b4tb2v8j
+   vẫn quyết ô TB2 của B4 theo quy tắc §37.12.
+5. Chỉ khi B4-R nhận được gì đó mới chạy thêm phép loại trừ "B1 + kho" (B1 được xem cùng kho), để tách công của kho
+   khỏi công của pipeline.
+
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
 **B4 trong một đoạn.** B4 coi mỗi thay đổi harness là một *can thiệp* lên các lượt chạy đã lưu. Pipeline đo xem can
