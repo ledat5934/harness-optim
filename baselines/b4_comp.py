@@ -2543,6 +2543,13 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
     prompt += portfolio_note(sg, prior)
     if CONFINE and (not dec or need_when):  # B4_CONFINE: how the build of the design will be measured
         prompt += CONFINE_NOTE
+    pa_at = None
+    if PA.ON and PA.AT == "design":  # I-29 pilot (A-0074): prior art in the design prompt, before a mechanism exists
+        on = PA.arm(cid)
+        q = PA.query_text(None, "designer", client, prompt) if on else ""
+        items = PA.retrieve(q, bench=bench) if on and q else []
+        prompt += PA.DESIGN_TIME.format(items=PA.render(items)) if items else PA.DESIGN_TIME_NONE
+        pa_at = {"arm": on, "at": "design", "query": q[:300], "items": items}
     (ws / f"{cid}_design_prompt.txt").write_text(prompt, encoding="utf-8")
     oprompt = {"sha": hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16], "ids_masked": prompt.count("<id>"),
                    "titles_masked": prompt.count("<title>")} if orc else None  # A-0026: the log can check the prompt
@@ -2573,10 +2580,16 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
             raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
         d, wcost = kept
     pa = None
-    if PA.ON:  # I-29: prior art retrieved for the proposed mechanism; the designer may revise the design toward it
+    if pa_at is not None:  # AT=design: what the design says it used of what it was shown
+        items = pa_at.pop("items")
+        shown = [it["id"] for it in items]
+        pa = {**pa_at, "revised": False, "shown": shown,
+              "used": [i for i in (d.get("prior_art") or []) if isinstance(i, str) and i in shown],
+              "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
+    elif PA.ON:  # I-29: prior art retrieved for the proposed mechanism; the designer may revise the design toward it
         on = PA.arm(cid)
-        items = PA.retrieve(" ".join(str(d.get(k) or "") for k in ("slot", "edit_type", "hypothesis", "mechanism")),
-                            bench=bench) if on else []
+        q = PA.query_text(d, PA.QUERY, client, prompt) if on else ""
+        items = PA.retrieve(q, bench=bench) if on and q else []
         kw = PA.KEEP_WHEN if need_when else ""
         # B-0070: a design of the other arm (or one with nothing retrieved) gets the same second call without the code
         ask = PA.DESIGN.format(items=PA.render(items), keep_when=kw) if items else PA.SECOND_LOOK.format(keep_when=kw)
@@ -2594,6 +2607,7 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
                 d2["when"] = d.get("when")
             d = d2
         pa = {"arm": on, "revised": isinstance(d2, dict), "shown": shown, "used": used,
+              **({"query": q[:300]} if PA.QUERY != "full" else {}),
               "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
