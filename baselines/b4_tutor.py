@@ -182,3 +182,62 @@ def summary(vs: list[dict]) -> dict:
             "better": sum(v["better"] for v in ok), "worse": sum(v["worse"] for v in ok),
             "hint_mean": round(sum(v["hint_score"] for v in ok) / max(1, len(ok)), 3),
             "ctrl_mean": round(sum(v["ctrl_score"] for v in ok) / max(1, len(ok)), 3)}
+
+
+# ---------------------------------------------------------------- stage 2: what in a proven hint carries over
+# A proven hint mixes two things: what only this task's run could know (a path, an offset, a name) and a way of
+# working that any run could be told. Only the second can become a harness mechanism. Stage 2 rewrites the hint
+# without anything specific to its task (the lessons gate: no task id or copied task text, no task entity, path or
+# long number) and tries it at the SAME state: a third fork. A generic hint that still flips the run is the evidence
+# a design needs (and it has the lessons' form: `when` a situation observable in any run -> `do`).
+GENERALIZE = """A message was added to the context of an AI agent at one point of a failed run of a training task,
+and from there the agent solved the task (without the message it did not). The message may name things that only
+this task has. Rewrite it so that it would make sense at the same point of a run of ANY task of this kind: keep what
+it tells the agent to do, drop everything specific to this task (names, paths, numbers, file contents, the answer).
+
+## Task
+{task}
+
+## The run up to that point (the last calls)
+{run}
+
+## The message
+{message}
+
+Reply with JSON only:
+{{"when": "<the situation at that point, observable in any run>", "do": "<the message without task specifics>"}}"""
+
+
+def gen_prompt(src: dict, hint: dict, last: int = 8) -> str:
+    calls = agent_calls(V.load_events(src["trajectory_path"]))
+    upto = calls[:hint["call"]]
+    run = render(upto[-last:]) if upto else "(the run had not started: the message came before the first call)"
+    return GENERALIZE.format(task=_instruction(V.load_events(src["trajectory_path"]))[:3000], run=run,
+                             message=hint["message"])
+
+
+def message_of(lesson: dict) -> str:
+    """The generic hint as the agent reads it (the lessons' wording: 'When <when>: <do>')."""
+    return f"When {lesson['when']}: {lesson['do']}"
+
+
+def generalize(client, src: dict, hint: dict, gate, tries: int = 2) -> dict:
+    """{"when", "do", "message"} of the hint without task specifics, or {"dropped": why}. `gate(lessons)` is the
+    lessons gate (b4_lessons.gate with the run's linter): (kept, dropped)."""
+    p = gen_prompt(src, hint)
+    why = "no usable reply"
+    for _ in range(tries):
+        r = client.chat([{"role": "user", "content": p}], tag="b4_tutor_gen", max_tokens=4000,
+                        fallback_no_reasoning=True)
+        try:
+            d = extract_json(getattr(r, "content", "") or "", key="do")
+        except Exception:
+            d = None
+        if not isinstance(d, dict):
+            continue
+        kept, dropped = gate([{"when": d.get("when"), "do": d.get("do"), "evidence": 1}])
+        if kept:
+            les = {"when": kept[0]["when"], "do": kept[0]["do"]}
+            return {**les, "message": message_of(les)}
+        why = (dropped[0].get("why") if dropped else None) or "empty"
+    return {"dropped": why}

@@ -83,9 +83,48 @@ def main() -> None:
         print(f"[tutor] {v}", flush=True)
     res = {"tag": B.TAG, "bench": bench, "holdout": hold, "tried": len(srcs), "hinted": len(pairs),
            "summary": T.summary(vs), "pairs": vs}
+    if os.environ.get("B4_TUTOR_GEN") == "1":  # stage 2: the proven hints without task specifics, at the same state
+        res["gen"] = stage2(shared, usable, pairs, vs, hints, hf, client, tr_split, out, cache, tag)
     (C.OUT / f"{B.TAG}_{bench}_summary.json").write_text(json.dumps(res, indent=1, default=str), encoding="utf-8")
     print(f"[tutor] summary {res['summary']}", flush=True)
     print(f"{B.TAG}_DONE", flush=True)
+
+
+def stage2(shared, usable, pairs, vs, hints, hf, client, tr_split, out, cache, tag) -> dict:
+    """For every pair whose hinted fork did better than its control: rewrite the hint without task specifics (the
+    lessons gate decides) and fork the same state with it; scored against the same control."""
+    from baselines import b4_lessons as LS
+    evs = {x["trajectory_path"]: D.V.load_events(x["trajectory_path"]) for x in usable}
+    instructions = sorted({T._instruction(e) for e in evs.values()} - {""})
+    tools = {str(e.get("tool")) for ev in evs.values() for e in ev if e.get("type") == "step"}
+    linter = B.Linter(instructions, list(shared["tasks"]["train"][1]) + list(shared["tasks"]["val"][1]), tools)
+    gate = lambda les: LS.gate(les, linter, instructions, tools, keep=5)  # noqa: E731
+    rows = []
+    ctrl = {r["src"]: r for r in vs}
+    for s, h in pairs:
+        fid = D.V._fid(s["trajectory_path"])
+        v = ctrl.get(fid)
+        if not v or not v["better"]:
+            continue
+        gk = s["trajectory_path"] + "#gen"
+        if gk not in hints:
+            hints[gk] = T.generalize(client, s, h, gate)
+            hf.write_text(json.dumps(hints, indent=1), encoding="utf-8")
+        g = hints[gk]
+        row = {"src": fid, "hint_validated": v["validated"], "dropped": g.get("dropped")}
+        if "message" in g:
+            rec = D.run_diff(bench, tr_split, [{**s, "fork_at": h["call"], "inject": g["message"]}], C.H0_ROOT,
+                             C.H0_ROOT, client, f"{tag}_gen", out, cache, k=0, workers=1,
+                             label={"method": "b4", "phase": "tutor_gen"})[0]
+            gs = T.X.score_rec(rec)
+            row.update({"gen_chars": len(g["message"]), "gen_ok": bool(rec.get("success")), "gen_score": round(gs, 3),
+                        "gen_validated": bool(rec.get("success")) and not v["ctrl_ok"], "gen_better": gs > v["ctrl_score"],
+                        "forked": bool(rec.get("branched"))})
+        rows.append(row)
+        print(f"[tutor] gen {row}", flush=True)
+    return {"tried": len(rows), "dropped": sum(1 for r in rows if r.get("dropped")),
+            "gen_validated": sum(1 for r in rows if r.get("gen_validated")),
+            "gen_better": sum(1 for r in rows if r.get("gen_better")), "rows": rows}
 
 
 if __name__ == "__main__":

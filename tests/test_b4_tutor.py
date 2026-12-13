@@ -132,3 +132,25 @@ def test_the_flag_is_off_by_default_and_run_diff_passes_the_hint():
     assert T.TUTOR is False or __import__("os").environ.get("B4_TUTOR") == "1"
     src = Path(D.__file__).read_text(encoding="utf-8")
     assert 'inject=src.get("inject")' in src
+
+
+def test_stage2_rewrites_a_proven_hint_and_the_lessons_gate_decides(tmp_path):
+    from baselines import b4_lessons as LS
+    from baselines import b4_repertoire as B
+    src = _rec(_traj(tmp_path, "a", 5, False), "task-alpha", False, 1, 3)
+    hint = {"call": 3, "message": "the key is at offset 31457 in /data/x.bin"}
+    p = T.gen_prompt(src, hint)
+    assert "offset 31457" in p and "[#2]" in p and "[#3]" not in p  # the run up to the call, not past it
+    assert "had not started" in T.gen_prompt(src, {"call": 0, "message": "m"})
+    ins = ["do the thing with the Zorbex archive"] * 5
+    linter = B.Linter(ins, ["task-alpha"], {"bash"})
+    gate = lambda les: LS.gate(les, linter, ins, {"bash"})  # noqa: E731
+    replies = iter(['{"when": "a search finds nothing", "do": "look at offset 31457"}',  # a long number: dropped
+                    '{"when": "a search finds nothing", "do": "inspect the raw bytes before concluding"}'])
+    c = SimpleNamespace(chat=lambda msgs, tag="", **kw: SimpleNamespace(content=next(replies)))
+    g = T.generalize(c, src, hint, gate)
+    assert g == {"when": "a search finds nothing", "do": "inspect the raw bytes before concluding",
+                 "message": "When a search finds nothing: inspect the raw bytes before concluding"}
+    leak = SimpleNamespace(chat=lambda msgs, tag="", **kw: SimpleNamespace(
+        content='{"when": "x happens", "do": "open the Zorbex archive"}'))
+    assert "entity" in T.generalize(leak, src, hint, gate)["dropped"]
