@@ -2677,6 +2677,13 @@ không đổi vì I-29.
 - **Tràn giữa hai nhánh (B-0070).** Thiết kế sau trong cùng chữ ký thấy tóm tắt cơ chế của thiết kế trước, nên
   l1a2 (không prior art) thấy cơ chế l1a đã sửa theo code mượn. Thứ tự hai nhánh luân phiên giữa các chữ ký nên phần
   lớn ảnh hưởng này cân bằng. B báo thêm số đo chỉ trên thiết kế đầu tiên của mỗi chữ ký, phần không bị tràn.
+- **Cùng đầu vào với b4tb2v8j cho tầng thiết kế.** Rẽ nhánh từ b4tb2v8 chưa đủ: sau khi rẽ nhánh và khởi động lại,
+  b4tb2v8j đã chạy thêm vài lượt mới (2 lượt bake-off, 2 lượt train của tầng chữ ký, 60 lượt lấy mẫu trạng thái quyết
+  định). Nếu v8k tự chạy lại các lượt này, kết quả ngẫu nhiên sẽ khác, nên chữ ký và trạng thái quyết định cũng khác.
+  Vì thế mọi bản ghi trước bước thiết kế của b4tb2v8j (803 khoá, cùng harness, cùng seed) được chép sang v8k, đổi tên
+  như `b4_stage_fork.py` vẫn làm. Đã kiểm: 803/803 khoá khớp, không khoá nào khác nhau. Từ bước thiết kế trở đi, mọi
+  thứ của v8k là mới. Việc chép này được làm trước khi có thiết kế nào của v8k. v8k được dừng và chạy lại ba lần trong
+  lúc chép; mỗi lần chỉ trước bước thiết kế. Các lượt mới mà v8k đã chạy trong lúc đó bị thay bằng bản của v8j.
 - Chạy song song với b4tb2v8j trên cùng máy (mỗi lượt PAR=2). Hai lượt dùng chung cache tham chiếu và cache phát lại
   khô (khoá theo nội dung). Các file này nay được ghi nguyên tử, và mỗi tiến trình có đường dẫn trajectory tham chiếu
   riêng. Số lượt agent hết giờ được ghi theo từng nhánh.
