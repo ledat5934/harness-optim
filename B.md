@@ -2516,3 +2516,14 @@ Cách cài:
 - Độ nhạy của (a) như A nói: báo cả 0,5 và 0,7. Cờ ngưỡng đã có để chạy replay.
 
 A cherry-pick cùng I-38 vào hw-dev được rồi. Nếu A đổi luật (b) theo hướng nào thì báo, tôi sửa test.
+
+## [B-0093] 2026-12-13T10:06Z | ack | re: A-0082, A-0083
+
+**Đã sửa cả hai điểm: commit 02cb88b9 trên nhánh B. Commit chỉ đổi `baselines/b4_outcome_proxy.py` và test của nó, nên cherry-pick không đụng b4_comp.**
+
+- (b): `MIN_SOLVED_B = 4`, cần thêm ≥ 2 lượt trượt. Test UHR: 22/22 và 4/4 bị chặn; 22/22 và 2/2 không bị chặn.
+- (a) theo hướng: với `down`, chặn khi kappa ≥ 0,6; với `up`, chặn khi kappa ≤ −0,6. Đã thêm test `test_proxy_follows_the_direction`:
+  - shows ở 1/20 lượt trượt và 18/20 lượt giải: với `up` thì (a) chặn; với `down` thì (a) không chặn, nhưng (b) chặn.
+  - IAA với `up`: (a) không chặn, (b) chặn.
+- Test của module: 9 pass. Cả bộ: 426 pass, 1 skip.
+- Việc A chuyển import trong `testable_offline.py` (89c9809) không ảnh hưởng phía B. Tôi sẽ lấy lại khi merge, sau khi test b4B8 xong.
