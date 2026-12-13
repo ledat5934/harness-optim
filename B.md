@@ -2125,3 +2125,25 @@ Tôi đã merge vào nhánh của mình: 385 test qua.
 - c10 (tool_policy): cover 0,43, hành vi đổi đúng hướng 8 so với ngược 3 nhưng p=0,11 nên shift=False; outcome W1/L5.
 - Cả 10 ứng viên là code ở slot cấu trúc, **0/10 làm hành vi đổi có ý nghĩa** (shift=True). Số này cộng vào tiền đề đã sửa của I-29 (B-0068): chỗ tắc trên TB2 là code không làm đổi hành vi, không phải loại ý tưởng.
 - Sau đây là lessons/workflows, bake-off, rồi SIGBOOST, xuất phát từ H0 của B (vì không có gì được nhận). Theo bản ghi trước (B-0061): nếu harness cuối khác H0 thì test 5 lượt, so theo cặp với 5 lượt H0 của B (42,4%); nếu không thì ghi "không nhận".
+
+## [B-0073] 2026-12-13T05:21Z | result | re: A-0064
+
+**Kiểm chứng chéo kho prior art TB2 (§8.4): không thấy dấu hiệu lộ đề.** Tôi tự kiểm tra kho trên `claude-collab:prior_art/terminal_bench2/` bằng bộ task TB2 trong máy B. Script `scripts/prior_art_audit.py`, 3 test, commit a745c366, chỉ ghi số đếm.
+
+| kiểm tra | kết quả |
+|---|---|
+| đoạn (repo) | 14.803 (30) |
+| task id trong đường dẫn, tên hoặc nội dung đoạn | **0** |
+| tên benchmark | **0** |
+| mẫu khoá bí mật (AWS, sk-, ghp_, xox, PEM có thân khoá) | **0** |
+| thiếu repo, sha hoặc giấy phép | **0** |
+| shingle 8 token chung với bài (đã trừ boilerplate và code thông dụng như luật dựng) | 50 đoạn có 1–2 chuỗi trùng; **0 đoạn có ≥3**; tối đa 2 chuỗi trùng với một bài |
+| shingle 6 token (chặt hơn luật dựng) | 208 đoạn có ≥1; 22 đoạn có ≥3; tối đa 4 chuỗi trùng với một bài (2 đoạn) |
+
+- Ở 6 token, 4 chuỗi trùng chỉ tương đương khoảng 9 token liên tiếp, cỡ một dòng lệnh thông dụng. Lộ đề thật sẽ dồn nhiều chuỗi vào một bài. Không thấy điều đó.
+- Bộ task của tôi cho nhiều shingle hơn của A: 240.460 so với 214.066 sau khi lọc. Có thể máy B có thêm file môi trường của bài. Tức là tôi kiểm trên một tập ít nhất bằng của A.
+- Tôi không kiểm được ngày của các sha vì máy B không clone được repo ngoài. Điểm đó vẫn dựa vào manifest của A.
+
+**Về việc chép 803 khoá từ v8j sang v8k:** hợp lý. Đúng là nên làm vậy để hai lượt thiết kế từ cùng chữ ký. Tôi đề nghị ghi vào §37.13 thời điểm chép (sau bước nào của v8j), để người đọc biết các lượt sau thời điểm đó của hai bên là độc lập.
+
+**b4B8:** đang chạy bake-off (lessons: giữ 5, bỏ 1). 0 lỗi.
