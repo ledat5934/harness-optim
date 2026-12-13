@@ -160,6 +160,7 @@ from baselines import b4_fec as F
 from baselines import b4_graph as GR
 from baselines import b4_guard as GD
 from baselines import b4_guardrt as GRT
+from baselines import b4_testable as TS
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_prior_art as PA
@@ -629,6 +630,25 @@ def check_when(c: dict, recs: list[dict], srows) -> dict:
                          f"{need} runs. Pick the situation from the step-level table")
     c["when_obs"] = w
     return w
+
+
+def testable_values(code, direction: str, recs: list[dict], feat) -> tuple[list, bool | None]:
+    """B4 I-38 (b4_testable): the behaviour metric on every saved run, free. A cluster measure is judged on branches
+    only, so every run counts as having room (only where the edit acts is counted)."""
+    if isinstance(code, K.ModeMetric):
+        return [0.0 if direction == "up" else 1.0] * len(recs), True
+    return [metric(code, feat(x["trajectory_path"])) for x in recs], None
+
+
+def check_testable(c: dict, recs: list[dict], srows, fmap: dict) -> dict:
+    """B4 I-38 stage 0, after `check_when`: enough runs where the precondition holds and the behaviour can move the
+    predicted way. Sets c['testable']; raises ValueError with what was measured (the proposer answers again)."""
+    vals, binary = testable_values(compile_metric(c["behaviour"]), c["direction"], recs, fmap.__getitem__)
+    wc = compile_when(c["when"])
+    test = lambda f: eval(wc, {"__builtins__": {}}, {**f, "min": min, "max": max, "abs": abs})  # noqa: E731,S307
+    mask = [TS.holds(srows(x["trajectory_path"]), test) for x in recs]
+    c["testable"] = TS.stage0(c["behaviour"], c["direction"], vals, mask, TS.need(SHIFT_MARGIN, SHIFT_ALPHA), binary)
+    return c["testable"]
 
 
 def step_facts(recs: list[dict], srows) -> str:
@@ -1970,6 +1990,10 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
         root, dmap = b["root"], b["map"]
         touched = [s for s, x in zip(cur, b["dry"]) if x.get("branched")]
         row.update(coverage=dmap["coverage"], map=dmap, variant=cand["vname"])
+        if TS.TESTABLE:  # I-38: how many changed runs where the behaviour can move
+            vals, binary = testable_values(code, cand["direction"], cur, feats)
+            row["testable"] = TS.after_build(vals, [bool(x.get("branched")) for x in b["dry"]], cand["direction"],
+                                             TS.need(SHIFT_MARGIN, SHIFT_ALPHA), binary=binary)
         if cand.get("when_obs"):  # runs the code changed against runs where its stated situation holds
             row["when_touched"] = f"{dmap['touched']} runs changed / {cand['when_obs']['runs']} where the precondition holds"
         order = list(touched)
@@ -1996,6 +2020,9 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
             if not sh["shifted"]:  # on to the screen for its wins, through whatever mechanism
                 row["route"] = "outcome without the predicted behaviour"
             break
+        if TS.TESTABLE and not row["testable"]["ok"]:  # I-38: the behaviour could not have moved: no revision
+            row.update(verdict=TS.verdict(row["testable"], t))
+            return row
         if rev == 0:  # the code did not cause the behaviour: one revision, told what was measured
             fb = (f"The component ran and changed {dmap['touched']} of {dmap['n']} saved runs, but the behaviour it was "
                   f"meant to cause did not appear: `{beh_text(cand['behaviour'])}` went from {sh['before']} to {sh['after']} over "
@@ -3986,6 +4013,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                     c = validate_hyp(h, ledger)
                     if WHEN:
                         check_when(c, cur, srows)
+                        if TS.TESTABLE:  # I-38: and the behaviour can move there
+                            check_testable(c, cur, srows, fmap)
                     c["observational"] = observe(compile_metric(c["behaviour"]), c["direction"], cur, fmap)
                     hyps.append(c)
                 except Exception as e:
@@ -4022,7 +4051,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
             i = queue.pop(0) if queue else deferred.pop(0)
             # a candidate whose code never ran on a real run cost no agent runs: the next hypothesis takes its place
             if sum(1 for x in rows if not x["id"].endswith("r")
-                   and not x["verdict"].startswith(("DEAD CODE", "NOT BUILT"))) >= N_CAND:
+                   and not x["verdict"].startswith(("DEAD CODE", "NOT BUILT", "UNTESTABLE"))) >= N_CAND:
                 break
             # not all of a round in one slot while another slot has a candidate; otherwise the deferred one runs
             # (composite and harness tools, restarts and phases all live in agent_loop)
