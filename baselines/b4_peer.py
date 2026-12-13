@@ -15,7 +15,15 @@ This measures a candidate against its peers, not against the incumbent: an effec
 is subtracted too. So PEER only orders and (optionally) skips held-out confirmation; it never admits anything:
   - B4_PEER=order: admitted candidates go to held-out confirmation with those that beat their peers first;
   - B4_PEER=gate: as order, and an admitted candidate whose mean d is <= 0 over at least B4_PEER_MIN shared runs is
-    not sent to held-out confirmation (its training evidence is what every candidate shows on those runs).
+    not sent to held-out confirmation (its training evidence is what every candidate shows on those runs);
+  - B4_PEER=or (I-41, B-0097/B-0098, A-0088): as order, and a saved run that at least FLAG_MIN candidates fork, with
+    at least FLAG_SHARE of them flipping its outcome the same way, is flagged as atypical. The current harness is
+    resampled once where a live fork of it diverged (the earliest such call; at most CTRL_SHARE of the round's
+    screen forks in all). Each candidate's forks of a resampled run are then compared with the resample's outcome,
+    an absolute reference, not with the saved one, and a candidate that was not admitted but whose re-counted
+    evidence passes the screen's own test goes to held-out confirmation with that evidence. Nothing is removed:
+    a candidate admitted on the saved outcomes keeps its route and evidence. Admission is still the held-out step.
+    (A shared harm, e.g. a whole round built on the same merge, stays visible: the resample is the current harness.)
 Offline check (scripts/screen_task_fe.py, B-0067): of 643 core-round confirmation runs in AppWorld b4v8i, BCP b4v8
 and b4B5, TB2 b4tb2v8i, 275 went to candidates with mean d <= 0; neither merge that held on test (AppWorld c2,
 BCP c5) has mean d <= 0.
@@ -29,8 +37,11 @@ from collections import defaultdict
 from baselines import b4_v8 as X
 
 MODE = os.environ.get("B4_PEER", "0").strip().lower()
-MODE = MODE if MODE in ("order", "gate") else ""
+MODE = MODE if MODE in ("order", "gate", "or") else ""
 MIN = int(os.environ.get("B4_PEER_MIN", "8"))  # shared runs needed before the gate may skip a confirmation
+FLAG_MIN = int(os.environ.get("B4_PEER_FLAG_MIN", "3"))          # I-41: candidates forking a run before it is judged
+FLAG_SHARE = float(os.environ.get("B4_PEER_FLAG_SHARE", "0.8"))  # share of them flipping it the same way
+CTRL_SHARE = float(os.environ.get("B4_PEER_CTRL_SHARE", "0.1"))  # resamples, as a share of the round's screen forks
 
 
 def outcome(x: dict) -> float:
@@ -90,3 +101,108 @@ def last(row: dict) -> bool:
 def blocks(row: dict) -> bool:
     """B4_PEER=gate: skip held-out confirmation of a candidate whose training evidence its peers show as well."""
     return MODE == "gate" and "peer" in row and row["peer"]["n"] >= MIN and row["peer"]["mean"] <= 0
+
+
+def _ok(x: dict) -> bool:
+    return bool(x.get("fork_of")) and bool(x.get("branched")) and not x.get("error")
+
+
+def flagged(rows: list[dict]) -> dict:
+    """I-41: {saved run: {"dir": "W" | "L", "cands", "flipped"}} for the runs at least FLAG_MIN candidates fork, at
+    least FLAG_SHARE of whom flip the saved outcome the same way (a candidate flips a run when at least half of its
+    forks of it end the other way)."""
+    by, src_ok = defaultdict(lambda: defaultdict(list)), {}
+    for row in rows:
+        for x in row.get("_recs") or []:
+            if _ok(x):
+                by[x["fork_of"]][row["id"]].append(bool(x.get("success")))
+                src_ok[x["fork_of"]] = bool(x.get("src_success"))
+    out = {}
+    for s, cs in by.items():
+        if len(cs) < FLAG_MIN:
+            continue
+        ok = src_ok[s]
+        flip = sum(1 for v in cs.values() if (sum(v) / len(v) <= 0.5 if ok else sum(v) / len(v) >= 0.5))
+        if flip >= FLAG_SHARE * len(cs):
+            out[s] = {"dir": "L" if ok else "W", "cands": len(cs), "flipped": flip}
+    return out
+
+
+def control_forks(rows: list[dict], flags: dict) -> list[dict]:
+    """One live, non-terminal fork per flagged run (the earliest divergence), where the current harness is resampled;
+    at most CTRL_SHARE of the round's screen forks (at least one), the runs most candidates flip first."""
+    n = sum(1 for row in rows for x in row.get("_recs") or [] if _ok(x))
+    cap = max(1, int(CTRL_SHARE * n)) if flags else 0
+    best = {}
+    for row in rows:
+        for x in row.get("_recs") or []:
+            if _ok(x) and x["fork_of"] in flags and x.get("live") and not x.get("terminal") and \
+                    x.get("fork_call") is not None:
+                if x["fork_of"] not in best or int(x["fork_call"]) < int(best[x["fork_of"]]["fork_call"]):
+                    best[x["fork_of"]] = x
+    order = sorted(best, key=lambda s: (-flags[s]["flipped"], s))
+    return [best[s] for s in order[:cap]]
+
+
+def retally(recs: list[dict], ctrl: dict) -> dict:
+    """The screen's tally (binary, or graded with B4_DENSE: the same keys as b4_v8.tally / b4_branch.tally) with
+    each live, non-terminal fork of a resampled run compared with the resample's outcome instead of the saved one
+    (a terminal fork keeps the saved outcome: it is its exact control)."""
+    from baselines import b4_branch as V
+    b = V.distinct(recs)
+    w = lo = wt = lt = 0
+    deltas = []
+    for x in b:
+        c = ctrl.get(x["fork_of"]) if x.get("live") and not x.get("terminal") else None
+        if X.DENSE:
+            base = X.score_rec(c) if c is not None else X.score_path(x["fork_of"])
+        else:
+            base = float(bool(c.get("success"))) if c is not None else float(bool(x.get("src_success")))
+        v = outcome(x) - base
+        deltas.append(v)
+        if v > X.EPS:
+            w += 1
+            wt += bool(x.get("terminal"))
+        elif v < -X.EPS:
+            lo += 1
+            lt += bool(x.get("terminal"))
+    return {"W": w, "L": lo, "n": len(b), "p": round(V.sign_p(w, lo), 4), "Wt": wt, "Lt": lt,
+            "controlled": sum(1 for x in b if x.get("live") and not x.get("terminal") and x["fork_of"] in ctrl),
+            "mean_delta": round(sum(deltas) / len(deltas), 4) if deltas else 0.0}
+
+
+ROUTABLE = ("HARMFUL:", "REFUTED", "INCONCLUSIVE", "INEFFECTIVE")
+
+
+def reroute(rows: list[dict], resample) -> dict:
+    """B4_PEER=or: flags atypical runs, resamples the current harness there (`resample(forks) -> {saved run:
+    record}`), re-counts every candidate's screen against those resamples, and sends a candidate that was not admitted
+    to held-out confirmation when the re-counted evidence passes the screen's test (b4_branch.reliable). Rows are
+    changed in place; returns the round's log."""
+    from baselines import b4_branch as V
+    if MODE != "or":
+        return {}
+    flags = flagged(rows)
+    forks = control_forks(rows, flags)
+    ctrl = resample(forks) if forks else {}
+    log = {"flagged": len(flags), "resampled": len(ctrl), "flags": {"W": sum(f["dir"] == "W" for f in flags.values()),
+                                                                    "L": sum(f["dir"] == "L" for f in flags.values())},
+           "agree": sum(1 for s, c in ctrl.items() if bool(c.get("success")) == (flags[s]["dir"] == "W")),
+           "routed": []}
+    if not ctrl:
+        return log
+    for row in rows:
+        if not row.get("_recs") or not row.get("outcome") or (row.get("sentinel") or {}).get("bad"):
+            continue
+        t = retally(row["_recs"], ctrl)
+        if not t["controlled"]:
+            continue
+        row["outcome_ctrl"] = t
+        if row.get("status") != "admitted" and str(row.get("verdict", "")).startswith(ROUTABLE) and V.reliable(t):
+            row.update(status="admitted", basis="success", outcome_saved=row["outcome"], outcome=t, route_peer=True,
+                       review={**(row.get("review") or {}), "reason": (
+                           f"I-41: {t['controlled']} of its forks start from saved runs that most candidates of this "
+                           f"round flip the same way; against the current harness resampled there it has "
+                           f"{t['W']} wins / {t['L']} losses of {t['n']} (p={t['p']})")})
+            log["routed"].append(row["id"])
+    return log
