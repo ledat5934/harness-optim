@@ -2573,28 +2573,28 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
             raise ValueError(f"no measured precondition for the {'oracle' if orc else 'decisive'} states: {bad}")
         d, wcost = kept
     pa = None
-    if PA.arm(cid):  # I-29: prior art retrieved for the proposed mechanism; the designer may revise the design toward it
+    if PA.ON:  # I-29: prior art retrieved for the proposed mechanism; the designer may revise the design toward it
+        on = PA.arm(cid)
         items = PA.retrieve(" ".join(str(d.get(k) or "") for k in ("slot", "edit_type", "hypothesis", "mechanism")),
-                            bench=bench)
-        if items:
-            m2 = msgs[:1] + [{"role": "assistant", "content": json.dumps(d, ensure_ascii=False)},
-                             {"role": "user", "content": PA.DESIGN.format(
-                                 items=PA.render(items), keep_when=PA.KEEP_WHEN if need_when else "")}]
-            r2 = client.chat(m2, tag=f"b4:{bench}:{tg}_prior", max_tokens=4000, fallback_no_reasoning=True)
-            (ws / f"{cid}_design_prior.txt").write_text(r2.content or "", encoding="utf-8")
-            d2 = extract_json(r2.content or "", key="mechanism")
-            shown = [it["id"] for it in items]
-            if isinstance(d2, dict):
-                used = [i for i in (d2.get("prior_art") or []) if isinstance(i, str) and i in shown]
-                if need_when:  # the measured precondition stays as measured
-                    d2["when"] = d.get("when")
-                d = d2
-            else:
-                used = []
-            pa = {"arm": True, "shown": shown, "used": used,
-                  "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
-        else:
-            pa = {"arm": True, "shown": [], "used": []}  # the arm's design, with nothing retrieved
+                            bench=bench) if on else []
+        kw = PA.KEEP_WHEN if need_when else ""
+        # B-0070: a design of the other arm (or one with nothing retrieved) gets the same second call without the code
+        ask = PA.DESIGN.format(items=PA.render(items), keep_when=kw) if items else PA.SECOND_LOOK.format(keep_when=kw)
+        m2 = msgs[:1] + [{"role": "assistant", "content": json.dumps(d, ensure_ascii=False)},
+                         {"role": "user", "content": ask}]
+        r2 = client.chat(m2, tag=f"b4:{bench}:{tg}_{'prior' if items else 'second'}", max_tokens=4000,
+                         fallback_no_reasoning=True)
+        (ws / f"{cid}_design_{'prior' if items else 'second'}.txt").write_text(r2.content or "", encoding="utf-8")
+        d2 = extract_json(r2.content or "", key="mechanism")
+        shown = [it["id"] for it in items]
+        used = []
+        if isinstance(d2, dict):
+            used = [i for i in (d2.get("prior_art") or []) if isinstance(i, str) and i in shown]
+            if need_when:  # the measured precondition stays as measured
+                d2["when"] = d.get("when")
+            d = d2
+        pa = {"arm": on, "revised": isinstance(d2, dict), "shown": shown, "used": used,
+              "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
     if kind in ("composite tool", "harness tool"):

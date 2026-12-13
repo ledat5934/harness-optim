@@ -85,7 +85,7 @@ class Index:
         return out
 
 
-_IDX = None
+_IDX: dict = {}  # one index per benchmark ("" = the corpus last given explicitly)
 
 
 def arm(cid: str) -> bool:
@@ -102,27 +102,28 @@ def arm(cid: str) -> bool:
 
 
 def index(corpus: Path | None = None, bench: str = "") -> Index | None:
-    global _IDX
-    if _IDX is not None:
-        return _IDX
+    if corpus is None and bench in _IDX:
+        return _IDX[bench]
     corpus = corpus or (CORPUS / bench if bench else CORPUS)
     f = corpus / "corpus.jsonl"
     if not f.exists():
         return None
     pk = corpus / f"index_{hashlib.sha1(f'{f.stat().st_size}:{f.stat().st_mtime_ns}'.encode()).hexdigest()[:8]}.pkl"
+    idx = None
     if pk.exists():
         try:
-            _IDX = pickle.loads(pk.read_bytes())
-            return _IDX
+            idx = pickle.loads(pk.read_bytes())
+        except Exception:
+            idx = None
+    if idx is None:
+        docs = [json.loads(line) for line in f.read_text(encoding="utf-8").splitlines() if line.strip()]
+        idx = Index(docs)
+        try:
+            pk.write_bytes(pickle.dumps(idx))
         except Exception:
             pass
-    docs = [json.loads(line) for line in f.read_text(encoding="utf-8").splitlines() if line.strip()]
-    _IDX = Index(docs)
-    try:
-        pk.write_bytes(pickle.dumps(_IDX))
-    except Exception:
-        pass
-    return _IDX
+    _IDX[bench] = idx
+    return idx
 
 
 def chunk_id(d: dict) -> str:
@@ -166,6 +167,14 @@ THIS harness, under the same rules. If none fits, keep your design.
 
 Answer again with the whole JSON object, with one more field: "prior_art": [the ids of the items your design uses,
 or [] for none].{keep_when}"""
+
+SECOND_LOOK = """
+## Second look
+Look at your design once more. If a different mechanism would serve the failure above better than your design, revise
+the design: the edit still goes into ONE slot of THIS harness, under the same rules. If not, keep your design.
+
+Answer again with the whole JSON object, with one more field: "prior_art": [].{keep_when}"""
+# B-0070: the arm without prior art gets the same second call, without the code, so the arms differ only in the code
 
 KEEP_WHEN = " Keep the same `when`: the pipeline measured it already."
 

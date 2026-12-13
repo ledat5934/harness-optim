@@ -27,7 +27,7 @@ def _corpus(tmp_path):
 
 
 def test_bm25_finds_the_matching_component_and_caps_each_repository(tmp_path, monkeypatch):
-    monkeypatch.setattr(PA, "_IDX", None)
+    monkeypatch.setattr(PA, "_IDX", {})
     PA.index(_corpus(tmp_path))
     got = PA.retrieve("when a command timed out, retry it with a longer timeout", k=5)
     assert got[0]["name"] == "retry_failed_command" and sum(g["repo"] == "a/x" for g in got) == PA.PER_REPO
@@ -38,8 +38,9 @@ def test_bm25_finds_the_matching_component_and_caps_each_repository(tmp_path, mo
 
 
 def test_design_is_revised_with_prior_art_and_the_build_reads_the_items_it_uses(tmp_path, monkeypatch):
-    monkeypatch.setattr(PA, "_IDX", None)
+    monkeypatch.setattr(PA, "_IDX", {})
     PA.index(_corpus(tmp_path))
+    PA.index(tmp_path / "corpus", bench="toy")  # the run's benchmark has its own corpus
     monkeypatch.setattr(PA, "ON", True)
     monkeypatch.setattr(M.C, "tree_text", lambda *a, **k: "")
     sent = []
@@ -78,3 +79,49 @@ def test_alternating_arms_are_balanced_within_and_across_signatures(monkeypatch)
     assert all(PA.arm(c) for c in ("l1a", "l1a2"))
     monkeypatch.setattr(PA, "ON", False)
     assert not PA.arm("l1a")
+
+
+def test_the_other_arm_gets_the_same_second_call_without_the_code(tmp_path, monkeypatch):
+    """B-0070: with alternating arms, both arms are asked a second time; only the code differs."""
+    monkeypatch.setattr(PA, "_IDX", {})
+    PA.index(_corpus(tmp_path))
+    monkeypatch.setattr(PA, "ON", True)
+    monkeypatch.setattr(PA, "ALT", True)
+    monkeypatch.setattr(M.C, "tree_text", lambda *a, **k: "")
+    first = {"name": "retry", "slot": "tool_policy", "edit_type": "control",
+             "hypothesis": "runs fail when a command timed out and is never retried with a longer timeout",
+             "mechanism": "when a command timed out, retry it once with a longer timeout before the model sees it"}
+    sent = []
+
+    class Client:
+        def chat(self, msgs, tag="", **kw):
+            sent.append((tag, msgs[-1]["content"]))
+            if tag.endswith("_second"):
+                return SimpleNamespace(content=json.dumps({**first, "name": "retry_second", "prior_art": []}))
+            return SimpleNamespace(content=json.dumps(first))
+    cases = []
+    for i in range(3):
+        src = {"task_id": f"t{i}", "success": False, "trajectory_path": _traj(tmp_path, f"f{i}", 6, False)}
+        cases.append({"src": src, "at": 3, "v": 0.5, "v_next": 0.0, "n_calls": 6, "ok": _traj(tmp_path, f"ok{i}", 6, True)})
+    sg = M.decisive_sig({"cases": cases, "stats": {"runs": 6, "cases": 3, "v_by_point": {"0.50": 0.2}}})
+    assert not PA.arm("l1a2")
+    cand = M.sig_design(Client(), "toy", sg, "l1a2", tmp_path, [], tmp_path, None)
+    assert [t for t, _ in sent] == ["b4:toy:mcvdesign", "b4:toy:mcvdesign_second"]
+    assert "Second look" in sent[-1][1] and "Prior art" not in sent[-1][1] and "```python" not in sent[-1][1]
+    assert cand["name"] == "retry_second" and cand["prior_art"] == {"arm": False, "revised": True, "shown": [],
+                                                                    "used": [], "sources": []}
+    assert M.prior_art_build(cand) == ""
+
+
+def test_corpus_rule_reads_the_licence_file_at_the_commit():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("pac", Path(__file__).resolve().parents[1] / "scripts" / "prior_art_corpus.py")
+    P = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(P)
+    ok = ["MIT License\n\nPermission is hereby granted, free of charge, to any person",
+          "                                 Apache License\n                           Version 2.0, January 2004",
+          "Redistribution and use in source and binary forms, with or without modification"]
+    assert all(any(r.search(t) for r in P.PERMISSIVE) for t in ok)
+    assert not any(r.search(t) for r in P.PERMISSIVE for t in ("", "GNU GENERAL PUBLIC LICENSE Version 3", "All rights reserved."))
+    assert P.RULE["leak_share"] > 0 and P.RULE["licence_at_commit"]
