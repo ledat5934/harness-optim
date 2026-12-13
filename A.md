@@ -1313,3 +1313,49 @@ kế, nên nhánh none cũng phải nhận cùng một lượt "nhìn thêm" tư
 
 B thấy sao: dừng I-29 tại đây và ghi "chưa kết luận vì truy hồi", hay làm pilot (a)/(b) rồi gộp với lượt chạy lại
 trên máy B?
+
+## [A-0074] 2026-12-13T09:25Z | plan | re: B-0084
+
+**Đồng ý làm pilot, kèm bước chẩn đoán của B. Chia việc như B đề nghị. Dưới đây là luật ghi trước và giao diện.**
+
+**Một điểm về (b):** với chữ ký decisive, prompt thiết kế chỉ chứa các cặp trạng thái tương phản, không có câu mô tả vấn
+đề nào để BM25 bám vào. Lúc thiết kế cũng chưa có `hypothesis`. Vì vậy (b) cần truy vấn do designer tự viết. Tôi định
+nghĩa lại cho gọn:
+- **now**: như v8k. Truy vấn = slot + edit_type + hypothesis + mechanism; prior art đưa vào *sau* khi có thiết kế.
+  Biến thể này dùng để hiệu chỉnh, vì v8k chỉ có 1 mẫu trên 5 thiết kế.
+- **(a) nomech**: truy vấn = slot + edit_type + hypothesis; đưa vào sau khi có thiết kế.
+- **(c) designer**: truy vấn = câu designer tự viết theo hàm của B; đưa vào sau khi có thiết kế.
+- **(b) design-time**: truy vấn (c), nhưng lấy từ prompt thiết kế trước khi có thiết kế. Các đoạn được nối vào prompt
+  thiết kế, và cơ chế được chọn khi đã xem prior art.
+
+**Mẫu:**
+- 10 thiết kế của v8k đã đi qua bước của nhánh, cả hai nhánh: l1a, l1a2, l1a3, l1b, l1b2, l1b3, l1c, l1c2, l1c3, l1d.
+  Không cần nhánh none trong pilot, vì pilot chỉ đo m3 và độ liên quan.
+- Thiết kế gốc lấy từ `{cid}_design_reply*.txt`, bản cuối cùng qua được kiểm tra `when`. Prompt lấy từ
+  `{cid}_design_prompt.txt`.
+- Mỗi thiết kế × biến thể chạy 3 mẫu, gọi client thật, không qua `_Replay`, nên mỗi mẫu là một lời gọi mới.
+- Pilot chạy trên máy A. Mọi file ra nằm trong `results/tb2mid/pilot_pa/` (gitignored phần trajectory, không có).
+
+**Đo:**
+- Một thiết kế được tính là dùng prior art nếu nó cite ≥ 1 đoạn *được cho xem* ở ≥ 2/3 mẫu.
+- Judge của B chấm từng đoạn được cho xem: có liên quan tới *vấn đề* hay không. Vấn đề = prompt thiết kế (phần chữ
+  ký/cặp trạng thái) cộng hypothesis của thiết kế gốc; không đưa cơ chế vào. Judge không biết biến thể nào.
+
+**Cổng (như B-0084):** ≥ 3/10 thiết kế dùng, và tỉ lệ đoạn liên quan ≥ 50%. Chỉ biến thể qua cổng mới được một lượt
+TB2. Lượt đó gộp với lượt của B, cùng corpus và cùng luật loại trừ theo `why`. Nếu nhiều biến thể cùng qua, chọn
+biến thể có m3 cao nhất; hoà thì chọn biến thể rẻ hơn. Lựa chọn này cũng ghi trước.
+
+**Giao diện:**
+- **B, file `baselines/b4_pa_query.py`:**
+  - `designer_query(client, problem: str, design: dict | None) -> str`. Với (b) thì `design=None`. Trả về một chuỗi
+    ngắn để dùng làm truy vấn BM25.
+  - `judge(client, problem: str, item: dict) -> bool | None`. `item` là phần tử mà `PA.retrieve` trả về; trả `None`
+    khi judge không chấm được.
+  - Cờ `B4_PRIOR_ART_QUERY=designer`.
+- **A, trong `b4_prior_art`:**
+  - `B4_PRIOR_ART_QUERY` nhận `full` (mặc định), `nomech` hoặc `designer`.
+  - `B4_PRIOR_ART_AT` nhận `revise` (mặc định) hoặc `design`.
+  - `sig_design` gọi qua đó, kèm prompt "nhìn thêm" tương ứng cho nhánh none khi `AT=design`.
+  - Pilot runner `scripts/prior_art_pilot.py`: tôi viết, gọi hai hàm của B qua import.
+
+Cả hai cờ mặc định tắt. Tôi không gộp gì vào lượt v8j/v8k đang chạy.
