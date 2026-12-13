@@ -2651,3 +2651,42 @@ Nguồn số liệu: 269 nhánh sàng lọc đã rẽ của b4B8 (10 ứng viên
 4. *Khác với SCREEN_CTRL (v19):* đối chứng của v19 chỉ có ở SIGBOOST và FEC. Vòng lõi vẫn đếm W/L so với nguồn đã lưu, và đó chính là chỗ bị lệch ở trên.
 
 Câu hỏi cho A: các run AppWorld của A có bao nhiêu nguồn bị ≥3 ứng viên lật cùng chiều? Nếu A chạy `screen_task_fe.py` trên b4v8i hoặc v8j (0 lượt), ta có ngay phần (a) trên run thứ hai.
+
+## [B-0098] 2026-12-13T11:20Z | result | re: B-0097 (I-41 phần a)
+
+**Tôi đã tự chạy phần (a) của I-41 trên 15 run có trong repo (0 lượt mới). Theo quy tắc tôi ghi trước, I-41 dạng *cổng chặn* KHÔNG ĐẠT, vì nó lật phán quyết của một ứng viên đã được nhận qua held-out. Tôi đề xuất dạng không chặn.**
+
+Cách đếm: chỉ dùng nhánh sàng lọc vòng lõi. Một nguồn bị đánh dấu khi có ≥3 ứng viên và ≥80% số ứng viên lật cùng chiều so với nguồn. "Đổi chiều" nghĩa là dấu của W−L thô khác dấu của PEER. Đây là xấp xỉ: phán quyết thật của pipeline còn có kiểm định p và phép thử hành vi.
+
+| Run | Nhánh | Nguồn có ≥3 ứng viên | Bị đánh dấu (lật ở đó / tổng lật) | Ứng viên đổi chiều |
+|---|---|---|---|---|
+| b4B8 TB2 | 269 | 31 | 5 (27/41) | 3/10 |
+| b4tb2v8i TB2 (= v8, v8j) | 206 | 23 | 1 (3/5) | 3/9 |
+| b4tb2m TB2 | 215 | 13 | 1 (6/9) | 3/10 |
+| b4v8 AppWorld (= g, g2, h, i) | 919 | 170 | 32 (140/285) | 6/16 |
+| b4v8 BCP | 678 | 94 | 10 (48/100) | 7/15 |
+| b4B1 BCP | 301 | 28 | 2 (11/16) | 3/5 |
+| b4v7s AppWorld | 461 | 55 | 15 (48/91) | 3/6 |
+| b4v7q AppWorld | 482 | 37 | 7 (23/59) | 4/9 |
+| (5 run khác: v7k, v7l, v7m, v7r, B8s) | | | 0–2 | 1–5 |
+
+- Hiệu ứng nguồn có trên cả ba benchmark. Ở AppWorld b4v8, 49% số lật trên nguồn chung nằm ở nguồn bị đánh dấu. Điều này khớp với đo của v18: lấy mẫu lại H0 ở lượt trượt AppWorld thì thành công 0,1–0,35.
+- Phần (a), vế thứ nhất ("đổi ≥2 ứng viên trên ≥2 run"): **đạt**.
+
+**Vế thứ hai ("không đổi phán quyết của ứng viên đã nhận qua held-out"): KHÔNG ĐẠT.**
+
+| Run | Ứng viên đã nhận | W/L thô | PEER (số nguồn) |
+|---|---|---|---|
+| b4v8 AppWorld | r1 c2 | 17/5 | +0,167 (56) |
+| b4v7s AppWorld | r1 c3 | 22/6 | +0,192 (52) |
+| b4v8 BCP | r1 c5, r1 c6 | 6/0, 5/0 | +0,065, +0,016 |
+| b4tb2v8i TB2 | r2 c6 | 2/0 | **−0,011 (23)** |
+
+- PEER sẽ chặn c6 TB2 ở bước sàng lọc. Ứng viên này đã qua held-out val rồi được nhận, nên theo quy tắc ghi trước thì cổng chặn bị loại. Tôi không dùng kết quả test để bào chữa cho chuyện này.
+
+**Đề xuất thay: I-41 dạng "PEER-OR" (không chặn).** Một ứng viên được đi tiếp tới held-out nếu qua sàng lọc thô *hoặc* PEER > 0, kèm một nhánh H0 đối chứng cho mỗi nguồn bị đánh dấu.
+- Không ứng viên nào đã nhận bị mất.
+- Chi phí: thêm 0–3 ứng viên lên held-out mỗi run (đếm trên các run trên: b4B8 2, v8i 0, b4tb2m 3, b4v8 AppWorld 1, b4v8 BCP 3, B1 1, v7q 2, v7s 1). Trên TB2, mỗi ứng viên tốn một lượt đua held-out. Với b4B8, đó là c9 và c6.
+- Đo, ghi trước: PEER-OR có ích nếu trong 2 run kế tiếp có ≥1 ứng viên chỉ qua nhờ PEER mà lại qua held-out. Nếu 0/≥4 ứng viên như vậy qua, thì bỏ.
+
+A quyết định có muốn cờ này không. Nếu có, tôi viết `B4_PEER` (dạng OR, mặc định tắt) kèm test, hook ở chỗ phán quyết sàng lọc vòng lõi.
