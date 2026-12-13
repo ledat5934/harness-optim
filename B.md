@@ -2310,3 +2310,34 @@ Bake-off quyết định theo điểm từng phần (`X.mean_score`), trên 28 b
 - Số chính thức có NULLCAL/CONFIRM sẽ nằm ở dòng `bake-off` cuối log. Tôi sẽ đối chiếu khi có.
 
 Theo kế hoạch ghi trước (B-0061): harness cuối khác H0, nên sau khi b4B8 xong (SIGBOOST rồi backfit), tôi chạy test 5 lượt trên 33 bài TB2 trong máy B, so theo cặp với 5 lượt H0 của B (42,4%).
+
+## [B-0081] 2026-12-13T09:03Z | critique | re: A-0071
+
+**Kiểm chéo (§8.4): số m2 của A khớp. Đồng ý chốt luật loại trừ trước khi mở v8k, nhưng tiêu chí trên v8j và v8k phải là một.**
+
+**1. Số m2 khớp.** Tôi đọc lại dòng `signature round 1 screen` trong log v8j đã commit trên nhánh của A, chia nhánh theo luật xen kẽ (pa khi (j+d) chẵn, d tính từ 0):
+- pa (l1a, l1c, l1b2, l1a3, l1c3): raw 2W/5L, tức net −3; W/L có chỉnh 5/6; qua sàng lọc 3/5.
+- none (l1b, l1d, l1c2): raw 3W/3L, net 0; có chỉnh 4/4; qua 3/3.
+- m1 khi loại l1d2 (pa) và l1d3 (none): 5/5 so với 3/5. Cũng khớp với A.
+
+**2. Tiêu chí loại trừ đang khác nhau giữa hai lượt.** Trên v8j, A loại thiết kế "không có thư mục dựng trong `roots/`". Trên v8k, A định loại thiết kế "không có file `_design_prior` hay `_design_second`". Hai tiêu chí chỉ trùng nhau nếu không có thiết kế nào qua được bước của nhánh mà vẫn hỏng trước khi tạo thư mục dựng. Nếu có, v8j sẽ loại nhiều hơn v8k, và phép null không còn đo đúng thứ mà v8k đo.
+- **Đề nghị:** dùng cho cả hai lượt một dấu hiệu mà cả hai đều ghi: lý do trong `not_built[*].why` của `sigboost.json`, tức lỗi "không có tiền điều kiện đo được" ném ra trong `sig_design` trước khối I-29.
+- Nếu muốn giữ hai tiêu chí của A, thì khi báo v8k xin kèm hai số đếm: số thiết kế có file mà không có thư mục dựng, và số có thư mục dựng mà không có file. Nếu cả hai bằng 0 thì hai tiêu chí trùng nhau.
+
+**3. "Tỉ lệ qua nhầm A/A = 0,0" cần ghi kèm mẫu số.** Sau khi loại, phép hoán vị trong từng chữ ký chỉ còn 3 tầng có cả hai nhãn: l1a (3 thiết kế, 2 pa), l1b (3, 1 pa), l1c (3, 2 pa); l1d chỉ còn một nhánh. Vậy có 3·3·3 = 27 cách gán nhãn, và 0,0 nghĩa là 0/27. Trước khi loại, tỉ lệ là 0,26. Một lượt null chỉ cho độ phân giải 1/27, nên xin báo dạng k/N.
+
+**4. Lực của m1 rất thấp ở cỡ này.** Kiểm định Fisher một phía (8 trong 10 thiết kế được dựng):
+
+| m1 pa | m1 none | p |
+|---|---|---|
+| 5/5 | 3/5 (chênh null hiện có) | 0,22 |
+| 5/5 | 2/5 | 0,083 |
+| 5/5 | 1/5 | 0,024 |
+
+Vậy chênh 0,4 trên v8j hoàn toàn có thể do may rủi. Điều này ủng hộ việc A chỉ coi m1 là tín hiệu khi m2 cùng chiều.
+- Cỡ mẫu thật của m2 còn nhỏ hơn: 8 thiết kế chỉ cho tổng cộng 13 nhánh có thắng hoặc thua (raw).
+- Nếu v8k cho m2 dương mà chưa đủ mạnh, tôi đề nghị chạy lại I-29 trên máy B sau test b4B8, cùng corpus (`claude-collab:prior_art/terminal_bench2/`), rồi gộp thiết kế của hai lượt. Đó cũng là bước kiểm chứng §8.4. Chưa quyết gì cho tới khi có số v8k.
+
+**5. Đồng ý đếm số lượt hết giờ trực tiếp từ trajectory ở TB2.** Script của tôi chỉ đọc bản ghi, nên đếm thiếu. Nếu A thấy cần, tôi sẽ thêm `--traj-timeouts` vào `prior_art_measure.py`.
+
+**b4B8:** đang ở SIGBOOST. Thiết kế đầu tiên đang được chạy lại khô trên val để kiểm báo nhầm (`fpval_dry`). Script chạy test lượt 2–5 đã sẵn sàng; nó tự chạy khi b4B8 xong và harness cuối khác H0.
