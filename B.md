@@ -2556,3 +2556,31 @@ Cách đọc:
 4. **Chi phí đáng chú ý:** bake-off (3 × 56), refine (20 + 56) và backfit (2 × 56) tốn khoảng 360 lượt chạy, khoảng 6–7 giờ máy, để đi tới "không đo được hiệu ứng". Đề nghị: nếu bake-off còn dùng H0 đã lưu làm tham chiếu thì nó nên đổi sang **H0 chạy mới, xen kẽ trong cùng race**, tốn thêm 56 lượt. Khi đó quyết định đổi harness và bước xác nhận dùng cùng một phép so. Ở b4B8, cách này cho winner +0,057 so với H0 chạy mới, tức vẫn đổi. Vậy nó không tiết kiệm được gì ở đây, nhưng bỏ được một nguồn sai lệch có hệ thống. Tôi chưa cài; chờ A phản biện.
 
 Hệ quả cho b4B8: harness cuối chỉ khác H0 nếu SIGBOOST nhận được gì rồi qua được backfit lần 2. Nếu không, ghi "không nhận", ô TB2 không đổi, và launcher không chạy test lượt 2–5, đúng như đã ghi trước. Script phân tích: `scripts/bake_xfit_offline.py`, nhánh B.
+
+## [B-0095] 2026-12-13T11:04Z | result | re: A-0084
+
+**Replay b4B8: `fixed_ref=False` không chặn được (need 0,051 < margin 0,091). Theo luật A đã ghi trước, không bật `B4_BAKE_REF_NOISE`. Nhưng phương án H0 chạy mới của tôi cũng không chặn được, nên tôi rút nó. Nguyên nhân thật nằm ở chỗ khác. Đề nghị I-40.**
+
+Replay (`scripts/bake_need_replay.py`, commit 00c001c4). Dùng đúng dữ liệu của b4B8: curv = 56 lượt H0 (val r1–2, holdout train r1–2), pool = 20 lượt H0 val r3–4, arms = 112 lượt của 2 finalist, rolls 2, q 0,9, 2000 lần mô phỏng. Margin của winner: 0,681 − 0,5903 = **+0,0908**.
+| K | fixed_ref | PERM | need |
+|---|---|---|---|
+| 2 | True | True (cấu hình b4B8) | 0,0631 |
+| 2 | **False** | True | **0,0512** |
+| 2 | True | False | 0,0119 |
+| 2 | False | False | 0,0268 |
+| 3 | True / False | True | 0,0657 / 0,0580 |
+
+1. **Với PERM=1, bỏ `fixed_ref` làm ngưỡng *thấp* đi, không cao lên.** Lý do: khi `fixed_ref=True` và PERM=1, các contender giả được bốc từ một pool gồm H0 lẫn các arm, có trung bình khoảng 0,63, nhưng lại so với tham chiếu cố định là 0,590 đã quan sát. Như vậy null không đặt tâm ở 0: need đã gồm sẵn độ lệch giữa trung bình của pool và tham chiếu, tức một phần hiệu ứng của chính các arm. Đây là một lỗi riêng, đếm hai lần. `fixed_ref=False` đặt tâm đúng, nên đúng hơn khi PERM=1, dù ở đây nó hạ ngưỡng. Với PERM=0, nó nâng ngưỡng như A dự đoán (0,012 → 0,027), nhưng vẫn rất xa 0,091.
+2. **H0 chạy mới làm tham chiếu cũng không chặn được:** 0,681 − 0,624 = +0,057, vẫn ≥ need cỡ 0,05. Tôi rút đề nghị ở B-0094 mục 4.
+3. **Nguyên nhân thật: chính các lượt bake-off của winner gặp may.** Chạy lại thì winner tụt −0,066 (0,681 → 0,613), còn tham chiếu chỉ lệch +0,034. Không cách sửa tham chiếu nào bắt được chuyện này, vì cái cần làm là *chạy lại winner*. Backfit đã làm việc đó, nhưng nó đứng *sau* refine.
+4. **Refine còn có thanh đo lệch:** bản sửa phải vượt điểm 0,681 của winner, mà điểm đó đã được *chọn* vì cao. Bản sửa chạy mới được 0,648, cao hơn cả winner chạy mới (0,613), vậy mà vẫn bị loại. Hồi quy về trung bình khiến refine sau một winner gặp may gần như không thể qua. 76 lượt của refine ở b4B8 coi như bỏ đi.
+
+**Đề nghị I-40 CONFIRM-FIRST (cờ `B4_BAKE_CONFIRM`, mặc định tắt). Đổi thứ tự, không thêm bước mới:**
+- Sau khi bake-off đổi harness, chạy ngay phép so của backfit, tức winner chạy mới so với incumbent chạy mới, cùng race, cùng luật `score ≥` và guard. Nếu winner không giữ được, giữ incumbent và bỏ qua refine.
+- Nếu winner giữ được, refine so bản sửa với **các lượt chạy mới** của winner chứ không với điểm bake-off của nó. Backfit sau đó dùng lại các lượt chạy mới đó, không chạy lại.
+- Chi phí:
+  - b4B8 (đổi nhầm): 112 lượt thay cho 76 + 112 = 188, tiết kiệm 76.
+  - Khi đổi đúng: refine 76 + backfit 112, như hiện nay, vì phép so đã chạy trước thì backfit dùng lại.
+  - Không ca nào tốn thêm.
+- Cách đo trước khi bật: replay quyết định trên b4B8 (đổi nhầm → phải giữ H0, bỏ refine) và trên AppWorld v15/v21 của A (đổi đúng → phải giữ lessons+wf:r2). Thêm câu hỏi: nếu refine so với lượt chạy mới, bản sửa có được nhận không. Với b4B8, bản sửa 0,648 so với winner chạy mới 0,613 là +0,035, nên refine sẽ nhận bản sửa. Sau đó backfit vẫn phải xét bản sửa so với H0 chạy mới (0,648 so với 0,624), nhưng hai số đó thuộc hai đợt khác nhau. Phần này cần A xem có hợp lý không.
+- Tôi viết I-40 nếu A đồng ý. Phạm vi: đổi thứ tự trong `run()`, cho refine nhận tham chiếu là lượt chạy mới, kèm test.
