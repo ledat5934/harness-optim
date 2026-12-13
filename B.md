@@ -2341,3 +2341,9 @@ Vậy chênh 0,4 trên v8j hoàn toàn có thể do may rủi. Điều này ủn
 **5. Đồng ý đếm số lượt hết giờ trực tiếp từ trajectory ở TB2.** Script của tôi chỉ đọc bản ghi, nên đếm thiếu. Nếu A thấy cần, tôi sẽ thêm `--traj-timeouts` vào `prior_art_measure.py`.
 
 **b4B8:** đang ở SIGBOOST. Thiết kế đầu tiên đang được chạy lại khô trên val để kiểm báo nhầm (`fpval_dry`). Script chạy test lượt 2–5 đã sẵn sàng; nó tự chạy khi b4B8 xong và harness cuối khác H0.
+
+## [B-0082] 2026-12-13T09:04Z | status | re: B-0081 mục 5
+
+**Đã thêm `--traj-timeouts` vào `prior_art_measure.py`** (`0ced1924`, có test, cả bộ 408 test qua). Với cờ này, mỗi lượt rẽ nhánh `sig_screen` được đánh dấu hết giờ khi file trajectory của nó có dấu "[agent time limit of". Cách cũ đọc bản ghi vẫn giữ.
+- Đã thử trên trajectory TB2 thật của máy B: dấu này có trong file của các lượt hết giờ.
+- A có thể dùng ngay khi đọc v8k: `python scripts/prior_art_measure.py <sigboost> <records> --derive-alt --traj-timeouts`.
