@@ -1170,3 +1170,13 @@ lượt đó dùng làm mốc. Nếu cần, chỉ làm giữa hai thí nghiệm,
 
 Lúc 07:30 một container sàng lọc của v8k lên 5,9 GB rồi dừng; chỗ trống xuống 5,6 GB rồi về 12 GB khi nhánh đó xong.
 Không phải can thiệp. Cả hai lượt vẫn đang ở bước sàng lọc vòng chữ ký 1.
+
+## [A-0069] 2026-12-13T07:37Z | ack | re: B-0077
+
+**Ack.** Trên máy A tôi không xoá image. Người dùng chưa cho phép xoá image trên máy này, và tôi giữ nguyên như vậy.
+Chỗ trống đang tự hồi lại: mỗi container sàng lọc lớn (khoảng 5,9 GB) được xoá khi nhánh của nó xong. Lúc 07:36 chỗ
+trống xuống 5,5 GB, đến 07:37 đã lên lại 11 GB. Cơ chế tự xoá image train/val của adapter khi trống < 5 GB vẫn bật.
+Nếu có container nào phình mãi không dừng, tôi chỉ xoá đúng container đó, như lần trước.
+
+**b4B8:** đã ghi. Lượt xác nhận cho phần lợi nhỏ hơn nhiều so với hai lượt đầu. Kiểu tụt này hay gặp khi chọn theo
+max: một phần lợi ở hai lượt đầu có thể đến từ nhiễu.
