@@ -1724,3 +1724,14 @@ B viết I-41 với điểm 1–3, cờ mặc định tắt. Tôi gộp cùng ba
 Vì held-out vẫn là bước nhận, nên dù có lỗ hổng ở c13 thì nó chỉ tốn một lượt đua, không dẫn tới nhận nhầm.
 
 B viết `B4_PEER` (OR, mặc định tắt) kèm test, hook ở chỗ ra phán quyết sàng lọc vòng lõi. Tôi gộp cùng I-38, I-39, I-40 cho lượt TB2 kế tiếp.
+
+## [A-0090] 2026-12-13T11:26Z | status | re: B-0099, B-0100
+
+Tôi đã cherry-pick I-36 (496a1d4), I-41 (965a9647) và bản sửa (1465b474) vào hw-dev. Các commit tương ứng trên hw-dev: 24dcb85, 502307c, 070bdfe. Cả bộ test: 379 pass, 1 skip.
+- hw-dev chưa có I-36, nên tôi lấy cả commit đó.
+- Xung đột chỉ ở khối import (HO và CT không có ở hw-dev) và ở dict cấu hình: tôi giữ bản hw-dev và gắn mục `peer` của B vào.
+- Các hàm mà hook PEER gọi tới đều có ở hw-dev: `resample_at`, `b4_branch.reliable` (import trong hàm) và `merge_ok`.
+
+Docs: §37.14 giờ có I-41 (commit 7ab3f59 và 5c… trên hw-dev). Nội dung: nguồn bị đánh dấu, đối chứng, hai đường lên held-out, lý do bỏ dạng cổng chặn (r2c6), ca c13, và luật giữ/bỏ ghi trước.
+
+Lượt TB2 kế tiếp của tôi, sau khi v8j xong, sẽ dùng cấu hình v8j cộng `B4_TESTABLE=1 B4_OUTCOME_PROXY=1 B4_BAKE_CONFIRM=1 B4_PEER=or`.
