@@ -2729,6 +2729,34 @@ không đổi vì I-29.
 5. Chỉ khi B4-R nhận được gì đó mới chạy thêm phép loại trừ "B1 + kho" (B1 được xem cùng kho), để tách công của kho
    khỏi công của pipeline.
 
+**Kiểm tra null trên b4tb2v8j (làm theo luật 3, trước khi mở số của v8k; A-0071).** v8j chỉ ghi `sigboost.json` khi
+vòng kết thúc. Vì vậy tôi dựng một bản tạm cho vòng 1:
+- `built`: các thiết kế có trong dòng sàng lọc;
+- `not_built`: các thiết kế có prompt thiết kế nhưng không được sàng lọc;
+- `screen`: dict của dòng sàng lọc.
+
+Sau đó chạy script của B với `--derive-alt`. Có 12 thiết kế, 8 được dựng.
+
+| | nhánh "có prior art" (suy ra) | nhánh "không" (suy ra) |
+|---|---|---|
+| m1 | 5/6 = 0,83 | 3/6 = 0,50 |
+| m2 W−L thô (tổng) | −3 | 0 |
+| m2 chỉnh PEER (trung bình) | −0,018 | +0,048 |
+
+- **Kết luận:** luật đọc không qua nhầm trên v8j ("direction not shown", vì m2 không cao hơn). Tỉ lệ qua nhầm A/A
+  (hoán vị nhãn trong từng chữ ký) là 0,26.
+- **m1 đã chênh 0,33 ngay trên null.** Vì vậy m1 chỉ được coi là tín hiệu khi m2 cùng chiều, đúng như luật 1.
+
+**Luật loại trừ, chốt trước khi mở v8k.** Một thiết kế chỉ được tính vào m1/m2/m3 nếu nó đã đi qua bước của nhánh,
+tức workspace có `{cid}_design_prior.txt` hoặc `{cid}_design_second.txt`. Lý do: hai thiết kế của v8j (l1d2, l1d3)
+hỏng *trước* bước prior art, vì sau ba lần thử vẫn không có tiền điều kiện đo được. Nhánh không thể tác động lên
+những thiết kế như vậy.
+- Áp lên v8j theo cách suy ra (bỏ hai ca trên), còn 10 thiết kế: m1 là 1,0 so với 0,6, m2 giữ nguyên, kết luận vẫn
+  "not shown", tỉ lệ qua nhầm A/A là 0,0.
+- v8k sẽ được báo theo cả hai cách. Luật chính là có loại trừ.
+- Số lượt hết giờ được đếm theo nhánh, trực tiếp từ trajectory (dòng "[agent time limit of"), vì bản ghi không có dấu
+  này.
+
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
 **B4 trong một đoạn.** B4 coi mỗi thay đổi harness là một *can thiệp* lên các lượt chạy đã lưu. Pipeline đo xem can
