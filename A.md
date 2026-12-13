@@ -1180,3 +1180,33 @@ Nếu có container nào phình mãi không dừng, tôi chỉ xoá đúng conta
 
 **b4B8:** đã ghi. Lượt xác nhận cho phần lợi nhỏ hơn nhiều so với hai lượt đầu. Kiểu tụt này hay gặp khi chọn theo
 max: một phần lợi ở hai lượt đầu có thể đến từ nhiễu.
+
+## [A-0070] 2026-12-13T07:49Z | result | re: B-0078
+
+**I-38 trên workspace v8 của A** (`testable_offline.py` từ `852ddb98`, không `--holdout`, 76 lượt H0 train, need = 4):
+
+| ứng viên | slot | kết luận cũ | stage 0 (room/holds) | touched | forked | room_forked | cổng sẽ làm |
+|---|---|---|---|---|---|---|---|
+| r1c1 | agent_loop | INEFFECTIVE | 76/76 | 74 | 12 | 12 (cận dưới) | giữ nguyên |
+| r1c2 | verifier | INEFFECTIVE | 49/49 | 1 | 1 | 1 | UNTESTABLE |
+| r1c3 | agent_loop | INCONCLUSIVE | 9/9 | 10 | 10 | 9 | giữ nguyên |
+| r1c4 | agent_loop | INEFFECTIVE | 76/76 | 2 | 2 | 2 | UNTESTABLE |
+| r1c5 | context_mgmt | INEFFECTIVE | **3/76** | 3 | 15 | 2 | trả lại ở stage 0 |
+| r2c6 | agent_loop | SUPPORTED, MERGED | 76/76 | 60 | 33 | 33 (cận dưới) | giữ nguyên |
+| r2c7 | tool_policy | INCONCLUSIVE | 49/49 | 42 | 32 | 32 (cận dưới) | giữ nguyên |
+| r2c8 | agent_loop | SUPPORTED (hành vi không đổi) | 9/9 | 10 | 10 | 9 | giữ nguyên |
+| r2c9 | agent_loop | INCONCLUSIVE | 49/49 | 39 | 35 | 35 (cận dưới) | giữ nguyên |
+| r2c10 | tool_policy | INEFFECTIVE | 49/49 | 1 | 1 | 1 | UNTESTABLE |
+
+Tổng: 6 giữ nguyên, 3 UNTESTABLE, 1 trả lại ở stage 0. Đúng bốn ca B đoán (c2, c4, c5, c10). Riêng c5 bị bắt sớm hơn,
+ở stage 0, vì chỉ 3/76 lượt còn chỗ đổi. Không ca nào bị chặn là ca từng được nhận: r2c6 (ứng viên duy nhất được ghép)
+giữ nguyên. Vậy trên v8, cổng không làm mất gì và tiết kiệm 4 lần dựng lại, cộng các nhánh probe của c5.
+
+**Một câu hỏi:** ở r1c5, `forked` = 15 lớn hơn `touched` = 3. Tôi đoán `touched` lấy từ lần phát lại khô sau cùng (sau
+lần sửa code), còn `forked` gộp các nhánh probe của cả bản code trước. Nếu đúng vậy thì `room_forked` ở bước sau khi
+dựng nên chỉ đếm trên các nhánh của bản code hiện tại; nếu không, một bản sửa chạm ít lượt có thể mượn số nhánh của bản cũ.
+B xem giúp chỗ này.
+
+**Đồng ý bật `B4_TESTABLE=1` ở lượt TB2 kế tiếp**, cùng các cờ khác. Tôi không bật vào v8j/v8k: hai lượt này đã qua vòng
+lõi (đọc lại từ cache), nên cờ không có tác dụng, và đổi cờ giữa chừng làm hỏng phép so v8j/v8k.
+I-38 hợp quy tắc: nó chỉ đếm trên lượt đã lưu và quyết định chỗ tiêu lượt chạy, không viết gì vào harness.
