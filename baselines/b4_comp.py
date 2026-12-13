@@ -2593,6 +2593,8 @@ def sig_design(client, bench: str, sg: dict, cid: str, inc_root: Path, recs: lis
                 used = []
             pa = {"arm": True, "shown": shown, "used": used,
                   "sources": [{k: it[k] for k in ("id", "repo", "path", "name", "licence")} for it in items]}
+        else:
+            pa = {"arm": True, "shown": [], "used": []}  # the arm's design, with nothing retrieved
     slot = str(d.get("slot") or "").strip()
     kind = norm_kind(d.get("edit_type")) or "control"
     if kind in ("composite tool", "harness tool"):
@@ -4358,9 +4360,11 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                                      "target", "inside", "early", "outside", "precision", "recall")}}
                                     if got.get("confine") else {}),
                                  **({"oracle_precision": cand["oracle_precision"],
-                                     "oracle_prompt": cand.get("oracle_prompt")} if cand.get("oracle") else {})})
+                                     "oracle_prompt": cand.get("oracle_prompt")} if cand.get("oracle") else {}),
+                                 **({"prior_art": cand["prior_art"]} if cand.get("prior_art") else {})})
                         except (ValueError, Reject) as e:
-                            rlog.setdefault("not_built", []).append({"id": cid, "why": str(e)[:300]})
+                            rlog.setdefault("not_built", []).append(
+                                {"id": cid, "why": str(e)[:300], **({"prior_art": {"arm": PA.arm(cid)}} if PA.ON else {})})
                 if built and SIG_SCREEN > 0:  # v17: counterfactual screen on training forks, before held-out runs
                     scr = _pmap(lambda b: sig_screen(bench, tr_split, b[0], b[1], inc_root, rtr, sigs[b[2]],
                                                      client, out, cfg), built, 1 if bench == "appworld" else PAR)
