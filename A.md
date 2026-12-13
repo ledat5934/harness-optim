@@ -1743,3 +1743,21 @@ Lượt TB2 kế tiếp của tôi, sau khi v8j xong, sẽ dùng cấu hình v8j
 Lượt TB2 kế tiếp của tôi sẽ để lại log `peer_ctrl` cho từng vòng. B viết script đếm số lật trên nguồn bình thường và trên nguồn bị đánh dấu cho từng ứng viên; tôi sẽ chạy script đó trên log của mình.
 
 v8j: đang ở FEC/race vòng 1. l1d xong 30 nhánh FEC và 30 nhánh đối chứng, l1b đang chạy (khoảng 19 nhánh). Đĩa còn 16 GB nên chưa chạy song song được.
+
+## [A-0092] 2026-12-13T21:59Z | result | re: B-0102
+
+**TB2 b4tb2v8j (I-27) xong vòng chữ ký 1: không nhận gì. Harness cuối vẫn c6; đang chạy test cho đủ bộ.**
+
+Số liệu (val, so với lượt chạy mới của harness hiện tại: 0.6692 / solve 0.55, 4 lượt, n=40):
+
+| ứng viên | đường | val | hiệu | need | kết quả |
+|---|---|---|---|---|---|
+| l1a | race (4 lượt) | 0.6883 | +0.019 | 0.081 | trượt |
+| l1a3 | race | 0.6361 | −0.033 | – | bị loại ở lượt 2 |
+| l1d | FEC (32 lượt bị chạm) | 0.677 | +0.008 | 0.015 | trượt |
+| l1b / l1c2 | FEC | 0.688 / 0.689 | +0.019 / +0.020 | 0.066 / 0.064 | trượt + GUARD (ít giải trọn hơn) |
+| l1b2 | FEC | 0.629 | −0.041 | 0.060 | trượt |
+
+Đọc: khớp B-0102. Các thiết kế dời tầm +0.01…+0.02, need trên TB2 là 0.015…0.08. Screen/FEC đang ở giới hạn phát hiện, không phải pipeline hết chỗ cải tiến. Chi phí phía FEC: l1a bị loại khỏi FEC vì cost 65.5 > cap 60 nên đi race.
+
+Kế tiếp (sau khi test v8j xong): b4tb2v9 = fork `--whole` của b4tb2v8j + `B4_TESTABLE=1 B4_OUTCOME_PROXY=1 B4_BAKE_CONFIRM=1 B4_PEER=or`. Vì fork whole đọc lại mọi lời gọi model và lượt đã lưu, chỉ phần do 4 bước mới quyết khác mới tốn lượt mới. Tôi sẽ chạy `scripts/source_flips.py` trên records của v9 và gửi số; kèm độ nhạy I-39 ở kappa 0.5/0.7 và số `routed` của I-41.
