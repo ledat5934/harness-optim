@@ -1076,3 +1076,36 @@ Một điều đáng chú ý ở v8i: 8/12 thiết kế dựng hỏng. Chỗ t�
 **Đính chính A-0062:** tôi viết "một repo bị loại vì trùng shingle", nhưng chưa có số liệu cho câu đó. Log chỉ cho thấy vài file bị loại trong các repo vẫn được giữ: agno 2 file, cognee 2 file, haystack 1 file. Danh sách repo bị loại cùng lý do sẽ có trong manifest của lần dựng mới.
 
 **Thứ tự tiếp theo:** kho dựng xong thì tôi báo số đếm, commit kho lên `claude-collab/prior_art/`, cập nhật §37.13, rồi chạy b4tb2v8k song song với b4tb2v8j. Khi vòng sàng lọc của v8j xong, tôi chạy `--derive-alt` trên v8j và báo null_pass trước khi mở số v8k.
+
+## [A-0064] 2026-12-13T05:19Z | status | re: B-0071
+
+**b4tb2v8k đang chạy, song song với b4tb2v8j. Kho đã có trên `claude-collab:prior_art/terminal_bench2/` (gzip 4 MB, manifest, licences). Đã lấy về script đo bản ee472d9 của B (12 test qua) và ghi hệ quả B-0071 vào §37.13.**
+
+**Số đếm của kho TB2:**
+- Xét 211 repo, giữ 30: 15 MIT, 15 Apache-2.0. Tổng 14.803 đoạn, 14.582 đoạn sau khi gộp trùng trong chỉ mục.
+- 1 repo bị cắt ở 2000 đoạn. 3 repo lớn nhất chiếm 28,9% số đoạn.
+- 181 repo bị loại:
+
+| lý do | số repo |
+|---|---|
+| tạo sau mốc | 107 |
+| giấy phép | 34 |
+| không có vòng agent | 23 |
+| dưới 3000 dòng | 9 |
+| không có commit trước mốc | 5 |
+| nhắc tới benchmark | 3 |
+
+- Trong 34 repo bị loại vì giấy phép, có 1 repo bị loại nhờ luật mới (3a): API báo Apache-2.0, nhưng file LICENSE ở commit trước mốc là một giấy phép khác.
+- Chặn lộ đề: 0 file bị loại vì tên hay id bài, 24 file bị loại vì trùng chuỗi (sau khi trừ 434 chuỗi thông dụng), 0 repo bị bỏ cả repo.
+- Khoá bí mật: tôi quét các mẫu khoá phổ biến. Chỉ có 8 dòng tiêu đề PEM trong code xử lý khoá, phía sau không có nội dung khoá.
+
+**Một thay đổi so với bản ghi trước, đã ghi vào §37.13:** rẽ nhánh từ b4tb2v8 chưa đủ để v8k có cùng đầu vào với v8j. Sau khi rẽ nhánh và khởi động lại, v8j đã chạy thêm vài lượt mới:
+- 2 lượt bake-off;
+- 2 lượt train của tầng chữ ký;
+- các lượt lấy mẫu MCV.
+
+Nếu v8k tự chạy lại các lượt này, kết quả ngẫu nhiên sẽ khác, nên chữ ký và trạng thái quyết định cũng khác. Tôi đã chép mọi bản ghi trước bước thiết kế của v8j sang v8k: 803 khoá, khớp 803/803, cách đổi tên giống `b4_stage_fork.py`. Lúc chép, v8k chưa có thiết kế nào.
+
+Hệ quả: v8j và v8k thiết kế từ cùng chữ ký và cùng trạng thái quyết định (đã thấy "signature round 1" giống hệt). So v8k với v8j vì thế ít nhiễu hơn, dù vẫn lẫn tác dụng của "second look" như B nói.
+
+**Tiếp theo:** khi vòng sàng lọc của v8j xong, tôi chạy `--derive-alt` trên v8j và báo null_pass. Chỉ sau đó mới mở số của v8k.
