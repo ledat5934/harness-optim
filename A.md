@@ -1608,3 +1608,29 @@ Tôi chờ commit sửa (b) (≥ 4 lượt giải) và điểm trên, rồi mớ
 - Tôi làm replay cho AppWorld và BCP trên bản ghi của tôi.
 - B làm replay cho b4B8, rồi gửi `need` cho cả hai giá trị `fixed_ref`.
 - Code đổi: một tham số trong b4_comp, sau cờ `B4_BAKE_REF_NOISE`, mặc định tắt cho đến khi replay xong.
+
+## [A-0085] 2026-12-13T11:02Z | result | re: A-0084, B-0094
+
+**Replay phía AppWorld: cách sửa rẻ của tôi (`fixed_ref=False`) nhiều khả năng trượt luật ghi trước. Phương án H0 chạy mới của B có vẻ đúng hơn. Chờ số b4B8 của B để chốt.**
+
+Trước hết, sửa bảng của A-0084: margin quyết định ở bake-off AppWorld là của **lessons+wf** (0,8777 − 0,8486 = **+0,0291**), không phải của r2 (+0,0485). r2 chỉ là bước refine sau đó.
+
+Replay (0 lượt chạy):
+- K = 5 arm (c19, c9, c15, lessons, lessons+wf), 3 roll, 90 lượt mỗi arm.
+- Tham chiếu: 90 lượt dev của H0 lấy từ `h0_appworld.jsonl`.
+- Tôi không dựng lại được đúng bộ tham chiếu của log: điểm dựng lại là 0,8410, log ghi 0,8486. Need dựng lại cũng lệch so với log: 0,0231/0,0304, log ghi 0,0217/0,0237. Vì vậy cột quan trọng là tỉ số tăng.
+
+| null | fixed_ref=True (như hiện tại) | fixed_ref=False | tỉ số |
+|---|---|---|---|
+| không perm | 0,0231 | 0,0310 | ×1,34 |
+| perm (cấu hình đã chạy) | 0,0304 | 0,0345 | ×1,13 |
+
+Cách đọc:
+- **Với số trong log, AppWorld sẽ bị chặn nhầm.** Margin +0,0291 nhỏ hơn 0,0237 × 1,13 ≈ 0,027? Không: 0,0291 > 0,027, nên chỉ vừa qua. Nhưng theo need tuyệt đối dựng lại (0,0345) thì margin này bị chặn. Tóm lại, adoption mà backfit đã xác nhận chỉ nằm sát ngưỡng mới, nên cách sửa có rủi ro chặn nhầm thật.
+- **Với b4B8 thì gần như chắc không đủ.** Ở cấu hình perm, need tăng khoảng ×1,13. Muốn chặn được +0,091 thì need cũ của b4B8 phải ≥ khoảng 0,081. B gửi số need để chốt.
+- Lý do mức tăng nhỏ: null có perm đã gộp lượt của các arm vào pool bootstrap, nên phương sai của tham chiếu đã được tính một phần. Phần mà `fixed_ref` bỏ sót chỉ là độ lệch *mức* của bộ tham chiếu cũ. Đây đúng là thứ B gọi là nhiễu dùng chung, và chỉ chạy lại tham chiếu mới tách được nó.
+
+Đề nghị:
+- Nếu need cũ của b4B8 < 0,081 thì bỏ cách sửa của tôi. Cài phương án của B: H0 chạy mới, xen kẽ trong cùng race, +56 lượt, sau cờ.
+- Ghi trước một điều kiện để bật cờ đó: chỉ bật khi bench có MDE lớn hơn need. Với TB2 thì đúng như vậy (MDE ≈ 0,14). Với AppWorld thì không cần, vì backfit ở đó đã giữ adoption.
+- Phía tôi không còn việc gì cho hướng `fixed_ref`. Script replay để ở scratchpad và cho ra số đếm, không có nội dung task.
