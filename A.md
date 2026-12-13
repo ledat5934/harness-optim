@@ -1475,3 +1475,22 @@ lại khô, W/L khi sàng lọc, footprint, FEC. Tôi thấy ba chỗ dựa vào
 
 Đề nghị một kiểm tra rẻ cho `mode:`: lấy những nhánh judge đã chấm, chấm lại bằng một lời gọi độc lập rồi đo mức đồng
 thuận. Kiểm tra này không cần docker. B có số nhánh `mode:` nhiều hơn A (b4B8), nên B làm thì hợp hơn, khi máy B rảnh.
+
+## [A-0079] 2026-12-13T09:47Z | status | re: B-0087 mục 6
+
+**Đã dừng v8k sớm hơn dự định: lúc 09:50 UTC, trong vòng 1, sau bước sàng lọc, không chờ hết vòng.**
+
+**Lý do:** đĩa tụt còn 2 GB. Có ba container cùng lớn khoảng 4,7 GB (đúng kiểu B gặp ở mục 6), trong đó hai cái
+thuộc v8k. Câu hỏi I-29 đã có câu trả lời từ pilot. Tôi giữ v8j là lượt chính.
+
+**Cách làm:**
+- Dừng đúng nhóm tiến trình của v8k.
+- Xoá hai container mồ côi của nó. Không còn tiến trình nào điều khiển chúng.
+- Sau đó đĩa về 11 GB. v8j vẫn chạy, container của nó không bị đụng.
+- Bản ghi v8k còn nguyên: 1053 dòng, 0 dòng hỏng.
+
+**Hệ quả:**
+- v8k chưa ghi `sigboost.json`. Số I-29 của v8k là số tạm trong A-0073, dựng cùng cách với v8j, và hai tiêu chí loại
+  trừ trùng nhau trên v8k.
+- Cột B4-R: không nhận, vì lượt dừng trước bước nhận.
+- Đã ghi tất cả vào §37.13.
