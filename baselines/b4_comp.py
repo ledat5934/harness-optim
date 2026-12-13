@@ -161,6 +161,7 @@ from baselines import b4_graph as GR
 from baselines import b4_guard as GD
 from baselines import b4_guardrt as GRT
 from baselines import b4_testable as TS
+from baselines import b4_outcome_proxy as OP
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_prior_art as PA
@@ -649,6 +650,24 @@ def check_testable(c: dict, recs: list[dict], srows, fmap: dict) -> dict:
     mask = [TS.holds(srows(x["trajectory_path"]), test) for x in recs]
     c["testable"] = TS.stage0(c["behaviour"], c["direction"], vals, mask, TS.need(SHIFT_MARGIN, SHIFT_ALPHA), binary)
     return c["testable"]
+
+
+def check_outcome_proxy(c: dict, recs: list[dict], client, bench: str) -> dict | None:
+    """B4 I-39 stage 0 (b4_outcome_proxy): a `mode:` target judged on a sample of the incumbent's runs (cached, the
+    probes reuse it) must not be the outcome in disguise nor fail to separate failed from solved runs. Raises
+    ValueError with what was measured (the proposer answers again)."""
+    code = compile_metric(c["behaviour"])
+    if not isinstance(code, K.ModeMetric) or CL is None:
+        return None
+    paths = {x["trajectory_path"] for x in OP.sample(recs)}
+    CL.prejudge(client, bench, sorted(paths), code.name)
+    pairs = [(bool(v), OP.failed(x)) for x in recs if x.get("trajectory_path")
+             for v in [CL.judged(x["trajectory_path"], code.name)] if v is not None]  # cached judgements count too
+    c["outcome_proxy"] = chk = OP.check(pairs, c["direction"])
+    msg = OP.reject(code.name, c["direction"], chk)
+    if msg:
+        raise ValueError(msg)
+    return chk
 
 
 def step_facts(recs: list[dict], srows) -> str:
@@ -4015,6 +4034,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         check_when(c, cur, srows)
                         if TS.TESTABLE:  # I-38: and the behaviour can move there
                             check_testable(c, cur, srows, fmap)
+                    if OP.ON and CLUSTER:  # I-39: a cluster target that is the outcome itself, or separates nothing
+                        check_outcome_proxy(c, cur, client, bench)
                     c["observational"] = observe(compile_metric(c["behaviour"]), c["direction"], cur, fmap)
                     hyps.append(c)
                 except Exception as e:
