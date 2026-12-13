@@ -213,3 +213,32 @@ rounds: 2
   [b4 terminal_bench2] round 1 c5: cover=1.0 shift={'n': 12, 'before': 0.25, 'after': 0.25, 'as_predicted': 1, 'opposite': 1, 'p': 0.75, 'shifted': False} outcome={'W': 2, 'L': 2, 'n': 12, 'p': 0.6875} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
   [b4 terminal_bench2] round 1: [('c1', 'agent_loop', 'INCONCLUSIVE'), ('c2', 'context_mgmt', 'INEFFECTIVE'), ('c3', 'agent_loop', 'INEFFECTIVE'), ('c4', 'agent_loop', 'INCONCLUSIVE'), ('c5', 'tool_policy', 'INEFFECTIVE')] -> no candidate admitted
 [budget] b4[terminal_bench2] round 2 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=736568
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/evidence_check_call: +0 {'none': 7, 'help': 2, 'harm': 1}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/explore_then_verify: +2 {'help': 6, 'none': 2, 'harm': 2}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/run_evidence_search: +5 {'help': 5, 'none': 5}
+  [b4 terminal_bench2] round 2 rehearsal verifier/check_artifact_claims: +3 {'help': 3, 'none': 7}
+  [b4 terminal_bench2] round 2 rehearsal tool_policy/preserve_result_endings: +2 {'none': 8, 'help': 2}
+  [b4 terminal_bench2] round 2 rehearsal tool_policy/block_exact_repeat_calls: +0 {'none': 10}
+  [b4 terminal_bench2] round 2 rehearsal context_mgmt/compact_old_tool_pairs: +2 {'help': 2, 'none': 8}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/reserve_validation_budge: +0 {'help': 4, 'none': 4, 'harm': 2}
+  [b4 terminal_bench2] round 2 c6 agent_loop/run_evidence_search: `n_actions - distinct_actions` down obs={'mean_success': 0.059, 'mean_fail': 0.304, 'mixed_tasks': 1, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`history_chars > 12000` {'runs': 18, 'n_runs': 40, 'in_failed': 0.391, 'in_success': 0.529}
+    [c6] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The tool is offered only when accumulated result characters are strictly gre
+    [c6] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold is checked after adding each result, so search is not availabl
+    [b4B8_terminal_bench2_c6_a2_k0_af0808c2] gcode-to-text                            ok=False was=False branched=True at=8/126 tok=71213 err=
+    [b4B8_terminal_bench2_c6_a2_k0_7fc3baf1] gcode-to-text                            ok=False was=False branched=True at=4/10 tok=28264 err=
+    [b4B8_terminal_bench2_c6_a2_k0_730db8fa] overfull-hbox                            ok=False was=False branched=True at=1/31 tok=72554 err=
+    [b4B8_terminal_bench2_c6_a2_k0_c64f9484] password-recovery                        ok=False was=False branched=True at=21/37 tok=127171 err=
+    [b4B8_terminal_bench2_c6_a2_k0_c9b4f2d2] torch-pipeline-parallelism               ok=False was=False branched=True at=6/8 tok=23714 err=
+    [b4B8_terminal_bench2_c6_a2_k0_4d8d02e2] overfull-hbox                            ok=False was=True branched=True at=2/29 tok=190426 err=
+    [b4B8_terminal_bench2_c6_a2_k0_57d0cfeb] protein-assembly                         ok=False was=False branched=True at=5/11 tok=190361 err=
+    [b4B8_terminal_bench2_c6_a2_k0_6b48d2fb] vulnerable-secret                        ok=True was=True branched=True at=3/7 tok=16282 err=
+    [b4B8_terminal_bench2_c6_a2_k0_1d8d5c02] configure-git-webserver                  ok=True was=True branched=True at=4/7 tok=19009 err=
+    [b4B8_terminal_bench2_c6_a2_k0_ac55de75] adaptive-rejection-sampler               ok=True was=False branched=True at=2/10 tok=105361 err=
+    [b4B8_terminal_bench2_c6_a2_k0_597da8fb] crack-7z-hash                            ok=True was=True branched=True at=6/17 tok=107228 err=
+    [b4B8_terminal_bench2_c6_a2_k0_22f38c8f] protein-assembly                         ok=False was=False branched=True at=5/42 tok=1529123 err=
+    [c6] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
