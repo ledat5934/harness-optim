@@ -92,8 +92,10 @@ def main(argv=None) -> int:
                 continue
             if r.get("trajectory_path"):
                 outcome[r["trajectory_path"]] = bool(r.get("success")) and not r.get("error")
-    import llm as llm_mod
-    client = llm_mod.LLM()
+    client = None
+    if a.k > 0:  # --k 0: only the cached labels against outcomes and the labeller (no call)
+        import llm as llm_mod
+        client = llm_mod.LLM()
     jobs = [(i, j) for i in range(len(rows)) for j in range(a.k) if Path(rows[i]["path"]).exists()]
     for r in rows:
         r["again"] = [None] * a.k
