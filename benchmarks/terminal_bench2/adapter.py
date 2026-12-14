@@ -19,6 +19,7 @@ import io
 import tarfile
 
 import json
+import locale
 import os
 import re
 import shlex
@@ -78,6 +79,66 @@ _pulled: set[str] = set()
 def _docker(*args: str, timeout: float | None = None, input: str | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=timeout, input=input,
                           errors="replace")
+
+
+OUT_KEEP = int(os.environ.get("TB2_OUT_KEEP", str(2 << 20)))  # bytes kept from each end of one output stream
+
+
+class _Capped:
+    """One output stream of a command, read as it arrives: all of it up to 2*keep bytes, beyond that the first and
+    the last `keep` bytes. A command that prints gigabytes (an endless loop, a binary file) cannot fill the memory of
+    the process that runs the episodes; whatever a harness shows of an observation is cut from far smaller ends."""
+
+    def __init__(self, keep: int):
+        self.keep, self.head, self.tail, self.n = keep, bytearray(), bytearray(), 0
+
+    def feed(self, b: bytes) -> None:
+        self.n += len(b)
+        room = 2 * self.keep - len(self.head)
+        if room > 0:
+            self.head += b[:room]
+            b = b[room:]
+        if b:
+            self.tail += b
+            if len(self.tail) > 2 * self.keep:
+                del self.tail[:-self.keep]
+
+    def text(self) -> str:
+        if not self.tail:
+            data = bytes(self.head)
+        elif len(self.head) + len(self.tail) <= 2 * self.keep:
+            data = bytes(self.head + self.tail)
+        else:
+            tail = self.tail[-self.keep:]
+            data = (bytes(self.head[:self.keep]) + f"\n[... {self.n - self.keep - len(tail)} bytes of output "
+                    f"dropped by the environment ...]\n".encode() + bytes(tail))
+        return data.decode(locale.getpreferredencoding(False), "replace").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _run_capped(cmd: list[str], timeout: float, keep: int = 0) -> subprocess.CompletedProcess:
+    """subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout), with each output
+    stream bounded by _Capped. Same result whenever a stream is at most 2*keep bytes."""
+    keep = keep or OUT_KEEP
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    bufs = (_Capped(keep), _Capped(keep))
+
+    def pump(f, buf):
+        for b in iter(lambda: f.read1(1 << 16), b""):
+            buf.feed(b)
+    ts = [threading.Thread(target=pump, args=(f, b), daemon=True) for f, b in zip((p.stdout, p.stderr), bufs)]
+    for t in ts:
+        t.start()
+    try:
+        p.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        for t in ts:
+            t.join(5)
+        raise subprocess.TimeoutExpired(cmd, timeout, bufs[0].text(), bufs[1].text()) from None
+    for t in ts:
+        t.join()
+    return subprocess.CompletedProcess(cmd, p.returncode, bufs[0].text(), bufs[1].text())
 
 
 def list_tasks(split: str) -> list[str]:
@@ -192,7 +253,7 @@ class TB2Env:
         inner = f"timeout -k 5 {timeout} bash -c {shlex.quote(wrapped)}"
         script = f"if command -v timeout >/dev/null 2>&1; then {inner}; else bash -c {shlex.quote(wrapped)}; fi"
         try:
-            p = _docker("exec", self.name, "bash", "-c", script, timeout=timeout + 30)
+            p = _run_capped(["docker", "exec", self.name, "bash", "-c", script], timeout=timeout + 30)
         except subprocess.TimeoutExpired:
             self.counts["timeouts"] += 1
             return f"[command timed out after {timeout}s]"
