@@ -171,3 +171,18 @@ Traceback (most recent call last):
     [b4tb2v9_terminal_bench2_c6_rev_a2_k0_dbec02e9] torch-pipeline-parallelism               ok=False was=False branched=True at=1/7 tok=28532 err=
     [b4tb2v9_terminal_bench2_c6_rev_a2_k0_d9aada9e] raman-fitting                            ok=False was=False branched=True at=2/10 tok=104124 err=
     [b4tb2v9_terminal_bench2_c6_rev_a2_k0_816df004] torch-tensor-parallelism                 ok=False was=False branched=True at=1/4 tok=8447 err=
+    [b4tb2v9_terminal_bench2_c6_rev_a2_k0_cfd3e41e] gcode-to-text                            ok=False was=False branched=True at=5/19 tok=1218882 err=
+  [b4 terminal_bench2] round 2 c6: cover=0.706 shift={'n': 12, 'before': 0.333, 'after': 0.5, 'as_predicted': 2, 'opposite': 3, 'p': 0.8125, 'shifted': False} outcome={'W': 1, 'L': 1, 'n': 12, 'p': 0.75} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 2 c7 agent_loop/restart_after_stagnation: `stale_streak` down obs={'mean_success': 0.029, 'mean_fail': 0.366, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`errors_so_far >= 2 and calls_since_new >= 1` {'runs': 9, 'n_runs': 76, 'in_failed': 0.195, 'in_success': 0.029}
+    [c7] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The condition is checked on no-action responses and invalid tool calls as we
+    [c7] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The `not restarted` guard limits the action to once, as intended, but the pr
+    [c7] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `errors_so_far >= 2 and calls_since_new >= 1` holds at 40 of 887 execute
+    [b4tb2v9_terminal_bench2_c7_a3_k0_699ce719] merge-diff-arc-agi-task                  ok=True was=True branched=True at=4/13 tok=82125 err=
+  [b4 terminal_bench2] round 2 c7: cover=0.017 shift={'n': 1, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 1, 'p': 1.0} -> UNTESTABLE: the code changed 1 saved runs, and the behaviour can move the predicted way in only 0 of them; the probe needs 4 (0 wins / 0 losses on its branches, too few to carry it). Not revised; the hypothesis itself is untested
+  [b4 terminal_bench2] round 2 c8 verifier/require_post_error_check: `finish_rejects` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 7, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`is_finish and errors_so_far > 0 and since_error < step` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
