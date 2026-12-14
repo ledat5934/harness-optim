@@ -65,3 +65,42 @@ Traceback (most recent call last):
     [b4tb2v9_terminal_bench2_c3_rev_a2_k0_85c5a539] path-tracing-reverse                     ok=False was=False branched=True at=1/8 tok=42910 err=
     [b4tb2v9_terminal_bench2_c3_rev_a2_k0_317a2ce3] password-recovery                        ok=False was=False branched=True at=1/18 tok=54948 err=
     [b4tb2v9_terminal_bench2_c3_rev_a2_k0_2da7517a] dna-assembly                             ok=False was=False branched=True at=1/37 tok=141573 err=
+== resumed after OOM kill (giant command output); output capture now bounded Mon Dec 14 00:04:50 UTC 2026
+== B4 TB2 b4tb2v9 = whole fork of b4tb2v8j + I-38 TESTABLE + I-39 OUTCOME-PROXY + I-40 BAKE-CONFIRM + I-41 PEER-OR Mon Dec 14 00:04:50 UTC 2026
+shared H0 terminal_bench2: train=76 val=20 test=33
+rounds: 2
+  [b4 terminal_bench2] finish tool: 'finish'; H0 runs ended by: finish 76
+[budget] b4[terminal_bench2] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=815588
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/explore_then_verify: +2 {'help': 4, 'none': 5, 'harm': 1}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/track_evidence_state: +3 {'help': 7, 'harm': 2, 'none': 1}
+  [b4 terminal_bench2] round 1 rehearsal verifier/reject_unverified_finish: +8 {'help': 8, 'none': 2}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/recover_after_errors: +3 {'help': 3, 'none': 7}
+  [b4 terminal_bench2] round 1 rehearsal tool_policy/preserve_error_context: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 1 c1 verifier/reject_unverified_finish: `finish_rejects` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 7, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`is_finish and errors_so_far >= 1` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not require errors_so_far >= 1 to act: it can reject a finish with no e
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Only acts when the error count increases since the prior check, so later fin
+    [c1] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+    [c1] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+  [b4 terminal_bench2] round 1 c1: cover=0.017 shift={'n': 1, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 1, 'p': 1.0} -> UNTESTABLE: the code changed 1 saved runs, and the behaviour can move the predicted way in only 1 of them; the probe needs 4 (0 wins / 0 losses on its branches, too few to carry it). Not revised; the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c2 tool_policy/preserve_error_context: `n_errors` up obs={'mean_success': 0.971, 'mean_fail': 1.902, 'mixed_tasks': 7, 'agree': 2, 'disagree': 3, 'score': -0.2} when=`is_error` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c2] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- the code acts when `The latest result's observation matches the start-anchor
+    [c2] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Only short observations containing one of six specified words bypass truncat
+    [c2] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_error` holds at 112 of 887 executed calls, in 49 of 76 saved runs (f
+  [b4 terminal_bench2] round 1 c2: cover=0.017 shift={'n': 1, 'before': 0.0, 'after': 2.0, 'as_predicted': 1, 'opposite': 0, 'p': 0.5, 'shifted': False} outcome={'W': 0, 'L': 1, 'n': 1, 'p': 1.0} -> UNTESTABLE: the code changed 1 saved runs, and the behaviour can move the predicted way in only 1 of them; the probe needs 4 (0 wins / 1 losses on its branches, too few to carry it). Not revised; the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c3 agent_loop/track_evidence_state: `mode:unvalidated_heuristic_revision` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 11} when=`step >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is updated only for non-finish calls, so it does not cover every 
+    [c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is built from str(observation) and truncated to 220 characters, s
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is shown from step 1 on every turn, including runs with no errors
+    [c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Ledger updates only after executed calls, so tool replies for unavailable to
