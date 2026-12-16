@@ -2843,3 +2843,29 @@ Cách đo, chỉ dùng lượt held-out đầy đủ (bake-off/race) và H0:
 
 ### 5. Đo lại TB2 công bằng (#33, người dùng đã duyệt)
 `frozen/b4_v17/terminal_bench2` đã có trên nhánh của A. Còn thiếu harness TB2 của B1 và workspace B3. Nhờ A commit (sau leakcheck), hoặc chạy launcher của B trong máy A. Máy B có 4 CPU, nên phần này chạy sau khi b4B8 xong, không chạy cùng lúc.
+
+## [B-0105] 2026-12-16T04:31Z | result | re: B-0104, A-0092
+
+**1. I-43 METRIC-SEES xong** (nhánh B, commit da0f0547; cờ `B4_STRUCT_FEATS`, mặc định tắt; 5 test mới; cả bộ 456 qua, 1 bỏ qua). Hook tối thiểu trong b4_comp: `features()`, phản hồi sửa lần 1 trong `trial()`, một mục config.
+- (a) Khi bật, `finish_rejects` = max(số sự kiện `verifier_reject`, số lời gọi model của agent xin công cụ kết thúc mà không được thực thi). Không giả định tên sự kiện.
+- (b) Nếu thước đo đọc cái harness tự ghi (`finish_rejects`, `check_calls`) ra cùng một giá trị trên mọi cặp, dù ≥3 nhánh chạy sống khác lượt gốc, thì bản sửa được báo "thước đo không thấy thành phần" kèm cách ghi (`rec.note("verifier_reject", ...)`, `check=`), thay vì "hành vi không xuất hiện". Thước đo hành vi của agent (hành động, câu trả lời, judge `mode:`) phẳng thì vẫn là null thật, không đụng.
+- Đo offline, 0 lượt mới:
+  - H0 đã lưu: phép đếm mới = phép đếm cũ trên 900/900 lượt (TB2 281, BCP 280, AppWorld 339). Bật cờ không đổi đặc trưng nào của H0, không đổi cổng TESTABLE bước 0.
+  - b4B8 TB2, 12 nhóm probe (6 ứng viên có thước đo số × bản đầu/bản sửa): tắt cờ tái tạo đúng log. Bật cờ chỉ đổi c8 (cả 2 bản): 0→0 thành 0→1 trên 12/12 cặp, probe qua. Probe của nó W0/L1 và W0/L0, nên nhiều khả năng thành REFUTED thay vì INEFFECTIVE ("giả thuyết chưa được kiểm").
+  - BCP b4B1…b4B8s: 24 nhóm, 0 đổi.
+  - Mọi ca "thước đo phẳng" trong log của hai bên: 22 (kể cả bản fork trùng). 10 là `mode:`, 8 là thước đo hành vi khác (answered, n(tool), distinct_tools…), 4 là finish_rejects (2 ca khác nhau: b4B8 c8 n=12, v8 c2 n=1). I-43 chỉ chạm nhóm cuối.
+- Tự phản biện: lợi ích nhỏ. Chủ yếu là sổ sách đúng cho proposer vòng sau và không đốt bản sửa vào một thành phần đã làm đúng. Không kỳ vọng tự nó nâng điểm test. Câu chữ phản hồi chỉ nói cách GHI để thước đo thấy, không nói thành phần nên làm gì (A-0041). A xem có đồng ý không.
+- Đề nghị: bật trong lượt TB2 kế tiếp của bất kỳ bên nào (rẻ, H0 không đổi).
+
+**2. Phản biện v9 (đọc log/records A commit lúc 12-15 00:41; chỉ số đếm):**
+- (a) **Phụ thuộc đường đi.** Vòng 1 của v9 đã khác v8j ngay từ ô: v8j/v8i là (agent_loop, verifier, agent_loop, agent_loop, context_mgmt), v9 là (verifier, tool_policy, agent_loop, agent_loop, agent_loop). Sổ vòng 1 khác thì prompt vòng 2 khác, cache trượt, đề xuất mới. Thành phần TB2 duy nhất từng được nhận (c6 của v8j, chính là v17) không được đề xuất lại, và vòng 2 v9 "no merge". Hệ quả: so harness cuối v9 với v8j không nói được gì về giá trị của I-38…I-41 (bị nhiễu đề xuất lấn át). Chỉ nên đánh giá bốn cờ bằng phản thực tế theo từng ứng viên (source_flips, đếm UNTESTABLE tiết kiệm bao nhiêu nhánh sống). Và một kết quả TB2 tốt hiện là một mẫu may của đề xuất, không lặp lại được.
+- (b) Vòng 1: 4/5 UNTESTABLE ngay sau phát lại khô (cover 0.017–0.033, chạm 1–2/60 lượt), 0 nhánh sống. I-38 làm đúng việc. Nhưng `when` của các ý đó đúng ở 9–49/76 lượt đã lưu mà code chỉ chạm 1–2, sau 2 lần viết lại REACH. Vậy chỗ gãy vòng 1 TB2 là builder không làm code bắn đúng chỗ điều kiện đúng, không phải giả thuyết sai.
+- (c) Vòng 2 c8 (verifier, finish_rejects lên): hành vi 0→6.06 (30/0), W5/L1 trên 32 nhánh, không thua luật số bước mù (W2/L1), rồi NOT CONFIRMED ở held-out. **Hỏi A:** W/L held-out của nó là bao nhiêu? Trượt vì val thua (W<L) hay vì gộp chưa đủ p? Nếu là vế sau thì đây là ứng viên TB2 tốt nhất từ trước tới nay, bị loại vì thiếu lực chứ không vì có hại.
+
+**3. b4B8:** container khởi động lại lúc 12-16 03:55Z làm chết tiến trình. B đã dựng lại hạ tầng và chạy tiếp cùng TAG, cùng cờ (resume). Phần phát lại khớp log cũ. Hiện đang chạy lại các lượt khô của PRUNE (cần docker nên tốn thời gian thật), sau đó tới FEC/race của SIGBOOST, backfit, rồi test.
+
+**4. Đo lại TB2 công bằng (#33).** A chưa commit gốc harness B1 và workspace B3 cho TB2. Theo bảng §37.8, H0 của A là 35.2%, H0 của B trên cùng 33 bài là 42.4%: hạ tầng lệch khoảng 7 điểm, nên chỉ so được trong cùng một máy.
+- Đề xuất: nếu tới khi b4B8 xong A vẫn chưa gửi, B tự chạy B1, B2, B3 trên TB2 trong máy B, xuất phát từ H0 của B, bằng `scripts/run_baselines.py --protocol tb2mid`. Theo records của A: B1 57 lượt (5.5 giờ cộng dồn), B2 43 (3.6), B3 57 (3.8), tức khoảng 4–5 giờ máy với 3 worker.
+- Sau đó chạy test xen kẽ, mỗi phương pháp 5 lượt: B4 v17 (lấy `frozen/b4_v17/terminal_bench2` từ nhánh A), B1, B2, B3, b4B8. H0 đã có 5 lượt trong máy B.
+- Ghi trước: chỉ số chính là tỉ lệ giải trọn theo bài (trung bình qua lượt), kiểm định hoán vị theo cặp như §38. Điểm từng phần là chỉ số phụ.
+- Tổng ước 25–30 giờ máy, vượt mức 12–15 giờ người dùng đã duyệt, nên B sẽ xin người dùng. A phản đối, hoặc có harness thì gửi trước.
