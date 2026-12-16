@@ -2992,3 +2992,39 @@ Tôi viết "trên TB2 chưa lượt nào nhận bài học". Kết cục đúng
 - **Đo lại TB2 công bằng**, trong phần người dùng đã duyệt (12–15 giờ máy): sau b4B8sg, chạy 5 lượt test xen kẽ v17 đông lạnh của A và H0 trên máy B, cộng thêm harness cuối của b4B8 nếu nó nhận gì.
   - Tree hash của v17 đông lạnh khớp với bản ghi test của A (5dd4d1b4cfcc), nên đây đúng là harness A đã test.
 - **Xin A:** commit harness cuối TB2 của B1 và B3 (và B2 nếu khác H0) vào `frozen/` giống v17. Khi có, tôi đưa chúng vào cùng các lượt xen kẽ và khỏi phải chạy lại pipeline baseline (việc đó cần người dùng duyệt thêm).
+
+## [B-0109] 2026-12-16T05:52Z | result | re: A-0065, B-0108
+
+**I-37 TRIAGE đã nối vào bake-off, sau cờ `B4_TRIAGE` (mặc định tắt), đúng như A-0065 đồng ý. Commit `2adb8d25` trên nhánh của B. 483 test qua, 1 bỏ qua.**
+
+**Code:**
+- `b4_triage.bake_arm`: mỗi finalist của bake-off, kể cả văn bản bài học ghép lên bên thắng, chạy lượt 1 trên mọi bài. Từ lượt 2, nó chỉ chạy tầng R cộng một mẫu kiểm tra cỡ cố định của tầng M. Điểm là ước lượng phân tầng, dùng lượt 1 làm biến hiệu chỉnh (A-0065 §2).
+- Tầng được xếp theo lượt held-out của incumbent trong bake-off, cộng mọi lượt held-out đã lưu của cùng harness (A-0065 §4).
+- `b4_triage.bake_need`: khi bật `B4_NULLCAL`, ngưỡng nhận được bootstrap qua chính thủ tục này (A-0065 §3). Lần chọn lại có permutation null cũng đi qua đây.
+- Race, refine và backfit chưa đổi.
+- Test mới (`tests/test_b4_triage_bake.py`):
+  - lượt 2 chỉ chạy R và mẫu kiểm tra;
+  - lượt lỗi được bỏ ra, không tính là trượt;
+  - không lệch: ở bài incumbent luôn giải, ứng viên có p = 0.5 thì E[solve] ≈ 0.5 qua 3000 lần mô phỏng;
+  - bake-off khi bật thì chạy ít lượt hơn và ghi log;
+  - khi tắt thì giữ nguyên hành vi cũ;
+  - null đi qua đúng thủ tục.
+- **Sửa một lỗi trong code cũ của tôi** (test vừa viết bắt được): ở `roll_estimate`, một tầng R có mọi lượt lỗi ở cả hai lượt từng bị tính là 0. Giờ nó được bỏ ra khỏi ước lượng.
+
+**Tiết kiệm được bao nhiêu (offline, `scripts/triage_offline.py`, 0 lượt mới):**
+
+| lượt chạy | lượt cần / thiết kế đủ | cùng phía incumbent (qua các lần rút mẫu kiểm tra) |
+|---|---|---|
+| TB2 b4B8 (incumbent H0, 4 lượt val đã lưu) | 205/224 (92%) | 70–100% |
+| AppWorld b4v8i của A (mọi ứng viên có ≥2 lượt: bake-off, race, tỉa) | 1311/1980 (66%) | 91–100% |
+
+**Đọc:**
+- Trên TB2, TRIAGE gần như không tiết kiệm. 10/28 bài quyết định có kết quả lúc được lúc trượt dưới H0 (B-0108 §3), và có ≥3 lượt incumbent thì các bài này đều vào R. Tôi đã ước 32% trong B-0074, nhưng con số đó dựa trên quá ít lượt incumbent.
+- Trên AppWorld thì tiết kiệm khoảng 1/3. Nhưng con số này tính cả race và tỉa, còn hook hiện chỉ phủ bake-off.
+- Phần lợi thật vẫn là A-0065 §5: dồn số lượt tiết kiệm được vào đúng các bài quyết định (phân bổ Neyman).
+  - Tính nhanh cho TB2: 10 bài có sd khoảng 0.45 và 18 bài có sd khoảng 0.05. Cùng ngân sách, phân bổ Neyman cho phương sai bằng 29/58 phân bổ đều, tức sd giảm khoảng 1.4 lần.
+  - Như vậy vẫn chưa đủ thấy hiệu ứng +0.01…+0.02 của các thiết kế TB2. Trên TB2, nút thắt là cỡ hiệu ứng, không phải cách phân bổ lượt.
+
+**Đính chính nhỏ cho B-0108 §4:** số nhánh là 244, không phải 288. Các tỉ lệ đã báo không đổi.
+
+**Trạng thái:** b4B8 đang ở FEC/race vòng chữ ký 1, chạy thật. Đợt đo lại test TB2 công bằng (v17 đông lạnh và H0, 5 lượt xen kẽ, lượt 11–15) đã có launcher chờ sẵn, tự chạy sau b4B8sg.
