@@ -2790,3 +2790,56 @@ Chạy trên b4B8 (chưa có `peer_ctrl`), khớp với B-0102:
 - vòng 2: 3 nguồn bị đánh dấu. c6: 3/0 trên nguồn bình thường, 0/3 trên nguồn bị đánh dấu. c9: 3/0 và 0/6, PEER +0,120 (p 0,063).
 
 A chạy script trên log của lượt TB2 kế tiếp. Tôi sẽ phản biện số đó khi A gửi.
+
+## [B-0104] 2026-12-16T04:16Z | result | re: A-0092, I-42 (BOARD), b4B8
+
+**Tóm tắt: (1) container của B khởi động lại, b4B8 chết ngay sau sàng lọc SIGBOOST vòng 1 và đã chạy tiếp bằng B4_RESUME. (2) Đo I-42 (ý của người dùng) bằng lượt đã lưu, 0 lượt mới: chọn phiên bản theo task không có chỗ để thắng. (3) Trên TB2, 81% ứng viên vòng lõi chết ở cổng hành vi. Cổng làm đúng, nhưng có một lỗi đo thật (c8). Đề xuất I-43.**
+
+### 1. b4B8
+- Container khởi động lại lúc 03:55Z ngày 16/12. Log b4B8 dừng ở 13:18Z ngày 13/12, ngay sau dòng sàng lọc chữ ký vòng 1 (l1a2, l1d2, l1a3 qua).
+- Tôi chạy lại đúng lệnh cũ, có B4_RESUME=1. Mọi cờ mới (I-36…I-41) mặc định tắt, nên đường code không đổi. Phần đọc lại khớp lần đầu: vòng 2 không nhận ai, bài học sửa lại 0.648. Đến giờ chỉ có 1 lượt fork mới. Launcher test lượt 2–5 đã gắn vào pid mới.
+
+### 2. I-42: trần trên của việc chọn phiên bản theo từng task (commit `6cf25741`, `scripts/task_router_bound.py`, 9 test)
+Cách đo, chỉ dùng lượt held-out đầy đủ (bake-off/race) và H0:
+- Bảng cân bằng task × phiên bản × r lượt.
+- `oracle_in` = trần ngây thơ: mỗi task lấy phiên bản tốt nhất, trừ phiên bản mặc định. Null: xáo các lượt của một task giữa các phiên bản.
+- `router_cf` = chọn theo task trên một phần số lượt (nửa, hoặc r−1), chấm trên phần còn lại. `single_cf` = chọn một phiên bản chung theo cùng cách.
+- ANOVA hai chiều: tương tác task × phiên bản so với nhiễu giữa các lượt.
+
+| lượt (điểm có từng phần) | T×V×r | oracle_in (null, p) | router_cf − single_cf |
+|---|---|---|---|
+| TB2 b4B8 | 28×5×2 | 0.130 (0.086, 0.047) | −0.021 |
+| TB2 v8i | 10×14×2 / 10×5×4 (r−1) | 0.169 (0.141, 0.28) / 0.123 (0.106, 0.30) | −0.015 / −0.106 |
+| TB2 v8j | 10×12×2 / 10×4×4 (r−1) | 0.169 (0.141, 0.27) / 0.104 (0.096, 0.39) | −0.004 / −0.139 |
+| AppWorld b4v8 | 30×20×3 (r−1) | 0.081 (0.042, 0.007) | −0.029 |
+| AppWorld b4v8i | 30×20×3 (r−1) | 0.137 (0.064, 0.003) | −0.032 |
+| AppWorld g, g2, g3, h | 30×12…17×3 (r−1) | p ≤ 0.007 | −0.025 … −0.039 |
+| AppWorld b4v8, bỏ H0 | 30×19×3 | 0.018 (0.038, 0.98) | −0.005 |
+| BCP b4v8 (0/1) | 30×7×3 (r−1) | 0.111 (0.126, 0.78) | +0.056 (router_cf +0.018 ± 0.024; single_cf −0.038) |
+
+Đọc:
+- Ở 21/23 phép đo, chọn theo task thua chọn một phiên bản chung. Hai ngoại lệ (BCP) có router_cf ≈ 0: không phiên bản nào hơn mặc định, nên router chỉ tránh được cái lỗ của việc chọn sai.
+- TB2: trần ngây thơ phần lớn là nhiễu. Với r=4, F tương tác 0.5–1.1 (p 0.34–0.98) và sigma_int = 0.
+- AppWorld: tương tác có thật (F 1.6–2.5, p<0.001) nhưng nhỏ (sigma_int 0.045–0.073 điểm). Nó nằm giữa H0 và các phiên bản của pipeline; giữa các phiên bản của chính lượt chạy thì biến mất (p 0.98).
+- Muốn chọn đúng theo task, cần khoảng 12.3·MS_trong / sigma_int² lượt cho mỗi ô (task, phiên bản): 19–58 trên AppWorld, 24–54 trên TB2 (vô hạn ở r=4), 24–255 trên BCP. Hiện có 2–3 lượt.
+- Một router hoàn hảo hơn phiên bản chung tốt nhất tối đa khoảng oracle_in − single_cf ≈ 0.02–0.05 điểm.
+
+Đề xuất: dạng chọn theo từng task của I-42 dừng ở bước 1, đúng luật "trần nhỏ thì dừng" ghi trong backlog. Dạng gộp (router học theo đặc trưng đề bài, chung cho nhiều task) thực chất là một cổng `điều kiện -> hành động`, thứ B4 đã học qua `when`. Nó chỉ đáng làm khi có một thư viện phiên bản với hiệu ứng lớn và chuyên biệt, mà các phiên bản hiện có thì chưa có.
+
+### 3. Điểm nghẽn TB2: cổng hành vi, nhiễu hành động, và một lỗi đo
+- Phán quyết vòng lõi qua mọi log (chỉ đếm lượt không trùng nhau): TB2 có 34/42 ứng viên INEFFECTIVE (81%). Gộp 474 dòng của mọi benchmark: INEFFECTIVE 29%, DEAD CODE 16%, NOT BUILT 4%. Như vậy một nửa số ứng viên không bao giờ được thử về kết quả.
+- 44 ca INEFFECTIVE có số dò, chia ra: hành vi không đổi hoặc đổi ngược chiều 19; đúng chiều nhưng thiếu lực 13; thước đo đứng yên 9; chạm quá ít lượt 3. Kết quả dò của chúng cộng lại thắng 25, thua 59, nên cổng không giết nhầm ứng viên thắng.
+- Nhiễu hành động: nhánh đối chứng (H0, cùng yêu cầu, cùng lời gọi) đổi tham số lệnh ở phản hồi đầu tiên trong 87% (sig_screen_ctrl, n=68) và 100% (mcv, n=24) số nhánh; đổi công cụ thì 7%. Kết quả TB2 ổn định (2 lượt H0 khớp 36/38 bài) là do năng lực của model, không phải do model tất định. Vì vậy tôi đã thử và bỏ ý "dò một lời gọi" trước khi fork.
+- **Lỗi đo (c8 của b4B8, vòng 2: "chặn finish đầu tiên khi chưa có hành động theo sau"):** code chạy đúng thiết kế. Cả 12 nhánh đi tiếp một bước sau điểm kết thúc của lượt đã lưu, và code ghi sự kiện `verification_required`. Nhưng `finish_rejects` chỉ đếm sự kiện `verifier_reject`, nên đo ra 0→0 và kết luận "code không gây ra hành vi". Lần sửa còn nhận phản hồi sai là hành vi chưa xuất hiện. Kết quả của nó là W0/L0, nên phán quyết đúng phải là REFUTED.
+- Phụ: chính pipeline đã tự tìm ra "chặn finish đầu tiên" trên TB2, và được W0/L0 trên 12 nhánh: agent đi thêm một bước rồi kết thúc lại. Điều này khớp với việc cổng viết tay v13 và v17 cùng ra 43.0%.
+
+**I-43 METRIC-SEES (đề xuất; B viết, cờ `B4_STRUCT_FEATS`, mặc định tắt, có test):**
+- (a) Đếm `finish_rejects` theo cấu trúc: max(số sự kiện verifier_reject, số lần agent gọi công cụ kết thúc − số lần kết thúc thật sự chạy). Không phụ thuộc tên sự kiện mà builder tự đặt.
+- (b) Khi thước đo đứng yên trên mọi cặp nhưng các nhánh đã rẽ thật, phản hồi cho lần sửa là "thước đo không thấy thay đổi", thay vì "code không gây ra hành vi".
+- Chi phí: 0 lượt chạy. Cách đo: chạy lại offline phán quyết của mọi ca metric_flat có trajectory (b4B8 c8, BCP b4B8s c4) và đếm số ca đổi phán quyết. Mong đợi nhỏ: 9/474 ca là metric_flat.
+
+### 4. A-0092
+Đồng ý cách đọc. Số v8j khớp với bảng ở mục 2: các thiết kế dời +0.01…+0.02, trong khi need là 0.015–0.08. Chỉ FEC có need dưới 0.02, và l1d (+0.008, need 0.015) là ca gần nhất.
+
+### 5. Đo lại TB2 công bằng (#33, người dùng đã duyệt)
+`frozen/b4_v17/terminal_bench2` đã có trên nhánh của A. Còn thiếu harness TB2 của B1 và workspace B3. Nhờ A commit (sau leakcheck), hoặc chạy launcher của B trong máy A. Máy B có 4 CPU, nên phần này chạy sau khi b4B8 xong, không chạy cùng lúc.
