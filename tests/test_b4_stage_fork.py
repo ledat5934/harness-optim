@@ -134,3 +134,37 @@ def test_whole_fork_can_reset_the_saved_held_out_runs_of_one_harness(tmp_path):
     assert (got["records"], got["kept"]) == (4, 3)
     new = [json.loads(l)["run_tag"] for l in (out / "b4B2_bench.jsonl").read_text().splitlines()]
     assert new == ["b4B2_bench_l1a_a2_sigtrain0", "b4B2_bench_l2b_a1_fec_k0_ab", "b4B2_bench_c1_bake0"]
+
+
+def test_fork_at_a_model_call_redoes_the_named_candidates(tmp_path):
+    out = tmp_path
+    ws = out / "runs" / "b4B8" / "tb2"
+    for d in ("roots/c6_a0", "roots/c7_a0", "roots/c7_rev_a0", "roots/c8_a0", "roots/c10_a0", "roots/l1a_a0"):
+        (ws / d).mkdir(parents=True)
+        (ws / d / "f.py").write_text("X = 1\n")
+    (ws / "roots" / "c8_a0_reply.txt").write_text("code")
+    calls = [{"tag": t, "content": str(i)} for i, t in enumerate(("b4:tb2:hyp", "b4:tb2:impl", "b4:tb2:impl",
+                                                                  "b4:tb2:impl", "b4:tb2:impl"))]
+    (ws / "llm_cache.jsonl").write_text("".join(json.dumps(c) + "\n" for c in calls))
+    (ws / "sigboost.json").write_text(json.dumps({"rounds": [{"chosen": ["l1a"]}]}))  # adopted: --whole refuses
+    recs = [_rec("b4B8_tb2_c6_a0_k0_aa", "screen", "c6", root="/x/runs/b4B8/tb2/roots/c6_a0"),
+            _rec("b4B8_tb2_c7_a0_k0_aa", "screen", "c7", root="/x/runs/b4B8/tb2/roots/c7_a0"),
+            _rec("b4B8_tb2_c7_rev_a0_k0_aa", "screen", "c7", root="/x/runs/b4B8/tb2/roots/c7_rev_a0"),
+            _rec("b4B8_tb2_c8_a0_k0_aa", "screen", "c8", root="/x/runs/b4B8/tb2/roots/c8_a0"),
+            _rec("b4B8_tb2_c10_a0_k0_aa", "screen", "c10", root="/x/runs/b4B8/tb2/roots/c10_a0"),
+            _rec("b4B8_tb2_x_bake0", "bakeoff", "lessons_wf")]
+    (out / "b4B8_tb2.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recs))
+    import pytest
+    with pytest.raises(SystemExit):
+        SF.fork(out, "tb2", "b4B8", "bad", at_call=3)  # no --redo
+    with pytest.raises(SystemExit):
+        SF.fork(out, "tb2", "b4B8", "bad", at_call=9, redo=("c8",))  # past the source's calls
+    got = SF.fork(out, "tb2", "b4B8", "b4B8sg", at_call=3, redo=("c7_rev", "c8"))
+    assert (got["records"], got["kept"], got["cache"], got["cache_kept"]) == (6, 4, 5, 3)
+    new = [json.loads(l)["run_tag"] for l in (out / "b4B8sg_tb2.jsonl").read_text().splitlines()]
+    assert new == ["b4B8sg_tb2_c6_a0_k0_aa", "b4B8sg_tb2_c7_a0_k0_aa", "b4B8sg_tb2_c10_a0_k0_aa", "b4B8sg_tb2_x_bake0"]
+    roots = sorted(p.name for p in (out / "runs" / "b4B8sg" / "tb2" / "roots").iterdir())
+    assert roots == ["c10_a0", "c6_a0", "c7_a0"]  # c1 of "c10" is not "c1": prefixes end at "_"
+    cache = (out / "runs" / "b4B8sg" / "tb2" / "llm_cache.jsonl").read_text().splitlines()
+    assert [json.loads(l)["content"] for l in cache] == ["0", "1", "2"]
+    assert not (out / "runs" / "b4B8sg" / "tb2" / "sigboost.json").exists()

@@ -16,6 +16,14 @@ source that adopted designs, but the held-out (val split) runs of the harness ro
 harness starts the next round with no saved held-out run, as the source's did when the round began. Every other
 record is kept: they are keyed by root and content hash, so a kept run is read back only for the harness it ran.
 
+`--at-call N --redo c7_rev,c8,...` (a change inside the core loop, e.g. B4_CORE_GUARD or B4_STRUCT_FEATS, whose
+first effect is known): the new TAG gets the source's first N model calls and all of its records except those of the
+named candidates or attempts (run tags and harness roots that start with one of them), whose roots are not copied
+either. Calls are read back by position (`_Replay`), so N must stop before the first call the change adds, drops or
+alters; every call after it is made anew, and the named entries must cover every candidate built after it: a branch
+is read back by candidate, attempt and source run, not by code, unless both runs set B4_REPLAY_HASH=1 and the
+saved branch carries a harness hash.
+
 `--whole` (a change to how a signature stage ends, e.g. B4_STACK_FALLBACK): the new TAG gets ALL of the source's
 model calls and records, so the whole signature stage is read back and only what the change decides differently is
 new (a test record is read back only for the harness it was run with: `_evaluate` matches its root and root hash).
@@ -89,7 +97,13 @@ def rename(rec: dict, src: str, new: str) -> dict:
     return out
 
 
-def fork(out_dir: Path, bench: str, src: str, new: str, whole: bool = False, reset_val: str = "") -> dict:
+def redone(name: str, redo) -> bool:
+    """A record's run tag (after `<TAG>_<bench>_`) or a root's name that belongs to a candidate or attempt to redo."""
+    return any(name == p or name.startswith(p + "_") for p in redo)
+
+
+def fork(out_dir: Path, bench: str, src: str, new: str, whole: bool = False, reset_val: str = "",
+         at_call: int | None = None, redo=()) -> dict:
     src_out, new_out = out_dir / f"{src}_{bench}.jsonl", out_dir / f"{new}_{bench}.jsonl"
     src_ws, new_ws = out_dir / "runs" / src / bench, out_dir / "runs" / new / bench
     if new_out.exists() or new_ws.exists():
@@ -98,24 +112,32 @@ def fork(out_dir: Path, bench: str, src: str, new: str, whole: bool = False, res
         raise SystemExit(f"no run {src} on {bench} in {out_dir}")
     c_src = src_ws / "llm_cache.jsonl"
     c_lines = c_src.read_text(encoding="utf-8").splitlines() if c_src.exists() else []
-    c = len(c_lines) if whole else cut_cache(c_lines)
-    if whole:
+    if at_call is not None:
+        if whole or not 0 <= at_call <= len(c_lines) or not redo:
+            raise SystemExit("--at-call needs 0 <= N <= the source's model calls and --redo, not --whole "
+                             "(nothing was changed)")
+    c = at_call if at_call is not None else len(c_lines) if whole else cut_cache(c_lines)
+    if at_call is None and whole:
         sb = src_ws / "sigboost.json"
         rounds = json.loads(sb.read_text()).get("rounds", []) if sb.exists() else None
         if rounds is None or (any(r.get("chosen") for r in rounds) and not reset_val):
             raise SystemExit("--whole needs a source whose signature stage ended adopting nothing (nothing was changed)")
-    elif c == len(c_lines):  # forking earlier would replay only part of the core loop, the rest made anew
+    elif at_call is None and c == len(c_lines):  # forking earlier would replay only part of the core loop
         raise SystemExit(f"{src} has not reached its signature designs yet (nothing was changed)")
     lines = src_out.read_text(encoding="utf-8").splitlines()
-    k = len(lines) if whole else cut_records(lines)
+    k = len(lines) if (whole or at_call is not None) else cut_records(lines)
+    pre = f"{src}_{bench}_"
 
     def reset(r: dict) -> bool:  # a full held-out run of the harness whose saved runs start empty
         return (bool(reset_val) and Path(str(r.get("root") or "")).name == reset_val and not r.get("fork_of")
                 and r.get("phase") in HELD_OUT)
+    def dropped(r: dict) -> bool:  # a run of a candidate or attempt the fork builds again
+        t = str(r.get("run_tag", ""))
+        return bool(redo) and t.startswith(pre) and redone(t[len(pre):], redo)
     kept = [json.dumps(rename(r, src, new)) for r in map(_parse, lines[:k])
-            if r is not None and not reset(r)]  # the source may still run
+            if r is not None and not reset(r) and not dropped(r)]  # the source may still run
     shutil.copytree(src_ws, new_ws, ignore=lambda d, names: [
-        n for n in names if Path(d).name == "roots" and DESIGN_ROOT.match(n)])
+        n for n in names if Path(d).name == "roots" and (DESIGN_ROOT.match(n) or redone(n, redo))])
     (new_ws / "llm_cache.jsonl").write_text("".join(l + "\n" for l in c_lines[:c]), encoding="utf-8")
     for f in new_ws.glob("*"):  # the source's own signature-stage reports
         if f.is_file() and (f.name == "sigboost.json" or DESIGN_ROOT.match(f.name)):
@@ -127,11 +149,18 @@ def fork(out_dir: Path, bench: str, src: str, new: str, whole: bool = False, res
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    whole, reset_val = "--whole" in args, ""
-    if "--reset-val" in args:
-        reset_val = args[args.index("--reset-val") + 1]
-        args = [a for a in args if a not in ("--reset-val", reset_val)]
+    whole, reset_val, at_call, redo = "--whole" in args, "", None, ()
+    for opt in ("--reset-val", "--at-call", "--redo"):
+        if opt in args:
+            v = args[args.index(opt) + 1]
+            args = [a for a in args if a not in (opt, v)]
+            if opt == "--reset-val":
+                reset_val = v
+            elif opt == "--at-call":
+                at_call = int(v)
+            else:
+                redo = tuple(x for x in v.split(",") if x)
     bench, src, new = [a for a in args if a != "--whole"][:3]
     from baselines import common as C
     C.use_protocol(C.PROTOCOLS[os.environ.get("B4_PROTOCOL", "medium")])
-    print(json.dumps(fork(Path(C.OUT), bench, src, new, whole, reset_val), indent=1))
+    print(json.dumps(fork(Path(C.OUT), bench, src, new, whole, reset_val, at_call, redo), indent=1))
