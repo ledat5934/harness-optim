@@ -166,6 +166,7 @@ from baselines import b4_testable as TS
 from baselines import b4_outcome_proxy as OP
 from baselines import b4_bake_confirm as BCF
 from baselines import b4_peer as PR
+from baselines import b4_metric_sees as MS
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_prior_art as PA
@@ -443,7 +444,8 @@ def features(path: str, fin: str | None) -> dict:
             "obs_chars": sum(len(str(e.get("observation") or "")) for e in acts),
             "answered": float(bool(s.get("answered"))), "answer_len": float(s.get("answer_len") or 0),
             "answer_hedged": float(bool(s.get("answer_hedged"))),
-            "finish_rejects": sum(1 for e in ev if e.get("type") == "verifier_reject"),
+            "finish_rejects": (MS.finish_rejects(ev, fin) if MS.ON  # I-43: refusals, whatever the harness calls them
+                               else sum(1 for e in ev if e.get("type") == "verifier_reject")),
             "tokens": float(s.get("tokens") or 0),
             "check_calls": sum(1 for e in ev if e.get("type") == "llm" and "check" in e),
             "distinct_results": len({o for o in obs if o}), "max_tool_streak": _streak([k[0] for k in keys]),
@@ -2053,12 +2055,15 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
             row.update(verdict=TS.verdict(row["testable"], t))
             return row
         if rev == 0:  # the code did not cause the behaviour: one revision, told what was measured
-            fb = (f"The component ran and changed {dmap['touched']} of {dmap['n']} saved runs, but the behaviour it was "
-                  f"meant to cause did not appear: `{beh_text(cand['behaviour'])}` went from {sh['before']} to {sh['after']} over "
-                  f"{sh['n']} branched runs ({sh['as_predicted']} in the predicted direction, {sh['opposite']} against). "
-                  f"What did move clearly on those branches: {effects_view(effects(recs, feats))}."
-                  f"{runaway(recs, feats)} "
-                  "Change the mechanism so that the agent actually behaves differently." + prev_code(root, cand))
+            if MS.ON and MS.blind(sh, recs, cand["behaviour"]):  # I-43: the branches went on differently, the measure did not move
+                fb = MS.feedback(dmap['touched'], dmap['n'], sh, beh_text(cand['behaviour'])) + prev_code(root, cand)
+            else:
+                fb = (f"The component ran and changed {dmap['touched']} of {dmap['n']} saved runs, but the behaviour it was "
+                      f"meant to cause did not appear: `{beh_text(cand['behaviour'])}` went from {sh['before']} to {sh['after']} over "
+                      f"{sh['n']} branched runs ({sh['as_predicted']} in the predicted direction, {sh['opposite']} against). "
+                      f"What did move clearly on those branches: {effects_view(effects(recs, feats))}."
+                      f"{runaway(recs, feats)} "
+                      "Change the mechanism so that the agent actually behaves differently." + prev_code(root, cand))
             suffix += "_rev"
             continue
         row.update(verdict="INEFFECTIVE: the code did not cause the behaviour (after one revision); "
@@ -4011,7 +4016,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_MAXT] if FEC_MAXT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"cost_gate": [CT.CAP_MARGIN, CT.P90_RATIO]} if CT.COST_GATE else {}), **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_MAXT] if FEC_MAXT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), **({"struct_feats": [MS.MIN_PAIRS]} if MS.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"cost_gate": [CT.CAP_MARGIN, CT.P90_RATIO]} if CT.COST_GATE else {}), **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     if not S.ACTION_POINT:  # recorded only when off, so the params of runs made with I-21 are unchanged
         log["params"]["action_point"] = False
