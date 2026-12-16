@@ -84,3 +84,10 @@ def test_simulate_replays_a_full_design():
     inc = {"a": [1.0, 1.0, 1.0], "b": [1.0, 1.0, 1.0]}
     res = TR.simulate(rows, inc, 0.0, random.Random(0))
     assert res["runs"] == 4  # a in M: its audit sample (size 1) still runs; b in R
+
+
+def test_a_stratum_with_no_value_in_either_roll_is_left_out_not_zero():
+    # task "a" errored on roll 1 and roll k: it must not count as a failure (B-0109)
+    est = TR.roll_estimate({"b": 1.0}, {"b": 1.0}, ["a"], ["b"], ["b"])
+    assert est == 1.0
+    assert TR.roll_estimate({}, {}, ["a"], [], []) is None

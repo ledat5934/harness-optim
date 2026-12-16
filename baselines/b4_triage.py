@@ -21,6 +21,11 @@ roll run in full (a rule on past rolls only: the estimate stays unbiased).
 
 The bake-off's null (B4_NULLCAL) is bootstrapped with this same procedure applied to K copies of the incumbent
 (`threshold`), so the adoption margin matches the estimate's variance. The pipeline decides on these numbers as before.
+
+Hooked into `b4_comp.bakeoff` only (B-0109, as agreed in A-0065): every finalist (and a lessons text stacked on the
+winner) runs through `bake_arm`; the incumbent's strata come from its held-out runs in the bake-off plus every saved
+held-out run of the same harness (A-0065 section 4); with B4_NULLCAL the margin is `bake_need`. The race, the refine
+and the backfit still run every roll in full.
 """
 from __future__ import annotations
 
@@ -70,15 +75,16 @@ def strata(task_ids, inc: dict, got: dict, cand: str, roll: int, share: float = 
 def roll_estimate(y_k: dict, y_1: dict, R, M, S) -> float | None:
     """Unbiased estimate of the mean over tasks for one later roll (control variate: roll 1). `y_k`, `y_1`:
     task -> value (missing: the run errored). Tasks of R with no value are left out of R's mean."""
-    n = len(R) + len(M)
+    r_vals = [y_k[t] for t in R if t in y_k]
+    if R and not r_vals:
+        r_vals = [y_1[t] for t in R if t in y_1]
+    n_r = len(R) if r_vals else 0  # a stratum with no value in either roll (its runs errored) is left out
+    n = n_r + len(M)
     if not n:
         return None
-    r_vals = [y_k[t] for t in R if t in y_k]
     parts = 0.0
-    if R:
-        if not r_vals:
-            r_vals = [y_1[t] for t in R if t in y_1] or [0.0]
-        parts += len(R) * sum(r_vals) / len(r_vals)
+    if n_r:
+        parts += n_r * sum(r_vals) / len(r_vals)
     if M:
         base = [y_1[t] for t in M if t in y_1]
         diffs = [y_k[t] - y_1[t] for t in S if t in y_k and t in y_1]
@@ -165,3 +171,41 @@ def simulate(rows: dict, inc: dict, share: float, rng: random.Random, min_n: int
         return {t: (rows[t][k], rows[t][k]) for t in ids if len(rows[t]) > k}
     rolls = max((len(v) for v in rows.values()), default=0)
     return procedure(draw, ntask, {t: inc.get(t, ()) for t in ntask}, f"sim{salt}", rolls, share, min_n)
+
+
+# ---------------------------------------------------------------- the bake-off hook (b4_comp.bakeoff, B4_TRIAGE=1)
+def bake_arm(run_roll, task_ids, inc_flags: dict, cid: str, rolls: int, outcome) -> dict:
+    """One bake-off finalist under TRIAGE. `run_roll(k, ids)` runs roll k (0-based) of the finalist on the held-out
+    tasks `ids` (the run tags of a full roll: a later full roll reuses them) and returns its records; `outcome(rec)`
+    gives (graded score, full solve) as the bake-off reads them. `inc_flags`: task -> full-solve flags of the
+    incumbent's saved held-out runs. Returns `procedure`'s result plus "recs" (every record made, errors included)
+    and "full_runs" (what the full design would have run)."""
+    made: list = []
+
+    def draw(k, ids):
+        got = run_roll(k, list(ids))
+        made.extend(got)
+        y: dict = {}
+        for x in got:
+            if x.get("error") or x.get("task_id") is None:
+                continue  # an errored run is missing, not a failure (as the bake-off's own means read it)
+            y.setdefault(x["task_id"], outcome(x))
+        return y
+    res = procedure(draw, list(task_ids), inc_flags, cid, rolls)
+    res.update(recs=made, full_runs=rolls * len(list(task_ids)))
+    return res
+
+
+def bake_need(ref_pt: dict, inc_flags: dict, inc_score: tuple[float, float], k: int, rolls: int, q: float,
+              sims: int, floor: float, guard: bool) -> float:
+    """The bake-off's adoption margin under TRIAGE with B4_NULLCAL (A-0065 section 3): `threshold` on the
+    incumbent's per-task outcomes `ref_pt` (task -> [(score, solve)]), strata against `inc_flags`, the incumbent's
+    observed (score, solve) fixed as in the bake-off."""
+    return threshold({t: list(v) for t, v in ref_pt.items() if v}, inc_flags, inc_score, k, rolls, q, sims, floor,
+                     guard)
+
+
+def log_row(res: dict) -> dict:
+    """What the bake-off log keeps of a finalist's TRIAGE: runs made against the full design, the audit per later
+    roll (audited, flipped) and the roll from which it ran in full (None: never)."""
+    return {"runs": res["runs"], "full_runs": res["full_runs"], "audit": res["audit"], "full_from": res["full_from"]}
