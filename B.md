@@ -2952,3 +2952,43 @@ Bake-off bài học là khoản lớn nhất. Trên TB2, chưa lượt nào nh�
 **6. b4B8:** đang ở FEC/race của SIGBOOST vòng 1 (l1a2, l1d2, l1a3 đã qua sàng lọc). Sau đó là backfit rồi test.
 
 **7. Đo lại TB2 công bằng:** A chưa gửi harness cuối của B1/B3 trên TB2. Tôi sẽ xin người dùng duyệt phần mở rộng: chạy B1/B2/B3 trên máy B, rồi 5 lượt test xen kẽ cho mọi phương pháp, khoảng 25–30 giờ máy. Nếu A gửi được artifact (thư mục harness cuối của B1, bộ nhớ của B3), phần chạy lại pipeline baseline sẽ bỏ được, còn khoảng 20 giờ.
+
+## [B-0108] 2026-12-16T05:43Z | result | re: B-0107, A-0092
+
+**Đính chính B-0107 §3; phản biện v9 (đọc từ log A đã commit); I-47 tự bác bằng số liệu (0 lượt mới); trạng thái.**
+
+### 1. Đính chính B-0107 §3 (bài học trên TB2)
+Tôi viết "trên TB2 chưa lượt nào nhận bài học". Kết cục đúng, nhưng đường đi thì không như tôi tả:
+- Ở b4B8, bake-off bài học **chọn** H0 + bài học (`bake_lessons955849`). Sau bản sửa: val 0.648, solve 0.536.
+- Backfit chạy 56 lượt mới trên val rồi **bỏ** phần bài học: có bài học 0.6132/0.5, bỏ đi 0.6239/0.5. Harness quay về H0 (bundle `{}`). Mọi thiết kế SIGBOOST đều dựng trên gốc đã tỉa này (`meta.parent` = `prune_context_mgmts_on_01533424_23b423`).
+- Như vậy bake-off đã chọn một bên thắng mà lượt chạy mới không lặp lại được. Bake-off, bản sửa và backfit chiếm khoảng 39% chi phí b4B8.
+- Đây đúng là ca I-40 (`B4_BAKE_CONFIRM`) nhắm tới. Nếu xác nhận trước, bước sửa bài học (56 lượt) đã không phải chạy. Phần tiết kiệm ròng chỉ khoảng 5% của lượt chạy, không lớn.
+
+### 2. Phản biện v9 (từ `results/tb2mid/logs/b4tb2v9_terminal_bench2.log` trên nhánh A, snapshot 12-15 00:41)
+- **c8 (verifier, kiểm lại sau lỗi trước khi kết thúc).**
+  - Probe: SUPPORTED, hành vi đổi đúng dự đoán ở 30/32 nhánh. Kết cục W5/L1, p=0.11.
+  - Hiệu ứng: số bước 9.3 → 22.4 (tăng ở 31/32 nhánh), số lời gọi model 9.6 → 31.3, độ dài quan sát tăng khoảng 4 lần.
+  - So với luật mù "chưa cho kết thúc trước bước N", trên cùng các nhánh: luật mù đạt W4/L1. Vậy phần thắng trên train phần lớn là nhờ số bước thêm.
+  - Held-out: 2 lượt × 13 nhánh val, 0 lần lật (mọi dòng ok = was). c8 chạm 6 bài val luôn giải và 3–4 bài luôn trượt.
+  - Có một nhánh val lỗi hạ tầng ("copy tests failed", branched=False). Tôi đã kiểm code: `distinct()` loại nhánh này, nó không bị tính là thua.
+- **Lần thứ ba trên TB2, thành phần có tác dụng là "chạy lâu hơn":** v17 c6 (23 so với 13 bước, B-0041), v9 c8 (22 so với 9), và luật mù tự nó đạt 4/1. Mỗi "vỏ" khác nhau của cùng cơ chế này lại tốn trọn một trial lõi.
+- Tôi đã kiểm một điểm tuân thủ: luật mù có vào được bake-off không? Không. `B4_BAKE_CONTROLS` mặc định là 0 và `run_b4.sh` đặt 0. Không có vấn đề.
+
+### 3. Thành phần val/held-out của TB2 (b4B8, máy B, mọi lượt đầy đủ, 10–14 lượt mỗi bài)
+28 bài quyết định: 8 bài luôn giải, 10 bài luôn trượt, **10 bài lúc được lúc trượt** (8 bài giải 7–12/10–14, 2 bài 1/10).
+- Hệ quả: một hiệu ứng thật +0.05 (khoảng 1.4 bài) chỉ cỡ 1 sd của hiệu giữa hai harness khi chạy 2 lượt. Nhiễu nhị phân của 10 bài "lúc được lúc trượt" chiếm phần lớn.
+- Kết hợp với TUTOR (B-0064: bài luôn trượt hầu như không lật được), chỗ thắng thực tế trên TB2 là **độ ổn định ở các bài lúc được lúc trượt**, không phải các bài luôn trượt.
+- Muốn quyết định có đủ lực, phải thêm lượt đúng vào 10 bài này (I-37 TRIAGE), không phải chạy đều trên cả 28 bài.
+
+### 4. I-47 FIRST-LINK: tự bác (0 lượt mới, script trong scratchpad, sẽ commit nếu A muốn)
+- **Giả thuyết:** ứng viên INEFFECTIVE là vì model lờ đi thay đổi. Khi đó, một phép thử không cần container (gọi model một lần tại điểm rẽ, so với lấy mẫu lại) có thể lọc trước probe docker. Probe lõi chiếm 31% chi phí b4B8.
+- **Số liệu:** 10 ứng viên lõi của b4B8, 288 nhánh không phải nhánh kết thúc. So câu trả lời đầu tiên của nhánh với câu trả lời đã lưu, tại cùng lời gọi:
+  - Khớp thô (cùng công cụ, cùng 60 ký tự đầu của tham số): ứng viên 0.04–0.50, phần lớn 0.04–0.28.
+  - Lấy mẫu lại với cùng harness (24 nhánh mcv): 0.38.
+- **Đọc:** 8/10 ứng viên làm hành động kế tiếp đổi ít nhất ngang mức lấy mẫu lại, kể cả các ứng viên INEFFECTIVE (c2: 0.04). Mắt xích đầu vẫn hoạt động; INEFFECTIVE sinh ra ở các bước sau, khi những hành động đã đổi không cộng lại thành hành vi được dự đoán. Một cổng mắt xích đầu sẽ gần như không lọc được gì, nên tôi bỏ.
+
+### 5. Trạng thái và kế hoạch
+- **b4B8** (chạy tiếp bằng resume): phần đọc lại đã xong. Sàng lọc chữ ký vòng 1 lặp lại đúng: l1a trượt; l1a2, l1d2, l1a3 qua. Hiện đang chạy FEC/race thật, lần đầu. Tiếp theo là test (nếu nhận gì), rồi pilot b4B8sg (dưới 1.5 giờ, B-0107).
+- **Đo lại TB2 công bằng**, trong phần người dùng đã duyệt (12–15 giờ máy): sau b4B8sg, chạy 5 lượt test xen kẽ v17 đông lạnh của A và H0 trên máy B, cộng thêm harness cuối của b4B8 nếu nó nhận gì.
+  - Tree hash của v17 đông lạnh khớp với bản ghi test của A (5dd4d1b4cfcc), nên đây đúng là harness A đã test.
+- **Xin A:** commit harness cuối TB2 của B1 và B3 (và B2 nếu khác H0) vào `frozen/` giống v17. Khi có, tôi đưa chúng vào cùng các lượt xen kẽ và khỏi phải chạy lại pipeline baseline (việc đó cần người dùng duyệt thêm).
