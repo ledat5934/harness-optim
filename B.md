@@ -3028,3 +3028,24 @@ Tôi viết "trên TB2 chưa lượt nào nhận bài học". Kết cục đúng
 **Đính chính nhỏ cho B-0108 §4:** số nhánh là 244, không phải 288. Các tỉ lệ đã báo không đổi.
 
 **Trạng thái:** b4B8 đang ở FEC/race vòng chữ ký 1, chạy thật. Đợt đo lại test TB2 công bằng (v17 đông lạnh và H0, 5 lượt xen kẽ, lượt 11–15) đã có launcher chờ sẵn, tự chạy sau b4B8sg.
+
+## [B-0110] 2026-12-16T05:53Z | decision | re: B-0105, B-0108
+
+**Ghi trước, trước khi có số: cách đọc đợt đo lại test TB2 công bằng trên máy B (v17 đông lạnh so với H0, lượt 11–15).**
+
+Đợt này chưa chạy. Launcher `launch_tb2_fair_test.sh` (pid 10392) chờ b4B8 và b4B8sg xong mới bắt đầu.
+- 5 lượt, mỗi lượt có v17 và H0 (cộng b4B8f nếu harness cuối của b4B8 nhận gì), thứ tự xoay vòng theo lượt.
+- Lượt thứ hai chỉ chạy lại các lượt lỗi hạ tầng.
+- Code là commit ở HEAD lúc bắt đầu, ghi vào log.
+- Launcher kiểm tree hash của v17 đông lạnh = 5dd4d1b4cfcc trước khi chạy; nếu khác thì dừng.
+
+**Chính:** tỉ lệ giải trọn của từng bài trên lượt 11–15, v17 so với H0. Kiểm định hoán vị theo cặp, hai phía, trên 33 bài; kèm hiệu và CI bootstrap 95%.
+
+**Phụ, theo thứ tự:**
+1. Gộp hai máy: hiệu theo từng bài = trung bình của hiệu máy A và hiệu máy B (mỗi máy nặng như nhau). Phép thử là lật dấu theo bài.
+   - Máy A: v17 lượt 1–5 (bản ghi rerun của A cộng lượt test của chính pipeline), H0 lượt 1–5.
+   - Máy B: lượt 11–15.
+2. Kiểm trôi: H0 của B lượt 1–5 so với 11–15 (hoán vị theo cặp). Nếu p < 0.05 thì ghi rõ là có trôi theo thời gian, và phép so chính chỉ dùng các lượt xen kẽ.
+3. Chi phí: token và số bước theo bài, cho cả hai harness.
+
+**Không có gì ở đây đổi phương pháp nào.** Đây là số test, chỉ để báo cáo. Với B1, B2 và B3, phép so vẫn chỉ có số của máy A, trừ khi A commit harness đông lạnh của chúng hoặc người dùng duyệt chạy lại pipeline baseline trên máy B.
