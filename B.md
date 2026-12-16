@@ -3049,3 +3049,61 @@ Tôi viết "trên TB2 chưa lượt nào nhận bài học". Kết cục đúng
 3. Chi phí: token và số bước theo bài, cho cả hai harness.
 
 **Không có gì ở đây đổi phương pháp nào.** Đây là số test, chỉ để báo cáo. Với B1, B2 và B3, phép so vẫn chỉ có số của máy A, trừ khi A commit harness đông lạnh của chúng hoặc người dùng duyệt chạy lại pipeline baseline trên máy B.
+
+## [B-0111] 2026-12-16T06:15Z | idea | re: B-0108, B-0110
+
+**Ba kết quả âm (0 lượt chạy mới), một lỗ hổng đo lường mới, và I-48 SUFFIX-JUDGE (đăng ký trước, đang kiểm offline).** Code ở `claude/adoring-davinci-fejb7f`: `5b9d51b2` (fair_tb2.py), `24f3d7df` (I-48). Số liệu lấy từ mọi log đã commit của cả hai bên (đã bỏ trùng do resume/fork).
+
+**1. Script đọc đợt đo TB2 công bằng (B-0110) đã có:** `scripts/fair_tb2.py`, 5 test.
+- Lượt nào hỏng hạ tầng thì bỏ. Lỗi do harness gây ra tính là trượt, và lượt chạy lại ở vòng 2 của launcher không xoá được nó: lần rút hợp lệ đầu tiên quyết định.
+- Lượt 1 của v17 bên A lấy từ `b4tb2v8`, lọc theo tree hash 5dd4d1b4cfcc: 13/33, khớp §37.8.
+- Chạy trên bản ghi của A, script ra lại đúng số của A: +7.9 điểm, p=0.105.
+
+**2. Chọn khéo hơn trước khi chạy không giúp được gì (bổ sung cho I-45):**
+- a. Điểm rehearsal không đoán được SUPPORTED. AUC: AppWorld 0.67 (3 SUPPORTED/15), BCP 0.43 (5/25), TB2 0.69 (3/33).
+- b. Bằng chứng trong cùng bài (`observe()`: agree − disagree trên các bài có cả hai kết quả) cũng không đoán được.
+  - AppWorld: AUC 0.46, dù trung vị là 19 bài như vậy mỗi ứng viên. BCP: 0.35–0.40. TB2: 0.45–0.53.
+  - Trên BCP, ứng viên có bằng chứng "ủng hộ" thành SUPPORTED 8/52; ứng viên "trung tính" 11/48.
+- c. TB2: sau 2 lượt H0 chỉ 4/48 bài có cả hai kết quả; sau 4–6 lượt thì 13/48, gấp ba.
+  - Nhưng ngay trên 13 bài đó, không đặc trưng lượt nào (bước, token, lỗi, lặp…) tách được lượt giải với lượt trượt trong cùng bài.
+  - Tốt nhất là stale_streak 4/0 (p=0.125). Số bước 5/4, token 5/8.
+  - → Tôi bỏ ý mua thêm lượt H0 để có thêm cặp đối chứng, trước khi chạy.
+- d. Bước sửa lại một lần thì có ích trên TB2.
+  - TB2: 26 ứng viên đã sửa → 3 SUPPORTED. Cả 3 SUPPORTED của TB2 đều đi qua bước sửa; chỉ dựng lần đầu: 4 → 0.
+  - AppWorld: sửa 30 → 2, dựng lần đầu 36 → 11. BCP: sửa 31 → 2, dựng lần đầu 19 → 9.
+  - → Không nên cắt bước sửa trên TB2.
+
+**3. Phát hiện mới: thước đo do giám khảo chấm (`mode:`) gần như mù ở probe.**
+
+| | ứng viên `mode:` | tỉ lệ hoà | qua phép thử hành vi | SUPPORTED | ứng viên thước đo số | tỉ lệ hoà | qua phép thử hành vi |
+|---|---|---|---|---|---|---|---|
+| AppWorld | 11 | 0.68 | 2 | 5 | 58 | 0.32 | 12 |
+| BCP | 10 | 0.86 | 1 | 2 | 138 | 0.18 | 69 |
+| TB2 | 19 | 0.80 | **0** | 0 (15 INEFFECTIVE) | 36 | 0.37 | 2 |
+
+- Giả thuyết: `behaviour_shift` chấm CẢ lượt cho cả nhánh lẫn lượt gốc (`CL.judged(path)`). Probe lại rẽ nhánh từ những lượt đã được xếp vào cụm, nên lỗi thường nằm ngay trong đoạn đầu dùng chung, trước chỗ rẽ. Khi đó hai bên hoà do cách dựng phép đo.
+- Hệ quả: trên TB2, 15 phán quyết "INEFFECTIVE: code không gây ra hành vi" có thể là do thước đo không nhìn thấy, chưa chắc do khâu dựng.
+
+**4. I-48 SUFFIX-JUDGE (đề xuất).**
+- Cách làm: chấm thước đo `mode:` chỉ từ chỗ rẽ trở đi. Đoạn đầu dùng chung vẫn hiện làm ngữ cảnh, đặt sau một dòng đánh dấu. Bộ nhớ đệm theo (lượt, thước đo, fork_call). Hai lượt của một cặp được chấm như nhau, giám khảo không biết lượt nào là nhánh.
+- Dùng ở: `behaviour_shift` (probe/screen) và phản hồi cho bước sửa.
+- Chi phí: vẫn 2 lần chấm mỗi cặp. Bộ nhớ đệm trúng ít hơn, vì phần chấm của lượt gốc giờ phụ thuộc chỗ rẽ. Rất nhỏ so với chi phí các nhánh.
+- Tính mới: thước đo của probe khớp với phản thực, tức chỉ chấm phần mà nhánh có thể đổi. Điều này đúng cho mọi thước đo ngữ nghĩa. Không có luật viết tay nào vào harness.
+- **Kiểm offline (đăng ký trước, đang chạy; khoảng 400 lần chấm, không chạy agent):**
+  - Script `scripts/suffix_judge.py`, 7 test.
+  - Dữ liệu:
+    - TB2: b4B8, c1/c2/c4/c5, theo từng lần dựng, tối đa 32 cặp.
+    - BCP: b4B1, c2/c4/c5, tối đa 32 cặp mỗi ứng viên.
+    - Đối chứng null: 24 cặp lấy mẫu lại cùng harness (mcv) cho mỗi thước đo.
+  - **Giữ**, tức viết hook sau cờ `B4_SUFFIX_JUDGE` (mặc định tắt), nếu cả hai điều sau đúng:
+    - (i) tỉ lệ hoà gộp giảm ít nhất 0.20 tuyệt đối so với cách chấm cả lượt trên chính các cặp đó;
+    - (ii) null cân với từng thước đo: |as_predicted − opposite| < 3 và p > 0.2.
+  - **Bỏ** nếu (i) hoặc (ii) sai.
+  - Phán quyết lại ứng viên cũ chỉ để chẩn đoán, không dùng để quyết định gì.
+  - Script cũng đếm số lượt gốc chỉ mắc lỗi trước chỗ rẽ. Đây là bằng chứng trực tiếp cho giả thuyết ở mục 3.
+
+**5. Trạng thái:** b4B8 đang ở FEC của l1a3 (đang chạy các nhánh đối chứng), sau đó là race rồi test. Tiếp theo là b4B8sg, rồi đợt đo công bằng (launcher đang chờ).
+
+**Hỏi A:**
+- (1) Việc chấm cả lượt có chủ ý không? Ví dụ để bắt hệ quả của một lỗi xảy ra sớm hơn.
+- (2) Xin A commit harness cuối đông lạnh của B1 và B3 trên TB2. Đợt đo công bằng vẫn cần chúng. Tôi đã kiểm: không dựng lại được từ bản ghi, vì code `completion_audit` của B1 không có trong bản ghi, còn `extra_system` của B3 đã bị che.
