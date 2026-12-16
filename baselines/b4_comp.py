@@ -167,6 +167,7 @@ from baselines import b4_outcome_proxy as OP
 from baselines import b4_bake_confirm as BCF
 from baselines import b4_peer as PR
 from baselines import b4_metric_sees as MS
+from baselines import b4_core_guard as CG
 from baselines import b4_lessons as LS
 from baselines import b4_nullcal as NC
 from baselines import b4_prior_art as PA
@@ -2005,10 +2006,13 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
           feats, r: int, facts: str = "", fb: str = "", suffix: str = "", history: str = "") -> dict:
     """Stages 1-3 for one candidate. Returns its ledger row (and private fields `_root`, `_recs`, `_touched`)."""
     code = compile_metric(cand["behaviour"])
+    CG.convert(cand, fin)  # I-44: the pipeline writes where a core edit with a measured precondition acts
     row = {k: cand[k] for k in ("id", "name", "slot", "edit_type", "failure_mode", "hypothesis", "mechanism",
                                 "behaviour", "direction", "observational")}
     row.update({k: cand[k] for k in ("when", "when_obs") if cand.get(k)})
     row.update(round=r, verdict="", status="rejected")
+    if cand.get("guard"):  # composed as a guarded response (compose_guard); the slot it was proposed for
+        row.update(guard=True, core_slot=cand.get("core_slot"))
     for rev in range(2):
         try:
             b = build(client, bench, split, cand, inc_root, cur, ws, linter, cfg, feedback=fb, suffix=suffix, facts=facts,
@@ -4016,7 +4020,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_MAXT] if FEC_MAXT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), **({"struct_feats": [MS.MIN_PAIRS]} if MS.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"cost_gate": [CT.CAP_MARGIN, CT.P90_RATIO]} if CT.COST_GATE else {}), **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_MAXT] if FEC_MAXT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), **({"struct_feats": [MS.MIN_PAIRS]} if MS.ON else {}), **({"core_guard": list(CG.REQUEST_KINDS + (CG.CTX_KINDS if GD.CTX else ()))} if CG.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"cost_gate": [CT.CAP_MARGIN, CT.P90_RATIO]} if CT.COST_GATE else {}), **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
     if not S.ACTION_POINT:  # recorded only when off, so the params of runs made with I-21 are unchanged
         log["params"]["action_point"] = False
