@@ -122,6 +122,60 @@ def test_a_converted_core_edit_builds_composes_and_refuses_where_its_preconditio
     assert b["name"] == c["vname"] and b["config"]["inner"] == c["vname"]  # guarded responses nest
 
 
+class _No(Exception):
+    pass
+
+
+def _b(touched, n=40):
+    return {"map": {"touched": touched, "n": n}, "root": f"r{touched}"}
+
+
+def test_short_compares_shares_not_counts():
+    w = {"runs": 55, "n_runs": 76}  # the precondition holds in 72% of saved runs
+    assert CG.short({"touched": 5, "n": 40}, w) and not CG.short({"touched": 20, "n": 40}, w)
+    assert not CG.short({"touched": 0, "n": 0}, w) and not CG.short({"touched": 1, "n": 40}, None)
+
+
+def test_only_a_short_build_gets_a_guarded_second_build_and_the_wider_one_is_kept():
+    calls = []
+
+    def rebuild(touched):
+        def f():
+            calls.append(touched)
+            return _b(touched)
+        return f
+    c = _cand(when_obs={"runs": 55, "n_runs": 76})
+    assert CG.fallback(_b(30), c, "finish", rebuild(35), _No, on=True)["root"] == "r30" and not calls  # not short
+    assert "guard" not in c and c["slot"] == "verifier"
+    got = CG.fallback(_b(5), c, "finish", rebuild(29), _No, on=True)
+    assert got["root"] == "r29" and c["slot"] == "agent_loop" and c["guard"]["when"] == c["when"]
+    assert c["guard_fallback"] == {"free": 5, "guarded": 29, "n": 40}
+    c2 = _cand(when_obs={"runs": 55, "n_runs": 76})
+    assert CG.fallback(_b(5), c2, "finish", rebuild(3), _No, on=True)["root"] == "r5"  # the guarded one reached less
+    assert "guard" not in c2 and c2["slot"] == "verifier" and "core_slot" not in c2
+
+    def fails():
+        raise _No("not built")
+    c3 = _cand(when_obs={"runs": 55, "n_runs": 76})
+    assert CG.fallback(_b(5), c3, "finish", fails, _No, on=True)["root"] == "r5" and "guard" not in c3
+    c4 = _cand(edit_type="tool set", slot="tool_policy", when_obs={"runs": 55, "n_runs": 76})
+    assert CG.fallback(_b(5), c4, "finish", rebuild(29), _No, on=True)["root"] == "r5"  # a reaction cannot do it
+    assert CG.fallback(_b(5), _cand(when_obs={"runs": 55, "n_runs": 76}), "finish", rebuild(29), _No,
+                       on=False)["root"] == "r5"
+
+
+def test_dead_code_gets_one_guarded_build():
+    c = _cand()
+    assert CG.rescue(c, "finish", lambda: _b(12), _No, on=True)["root"] == "r12"
+    assert c["guard_fallback"] == {"free": 0, "guarded": 12, "n": 40} and c["slot"] == "agent_loop"
+
+    def fails():
+        raise _No("dead again")
+    c2 = _cand()
+    assert CG.rescue(c2, "finish", fails, _No, on=True) is None and "guard" not in c2 and c2["slot"] == "verifier"
+    assert CG.rescue(_cand(), "finish", lambda: _b(12), _No, on=False) is None
+
+
 if __name__ == "__main__":
     fns = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for f in fns:
