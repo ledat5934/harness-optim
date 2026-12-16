@@ -40,6 +40,7 @@ from types import SimpleNamespace
 
 from baselines import b4_modes as G
 from baselines import b4_repertoire as B
+from baselines import b4_replay_hash as RH
 from baselines import common as C
 from baselines.hg import runtime as R
 
@@ -113,6 +114,8 @@ def run_forks(bench: str, split: str, srcs: list[dict], root: Path, client, tag:
     `root`. Returns one record per source, with `branched` (a branch mechanism fired), `src`, `src_success`."""
     ad = C.adapter(bench)
     done = {}
+    rh = C.tree_hash(Path(root)) if Path(root).is_dir() else None
+    stale = 0
     if B.RESUME and out.exists():
         for line in out.read_text(encoding="utf-8").splitlines():
             try:
@@ -120,7 +123,14 @@ def run_forks(bench: str, split: str, srcs: list[dict], root: Path, client, tag:
             except Exception:
                 continue
             if rec.get("fork_of") and str(rec.get("run_tag", "")).startswith(tag + "_k") and not rec.get("error"):
+                if RH.CHECK and RH.stale_branch(rec, rh):  # I-46: made with other code in this directory
+                    stale += 1
+                    if RH.ON:
+                        continue
                 done[rec["run_tag"]] = rec
+    if stale:
+        print(f"    [{tag}] {stale} saved branches were made with other harness content"
+              f"{': run again' if RH.ON else ''}", flush=True)
 
     def one(src):
         run_tag = f"{tag}_k{k}_{_fid(src['trajectory_path'])}"
@@ -130,7 +140,7 @@ def run_forks(bench: str, split: str, srcs: list[dict], root: Path, client, tag:
         h = C.LazyHarness(root)
         t0 = time.time()
         res = ad.run_episode(src["task_id"], h, bl, split=split, run_tag=run_tag)
-        rec = {**dataclasses.asdict(res), "split": split, "run_tag": run_tag, "root": str(root),
+        rec = {**dataclasses.asdict(res), "split": split, "run_tag": run_tag, "root": str(root), "root_hash": rh,
                "wall_s": round(time.time() - t0, 1), "model": getattr(client, "model", None), **(label or {}),
                "fork_of": src["trajectory_path"], "src_success": bool(src["success"]), "k": k,
                "branched": bool(bl.fired), "fork_call": bl.fork_call, "replayed": bl.i,

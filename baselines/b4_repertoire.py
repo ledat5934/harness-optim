@@ -40,6 +40,7 @@ from pathlib import Path
 
 from baselines import common as C
 from baselines import b4_modes as G
+from baselines import b4_replay_hash as RH
 from baselines.hg import runtime as R
 from baselines.proposer_io import extract_json
 
@@ -473,16 +474,28 @@ class _Replay:
             if (RESUME and path.exists()) else []
         if not RESUME and path.exists():
             path.unlink()
+        self.index = RH.Index(self.cache) if RH.ON else None  # I-46: saved answers by request content
 
     def chat(self, msgs, tag="", **kw):
         if not str(tag).startswith("b4:"):
             return self.c.chat(msgs, tag=tag, **kw)
-        if self.i < len(self.cache) and self.cache[self.i]["tag"] == tag:
+        h = RH.key(msgs, tag)
+        nxt = self.cache[self.i] if self.i < len(self.cache) else None
+        by_content = RH.ON and (nxt is None or bool(nxt.get("h")))  # every saved answer from here on has a hash
+        if by_content:
+            j = self.index.take(tag, h)
+            if j is not None:
+                return type("Resp", (), {"content": self.cache[j]["content"]})()
+        elif nxt is not None and nxt["tag"] == tag:
+            if RH.CHECK and nxt.get("h") and nxt["h"] != h:
+                print(f"    [{tag}] replay: saved answer {self.i} was made for another request", flush=True)
             self.i += 1
-            return type("Resp", (), {"content": self.cache[self.i - 1]["content"]})()
-        if self.i < len(self.cache):  # the saved tail no longer matches this run: drop it from the file too
+            return type("Resp", (), {"content": nxt["content"]})()
+        elif nxt is not None:  # the saved tail no longer matches this run: drop it from the file too
             self.cache = self.cache[:self.i]
             self.path.write_text("".join(json.dumps(e) + "\n" for e in self.cache), encoding="utf-8")
+            if self.index is not None:
+                self.index = RH.Index(self.cache)
         for wait in (60, 180, 420, 0):  # a provider outage outlasts the client's own retries: wait, then retry
             try:
                 r = self.c.chat(msgs, tag=tag, **kw)
@@ -492,10 +505,12 @@ class _Replay:
                     raise
                 print(f"    [{tag}] LLM call failed ({str(e)[:120]}); retrying in {wait}s", flush=True)
                 time.sleep(wait)
+        e = {"tag": tag, "content": r.content or "", "h": h}
         with self.path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"tag": tag, "content": r.content or ""}) + "\n")
-        self.cache.append({"tag": tag, "content": r.content or ""})
-        self.i += 1
+            f.write(json.dumps(e) + "\n")
+        self.cache.append(e)
+        if not by_content:
+            self.i += 1
         return r
 
     def __getattr__(self, k):
