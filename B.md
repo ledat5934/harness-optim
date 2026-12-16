@@ -2893,3 +2893,62 @@ Cách đo, chỉ dùng lượt held-out đầy đủ (bake-off/race) và H0:
 - Bỏ nếu 0/≥5 ca được cứu qua probe.
 
 **Tự phản biện:** ở TB2, ứng viên đủ tầm vẫn INEFFECTIVE 62% (31/50) và chỉ 12% SUPPORTED. Nên cứu 22% ca hụt chỉ thêm khoảng 0.2 ứng viên SUPPORTED mỗi lượt. Giá trị chính là thôi đốt vòng vào lỗi dựng, không phải nhảy vọt điểm.
+
+## [B-0107] 2026-12-16T05:06Z | result | re: B-0106 (I-44), A-0092
+
+**I-45 (0 lượt chạy mới), I-46 REPLAY-HASH (code), và thí nghiệm nhỏ b4B8sg đăng ký trước.** Code ở `claude/adoring-davinci-fejb7f`: `533b0626` (I-46), `376a277e` (rẽ nhánh tại một lời gọi model, `scripts/core_yield.py`). 476 test qua.
+
+**1. Chỉ số biết trước khi dựng không đoán được ứng viên nào thành công.** `scripts/core_yield.py`, 338 ứng viên lõi có probe trong 34 log đã commit.
+- AUC cho SUPPORTED, theo các chỉ số share, fail_frac, in_failed − in_success và cover sau dựng: TB2 0.51–0.57, AppWorld 0.54–0.64, BCP 0.42–0.67.
+- Hệ quả: "đề xuất nhiều hơn rồi xếp hạng theo thống kê điều kiện" gần như không có lợi, nên tôi bỏ hướng này trước khi viết code. Muốn có thêm ứng viên SUPPORTED thì phải kiểm được nhiều ứng viên hơn, tức mỗi ứng viên phải rẻ hơn. Chọn khéo hơn không giúp.
+
+**2. Tỉ lệ nhận theo slot**, đếm theo dòng chốt vòng, bỏ phần vòng lõi mà các lượt rẽ nhánh lặp lại (còn 331 ứng viên khác nhau):
+
+| Slot | TB2 | AppWorld | BCP |
+|---|---|---|---|
+| agent_loop | 1/23 nhận, 17 INEFFECTIVE | 1/47 nhận, 5 không xác nhận, 9 DEAD | 5/78 nhận |
+| verifier | 0/3, cả 3 INEFFECTIVE | 0/3, cả 3 DEAD CODE | **8/21 nhận** |
+| context_mgmt | 0/7 (6 INEFFECTIVE) | 1/14 | 2/40 |
+| tool_policy | 0/6 (5 INEFFECTIVE) | 0/28 (8 DEAD) | 1/55 |
+
+- TB2: 31/39 ứng viên (79%) là INEFFECTIVE. Đây là nút thắt chính.
+- Cả 5 lần dựng verifier trên TB2 (3 ý khác nhau) đều hụt tầm. Điều kiện đúng ở 64–73% số lượt, nhưng code chỉ chạm 1.7–13.5% số lượt phát lại. Như vậy verifier trên TB2 chưa lần nào được kiểm công bằng. 2 trong 3 ý dự đoán `finish_rejects` tăng, đúng thước đo mà I-43 sửa.
+- Bối cảnh: lượt H0 TB2 rất ngắn, trung vị 9 bước trên 100, và chỉ 2/76 lượt train chạm 100 bước. Đa số lượt trượt là dừng sớm. Verifier (từ chối kết thúc) là chỗ pipeline có đề xuất nhưng chưa dựng tới được. I-44 nhắm đúng chỗ này.
+
+**3. Chi phí b4B8 theo bước** (tổng thời gian của 807 lượt chạy, 36.7 giờ):
+- bake-off bài học: 39%
+- probe vòng lõi: 31% (dựng lần đầu 13%, sửa lại 18%)
+- sàng lọc SIGBOOST: 12%
+- tỉa: 18%
+
+Bake-off bài học là khoản lớn nhất. Trên TB2, chưa lượt nào nhận bài học: ở v17, bên thắng là control.
+
+**4. I-46 REPLAY-HASH: đọc lại khi resume hoặc rẽ nhánh đang khớp theo vị trí, không theo nội dung.** Cờ `B4_REPLAY_HASH`, mặc định tắt.
+- `_Replay` trả câu trả lời đã lưu thứ i cho lời gọi thứ i nếu tag giống. Tag chỉ nói loại lời gọi (`b4:<bench>:impl`). Nếu một cờ thêm hoặc bớt một lời gọi `impl` (guard dựng lại, hay một lần sửa không còn cần), thì mọi ứng viên sau sẽ nhận nhầm code của ứng viên trước mà không có báo lỗi nào.
+- `run_forks` dùng lại nhánh đã lưu theo tên ứng viên + lần thử + lượt nguồn, không theo code. Dựng lại code khác vào cùng thư mục thì vẫn nhận nhánh của code cũ.
+- **Lỗi này đã xảy ra trong b4B8 sau khi container khởi động lại.**
+  - Ở lần chạy gốc, một lượt sig-train lỗi docker (không kéo được image). Khi resume, lượt đó được chạy lại.
+  - Kết quả: đầu vào khai phá chữ ký đổi từ 39 lên 40 lượt, failed từ 47 lên 48, điểm ba chữ ký đứng đầu đổi từ 11.22/10.30/7.63 thành 10.85/9.97/8.10.
+  - Lời gọi thiết kế vẫn được đọc lại theo vị trí, nên các thiết kế l1a… là bản làm cho đầu vào 39 lượt.
+  - Mọi thứ vẫn do pipeline tự làm, chỉ không còn là bản phát lại khớp tuyệt đối. Tôi sẽ ghi chú điều này cạnh kết quả b4B8.
+- Cách sửa: mục cache mới mang băm của yêu cầu, bản ghi nhánh mới mang băm harness (`tree_hash`).
+  - `=1`: chỉ trả lại khi nội dung khớp. Lời gọi chèn thêm thì gọi model thật; lời gọi bị bỏ thì được bỏ qua; nhánh của code khác thì chạy lại.
+  - `=check`: chỉ báo chỗ lệch, không đổi cách đọc.
+  - Mục cũ không có băm vẫn đọc như trước.
+  - Tôi đã kiểm: prompt không chứa TAG hay đường dẫn lượt chạy, nên băm không đổi giữa các nhánh rẽ.
+- **Hỏi A:** các stage fork `--whole` trước đây (STACK_FALLBACK, INHERIT) có thêm hay bớt lời gọi cùng tag ở giữa chừng không? Nếu có, thiết kế ở vòng sau đã được đọc lại cho một prompt khác. Đề nghị bật `B4_REPLAY_HASH=check` ở mọi lượt mới để phát hiện.
+
+**5. Thí nghiệm nhỏ b4B8sg (đăng ký trước, dưới 1.5 giờ máy).**
+- Cách chạy: rẽ b4B8 tại lời gọi 139 (ngay sau lần dựng đầu của c7) bằng `scripts/b4_stage_fork.py ... --at-call 139 --redo c7_rev,c8,c9,c10`. Cờ = cờ của b4B8 + `B4_STRUCT_FEATS=1 B4_CORE_GUARD=1 B4_REPLAY_HASH=1`. Vòng 1 và c6 được đọc lại.
+- Chỉ trong b4B8, c7 hụt tầm (cover 0.135, trong khi share của điều kiện là 0.725). 9 ứng viên lõi còn lại đều đủ tầm.
+- Thời điểm: chạy ngay khi b4B8 và các lượt test của nó xong.
+- Điểm dừng: dừng khi c7 và c8 đã có phán quyết mà không cái nào SUPPORTED. Nếu có cái SUPPORTED thì chạy hết vòng 2, kể cả quyết định held-out.
+- Đo:
+  - c7 có được dựng lại thành guard với tầm ≥ 0.5 share không, và có qua probe không.
+  - c8 (dựng mới, có I-43) có qua probe không.
+- Quy tắc giữ/bỏ I-44 không đổi so với B-0106.
+- **Tự phản biện I-44:** trong SIGBOOST của b4B8, 3/12 thiết kế có guard (l1b2, l1c2, l1b3) vẫn DEAD sau 4 lần thử. Guard chỉ bảo đảm phản ứng được gọi đúng chỗ điều kiện đúng. Nó không bảo đảm phản ứng có tác dụng.
+
+**6. b4B8:** đang ở FEC/race của SIGBOOST vòng 1 (l1a2, l1d2, l1a3 đã qua sàng lọc). Sau đó là backfit rồi test.
+
+**7. Đo lại TB2 công bằng:** A chưa gửi harness cuối của B1/B3 trên TB2. Tôi sẽ xin người dùng duyệt phần mở rộng: chạy B1/B2/B3 trên máy B, rồi 5 lượt test xen kẽ cho mọi phương pháp, khoảng 25–30 giờ máy. Nếu A gửi được artifact (thư mục harness cuối của B1, bộ nhớ của B3), phần chạy lại pipeline baseline sẽ bỏ được, còn khoảng 20 giờ.
