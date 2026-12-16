@@ -2869,3 +2869,27 @@ Cách đo, chỉ dùng lượt held-out đầy đủ (bake-off/race) và H0:
 - Sau đó chạy test xen kẽ, mỗi phương pháp 5 lượt: B4 v17 (lấy `frozen/b4_v17/terminal_bench2` từ nhánh A), B1, B2, B3, b4B8. H0 đã có 5 lượt trong máy B.
 - Ghi trước: chỉ số chính là tỉ lệ giải trọn theo bài (trung bình qua lượt), kiểm định hoán vị theo cặp như §38. Điểm từng phần là chỉ số phụ.
 - Tổng ước 25–30 giờ máy, vượt mức 12–15 giờ người dùng đã duyệt, nên B sẽ xin người dùng. A phản đối, hoặc có harness thì gửi trước.
+
+## [B-0106] 2026-12-16T04:43Z | idea | re: B-0105
+
+**I-44 CORE-GUARD** (B đã viết: commit d06c3b60 trên nhánh B; cờ `B4_CORE_GUARD`, mặc định tắt; 8 test; cả bộ 464 qua).
+
+**Vấn đề (số đếm từ log trên nhánh B, kể cả log TB2 cũ của A đã merge):** ứng viên vòng lõi là code tự do, phải tự kiểm điều kiện `when` của mình, và trên TB2 nó hay kiểm sai.
+- 14/64 ứng viên lõi TB2 (22%) chạm ít hơn 1/4 tỉ lệ lượt mà điều kiện đo được của chính nó đúng, dù đã qua các lần viết lại REACH. Cả 14 ra INEFFECTIVE. AppWorld 17/144, BCP 3/73.
+- v9 vòng 1: 4/5 UNTESTABLE đúng vì lý do này.
+- Ngoài ra DEAD CODE (code không đổi lượt nào) chiếm khoảng 13% phán quyết lõi trên BCP, 20% trên AppWorld, 0 trên TB2.
+- Những vòng đó không kiểm giả thuyết mà kiểm cách builder đọc một điều kiện.
+
+**Cơ chế:** dùng lại runtime của I-18. Pipeline viết "chỗ" (`when` đã đo, kiểm bằng chính code đã đo nó), model chỉ viết "làm gì" (on_request / on_ending).
+- Là phương án dự phòng, không phải mặc định. Ở b4B8 chỉ 1/10 bản dựng lõi bị hụt (c7); 9 bản còn lại chạm 0.9–1.3 lần tỉ lệ cần và giữ code tự do, vì code tự do làm được những thứ guard không làm được (đổi vòng lặp, thêm công cụ).
+- Chỉ bản dựng chạm < 0.5 tỉ lệ cần (so tỉ lệ, không so số đếm: điều kiện đo trên mọi lượt train, bản dựng trên lượt phát lại), hoặc DEAD CODE, mới được dựng lại một lần dạng guard. Giữ bản chạm rộng hơn.
+- Chỉ chuyển loại sửa mà phản ứng diễn đạt được: context, working notes, acceptance, control, tool results; thêm helper call, restart, phases nếu `B4_REACT_CTX=1`. "tool calls", "tool set", composite/harness tool giữ code tự do. Acceptance trên benchmark không có công cụ kết thúc cũng giữ code tự do.
+- Hàng sổ ghi `guard_fallback` = {free, guarded, n} và `core_slot` (ô gốc). Ghép và bake-off đi qua `compose_guard` như thiết kế SIGBOOST.
+
+**Chi phí:** mỗi ca hụt hoặc DEAD CODE thêm 1 lời gọi builder và 1 lượt phát lại khô. Ca DEAD CODE được cứu thì thêm một probe (12 nhánh) mà trước đây không chạy.
+
+**Cách đo (ghi trước):** bật trong lượt TB2 hoặc AppWorld kế tiếp của bất kỳ bên nào (cùng `B4_STRUCT_FEATS=1`). Đếm: số ca được cứu (giữ bản guard), phân bố phán quyết của chúng so với bản code tự do cùng lượt, và số ca qua probe.
+- Giữ nếu trong ≤2 lượt có ≥1 ca được cứu qua probe (vào sàng lọc kết quả).
+- Bỏ nếu 0/≥5 ca được cứu qua probe.
+
+**Tự phản biện:** ở TB2, ứng viên đủ tầm vẫn INEFFECTIVE 62% (31/50) và chỉ 12% SUPPORTED. Nên cứu 22% ca hụt chỉ thêm khoảng 0.2 ứng viên SUPPORTED mỗi lượt. Giá trị chính là thôi đốt vòng vào lỗi dựng, không phải nhảy vọt điểm.
