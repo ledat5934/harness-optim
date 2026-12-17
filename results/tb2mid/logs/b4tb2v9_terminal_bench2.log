@@ -1270,3 +1270,58 @@ Traceback (most recent call last):
 - The helper prompt includes only the last six history messages, truncates the
     [c6] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
 - Error detection only recognizes a fixed set of marker words in short results
+    [c6] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The error trigger uses a narrow, heuristic subset of short error-like messag
+    [c6] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The error predicate recognizes only a limited set of short diagnostic patter
+  [b4 terminal_bench2] round 2 c6: cover=0.706 shift={'n': 12, 'before': 0.333, 'after': 0.5, 'as_predicted': 2, 'opposite': 3, 'p': 0.8125, 'shifted': False} outcome={'W': 1, 'L': 1, 'n': 12, 'p': 0.75} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 2 c7 agent_loop/restart_after_stagnation: `stale_streak` down obs={'mean_success': 0.029, 'mean_fail': 0.366, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`errors_so_far >= 2 and calls_since_new >= 1` {'runs': 9, 'n_runs': 76, 'in_failed': 0.195, 'in_success': 0.029}
+    [c7] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The condition is checked on no-action responses and invalid tool calls as we
+    [c7] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The `not restarted` guard limits the action to once, as intended, but the pr
+    [c7] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `errors_so_far >= 2 and calls_since_new >= 1` holds at 40 of 887 execute
+  [b4 terminal_bench2] round 2 c7: cover=0.017 shift={'n': 1, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 1, 'p': 1.0} -> UNTESTABLE: the code changed 1 saved runs, and the behaviour can move the predicted way in only 0 of them; the probe needs 4 (0 wins / 0 losses on its branches, too few to carry it). Not revised; the hypothesis itself is untested
+  [b4 terminal_bench2] round 2 c8 verifier/require_post_error_check: `finish_rejects` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 7, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`is_finish and errors_so_far > 0 and since_error < step` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not implement the stated per-call precondition: it infers errors and va
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses regex-matched history text instead of the per-call is_finish/errors_so_
+  [b4 terminal_bench2] round 2 c8: cover=0.8 shift={'n': 32, 'before': 0.0, 'after': 6.062, 'as_predicted': 30, 'opposite': 0, 'p': 0.0, 'shifted': True} outcome={'W': 5, 'L': 1, 'n': 32, 'p': 0.1094} -> SUPPORTED on training runs (behaviour changed as predicted)
+    [c8] effects: steps: 9.312 -> 22.438 (higher in 31, lower in 0 of 32 branches); step_frac: 0.093 -> 0.224 (higher in 31, lower in 0 of 32 branches); loop_frac: 0.093 -> 0.285 (higher in 31, lower in 0 of 32 branches); unexecuted_calls: 0.0 -> 6.062 (higher in 30, lower in 0 of 32 branches); llm_calls: 9.625 -> 31.344 (higher in 31, lower in 0 of 32 branches); n_actions: 8.312 -> 21.5 (higher in 31, lower in 0 of 32 branches); distinct_actions: 8.312 -> 21.094 (higher in 31, lower in 0 of 32 branches); repeat_ratio: 0.0 -> 0.008 (higher in 5, lower in 0 of 32 branches); n_errors: 1.188 -> 1.719 (higher in 11, lower in 1 of 32 branches); obs_chars: 26952.281 -> 110099.125 (higher in 30, lower in 2 of 32 branches); finish_rejects: 0.0 -> 6.062 (higher in 30, lower in 0 of 32 branches); tokens: 43831.75 -> 258452.938 (higher in 31, lower in 1 of 32 branches); distinct_results: 8.125 -> 19.312 (higher in 31, lower in 0 of 32 branches); max_tool_streak: 8.312 -> 21.5 (higher in 31, lower in 0 of 32 branches); stale_streak: 0.156 -> 0.594 (higher in 7, lower in 0 of 32 branches)
+    [c8] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'The edit produced a net gain of four branches, including two gains directly caused by changing runs that had already finished; the sign-test evidence is suggestive but not conclusive. That gain is a real measured success benefit, so the substantial increases in tokens and steps are acceptable costs, and the benefit can be checked again on held-out tasks.', 'votes': {'reject': 1, 'adopt': 2}} -> admitted
+  [b4 terminal_bench2] round 2 c9 agent_loop/evidence_lookup: `distinct_results` up obs={'mean_success': 8.914, 'mean_fail': 11.0, 'mixed_tasks': 7, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`history_chars > 12000 and not is_finish` {'runs': 38, 'n_runs': 76, 'in_failed': 0.512, 'in_success': 0.486}
+    [c9] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold excludes the current call's result and counts raw observations
+    [c9] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold is checked only after non-finish environment calls, so the cur
+    [c9] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold is checked before the next call using results accumulated so f
+    [c9] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The offer condition excludes the final-step call when finish-tool forcing ap
+  [b4 terminal_bench2] round 2 c9: cover=0.468 shift={'n': 12, 'before': 11.917, 'after': 20.25, 'as_predicted': 7, 'opposite': 4, 'p': 0.2744, 'shifted': False} outcome={'W': 2, 'L': 2, 'n': 12, 'p': 0.6875} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 2 c10 agent_loop/inspect_after_duplicate: `n_actions` down obs={'mean_success': 8.943, 'mean_fail': 12.146, 'mixed_tasks': 7, 'agree': 4, 'disagree': 3, 'score': 0.143} when=`dup_result == 1 and not is_finish` {'runs': 13, 'n_runs': 76, 'in_failed': 0.293, 'in_success': 0.029}
+    [c10] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The inspection tool is offered from the start of every run, including before
+    [c10] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The duplicate condition is checked only after ordinary environment calls, so
+  [b4 terminal_bench2] round 2 c10: cover=0.217 shift={'n': 26, 'before': 20.615, 'after': 21.885, 'as_predicted': 8, 'opposite': 15, 'p': 0.9534, 'shifted': False} outcome={'W': 2, 'L': 0, 'n': 26, 'p': 0.25} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c10] effects: distinct_tools: 1.0 -> 1.423 (higher in 11, lower in 0 of 26 branches); repeat_ratio: 0.006 -> 0.024 (higher in 8, lower in 1 of 26 branches); obs_chars: 42371.231 -> 369874.692 (higher in 17, lower in 9 of 26 branches); tokens: 174851.769 -> 271910.154 (higher in 17, lower in 9 of 26 branches); distinct_results: 17.154 -> 18.615 (higher in 16, lower in 7 of 26 branches)
+    [c10] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'The edit did not reduce its predicted action count: mean n_actions rose from 20.615 to 21.885, while tokens rose from 174851.769 to 271910.154 and tool-result characters increased substantially. No success improvement was measured, and the other changes do not establish a clear benefit that offsets the higher cost.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 terminal_bench2] round 2 c11 context_mgmt/retain_failure_evidence: `stale_streak` down obs={'mean_success': 0.029, 'mean_fail': 0.366, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`history_chars > 12000 and not is_finish` {'runs': 38, 'n_runs': 76, 'in_failed': 0.512, 'in_success': 0.486}
+    [c11] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code triggers on the number of grouped turns, not history_chars > 12000,
+    [c11] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The 12,000-character trigger is recomputed from selected message roles and p
+    [c11] attempt 2: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `history_chars > 12000 and not is_finish` holds at 415 of 887 executed c
+    [c11] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold counts only selected tool and user observation text, rather th
+    [c11] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts only tool results and selected prefixed user results, omitting other 
+  [b4 terminal_bench2] round 2 c11: cover=0.452 shift={'n': 12, 'before': 0.167, 'after': 0.25, 'as_predicted': 0, 'opposite': 1, 'p': 1.0, 'shifted': False} outcome={'W': 3, 'L': 4, 'n': 12, 'p': 0.7734} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 2 source effects: {'flagged': 1, 'resampled': 1, 'flags': {'W': 1, 'L': 0}, 'agree': 0, 'routed': {}}
+  [b4 terminal_bench2] round 2 c8 vs blind equal-steps rule: {'needed': True, 'min_step': 22, 'W': 2, 'L': 1, 'n': 32, 'p': 0.5, 'cand_steps': 22.4, 'src_steps': 9.3, 'ctrl_steps': 24.2, 'ctrl_W': 4, 'ctrl_L': 1, 'worse': False}
