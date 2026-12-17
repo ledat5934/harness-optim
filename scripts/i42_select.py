@@ -6,16 +6,17 @@ held-out task from its statement alone, and is scored on the held-out task's sav
 Groups: AppWorld tasks of one scenario form one group (so no sibling of a held-out task is seen); elsewhere one task.
 Nothing from task statements or task ids is printed.
 
-usage: i42_select.py RESULTS.jsonl H0.jsonl VAL_SPLIT
+usage: i42_select.py RESULTS.jsonl H0.jsonl|- SPLIT   ("-": records written by scripts/i42_runs.py, reference = "default")
 """
 import json, re, sys, math, random, collections, statistics as st
 exec(open(__import__("pathlib").Path(__file__).with_name("i42_oracle.py")).read().split("tasks = sorted(val_tasks)")[0])
 tasks = sorted(val_tasks)
 arms = [a for a in runs if all(len(runs[a][t]) >= 2 for t in tasks)]
+REF = "H0" if "H0" in arms else ("default" if "default" in arms else None)  # i42 runs: the default version
 
 # task statements (read from saved trajectories; never printed)
 text = {}
-for l in open(H0F):
+for l in open(H0F if H0F != "-" else RES):
     r = json.loads(l)
     if r["task_id"] in val_tasks and r["task_id"] not in text and r.get("trajectory_path"):
         try:
@@ -54,7 +55,7 @@ for g in groups:
     train = [t for t in tasks if group[t] != g]
     single = max(arms, key=lambda a: mean([am(a, t) for t in train]))
     for t in held:
-        results["H0"][t] = am("H0", t) if "H0" in arms else float("nan")
+        results[REF or "H0"][t] = am(REF, t) if REF else float("nan")
         results["single_best"][t] = am(single, t)
         sims = sorted(train, key=lambda u: -cos(t, u))
         for k in (3, 5, 8):
@@ -90,8 +91,8 @@ for rep in range(300):
     single = max(arms, key=lambda a: mean([A[a, t] for t in tasks]))
     sb = mean([B[single, t] for t in tasks])
     acc["single_best"].append(sb)
-    if "H0" in arms:
-        acc["H0"].append(mean([B["H0", t] for t in tasks]))
+    if REF:
+        acc[REF].append(mean([B[REF, t] for t in tasks]))
     for k in (3, 5, 8):
         got, cau = [], []
         for t in tasks:
