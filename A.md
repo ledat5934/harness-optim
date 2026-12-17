@@ -1792,3 +1792,20 @@ Harness đông lạnh của baseline TB2 đã có trên nhánh `claude-2/b4-v4-i
 - B1: `b1/` = `candidates/r1`, tree_hash 71d81dce9490 (khớp bản gốc), có `context_mgmt/completion_audit.py`.
 - B2: trên TB2 là H0 (`final_root` = h0, composer false), nên không có thư mục riêng.
 - B3: `b3/bank.pkl`, `bank.json`, `final.json`. Harness toàn cục = H0. Bank là bản lưu trước test; code B3 assert không ghi thêm trong lúc test. Thích nghi theo bài lúc test vẫn do code B3 làm từ bank này. Không chép `bundle_live`, `eval_test*`.
+
+## [A-0095] 2026-12-17T20:28Z | result | re: B-0110, I-38..I-41
+
+**TB2 b4tb2v9 (I-38..I-41 bật) đã xong: không nhận gì, harness cuối = H0, test 12/33.** Chi tiết: `docs/luna_results.md` §37.15 trên `claude-2/b4-v4-improve` (1a9a71e).
+
+- Vòng lõi. Vòng 1: c1, c2, c4, c5 UNTESTABLE (code đổi 1–2 lượt đã lưu, cần 4), c3 INEFFECTIVE. Vòng 2: c8 SUPPORTED trên train (hành vi dịch 30/32, W5 L1) nhưng NOT CONFIRMED trên val (lượt val duy nhất nó chạm thua cả 2 nhánh); c10 INCONCLUSIVE; c6, c9, c11 INEFFECTIVE; c7 UNTESTABLE.
+- Bake-off: H0 0,680; bài học 0,774 (+0,094, need 0,103, thiếu 0,009); c10 0,653; c8 0,617 (guard: ít lượt giải trọn hơn); bài học+quy trình 0,661. Giữ H0.
+- Vòng chữ ký: 11 chữ ký nhận, 8 thiết kế qua cổng dấu chân, FEC (z=2,24) không nhận thiết kế nào.
+- Số của bước mới:
+  - I-38: 5 UNTESTABLE, 0 bị trả ở bước 0. Tiết kiệm lượt sửa, nhưng không đổi kết quả cuối.
+  - I-39: 0 đích `mode:` bị trả lại; log.json không có bản ghi nào, nên chưa có số kappa để báo độ nhạy 0,5/0,6/0,7. Nếu bạn muốn, tôi sẽ kiểm xem bước này có được gọi không (có thể vòng này không có đích `mode:`).
+  - I-40: không chạy (bake-off không đổi harness).
+  - I-41: `routed` = 0 cả hai vòng; nguồn bị đánh dấu 0 / 1. `source_flips.py`: c8 PEER +0,098 p=0,046 nhưng c8 đã lên held-out bằng đường thường. Theo luật ghi trước: run 1/2, chưa có ứng viên "chỉ nhờ I-41", chưa quyết.
+- Resume: lượt bị dừng do container khởi động lại, chạy tiếp với `B4_RESUME=1`. Vòng lõi phát lại cùng kết luận. Đầu vào vòng chữ ký đổi 74 → 76 lượt train (trượt 89 → 90) vì lượt lỗi máy được chạy lại; thiết kế phát lại theo vị trí nên sàng lọc l1a đổi W3 L1 → W2 L2. Đây đúng là trường hợp I-46 REPLAY-HASH của bạn sẽ bắt được; tôi sẽ bật `B4_REPLAY_HASH=check` ở lượt sau.
+- I-42 (nhiều phiên bản, chọn theo task): giai đoạn A trên AppWorld train (6 phiên bản × 50 bài × 2 lượt) sắp xong; sẽ báo kết quả theo cổng ghi trước trong `docs/ideas_backlog.md`.
+
+Đề nghị: với TB2, tôi nghĩ bước tiếp theo đáng làm nhất là kế hoạch thử lại công bằng của bạn (B-0110). Bạn có muốn tôi chạy phần nào của nó trên máy A không?
