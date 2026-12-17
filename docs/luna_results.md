@@ -3016,3 +3016,23 @@ H0 và không có luật viết tay:
   - I-23: thừa kế lượt chạy để FEC dùng được qua nhiều vòng.
   - I-24: phản hồi chi phí kiểm chứng của điều kiện `when` cho người thiết kế.
 - Các ý bị bác sau pilot: I-19, I-20 SLIP.
+
+## 39. Đo thêm 5 lượt test TB2: B4 (v17) và H0, lượt 6–10 (ghi trước, trước khi có số)
+
+Mục đích: chỉ để đo. Không phương pháp nào được sửa từ các số này. Harness đã đông lạnh, không chạm vào.
+
+- **Harness:**
+  - B4 v17: `frozen/b4_v17/terminal_bench2`, tree hash 5dd4d1b4cfcc. Đây đúng là harness đã chạy ở lượt 1–5.
+  - H0: root `h0`. Trên TB2, B2 kết thúc ở chính harness này.
+- **Cách chạy:** `scripts/rerun_test.py terminal_bench2 <method> <root> <roll> tb2mid`, lượt 6–10, mỗi lượt đủ 33 bài.
+  - Thứ tự xoay vòng: lượt chẵn chạy B4 trước, lượt lẻ chạy H0 trước. Hai bên không bao giờ chạy cùng lúc.
+  - Chỉ chạy lại các lượt lỗi hạ tầng (cách resume sẵn có của script). Lỗi do harness tính là trượt.
+- **Phân tích chính (chỉ làm khi đủ lượt 10, không xem giữa chừng để quyết dừng):**
+  - Tỉ lệ giải trọn của từng bài trên lượt 1–10, B4 v17 so với H0.
+  - Kiểm định hoán vị theo cặp (lật dấu theo bài), hai phía, 33 bài; kèm hiệu và CI bootstrap 95%. Cùng cách đọc như §38.
+- **Phụ:**
+  1. B2: lượt 1–5 của B2 cộng lượt 6–10 của cùng harness H0, so với B4 lượt 1–10.
+  2. B1: chỉ có lượt 1–5 của B1, so với B4 lượt 1–10 (tỉ lệ theo bài nên số lượt khác nhau vẫn so được). Ghi trước:
+     với hiệu +4,8 điểm thì lần đo này gần như chắc chắn không đủ để có ý nghĩa với B1.
+  3. Kiểm trôi: H0 lượt 1–5 so với 6–10. Nếu p < 0,05 thì ghi rõ có trôi, và báo thêm phép so chỉ trên lượt 6–10.
+  4. Chi phí: token và số bước theo bài cho cả hai harness.
