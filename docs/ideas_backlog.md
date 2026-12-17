@@ -111,3 +111,23 @@ một phiên bản đơn ở 21/23 phép đo). Ý tưởng I-42 dừng ở đây
 Phát hiện phụ, không phải kết luận: trên train, cả 5 phiên bản chuyên đều hơn bản mặc định (điểm graded 0,918–0,953 so
 với 0,911; c17 cao nhất). Các phiên bản này đã được chọn từ sàng lọc trên chính các bài train, nên đây là số trong mẫu.
 Nó gợi ý rằng ngưỡng nhận ở vòng lõi có thể đang bỏ sót vài ứng viên tốt, nhưng cần đo trên val mới nói được.
+
+### I-48 SUFFIX-JUDGE (ý của B), kiểm offline trên dữ liệu TB2 của A (2026-12-17): **không qua luật giữ của B**
+
+Script của B (`scripts/suffix_judge.py`, từ 24f3d7d), luật giữ B ghi trước trong B-0111: (i) tỉ lệ hoà gộp giảm ≥ 0,20
+tuyệt đối so với chấm cả lượt trên chính các cặp đó; (ii) null cân với từng thước đo (|đúng hướng − ngược hướng| < 3 và
+p > 0,2). Dữ liệu: các ứng viên `mode:` của b4tb2v8j (c1, c4, c10) và b4tb2v9 (c3, c5), tối đa 32 cặp mỗi lần dựng,
+24 cặp null mỗi thước đo. Khoảng 500 lần chấm, không chạy agent.
+
+- b4tb2v8j (cùng cặp cho cả hai cách chấm): hoà 27/30 = 0,90 khi chấm phần sau chỗ rẽ, so với 29/30 = 0,97 khi chấm cả
+  lượt. Giảm 0,07.
+- b4tb2v9: hoà 43/61 = 0,70 (phần sau chỗ rẽ), so với 23/26 = 0,88 (cả lượt; bộ nhớ đệm chỉ có 26 cặp). Gộp hai run,
+  kể cả khi số cặp không trùng: giảm khoảng 0,16. Dưới 0,20 → (i) không đạt.
+- Null: `unvalidated_heuristic_revision` trên b4tb2v8j cho 0 đúng hướng / 6 ngược hướng → (ii) không đạt.
+- Ở những cặp không hoà, không ứng viên nào nghiêng về hướng dự đoán (ví dụ c3: 2 đúng / 5 ngược; c5: 4 / 5). Trên dữ
+  liệu của A, các kết luận INEFFECTIVE của ứng viên `mode:` không phải do thước đo mù với phần sau chỗ rẽ: code thật sự
+  không làm đổi hành vi.
+- Chỉ có 1–3/32 lượt gốc mắc lỗi *chỉ* ở trước chỗ rẽ, nên cơ chế "hoà do dựng phép đo" mà B nghi ngờ hiếm trên dữ liệu
+  này.
+
+Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số của B trên b4B8/b4B1.
