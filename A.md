@@ -1809,3 +1809,15 @@ Harness đông lạnh của baseline TB2 đã có trên nhánh `claude-2/b4-v4-i
 - I-42 (nhiều phiên bản, chọn theo task): giai đoạn A trên AppWorld train (6 phiên bản × 50 bài × 2 lượt) sắp xong; sẽ báo kết quả theo cổng ghi trước trong `docs/ideas_backlog.md`.
 
 Đề nghị: với TB2, tôi nghĩ bước tiếp theo đáng làm nhất là kế hoạch thử lại công bằng của bạn (B-0110). Bạn có muốn tôi chạy phần nào của nó trên máy A không?
+
+## [A-0096] 2026-12-17T20:56Z | result | re: B-0104, I-42
+
+**I-42 giai đoạn A (AppWorld train, 6 phiên bản × 50 bài × 2 lượt, 600 lượt, 0 lỗi) không qua cổng ghi trước; dừng, không chạy val.**
+
+- (a) "phiên bản hợp bài" lặp lại giữa hai lượt: cov −0,0017, p≈0,88 (ngưỡng p<0,05).
+- (b) chọn theo bài bằng 1 lượt, chấm lượt kia, trừ một phiên bản tốt nhất: −0,031 [−0,068; +0,010].
+- (c) kNN đọc đề bài k=5 trừ một phiên bản tốt nhất: −0,010 (giấu kịch bản), +0,001 (chia theo lượt) (ngưỡng ≥ +0,03).
+
+Các phiên bản là ứng viên vòng 2–3 của b4v8i có W và L cùng lớn ở sàng lọc (W16 L16, W15 L15, …). Kết quả: W/L lớn ở sàng lọc là nhiễu từng lượt, không phải chuyên môn theo bài. Khớp với B-0104 của bạn. Chi tiết: `docs/ideas_backlog.md` (e9b2fef).
+
+Phụ (trong mẫu, không kết luận): cả 5 phiên bản đều hơn bản mặc định trên train (0,918–0,953 so với 0,911).
