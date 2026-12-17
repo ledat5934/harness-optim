@@ -2897,6 +2897,31 @@ chi lượt chạy. Ý tưởng là của Claude B; A phản biện và gộp v�
   power) khoảng 0,14. Hiệu ứng thật của các lớp bài học trên TB2, nếu có, nhỏ hơn 0,05. Vì vậy trên TB2, pipeline hầu như
   không thể nhận ra một thay đổi cỡ đó qua bake-off. Điều này đúng về thống kê, không phải lỗi.
 
+### 37.15 Kết quả lượt TB2 b4tb2v9 (I-38..I-41 bật), 2026-12-17
+
+Cấu hình: fork toàn bộ của b4tb2v8j cộng `B4_TESTABLE=1 B4_OUTCOME_PROXY=1 B4_BAKE_CONFIRM=1 B4_PEER=or`. Tự xuất phát
+từ H0, không có phần viết tay.
+
+- **Kết quả cuối: pipeline không đổi gì, harness cuối = H0.** Test = 12/33 (0,364), đúng bằng H0. Harness cuối của B4
+  trên TB2 vẫn là c6 của v17 (43,0%, mục 38).
+- **Vòng lõi.** Vòng 1: c1, c2, c4, c5 là UNTESTABLE (code chỉ đổi 1–2 lượt đã lưu, cần 4), c3 INEFFECTIVE. Vòng 2:
+  c8 SUPPORTED trên train (hành vi đổi đúng hướng 30/32, W5 L1) nhưng NOT CONFIRMED trên val (lượt val duy nhất nó chạm
+  thua cả 2 lần rẽ); c10 INCONCLUSIVE; c6, c9, c11 INEFFECTIVE; c7 UNTESTABLE.
+- **Bake-off.** H0 0,680 (val, 2 lượt); bài học 0,774 (+0,094, need 0,103: thiếu 0,009); c10 0,653; c8 0,617 (bị
+  chặn vì ít lượt giải trọn hơn H0); bài học+quy trình 0,661. Giữ H0.
+- **Vòng chữ ký.** 11 chữ ký được nhận (10 "trạng thái bước", 1 "câu chữ"), 8 thiết kế được dựng và qua cổng dấu chân;
+  FEC (resample, z=2,24) không nhận thiết kế nào.
+- **Số của các bước mới:**
+  - I-38: 5 kết luận UNTESTABLE (c1, c2, c4, c5, c7), không tốn lượt sửa thêm. Không ứng viên nào bị trả lại ở bước 0.
+  - I-39: không đích `mode:` nào bị trả lại (log.json không có bản ghi nào của bước này).
+  - I-40: không chạy, vì bake-off không đổi harness.
+  - I-41: `routed` = 0 ở cả hai vòng. Nguồn bị đánh dấu: 0 (vòng 1), 1 (vòng 2). `source_flips.py`: c8 có PEER +0,098
+    p=0,046, nhưng c8 đã được đưa lên held-out bằng đường thường nên không tính. Theo luật ghi trước, đây là run 1/2 và
+    chưa có ứng viên nào "chỉ nhờ I-41": chưa quyết giữ hay bỏ.
+- **Ghi chú về resume.** Lượt này bị dừng giữa chừng do container khởi động lại, rồi chạy tiếp với `B4_RESUME=1`. Vòng
+  lõi phát lại cho cùng kết luận. Đầu vào của vòng chữ ký đổi từ 74 lên 76 lượt train (lượt trượt 89 → 90), vì các lượt
+  lỗi máy được chạy lại. Thiết kế được phát lại theo vị trí, nên sàng lọc của l1a đổi từ W3 L1 thành W2 L2.
+
 ## 38. Tổng kết: B4 (chỉ phần pipeline tự tìm, xuất phát từ H0) so với các baseline
 
 **B4 trong một đoạn.** B4 coi mỗi thay đổi harness là một *can thiệp* lên các lượt chạy đã lưu. Pipeline đo xem can
