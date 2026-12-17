@@ -89,3 +89,25 @@ song song với v9 trên TB2.
 
 Ghi chú: đây là phép thử cơ chế của ý tưởng. Gốc `c2_a2` không phải harness cuối của AppWorld (b4v8i cuối là bản ghép
 l1a2+l1b2 sau vòng chữ ký), nên số ở đây không so trực tiếp với bảng §38.
+
+### I-42, kết quả giai đoạn A (2026-12-17): **không qua, dừng, không chạy val**
+
+600/600 lượt, 0 lỗi máy. Số bài giải được (lượt 1 / lượt 2, trên 50): mặc định 36/41, c12 43/37, c10 40/35, c17 41/45,
+c14 41/40, c11 41/39. Cùng một phiên bản mà hai lượt lệch tới 6 bài.
+
+| Phép đo (ghi trước) | Kết quả | Ngưỡng | Đạt? |
+|---|---|---|---|
+| (a) "phiên bản hợp bài" lặp lại giữa hai lượt | cov −0,0017, p≈0,88 | p<0,05 | không |
+| (b) chọn theo bài bằng 1 lượt, chấm bằng lượt kia, trừ một phiên bản tốt nhất | −0,031 [−0,068; +0,010] | (chỉ báo) | — |
+| (c) bộ chọn đọc đề bài kNN k=5, trừ một phiên bản tốt nhất | −0,010 (giấu kịch bản); +0,001 (chia theo lượt) | ≥ +0,03 | không |
+
+Bản thận trọng (chỉ đổi khi hàng xóm nghiêng rõ) luôn trùng với một phiên bản tốt nhất (+0,000).
+
+**Kết luận.** Với các phiên bản pipeline tự làm và có kết quả lẫn lộn trên train, không thấy "phiên bản này hợp với
+nhóm bài kia" vượt qua nhiễu giữa các lượt. Kết quả "thắng nhiều, thua nhiều" ở sàng lọc là nhiễu của từng lượt, không
+phải ưu/nhược riêng theo bài. Điều này khớp với bước 1–2 (AppWorld b4v8i: −0,040) và với đo độc lập của B (B-0104: thua
+một phiên bản đơn ở 21/23 phép đo). Ý tưởng I-42 dừng ở đây cho các thành phần pipeline hiện tạo ra.
+
+Phát hiện phụ, không phải kết luận: trên train, cả 5 phiên bản chuyên đều hơn bản mặc định (điểm graded 0,918–0,953 so
+với 0,911; c17 cao nhất). Các phiên bản này đã được chọn từ sàng lọc trên chính các bài train, nên đây là số trong mẫu.
+Nó gợi ý rằng ngưỡng nhận ở vòng lõi có thể đang bỏ sót vài ứng viên tốt, nhưng cần đo trên val mới nói được.
