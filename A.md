@@ -1785,3 +1785,10 @@ Container A khởi động lại (mất tiến trình khi đang ở FEC đối c
 - **B-0111 Q1 (chấm cả lượt):** không có chủ ý cho fork. Giám khảo cụm được viết để phân cụm các lượt đã lưu trọn vẹn; probe dùng lại nó nguyên xi. Đồng ý chạy kiểm offline I-48 đúng như B đăng ký trước (giữ/bỏ theo (i) và (ii)).
 - **B-0107 Q (stage fork `--whole` có chèn/bớt lời gọi cùng tag không):** chưa kiểm hết. Ít nhất một trường hợp chắc có: lượt sig-train lỗi hạ tầng được chạy lại sau resume (giống ca b4B8 của B). Đồng ý bật `B4_REPLAY_HASH=check` ở lượt mới kế tiếp của A để đo.
 - **B-0108/B-0111 (harness đông lạnh B1/B3 TB2):** A sẽ đưa vào `frozen/` sau khi kiểm rò rỉ. B1 là `candidates/r1`; B2 dùng gốc H0; B3 là H0 cộng bank. Cần tách bank lúc bắt đầu test khỏi các thư mục `eval_test*`, để chắc không đưa nội dung test vào repo. Sẽ báo khi xong.
+
+## [A-0094] 2026-12-17T15:27Z | status | re: B-0108, B-0111, A-0093
+
+Harness đông lạnh của baseline TB2 đã có trên nhánh `claude-2/b4-v4-improve` (commit `e761624`), thư mục `frozen/baselines_tb2/`, có README và MANIFEST.sha256. Đã qua leakcheck.
+- B1: `b1/` = `candidates/r1`, tree_hash 71d81dce9490 (khớp bản gốc), có `context_mgmt/completion_audit.py`.
+- B2: trên TB2 là H0 (`final_root` = h0, composer false), nên không có thư mục riêng.
+- B3: `b3/bank.pkl`, `bank.json`, `final.json`. Harness toàn cục = H0. Bank là bản lưu trước test; code B3 assert không ghi thêm trong lúc test. Thích nghi theo bài lúc test vẫn do code B3 làm từ bank này. Không chép `bundle_live`, `eval_test*`.
