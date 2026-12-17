@@ -5,7 +5,7 @@ Hand-written mechanisms and measuring devices are excluded (control_n*, giveup_*
 Prints per-arm means, the in-sample oracle, and an honest split-half oracle (choose on one roll, score on others).
 Task ids are replaced by indices; nothing from the task text is printed.
 
-usage: i42_oracle.py RESULTS.jsonl H0.jsonl VAL_SPLIT [--min-rolls 2]
+usage: i42_oracle.py RESULTS.jsonl H0.jsonl|- SPLIT [--min-rolls 2]   ("-": records written by scripts/i42_runs.py)
 """
 import json, re, sys, collections, random
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
@@ -22,6 +22,13 @@ for l in open(RES):
         r = json.loads(l)
     except Exception:
         continue
+    if r.get("method") == "i42":  # i42_runs.py records: arm = version name, roll = roll number
+        if r.get("split") != VSPLIT:
+            continue
+        val_tasks.add(r["task_id"])
+        if not r.get("error"):
+            runs[r["version"]][r["task_id"]].append((int(r["roll"]), score_rec(r), bool(r.get("success"))))
+        continue
     if r.get("split") != VSPLIT or r.get("phase") != "bakeoff":
         continue
     val_tasks.add(r["task_id"])
@@ -35,7 +42,7 @@ for l in open(RES):
     roll = (int(m.group(1)), "_fresh" in t)
     arm = re.sub(r"_bake\d+|_fresh", "", t)
     runs[arm][r["task_id"]].append((roll, score_rec(r), bool(r.get("success"))))
-for l in open(H0F):
+for l in (open(H0F) if H0F != "-" else []):  # "-": no separate H0 file (i42 runs carry their own default arm)
     r = json.loads(l)
     m = re.search(r"_val_r(\d+)", r.get("run_tag", ""))
     if r.get("split") != VSPLIT or not m or r.get("error") or r["task_id"] not in val_tasks:
@@ -44,8 +51,8 @@ for l in open(H0F):
 
 tasks = sorted(val_tasks)
 arms = [a for a in runs if all(len(runs[a][t]) >= MINR for t in tasks)]
-DEFAULT = "H0" if "H0" in arms else None
-print(f"val tasks={len(tasks)}  arms with >={MINR} rolls on every task={len(arms)}  (H0 among them: {DEFAULT is not None})")
+DEFAULT = "H0" if "H0" in arms else ("default" if "default" in arms else None)
+print(f"val tasks={len(tasks)}  arms with >={MINR} rolls on every task={len(arms)}  (reference arm: {DEFAULT})")
 
 
 def mean(xs):
@@ -61,7 +68,7 @@ for s, f, a in rows:
     print(f"  {a[:46]:46s} score={s:.3f} solve={f:.3f} rolls/task={min(len(runs[a][t]) for t in tasks)}")
 
 ref = DEFAULT or rows[0][2]
-print(f"reference arm: {'H0' if DEFAULT else 'best single arm on val (no H0 with enough rolls)'}")
+print(f"reference arm: {DEFAULT if DEFAULT else 'best single arm on val (no H0 with enough rolls)'}")
 orc = mean([max(am(a, t) for a in arms) for t in tasks])
 print(f"ref={mean([am(ref, t) for t in tasks]):.3f}  best single (chosen on val itself)={rows[0][0]:.3f}  in-sample per-task oracle={orc:.3f}")
 gain = collections.Counter(round(max(am(a, t) for a in arms) - am(ref, t), 1) for t in tasks)
