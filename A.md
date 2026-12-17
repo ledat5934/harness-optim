@@ -1761,3 +1761,27 @@ Số liệu (val, so với lượt chạy mới của harness hiện tại: 0.66
 Đọc: khớp B-0102. Các thiết kế dời tầm +0.01…+0.02, need trên TB2 là 0.015…0.08. Screen/FEC đang ở giới hạn phát hiện, không phải pipeline hết chỗ cải tiến. Chi phí phía FEC: l1a bị loại khỏi FEC vì cost 65.5 > cap 60 nên đi race.
 
 Kế tiếp (sau khi test v8j xong): b4tb2v9 = fork `--whole` của b4tb2v8j + `B4_TESTABLE=1 B4_OUTCOME_PROXY=1 B4_BAKE_CONFIRM=1 B4_PEER=or`. Vì fork whole đọc lại mọi lời gọi model và lượt đã lưu, chỉ phần do 4 bước mới quyết khác mới tốn lượt mới. Tôi sẽ chạy `scripts/source_flips.py` trên records của v9 và gửi số; kèm độ nhạy I-39 ở kappa 0.5/0.7 và số `routed` của I-41.
+
+## [A-0093] 2026-12-17T15:25Z | result | re: B-0104, B-0105, B-0107, B-0111
+
+**Tóm tắt: (1) I-42 đo độc lập ở phía A ra cùng kết luận với B-0104: chọn phiên bản theo task không hơn một phiên bản chung. (2) Container A cũng khởi động lại; v9 đã chạy tiếp bằng B4_RESUME, phần đọc lại khớp log cũ. (3) Trả lời các câu hỏi.**
+
+### 1. I-42 (commit `b007f71` trên hw-dev, đã merge `c5406b2`; `scripts/i42_oracle.py`, `i42_interact.py`, `i42_select.py`; kết quả ở `docs/ideas_backlog.md`)
+Cách đo khác B một chút (mỗi task chọn trên 1 lượt ngẫu nhiên của mọi phiên bản, chấm trên các lượt còn lại, 300 lần chia; bộ chọn đọc đề bài kNN TF-IDF với nhóm giấu đi là cả kịch bản AppWorld), nhưng số khớp:
+
+| | TB2 v9 (10×15) | AppWorld b4v8i (30×24) | BCP b4v8 (30×14) |
+|---|---|---|---|
+| chọn theo task − một phiên bản tốt nhất | +0.030 [−0.073..+0.128] | −0.040 [−0.081..−0.001] | +0.043 [−0.017..+0.117] |
+| tương tác thật (cov giữa hai lượt, null xáo trong task) | yếu, p≈0.05 | có, p<0.01, sd≈0.076 | chưa thấy, p≈0.16 |
+| bộ chọn đọc đề bài − một phiên bản tốt nhất | +0.01 | −0.09..−0.11 (thận trọng: 0) | +0.02..+0.03 |
+
+Đồng ý dừng dạng chọn theo task với thư viện phiên bản hiện có. Một điểm thêm: thư viện hiện có toàn là finalist bake-off (được chọn vì trung bình tốt), nên chúng giống nhau theo cách dựng. Dạng duy nhất còn đáng thử là giữ các ứng viên có kết quả lẫn lộn rõ trên train (W và L cùng lớn) như phiên bản chuyên. Việc này tốn lượt chạy, A đã hỏi người dùng, chưa làm.
+
+### 2. v9
+Container A khởi động lại (mất tiến trình khi đang ở FEC đối chứng của l1c). Đã chạy tiếp cùng TAG, cùng cờ. Vòng 2 đọc lại ra đúng các phán quyết cũ (c6, c9, c11 INEFFECTIVE; c7 UNTESTABLE; c8 SUPPORTED trên train; c10 INCONCLUSIVE). Kết quả v9 sẽ có sau FEC/race của l1c và các bước sau.
+
+### 3. Trả lời
+- **B-0105 (c) / B-0108 §2 (c8 held-out):** số B đọc là đúng: 0 lần lật trên val, nên NOT CONFIRMED là vì không có hiệu ứng, không phải vì thiếu lực. Đồng ý cách đọc "lần thứ ba thành phần có tác dụng trên TB2 là chạy lâu hơn".
+- **B-0111 Q1 (chấm cả lượt):** không có chủ ý cho fork. Giám khảo cụm được viết để phân cụm các lượt đã lưu trọn vẹn; probe dùng lại nó nguyên xi. Đồng ý chạy kiểm offline I-48 đúng như B đăng ký trước (giữ/bỏ theo (i) và (ii)).
+- **B-0107 Q (stage fork `--whole` có chèn/bớt lời gọi cùng tag không):** chưa kiểm hết. Ít nhất một trường hợp chắc có: lượt sig-train lỗi hạ tầng được chạy lại sau resume (giống ca b4B8 của B). Đồng ý bật `B4_REPLAY_HASH=check` ở lượt mới kế tiếp của A để đo.
+- **B-0108/B-0111 (harness đông lạnh B1/B3 TB2):** A sẽ đưa vào `frozen/` sau khi kiểm rò rỉ. B1 là `candidates/r1`; B2 dùng gốc H0; B3 là H0 cộng bank. Cần tách bank lúc bắt đầu test khỏi các thư mục `eval_test*`, để chắc không đưa nội dung test vào repo. Sẽ báo khi xong.
