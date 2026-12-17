@@ -63,3 +63,29 @@ Vì sao có thể chưa công bằng với ý tưởng:
 Thử tiếp (tốn lượt chạy, chỉ làm nếu người dùng muốn): cho pipeline giữ các ứng viên có kết quả lẫn lộn rõ trên train
 (thắng nhiều và thua nhiều), chạy đủ chúng trên train và val, rồi lặp lại bước 1–2. Nếu bước 1 làm lại cho thấy trần
 trung thực rõ hơn 0, mới làm bộ chọn.
+
+### I-42, thử nghiệm với phiên bản chuyên (người dùng duyệt 2026-12-17). Ghi trước, trước khi có số.
+
+**Benchmark:** AppWorld. Lý do: đây là nơi bước 1 thấy "phiên bản hợp với bài" là có thật, và lượt chạy b4v8i có nhiều
+ứng viên kết quả lẫn lộn rõ (thắng và thua cùng lớn trên 64 nhánh train). Mỗi lượt chạy khoảng 50 giây, nên chạy được
+song song với v9 trên TB2.
+
+**Thư viện phiên bản (pipeline tự làm, không chọn tay):**
+- Mặc định: `c2_a2`, harness hiện tại của b4v8i sau vòng 1 (H0 + c2).
+- Phiên bản chuyên: các ứng viên vòng 2–3 của b4v8i dựng trên cùng gốc đó, có sàng lọc ≥32 nhánh. Xếp theo
+  min(W, L) giảm dần, rồi W+L giảm dần, lấy 5 đầu: `c12_rev_a3` (W16 L16), `c10_a2` (W15 L15), `c17_a3` (W16 L13),
+  `c14_a2` (W13 L13), `c11_a3` (W13 L11).
+
+**Giai đoạn A (train, 50 bài, mỗi phiên bản 2 lượt, 600 lượt):** `scripts/i42_runs.py`. Đo trên train:
+- (a) độ lặp lại của "phiên bản hợp bài" giữa hai lượt (`i42_interact.py`), p hoán vị;
+- (b) chọn theo bài bằng 1 lượt, chấm bằng lượt kia, trừ một phiên bản tốt nhất (`i42_oracle.py`);
+- (c) bộ chọn đọc đề bài (kNN, k=5, giấu cả kịch bản) trừ một phiên bản tốt nhất, chia theo lượt (`i42_select.py`).
+- **Qua** nếu (a) p<0.05 **và** (c) trung bình ≥ +0.03 điểm. Nếu không qua: dừng, ghi kết quả âm, không chạy val.
+
+**Giai đoạn B (val, 30 bài, chỉ khi A qua):**
+- Bộ chọn học trên toàn bộ lượt train, chọn một phiên bản cho mỗi bài val chỉ từ đề bài.
+- So với phiên bản đơn tốt nhất trên train, mỗi bên 3 lượt trên mọi bài val, ghép cặp theo bài.
+- **Nhận** nếu hiệu ≥ +0.03 và p hoán vị một phía < 0.10. Chỉ khi nhận mới bàn tới test.
+
+Ghi chú: đây là phép thử cơ chế của ý tưởng. Gốc `c2_a2` không phải harness cuối của AppWorld (b4v8i cuối là bản ghép
+l1a2+l1b2 sau vòng chữ ký), nên số ở đây không so trực tiếp với bảng §38.
