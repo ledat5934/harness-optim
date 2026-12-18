@@ -3297,4 +3297,24 @@ sửa đổi FEC đã chấm, mỗi sửa đổi giữ vùng chạm thật của
 - Giới hạn còn lại: vẫn là mô phỏng khớp trên dữ liệu thật; chỉ AppWorld (BCP không có nhánh đối chứng, TB2 không có nhiễu
   ở điểm rẽ). Khi B4 trộn xong sẽ có thêm bản ghi FEC của bộ trộn để chạy lại.
 - Code `scripts/sham_same_pop.py`.
+
+### 43c. I-50 (dồn nhánh rẽ vào chỗ kết quả hay đổi): thử offline, không đáng làm (sau phản biện vòng 15)
+
+- Ý tưởng: ở phần lớn điểm rẽ của AppWorld kết quả gần như luôn giống nhau, nên rẽ 4 + 4 nhánh ở đó gần như phí. Cách làm:
+  1 + 1 nhánh ở mọi điểm rẽ, rồi dồn số cặp còn lại vào các điểm có kết quả hay đổi. Chỉ được nhìn kết quả nhánh đối
+  chứng đã lưu và tổng không dấu của lượt 1 + 1, không nhìn bên nào thắng, để phép kiểm vẫn chính xác.
+- Gemini ước tính tiết kiệm 40–55% chi phí với cùng độ nhạy. Gemini cũng cảnh báo một bẫy: sửa đổi có hại nhưng giúp ở chỗ
+  hay đổi và hại ở chỗ ổn định sẽ được nhận nhầm, vì cách dồn nhánh bỏ đói chỗ ổn định.
+- Thử trên cùng mô phỏng §43b, với nửa số cặp của kiểm dấu cặp 4 + 4 (1000 lần thử mỗi ô):
+  - Không có tác dụng: nhận nhầm 0,05–0,06, vẫn đúng mức.
+  - +2 điểm: nhận ra 0,51–0,54, so với 0,72 khi đủ cặp và 0,57 của FEC hiện tại. Tức là tốn khoảng 80% chi phí FEC để
+    được độ nhạy ngang FEC. Không có mức tiết kiệm 40–55% như Gemini ước tính.
+  - Bẫy của Gemini là có thật: sửa đổi có hại (−2 điểm, giúp chỗ hay trượt, hại chỗ hay giải) được nhận nhầm 0,08 (cao
+    nhất 0,18) bằng kiểm dấu trên mọi cặp. Tính mỗi điểm rẽ một phiếu bằng nhau thì giảm còn 0,04 (cao nhất 0,10). Các luật
+    rẽ đủ nhánh ở mọi điểm rẽ nhận nhầm ≤ 0,005.
+- Kết luận: không làm I-50 dạng này. Làm I-49 trước (Gemini cũng xếp I-49 đầu). Đây là ví dụ cho cách làm: một ý nghe hay
+  bị loại bằng thử offline, không tốn lượt chạy thật nào.
+- Công trình gần (đã tra có thật): Speculative Evaluation of Stochastic LLMs (arXiv 2609.28560, chia lượt theo Neyman sau
+  một lượt thử đều), Active Testing of LLMs via Approximate Neyman Allocation (2605.10075), Efficient Sequential Evaluation
+  of LLMs (2607.17409), SERPANT (ICML 2026, kiểm định luôn hợp lệ để xếp hạng model).
 - Code `scripts/sham_rules.py`, kiểm `tests/test_sham_rules.py`.

@@ -279,3 +279,8 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Cập nhật sau §43b (cùng tập bài, chi phí đo thật): kiểm dấu cặp 1:1 nhận nhầm 0,06, nhận ra +2 điểm 0,72; FEC z 0,10 và
   0,57; lật dấu theo điểm rẽ 0,05 và 0,65. Giữ kiểm dấu cặp; dùng lật dấu theo điểm rẽ nếu thấy tác dụng đổi dấu giữa các
   điểm rẽ (cảnh báo của Gemini vòng 14).
+
+### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
+
+- Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ
+  hay giải" tới 0,08–0,18. Chỉ xem lại nếu có cách giữ cả độ nhạy lẫn tỉ lệ nhận nhầm.
