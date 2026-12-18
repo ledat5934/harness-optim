@@ -3143,6 +3143,8 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
     dùng các lượt test đã có (3–5 lượt) cộng 1 lượt mới chạy xen kẽ để kiểm trôi. Chỉ để mô tả: nó dùng nhãn bộ bài và
     3 lần ngân sách huấn luyện. Câu hỏi đi kèm: bộ trộn có làm B4 tụt so với train riêng không, và I-42c lấy lại được
     bao nhiêu mà không cần nhãn.
+  - Mọi nhóm chạy lượt test trong cùng một khoảng thời gian, xen kẽ, để thay đổi phía máy chủ model không làm lệch so
+    sánh. Phân tích chính chỉ dùng 3 lượt chạy chung đó. Lượt test mà một pipeline tự chạy ở cuối (nếu có) chỉ để mô tả.
   - Gemini đề nghị bỏ I-42b để tiết kiệm. Giữ lại, vì đã ghi trước và chi phí test có giới hạn: nhờ dùng lại lượt test
     của F, chỉ các bài của nhóm bị đổi phiên bản mới phải chạy mới.
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,

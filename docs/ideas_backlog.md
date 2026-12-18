@@ -200,6 +200,14 @@ không bao giờ được nhận.
 - (b) Sửa đổi tốn thêm gấp m lần phải thắng mức mà chính F đạt được nếu dùng số token đó để chạy lại, ước từ tỉ lệ
   giải từng bài của F trên val: 1 − (1 − p)^m. Lưu ý của tôi: công thức này giả định biết lần chạy lại nào đúng, nên
   là cận trên, quá khắt khe với bài không tự kiểm được đáp án. Còn phải phản biện thêm.
+- **Sau vòng 10:** bỏ (b) vì đó là "chạy lại và biết lần nào đúng", cả ba benchmark đều không có cách kiểm đáp án lúc
+  chạy. So với "F được cho thêm token" cũng không dùng được: tăng giới hạn bước vô ích khi F tự dừng sớm, còn chọn giữa
+  nhiều lần chạy thì cần viết tay một câu nhắc chấm điểm (trái luật). Hướng chọn: giữ một tập Pareto (tỉ lệ giải, token)
+  trên val. Nhận cả sửa đổi rẻ hơn ≥ 10% mà điểm val không giảm. Để chọn một harness chính: bắt đầu từ bản chính xác
+  nhất, lần lượt bỏ thành phần tốn token nhất nếu bỏ đi bớt ≥ 10% token mà điểm val không giảm. Không dùng luật "bản rẻ
+  nhất không kém có ý nghĩa": với 10–30 bài val, kém 6–10 điểm vẫn "không có ý nghĩa", nên luật đó sẽ quay về H0.
+- Trên test (lần sau): vẽ đường tỉ lệ giải theo token cho H0, bản đã tỉa, bản chính xác nhất, B1–B3, và H0 với mức suy
+  nghĩ cao hơn, để biết B4 có hơn việc chỉ cho model nghĩ nhiều hơn không.
 - Không đổi cấu hình của B4 trộn đang chạy; chỉ dùng cho lần chạy sau.
 
 ### Công trình gần nhất (Gemini nêu, đã tra arXiv có thật, 2026-12-18; chưa đọc toàn văn)
