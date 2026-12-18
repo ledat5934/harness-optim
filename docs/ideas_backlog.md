@@ -264,3 +264,15 @@ p > 0,2). Dữ liệu: các ứng viên `mode:` của b4tb2v8j (c1, c4, c10) và
   này.
 
 Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số của B trên b4B8/b4B1.
+
+### I-49 EXACT-FEC: quyết định của FEC bằng kiểm dấu chính xác trên cặp ghép 1:1 (2026-12-18, cho lượt sau)
+
+- Vấn đề (đo ở §43): FEC dùng phép z trên hiệu "trung bình 4 nhánh sửa trừ 1 nhánh đối chứng". Khi chỉ vài điểm rẽ có
+  kết quả khác nhau, phép z hơi lỏng (nhận nhầm tới 0,15 ở mức danh nghĩa 0,10). Hiệu đó cũng không đối xứng khi không có
+  tác dụng (4 nhánh so với 1 nhánh ở điểm rẽ hay giải được cho dấu âm nhiều hơn dấu dương), nên không dùng kiểm dấu trên nó được.
+- Đổi trong pipeline: mỗi điểm rẽ chạy k nhánh sửa và k nhánh đối chứng, ghép 1:1, rồi kiểm dấu chính xác một phía trên các
+  cặp khác kết quả, ở mức 0,10 / số sửa đổi được chấm. Trong mô phỏng §43: nhận nhầm 0,04–0,07, nhận ra +2 điểm 0,70–0,97
+  (FEC z hiện tại: 0,52–0,89).
+- Chi phí: thêm k − 1 nhánh đối chứng mỗi điểm rẽ. Có thể dùng chung nhánh đối chứng giữa các sửa đổi rẽ cùng chỗ (như
+  B4_FEC_POOL đang làm).
+- Không chạm harness; chỉ đổi luật nhận. Kiểm trước bằng `scripts/sham_rules.py` với k = 2 để xem có giữ được độ nhạy không.
