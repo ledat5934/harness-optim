@@ -3125,5 +3125,17 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
     chung được: ghi là xung đột, đối chứng dùng e* có D cao nhất.
   - Câu hỏi chính: B4 + I-42c so với B4. Phụ: so với B4 + I-42b, H0, B2; và so với đối chứng không chặn nhóm (chặn nhóm
     có cần không). Cùng cách phân tích như §40.
+- **Bổ sung trước khi có số test (sau phản biện vòng 4, 2026-12-18):**
+  - Lượt test ghép cặp: bài test nào bộ định tuyến (I-42c hay I-42b) gửi tới F thì dùng lại đúng lượt test của B4 cho
+    bài đó (cùng một chương trình, chạy lại chỉ thêm nhiễu). Chỉ chạy mới các bài được gửi tới bản ghép. Đối chứng
+    không chặn nhóm vẫn chạy mới cả 232 bài.
+  - Thứ bậc kiểm định: chính là I-42c so với F (hai phía, 0,05). Phụ, chỉnh Holm trên 4 cặp: I-42c so với đối chứng
+    không chặn nhóm, với I-42b, với B2, với H0. Mọi so sánh khác chỉ để mô tả.
+  - Báo cả trung bình chia đều ba bộ bài (như §40) và trung bình gộp theo bài. Số riêng từng bộ bài chỉ để mô tả
+    (TB2 chỉ 33 bài × 3 lượt, quá ít để kết luận riêng).
+  - Báo token và số bước trung bình mỗi bài cho mọi nhóm; ghi rõ nhóm nào dùng quá 1,25 lần token của F.
+  - Báo bảng đếm: nhóm do bộ định tuyến gán so với bộ bài thật, trên 232 bài test (chỉ số đếm).
+- **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
+  học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
   phần đó chỉ được test trả lời. Nhóm TB2 chỉ có 10 bài val nên khó qua.

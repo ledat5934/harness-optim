@@ -137,6 +137,25 @@ khử nhiễu từng ô, thưởng bản chuyên) vì đều chia theo may rủi
 - Tên Gemini gợi ý: "Scoped Counterfactual Synthesis". Ghi trước ở `docs/luna_results.md` §41; code
   `scripts/i42c_graft.py`.
 
+### I-42d (dự phòng, nếu I-42c không nhận nhóm nào). Tách một chỗ của harness ngay trong lúc tìm (gợi ý của Gemini, vòng 4)
+
+- Khi một sửa đổi vừa sàng xong thắng rõ ở một nhóm (thắng − thua ≥ 2) mà thua ở nhóm khác (≤ −1), pipeline yêu cầu
+  bộ đề xuất viết lại đúng chỗ đó chỉ cho nhóm thắng (câu nhắc chỉ nói sửa đổi áp dụng ở đâu, không nói phản ứng thế
+  nào), rồi kiểm ngay "harness hiện tại + sửa đổi chỉ bật cho nhóm đó" như B4 đang kiểm.
+- Kiểm loại trước, không gọi model, trên log B4 trộn đã xong: chỉ làm nếu tỉ lệ xung đột (bước 7 của §41) có ≥ 3 sửa
+  đổi hoặc ≥ 10%; nếu không, bỏ hướng tách theo nhóm.
+
+### Công trình gần nhất (Gemini nêu, đã tra arXiv có thật, 2026-12-18; chưa đọc toàn văn)
+
+- Meta-Harness (2603.28052), VERSE (2610.02616): sửa harness rồi chạy lại cả lượt; VERSE có phát lại lỗi để chẩn đoán.
+- Causal Agent Replay (2606.08275), AgenTracer, Who&When: phát lại phản thực tế để tìm bước gây lỗi, không dùng làm
+  phép kiểm chấp nhận sửa đổi.
+- The Replay Gap (2608.08239): nhánh rẽ có đối chứng, nhưng để kiểm bộ đánh giá bộ chuyển model.
+- Tôi tìm thêm, cần đọc trước khi viết bài: Causal Improvement Graph (2610.05039), HarnessEvolve (2609.00829),
+  "Rethinking the Evaluation of Harness Evolution for Agents" (2607.12227).
+- Điểm khác của B4 cần giữ khi viết: mỗi sửa đổi chỉ được đánh giá bằng nhánh rẽ ghép cặp từ bước đầu tiên nó gửi
+  khác, có nhánh đối chứng và ngưỡng hiệu chỉnh theo null.
+
 ### I-48 SUFFIX-JUDGE (ý của B), kiểm offline trên dữ liệu TB2 của A (2026-12-17): **không qua luật giữ của B**
 
 Script của B (`scripts/suffix_judge.py`, từ 24f3d7d), luật giữ B ghi trước trong B-0111: (i) tỉ lệ hoà gộp giảm ≥ 0,20
