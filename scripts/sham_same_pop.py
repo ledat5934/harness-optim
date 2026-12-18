@@ -24,6 +24,11 @@ Rules (K candidates per round, Bonferroni 0.1 / K where calibrated):
   - step_flip: 4 forks + 4 controls per step, statistic sum over steps of (mean forks - mean controls), one-sided
     sign-flip test over steps (2000 random flips; exact in distribution under no effect, uses magnitudes, does not
     depend on how forks and controls are paired).
+  - alloc_sign_half (I-50): half of pair_sign's pairs; 1 + 1 at every touched step, the rest where outcomes vary
+    (alloc_once), exact sign test on all pairs; alloc_flip_half: the same forks, sign-flip test over steps on the
+    per-step mean difference (each step weighs the same).
+Extra scenario het_harm: a harmful edit (net -2 points) that helps steps that mostly fail and hurts steps that mostly
+succeed; every acceptance there is a false one.
 
     python3 scripts/sham_same_pop.py [--bench appworld] [--sims 1000]
 """
@@ -130,6 +135,52 @@ def forks_once(q, qe, n_runs, rng, m, nrng) -> tuple[bool, bool, bool]:
     return fec, sign_p(kp, km) <= a, flip
 
 
+def alloc_once(q, qe, pools, prior, rng, m, budget_pairs: int, cap: int = 2 * K_F, nrng=None):
+    """I-50: one edit fork and one control at every touched step, then the rest of the pair budget allocated in
+    proportion to sqrt(q(1-q)), q the posterior mean from the stored control resamples at the step and the UNSIGNED
+    stage-1 outcomes (their sum, never which side won), at most `cap` pairs per step. Returns (exact sign test on all
+    pairs, sign-flip test over steps on the per-step mean difference: every touched step weighs the same whatever
+    its allocation, so a step the allocation starved still counts in full)."""
+    a0, b0 = prior
+    kp = km = 0
+    w, sf, sc, ns = [], [], [], []
+    for x, xe, pool in zip(q, qe, pools):
+        f, c = int(rng.random() < xe), int(rng.random() < x)
+        kp, km = kp + (f > c), km + (f < c)
+        sf.append(f)
+        sc.append(c)
+        ns.append(1)
+        s, n = sum(pool) + f + c, len(pool) + 2
+        qh = (a0 + s) / (a0 + b0 + n)
+        w.append(math.sqrt(qh * (1 - qh)))
+    left = max(0, budget_pairs - len(q))
+    tot = sum(w) or 1.0
+    raw = [left * x / tot for x in w]
+    extra = [min(cap - 1, int(r)) for r in raw]
+    rem = left - sum(extra)
+    for i in sorted(range(len(q)), key=lambda i: -(raw[i] - int(raw[i]))):
+        if rem <= 0:
+            break
+        if extra[i] < cap - 1:
+            extra[i] += 1
+            rem -= 1
+    for i, (x, xe, e) in enumerate(zip(q, qe, extra)):
+        for _ in range(e):
+            f, c = int(rng.random() < xe), int(rng.random() < x)
+            kp, km = kp + (f > c), km + (f < c)
+            sf[i] += f
+            sc[i] += c
+            ns[i] += 1
+    a = ALPHA / max(1, m)
+    d = np.array([(f - c) / n for f, c, n in zip(sf, sc, ns) if f != c])
+    flip = False
+    if len(d) and nrng is not None:
+        t = d.sum()
+        perm = nrng.choice((-1.0, 1.0), size=(FLIPS, len(d))) @ d
+        flip = t > 1e-12 and (1 + (perm >= t - 1e-12).sum()) / (FLIPS + 1) <= a
+    return sign_p(kp, km) <= a, flip
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bench", default="appworld")
@@ -172,16 +223,41 @@ def main(argv=None) -> None:
                 q = post(steps, prior_s, rng)
                 qe = [lift(x, h) for x in q]
                 any3 = [False, False, False]
+                al = af = False
                 for _ in range(k):
                     res = forks_once(q, qe, r["n_runs"], rng, k, nrng)
                     any3 = [x or y for x, y in zip(any3, res)]
+                    x1, x2 = alloc_once(q, qe, r["pools"], prior_s, rng, k, (K_F * len(q)) // 2, nrng=nrng)
+                    al, af = al or x1, af or x2
                 acc["fec_z"] += any3[0]
                 acc["pair_sign"] += any3[1]
                 acc["step_flip"] += any3[2]
+                acc["alloc_sign_half"] += al
+                acc["alloc_flip_half"] += af
             ed["cells"][f"K{k}_d{delta}"] = {x: round(c / a.sims, 3) for x, c in acc.items()}
+        # harmful edit with opposite signs across steps (Gemini round 15 trap): halves the failures at steps that
+        # mostly fail, and removes successes at steps that mostly succeed, net -2 points over the val runs
+        qm = [(prior_s[0] + s_) / (prior_s[0] + prior_s[1] + n_) for s_, n_ in steps]
+        up = sum(0.5 * (1 - x) for x in qm if x < 0.5)
+        dn_base = sum(x for x in qm if x >= 0.5)
+        dn = (up + 0.02 * r["n_runs"]) / dn_base if dn_base else None
+        if dn is not None and dn <= 1:
+            acc = collections.Counter()
+            for _ in range(a.sims):
+                q = post(steps, prior_s, rng)
+                qe = [lift(x, 0.5) if m_ < 0.5 else x * (1 - dn) for x, m_ in zip(q, qm)]
+                res = forks_once(q, qe, r["n_runs"], rng, 1, nrng)
+                acc["fec_z"] += res[0]
+                acc["pair_sign"] += res[1]
+                acc["step_flip"] += res[2]
+                x1, x2 = alloc_once(q, qe, r["pools"], prior_s, rng, 1, (K_F * len(q)) // 2, nrng=nrng)
+                acc["alloc_sign_half"] += x1
+                acc["alloc_flip_half"] += x2
+            ed["cells"]["het_harm_K1_d-0.02"] = {x: round(c / a.sims, 3) for x, c in acc.items()}
+        else:
+            ed["cells"]["het_harm_K1_d-0.02"] = "not reachable"
         out["per_edit"].append(ed)
-    for k, delta in cells:
-        key = f"K{k}_d{delta}"
+    for key in [f"K{k}_d{delta}" for k, delta in cells] + ["het_harm_K1_d-0.02"]:
         got = [e["cells"][key] for e in out["per_edit"] if isinstance(e["cells"].get(key), dict)]
         if got:
             out["mean"][key] = {"edits": len(got), **{x: round(mean(c[x] for c in got), 3) for x in got[0]}}
