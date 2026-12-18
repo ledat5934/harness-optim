@@ -3324,3 +3324,55 @@ sửa đổi FEC đã chấm, mỗi sửa đổi giữ vùng chạm thật của
   một lượt thử đều), Active Testing of LLMs via Approximate Neyman Allocation (2605.10075), Efficient Sequential Evaluation
   of LLMs (2607.17409), SERPANT (ICML 2026, kiểm định luôn hợp lệ để xếp hạng model).
 - Code `scripts/sham_rules.py`, kiểm `tests/test_sham_rules.py`.
+
+### 43d. Một phép kiểm chung cho mọi bước (I-49), và chỗ yếu "ăn may trên vài bài" (sau phản biện vòng 16)
+
+Cùng mô phỏng §43b (11 sửa đổi thật của AppWorld, 23–27 bài val, 1000 lần thử mỗi ô), 4 nhánh sửa + 4 nhánh đối chứng
+mỗi điểm rẽ. K = số sửa đổi chấm cùng lúc. Số ghi K1 / K8.
+
+- **Phép kiểm chính xác không cần ghép cặp** (Gemini đề nghị; tên chuẩn: kiểm Cochran-Mantel-Haenszel chính xác). Ở mỗi
+  điểm rẽ, biết tổng số lần giải của cả 8 nhánh thì số lần giải của 4 nhánh sửa có phân phối biết trước khi sửa đổi vô
+  tác dụng. Cộng qua các điểm rẽ rồi so với phân phối đó.
+  - Nhận nhầm 0,061 / 0,050. Nhận ra +2 điểm 0,716 / 0,923. Kiểm dấu cặp 1:1 được 0,709 / 0,914; FEC z hiện tại được
+    0,564 / 0,583.
+  - Mạnh ngang kiểm dấu cặp, nhưng không phụ thuộc cách ghép nhánh và dùng được khi số nhánh hai bên khác nhau. **Dùng
+    phép này cho I-49.**
+- **Chỗ yếu có thật: sửa đổi "ăn may trên vài bài".** Kịch bản mới: mỗi bài val bị sửa đổi đẩy lên hoặc kéo xuống theo
+  một dấu ngẫu nhiên, mọi lượt của bài đó cùng dấu. Trung bình trên bài mới thì sửa đổi vô tác dụng, nên mọi lần nhận đều
+  là nhận nhầm. Mức nhận nhầm khi K = 1:
+
+  | Mức đẩy, số nhánh mỗi bên | Kiểm chính xác | Kiểm dấu cặp | FEC z | Kiểm theo bài (lật dấu) | Kiểm theo bài (t) | Cả kiểm chính xác và t |
+  |---|---|---|---|---|---|---|
+  | vừa, 4 | 0,086 | 0,082 | 0,104 | 0,045 | 0,107 | 0,063 |
+  | vừa, 8 | 0,128 | 0,124 | 0,109 | 0,053 | 0,107 | 0,079 |
+  | mạnh, 4 | 0,161 | 0,148 | 0,121 | 0,048 | 0,107 | 0,085 |
+  | mạnh, 8 | 0,236 (cao nhất 0,26) | 0,222 | 0,121 | 0,056 | 0,104 | 0,095 (cao nhất 0,119) |
+
+  - Càng nhiều nhánh, các phép kiểm theo nhánh càng dễ nhận nhầm. Nhiều nhánh làm phép kiểm tin chắc hơn vào hiệu ứng
+    trên chính mấy bài val này, nhưng không cho biết thêm gì về bài mới.
+  - Cách vá của Gemini (bắt số bài thắng trừ số bài thua ≥ 2) chỉ hạ 0,236 xuống 0,180. Không đủ.
+- **Kiểm theo bài (lấy bài làm đơn vị) thì đúng mức, nhưng mất độ nhạy với sửa đổi nhỏ.**
+  - Sửa đổi nhỏ của AppWorld chỉ chạm 4 bài val: 3 bài có 6–8 lượt mỗi bài, 1 bài có 1 lượt. Sửa đổi rộng chạm hết
+    23–27 bài.
+  - Với 4 bài, không phép kiểm đúng mức nào nhận được ở mức 0,10: cả 4 bài cùng dấu đã có xác suất 1/16. Lật dấu theo bài
+    vì thế chỉ nhận ra +2 điểm 0,11–0,17 ở sửa đổi nhỏ, trung bình 0,385.
+  - Kiểm t trên mọi bài val (bài không chạm tính 0) nhận ra 0,645. Nhưng chính nó hơi lỏng (0,106–0,133), cũng vì lý do 3–4
+    giá trị khác 0 giữa 24 số 0.
+  - Đòi cả hai (kiểm chính xác và kiểm t) giữ đúng mức (nhận nhầm 0,05 / 0,02; kịch bản ăn may ≤ 0,095, cao nhất 0,119).
+    Nhận ra +2 điểm 0,608 khi K = 1, hơn FEC z, nhưng chỉ 0,40 khi K = 8, vì chia mức 0,10 cho 8.
+- Sửa đổi có hại và đổi dấu giữa các điểm rẽ (−2 điểm): mọi luật theo nhánh nhận nhầm ≤ 0,007.
+- **Hai góp ý khác của Gemini, nhận:**
+  - Xếp hạng sửa đổi theo tác dụng trên toàn bộ lượt val (lượt không chạm tính 0), không theo trung bình trên các điểm rẽ
+    nó chạm, vì cách sau ưu tiên sửa đổi nhỏ.
+  - Kiểm "làm hỏng bài đang giải được" không chia mức cho số sửa đổi; giữ 0,10. Chia ra thì càng nhiều sửa đổi càng khó
+    bắt sửa đổi có hại.
+- **Góp ý không nhận:** luật chọn giữa "chấm bằng nhánh rẽ" và "chấm bằng chạy lại cả lượt" của Gemini có hằng số 0,75
+  đặt tay. Đề xuất thay thế: chọn cách nào có (chi phí dự tính) × (phương sai ước lượng) nhỏ hơn, cả hai ước từ dữ liệu đã
+  lưu trước khi chạy. Đã gửi Gemini phản biện ở vòng 17.
+- **Kết luận tạm.** I-49 dùng phép kiểm chính xác, giữ 4 nhánh mỗi bên (không tăng lên 8). Câu hỏi còn mở: sửa đổi chỉ
+  chạm 4 bài val thì tập val không đủ để nói nó giúp bài mới. Có ba hướng, đã gửi Gemini ở vòng 17:
+  - chỉ tuyên bố "giúp trên các bài val này" và để bộ test giữ quyết định cuối;
+  - ước độ lệch giữa các bài từ các sửa đổi khác (§42: 6/7 sửa đổi gần như không lệch);
+  - rẽ thêm từ lượt train.
+- Code `scripts/sham_same_pop.py` (thêm `strat_hyper`, `task_flip`, `task_t`, kịch bản `het_zero`), kiểm
+  `tests/test_sham_same_pop.py`, số liệu `results/sham/samepop_r16.json`.

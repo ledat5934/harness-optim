@@ -279,6 +279,12 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Cập nhật sau §43b (cùng tập bài, chi phí đo thật): kiểm dấu cặp 1:1 nhận nhầm 0,06, nhận ra +2 điểm 0,72; FEC z 0,10 và
   0,57; lật dấu theo điểm rẽ 0,05 và 0,65. Giữ kiểm dấu cặp; dùng lật dấu theo điểm rẽ nếu thấy tác dụng đổi dấu giữa các
   điểm rẽ (cảnh báo của Gemini vòng 14).
+- Cập nhật sau §43d (vòng 16):
+  - Thay kiểm dấu cặp bằng phép kiểm chính xác phân tầng (Cochran-Mantel-Haenszel chính xác). Mạnh ngang hoặc hơn chút,
+    không phụ thuộc cách ghép, dùng được số nhánh đối chứng khác số nhánh sửa (nên dùng được cả nhánh đối chứng đã lưu).
+  - Giữ 4 nhánh mỗi bên. Nhiều nhánh hơn làm tăng nhận nhầm khi sửa đổi chỉ ăn may trên vài bài val.
+  - Xếp hạng theo tác dụng trên toàn bộ lượt val. Kiểm "làm hỏng bài đang giải được" giữ mức 0,10, không chia.
+  - Chưa chốt: có thêm kiểm theo bài hay không. Kiểm theo bài giữ đúng mức nhưng mất độ nhạy ở sửa đổi chạm ≤ 4 bài.
 
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
