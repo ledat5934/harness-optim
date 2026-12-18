@@ -96,3 +96,22 @@ INFO: Java vector incubator API enabled; uses preferredBitSize=512; FMA enabled
     [b4mix_mixed_c1_a2_k0_c2b75f66] 815                                      ok=False was=False branched=True at=1/7 tok=53762 err=
     [b4mix_mixed_c1_a2_k0_f155ee2f] 692c77d_1                                ok=True was=True branched=True at=1/12 tok=147604 err=
     [b4mix_mixed_c1_a2_k0_7153242b] 76f2c72_2                                ok=True was=True branched=True at=1/14 tok=93802 err=
+== restart Fri Dec 18 15:02:10 UTC 2026 for TB2 adapter fix (4ed28e5: wait out registry 429s, LRU eviction); resuming (B4_RESUME=1)
+== B4 mixed b4mix start Fri Dec 18 15:02:10 UTC 2026
+shared H0 mixed: train=276 val=140 test=0
+rounds: 2
+  [b4 mixed] finish tool: 'finish'; H0 runs ended by: finish 176, done 100
+[budget] b4[mixed] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=852857
+  [b4 mixed] round 1 rehearsal agent_loop/explore_then_verify: +0 {'none': 10}
+  [b4 mixed] round 1 rehearsal agent_loop/run_evidence_notes: +8 {'help': 8, 'none': 2}
+  [b4 mixed] round 1 rehearsal context_mgmt/pin_task_and_evidence: +2 {'help': 2, 'none': 8}
+  [b4 mixed] round 1 rehearsal tool_policy/recover_full_observation: +2 {'help': 4, 'none': 5, 'harm': 1}
+  [b4 mixed] round 1 rehearsal agent_loop/continue_after_silence: +0 {'none': 10}
+  [b4 mixed] round 1 rehearsal agent_loop/restart_after_no_call: +0 {'none': 10}
+  [b4 mixed] round 1 rehearsal verifier/finish_after_progress: +0 {'none': 10}
+  [b4 mixed] round 1 rehearsal tool_policy/dedup_call_results: +0 {'none': 10}
+  [b4 mixed] round 1 c1 agent_loop/run_evidence_notes: `mode:unsupported_evidence_leap` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 21} when=`step >= 1` {'runs': 276, 'n_runs': 276, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Evidence is recorded only for non-finish tool calls, not every executed tool
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is included before any result exists, so it acts before step >= 1
