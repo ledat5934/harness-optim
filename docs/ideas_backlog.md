@@ -276,3 +276,6 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Chi phí: thêm k − 1 nhánh đối chứng mỗi điểm rẽ. Có thể dùng chung nhánh đối chứng giữa các sửa đổi rẽ cùng chỗ (như
   B4_FEC_POOL đang làm).
 - Không chạm harness; chỉ đổi luật nhận. Kiểm trước bằng `scripts/sham_rules.py` với k = 2 để xem có giữ được độ nhạy không.
+- Cập nhật sau §43b (cùng tập bài, chi phí đo thật): kiểm dấu cặp 1:1 nhận nhầm 0,06, nhận ra +2 điểm 0,72; FEC z 0,10 và
+  0,57; lật dấu theo điểm rẽ 0,05 và 0,65. Giữ kiểm dấu cặp; dùng lật dấu theo điểm rẽ nếu thấy tác dụng đổi dấu giữa các
+  điểm rẽ (cảnh báo của Gemini vòng 14).

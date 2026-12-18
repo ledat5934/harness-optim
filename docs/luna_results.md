@@ -3267,4 +3267,34 @@ không đọc nội dung bài. Chạy ngay sau khi thiết kế, không đặt n
   - BCP không có nhánh đối chứng FEC. Ở TB2, các nhánh đối chứng tại điểm rẽ hầu như cùng kết quả, nên không kiểm được.
 - Bản đầu của phần này (bốc lại từ 2 kết quả, lô chồng nhau, phép kiểm dấu lệch) đã được thay bằng bản trên theo phản
   biện vòng 13.
+
+### 43b. Cùng một tập bài, chi phí đo thật (sau phản biện vòng 14)
+
+Gemini chỉ ra lỗ lớn nhất của bản trên: phía cả lượt và phía nhánh rẽ dùng hai tập khác nhau, còn chi phí nhánh rẽ là con số
+đoán (nửa lượt). Bản này chấm mọi luật trên cùng một chỗ: các lượt val AppWorld đã lưu mà FEC rẽ nhánh từ đó, với đúng 11
+sửa đổi FEC đã chấm, mỗi sửa đổi giữ vùng chạm thật của nó. Chi phí đo từ bản ghi: phần token chạy thật của mỗi nhánh
+(trung vị 0,50 lượt, khoảng giữa 0,36–0,65). Luật cả lượt được cho cùng chi phí với cặp 4 + 4 nhánh (R lượt mỗi bài, R từ
+1 đến 35). Thêm luật thứ ba cho I-49: lật dấu theo điểm rẽ trên hiệu trung bình (Gemini đề nghị). 1000 lần thử mỗi ô.
+
+| Luật | Nhận nhầm, K = 1 | K = 8 | Nhận ra +2 điểm, K = 1 | +5 điểm |
+|---|---|---|---|---|
+| Điểm val trung bình (CIG) | 0,36 | 0,76 | 0,50 | 0,69 |
+| Lô (HarnessEvolve) | 0,44 | 0,91 | 0,52 | 0,65 |
+| Kiểm dấu cả lượt, cùng chi phí | 0,04 | 0,02 | 0,26 | 0,69 |
+| FEC z (B4 hiện tại) | 0,10 (cao nhất 0,12) | 0,05 | 0,57 | 0,93 |
+| Kiểm dấu cặp 1:1 (4 + 4) | 0,06 (cao nhất 0,105) | 0,05 | 0,72 | 0,995 |
+| Lật dấu theo điểm rẽ (4 + 4) | 0,05 (cao nhất 0,095) | 0,04 | 0,65 | 0,99 |
+
+- Theo vùng chạm, ở +2 điểm, cùng chi phí:
+  - Sửa đổi chạm ít (f = 0,16–0,23, 4 sửa đổi): kiểm cả lượt 0,03–0,10, kiểm dấu cặp 0,81–0,95.
+  - Sửa đổi chạm gần hết (f ≈ 1, 6 sửa đổi): kiểm cả lượt 0,35–0,52, kiểm dấu cặp 0,56–0,68.
+  - Lợi thế của nhánh rẽ ghép cặp lớn nhất đúng ở sửa đổi chạm ít, đúng như câu nói điểm mới ("chi phí kiểm tỉ lệ với
+    vùng chạm"). Với sửa đổi chạm hết, nhánh rẽ vẫn hơn nhưng ít hơn nhiều, và chi phí rất lớn (300–950 lượt quy đổi).
+- Hai luật so điểm trung bình vẫn gần như không phân biệt được sửa đổi tốt với sửa đổi giả (0,50 so với 0,36).
+- Với I-49: phép lật dấu theo điểm rẽ (Gemini cho là tốt hơn hẳn) không nhạy hơn kiểm dấu cặp 1:1 trên dữ liệu này
+  (0,65 so với 0,72). Giữ kiểm dấu cặp làm lựa chọn chính. Ghi lại cảnh báo của Gemini: nếu tác dụng của sửa đổi khác dấu
+  giữa các điểm rẽ, các cặp cùng một điểm rẽ tương quan và kiểm dấu cặp có thể lỏng; khi đó dùng lật dấu theo điểm rẽ.
+- Giới hạn còn lại: vẫn là mô phỏng khớp trên dữ liệu thật; chỉ AppWorld (BCP không có nhánh đối chứng, TB2 không có nhiễu
+  ở điểm rẽ). Khi B4 trộn xong sẽ có thêm bản ghi FEC của bộ trộn để chạy lại.
+- Code `scripts/sham_same_pop.py`.
 - Code `scripts/sham_rules.py`, kiểm `tests/test_sham_rules.py`.
