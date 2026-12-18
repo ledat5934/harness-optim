@@ -38,6 +38,18 @@ _AW_FREE = [f"m{i}" for i in range(16)]
 _SEQ = itertools.count()
 
 
+def _wait(bench: str) -> None:
+    """MIXED_WAIT_<BENCH>=<file>: live episodes of that benchmark wait until the file exists (another measurement is
+    using the machine for that benchmark). Only when the work runs changes; dry replays do not wait."""
+    f = os.environ.get(f"MIXED_WAIT_{bench.upper()}")
+    if not f or Path(f).exists():
+        return
+    print(f"    [mixed] {bench} episodes wait for {Path(f).name}", flush=True)
+    import time
+    while not Path(f).exists():
+        time.sleep(60)
+
+
 def local(bench: str) -> bool:
     # not realpath: a venv's interpreter is a link to the base one, and the venv is what differs
     return os.path.abspath(INTERP[bench]) == os.path.abspath(sys.executable)
@@ -125,6 +137,7 @@ def evaluate(split: str, task_ids: list[str], root, client, run_tag: str, out_js
 
     def run(b, ids):
         ss = _sub_split(b, split)
+        _wait(b)
         if local(b):
             return C.evaluate(b, ss, ids, root, client, run_tag, out_jsonl, composer=composer, memory=memory,
                               workers=workers, label=lab, harness_factory=harness_factory)
@@ -147,6 +160,8 @@ def run_diff(split: str, srcs: list[dict], root, src_root, client, tag: str, out
 
     def run(b, ss_srcs):
         ss = _sub_split(b, split)
+        if not dry:
+            _wait(b)
         if local(b):
             return D.run_diff(b, ss, ss_srcs, root, src_root, client, tag, out, cache, k=k, workers=workers,
                               label=lab, dry=dry, lookahead=lookahead)
