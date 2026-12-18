@@ -230,8 +230,18 @@ không bao giờ được nhận.
 - Causal Agent Replay (2606.08275), AgenTracer, Who&When: phát lại phản thực tế để tìm bước gây lỗi, không dùng làm
   phép kiểm chấp nhận sửa đổi.
 - The Replay Gap (2608.08239): nhánh rẽ có đối chứng, nhưng để kiểm bộ đánh giá bộ chuyển model.
-- Tôi tìm thêm, cần đọc trước khi viết bài: Causal Improvement Graph (2610.05039), HarnessEvolve (2609.00829),
-  "Rethinking the Evaluation of Harness Evolution for Agents" (2607.12227).
+- Đã đọc tóm tắt và phần phương pháp (2026-12-18):
+  - Causal Improvement Graph (2610.05039): đồ thị bằng chứng, giả thuyết, can thiệp, kết quả thay cho lịch sử trong
+    prompt. Nhãn kết quả chỉ dẫn hướng lập kế hoạch; harness cuối chọn theo điểm val. Trung bình 5 lần chạy, không có
+    phép kiểm thống kê, tác giả tự nói chênh lệch cỡ 1–2 điểm so với độ lệch cỡ 1 điểm. Có AppWorld và TB2.
+  - HarnessEvolve (2609.00829): so lượt lỗi với lượt mẫu đúng làm sẵn bằng đáp án (cần đáp án), tìm bước lệch đầu tiên,
+    gom lỗi theo nguyên nhân, cổng chặn rò đáp án, cổng nhận: không giảm trên lô 40 bài hiện tại và giảm ≤ 2,5 điểm trên
+    2 lô trước. Mỗi ô chỉ một con số, không có độ dao động.
+  - Rethinking the Evaluation (2607.12227): bài phê bình. Cùng ngân sách, lấy mẫu song song K=5 (84,8) và sửa tuần tự
+    (83,1) hơn tiến hoá harness (73,0) trên TB 2.1; trên bài giữ lại, tiến hoá harness gần như không tăng.
+- Khác biệt của B4: bước lệch của B4 không cần đáp án hay lượt mẫu (so cùng một lượt đã lưu dưới harness cũ và mới);
+  quyết định nhận dựa trên cặp nhánh sửa đổi và nhánh đối chứng từ cùng một điểm, có phép kiểm, không dựa trên điểm val
+  trung bình. Bài (2607.12227) là mối đe doạ trực tiếp: cần một nhánh cùng ngân sách trên test (đang hỏi Gemini vòng 12).
 - Điểm khác của B4 cần giữ khi viết: mỗi sửa đổi chỉ được đánh giá bằng nhánh rẽ ghép cặp từ bước đầu tiên nó gửi
   khác, có nhánh đối chứng và ngưỡng hiệu chỉnh theo null.
 
