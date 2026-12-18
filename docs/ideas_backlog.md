@@ -112,6 +112,20 @@ Phát hiện phụ, không phải kết luận: trên train, cả 5 phiên bản
 với 0,911; c17 cao nhất). Các phiên bản này đã được chọn từ sàng lọc trên chính các bài train, nên đây là số trong mẫu.
 Nó gợi ý rằng ngưỡng nhận ở vòng lõi có thể đang bỏ sót vài ứng viên tốt, nhưng cần đo trên val mới nói được.
 
+### I-42b. Chọn phiên bản theo nhóm bài, trên bộ trộn ba benchmark (người dùng đề xuất thử lại, 2026-12-18)
+
+Sửa đúng chỗ làm I-42 thất bại (§I-42 giai đoạn A: chênh lệch theo từng bài chủ yếu là may rủi của mỗi lượt):
+- Chọn theo **nhóm** bài (pipeline tự gom từ chữ của đề bài), không theo từng bài: mỗi nhóm có vài chục bài nên may rủi
+  của từng lượt bị trung bình bớt.
+- Giữ cả bản "chuyên nhóm": sửa thắng rõ trên các nhánh rẽ train của một nhóm dù không thắng trung bình, kiểm trên val
+  của chính nhóm đó.
+- Nhận theo cùng luật với vòng đua cuối của B4 (ngưỡng hiệu chỉnh theo null, không giải trọn ít hơn), rồi xác nhận
+  trên lượt mới.
+- Thử ở nơi nhóm bài khác nhau thật: train một harness cho cả BCP + AppWorld + TB2 (bộ trộn). Ghi trước ở
+  `docs/luna_results.md` §40; code `scripts/i42b_route.py`, `h0/route.py`.
+- Kiểm offline trước khi chạy: nhóm học từ chữ đề bài ra k = 3 và trùng đúng ba bộ bài. Vậy trên bộ trộn, I-42b thực
+  chất là "chọn phiên bản theo loại bài", học tự động.
+
 ### I-48 SUFFIX-JUDGE (ý của B), kiểm offline trên dữ liệu TB2 của A (2026-12-17): **không qua luật giữ của B**
 
 Script của B (`scripts/suffix_judge.py`, từ 24f3d7d), luật giữ B ghi trước trong B-0111: (i) tỉ lệ hoà gộp giảm ≥ 0,20
