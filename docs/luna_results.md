@@ -3145,6 +3145,9 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
     bao nhiêu mà không cần nhãn.
   - Mọi nhóm chạy lượt test trong cùng một khoảng thời gian, xen kẽ, để thay đổi phía máy chủ model không làm lệch so
     sánh. Phân tích chính chỉ dùng 3 lượt chạy chung đó. Lượt test mà một pipeline tự chạy ở cuối (nếu có) chỉ để mô tả.
+  - **B2 trên bộ trộn xong (2026-12-18):** cả 2 vòng đều không nhận phiên bản nào, harness cuối của B2 chính là H0 (như
+    B2 trên TB2 riêng). Vì cùng một chương trình, nhóm B2 dùng chung lượt test với nhóm H0, không chạy riêng; trong bảng
+    ghi rõ "B2 = H0". Lượt test B2 tự chạy ở cuối pipeline chỉ để mô tả, chưa phân tích.
   - Gemini đề nghị bỏ I-42b để tiết kiệm. Giữ lại, vì đã ghi trước và chi phí test có giới hạn: nhờ dùng lại lượt test
     của F, chỉ các bài của nhóm bị đổi phiên bản mới phải chạy mới.
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
