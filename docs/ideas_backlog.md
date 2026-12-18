@@ -190,6 +190,18 @@ trở thành: giữ sửa đổi đó như phiên bản thứ hai, kèm một đ
   Under Rollout Noise". Gemini lưu ý: nếu chỉ cứu được 1 sửa đổi ở 1 bộ bài, người phản biện sẽ coi đây là biến thể nhỏ
   của GUARD.
 
+### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
+
+Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
+lệ giải. Mỗi lần nhận một sửa đổi tốn thêm vài chục phần trăm, cộng dồn qua nhiều vòng; còn sửa đổi giúp rẻ hơn thì
+không bao giờ được nhận.
+- (a) Nhận cả sửa đổi rẻ hơn ≥ 10% mà tỉ lệ giải không kém hơn có ý nghĩa (phép kiểm không kém hơn trên nhánh rẽ ghép
+  cặp). Khi tỉa, bỏ thành phần nào bớt được ≥ 10% token mà không mất tỉ lệ giải có ý nghĩa.
+- (b) Sửa đổi tốn thêm gấp m lần phải thắng mức mà chính F đạt được nếu dùng số token đó để chạy lại, ước từ tỉ lệ
+  giải từng bài của F trên val: 1 − (1 − p)^m. Lưu ý của tôi: công thức này giả định biết lần chạy lại nào đúng, nên
+  là cận trên, quá khắt khe với bài không tự kiểm được đáp án. Còn phải phản biện thêm.
+- Không đổi cấu hình của B4 trộn đang chạy; chỉ dùng cho lần chạy sau.
+
 ### Công trình gần nhất (Gemini nêu, đã tra arXiv có thật, 2026-12-18; chưa đọc toàn văn)
 
 - Meta-Harness (2603.28052), VERSE (2610.02616): sửa harness rồi chạy lại cả lượt; VERSE có phát lại lỗi để chẩn đoán.
