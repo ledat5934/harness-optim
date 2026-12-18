@@ -126,6 +126,17 @@ Sửa đúng chỗ làm I-42 thất bại (§I-42 giai đoạn A: chênh lệch 
 - Kiểm offline trước khi chạy: nhóm học từ chữ đề bài ra k = 3 và trùng đúng ba bộ bài. Vậy trên bộ trộn, I-42b thực
   chất là "chọn phiên bản theo loại bài", học tự động.
 
+### I-42c. Ghép, không định tuyến: F làm thân chung + một sửa đổi chỉ bật cho một nhóm (2026-12-18)
+
+Hình thành qua phản biện với Gemini 4 Neon (3 vòng). Gemini bác 4 hướng đầu (gom bài theo kết quả, chọn giữa chừng,
+khử nhiễu từng ô, thưởng bản chuyên) vì đều chia theo may rủi hoặc cần quá nhiều lượt. Hướng còn lại:
+- Giữ harness cuối F của B4 cho mọi bài; ghép một sửa đổi B4 đã sàng, chỉ bật cho bài thuộc một nhóm.
+- Nhận theo cặp nhánh rẽ / nguồn trên lượt val mới, kiểm dấu chính xác, chia ngưỡng cho số ứng viên, đòi lên ở nhiều
+  bài và nhiều lượt.
+- Đối chứng: cùng sửa đổi nhưng bật cho mọi bài, để biết việc chặn theo nhóm có cần thật không.
+- Tên Gemini gợi ý: "Scoped Counterfactual Synthesis". Ghi trước ở `docs/luna_results.md` §41; code
+  `scripts/i42c_graft.py`.
+
 ### I-48 SUFFIX-JUDGE (ý của B), kiểm offline trên dữ liệu TB2 của A (2026-12-17): **không qua luật giữ của B**
 
 Script của B (`scripts/suffix_judge.py`, từ 24f3d7d), luật giữ B ghi trước trong B-0111: (i) tỉ lệ hoà gộp giảm ≥ 0,20
