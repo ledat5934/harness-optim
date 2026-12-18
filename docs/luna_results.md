@@ -3167,6 +3167,12 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
     chạy để phần lợi lúc test bù được chi phí tối ưu (nếu B4 vừa tốt hơn vừa rẻ hơn lúc test).
   - So sánh với các nhóm mới (B1, B3, H0 nghĩ nhiều hơn) chỉ để mô tả, có khoảng tin cậy ghép cặp theo bài; không thêm
     vào nhóm kiểm định Holm đã ghi trước.
+  - **B1 trên bộ trộn xong (2026-12-18, trước 23:12 UTC):** vòng 1 nhận một phiên bản mới (val 0,571 so với 0,49 của H0),
+    vòng 2 bộ đề xuất không trả về ứng viên nào. Harness cuối của B1 là bản vòng 1, sẽ vào khung test chung. Lượt test B1 tự
+    chạy ở cuối chỉ để mô tả, chưa phân tích.
+  - Máy bị khởi động lại lúc khoảng 23:12 UTC. B4 chạy tiếp từ chỗ dừng; B3 phải chạy lại từ đầu (bản ghi dở được để riêng
+    ở b3_mixed.partial_restart1.jsonl). Cả 33 image test TB2 vẫn còn; các image train TB2 bị chính bộ chạy xoá bớt để lấy
+    chỗ, sẽ tải lại khi cần.
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
   học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
