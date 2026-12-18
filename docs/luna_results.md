@@ -3139,3 +3139,19 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
   học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
   phần đó chỉ được test trả lời. Nhóm TB2 chỉ có 10 bài val nên khó qua.
+
+## 42. Kiểm offline: tác dụng của một sửa đổi có đổi dấu giữa các bài trong cùng một bộ bài không? (ghi trước khi chạy)
+
+Câu hỏi này quyết định ý tưởng "nhiều phiên bản, chọn theo bài" có chỗ đứng bên trong một bộ bài hay không. Thiết kế từ
+vòng phản biện 5 với Gemini. Không gọi model; chỉ đọc bản ghi FEC đã có của B4.
+
+- **Dữ liệu:** với mỗi sửa đổi và mỗi lượt val đã lưu, FEC đã rẽ 4 nhánh của sửa đổi và 4 nhánh của harness hiện tại,
+  cùng từ một bước. Ghép theo thứ tự: d = giải(nhánh sửa) − giải(nhánh đối chứng). Ô = (sửa đổi, bài), cần ≥ 2 cặp.
+  Chỉ kiểm sửa đổi có ≥ 10 bài.
+- **Phép kiểm (mỗi sửa đổi):** chia cặp thành nửa A (cặp lẻ) và nửa B (cặp chẵn). Từ nửa A chọn bài "lên" và bài
+  "xuống"; trên nửa B kiểm dấu chính xác: bài lên có lên lại không (p+), bài xuống có xuống lại không (p−).
+  p = max(p+, p−). Hiệu chỉnh Benjamini-Hochberg trên các sửa đổi của một bộ bài.
+  Mức lợi nếu chọn theo bài: A = min(phần lên, phần xuống) trên nửa B, trung bình qua 50 cách chia ngẫu nhiên.
+- **Cách đọc (mỗi bộ bài):** không sửa đổi nào có q ≤ 0,10, hoặc A lớn nhất < 0,02 → bỏ hẳn việc chọn theo bài trong
+  một bộ bài. ≥ 2 sửa đổi có q ≤ 0,10 và A ≥ 0,03 → có chỗ cho chọn theo bài. Còn lại: chưa kết luận được.
+- Code `scripts/het_offline.py`, kiểm `tests/test_het_offline.py`.
