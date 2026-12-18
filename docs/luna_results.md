@@ -3169,3 +3169,8 @@ vòng phản biện 5 với Gemini. Không gọi model; chỉ đọc bản ghi F
 - Cách hiểu: trong một bộ bài, phần lớn sửa đổi tác dụng giống nhau giữa các bài. Trường hợp duy nhất có đổi dấu là một
   sửa đổi B4 đã loại vì có hại trung bình, nhưng vẫn có ích ở một số bài. Nếu biết trước bài nào, bật nó cho riêng các
   bài đó sẽ được khoảng +5 điểm trên các bài nó chạm.
+- **Kiểm độ vững (Gemini đề nghị ở vòng 6):** chia theo lượt đã lưu thay vì theo cặp (nửa A = lượt đầu của bài, nửa B =
+  các lượt khác, nên hai nửa không chung trạng thái nào). Sửa đổi đổi dấu ở AppWorld vẫn qua (p < 0,0001, A = +0,060);
+  6 sửa đổi còn lại vẫn không đổi dấu. Vậy hiệu ứng là theo bài, không phải do một trạng thái may rủi. Nhóm "lên" có 5 bài
+  khác nhau: harness hiện tại giải khoảng 1/3 lần ở đó, sửa đổi giải khoảng 2/3. Ở 16 bài "xuống" thì ngược lại (harness
+  gần như luôn giải, sửa đổi khoảng 0,6). Tức là sửa đổi này là một cách làm khác, mạnh đúng ở chỗ harness hiện tại yếu.

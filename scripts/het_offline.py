@@ -30,6 +30,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+RUNS: dict[tuple, list[int]] = {}  # (bench, file, edit, task) -> saved-run index of each pair (for --split run)
 
 
 def sign_p(kp: int, km: int) -> float:
@@ -62,6 +63,36 @@ def antag(cells: dict[str, list[int]], a_idx, b_idx) -> tuple[float, float, floa
     p_minus = sign_p(km2, kp2)
     N = -Nn
     return max(p_plus, p_minus), min(P, N), P, N
+
+
+def antag_by(cells: dict[str, list[int]], pa, pb) -> tuple[float, float, float, float]:
+    """antag with per-task halves (pa(t), pb(t) give the index pickers of task t)."""
+    out = None
+    fake = {}
+    for t, d in cells.items():
+        fake[t] = ([d[i] for i in pa(t)(len(d))], [d[i] for i in pb(t)(len(d))])
+    a_cells = {t: x[0] + x[1] for t, x in fake.items()}
+    na = {t: len(x[0]) for t, x in fake.items()}
+    out = antag_cut(a_cells, na)
+    return out
+
+
+def antag_cut(cells: dict[str, list[int]], na: dict[str, int]) -> tuple[float, float, float, float]:
+    n = len(cells)
+    sp = [t for t, d in cells.items() if sum(d[:na[t]]) > 0]
+    sm = [t for t, d in cells.items() if sum(d[:na[t]]) < 0]
+    def half_b(ts):
+        kp = km = 0
+        tot = 0.0
+        for t in ts:
+            b = cells[t][na[t]:]
+            kp += sum(1 for x in b if x > 0)
+            km += sum(1 for x in b if x < 0)
+            tot += sum(b) / len(b) if b else 0.0
+        return kp, km, tot / max(1, n)
+    kp, km, P = half_b(sp)
+    kp2, km2, Nn = half_b(sm)
+    return max(sign_p(kp, km), sign_p(km2, kp2)), min(P, -Nn), P, -Nn
 
 
 def tau2(cells: dict[str, list[int]]) -> float:
@@ -118,15 +149,18 @@ def load() -> dict[str, dict[tuple, dict[str, list[int]]]]:
                 ctrl[(bench, r["fork_of"], r.get("fork_call"))].append(int(bool(r["success"])))
     out = defaultdict(lambda: defaultdict(dict))
     for (bench, fn, cand, task), xs in forks.items():
-        d = []
+        d, run_of = [], []
         by = defaultdict(list)
         for src, k, y in sorted(xs, key=lambda x: (str(x[0]), x[1])):
             by[src].append(y)
         for src, ys in by.items():
             cs = ctrl.get((bench, *src), [])
-            d += [ye - yc for ye, yc in zip(ys, cs)]
+            got = [ye - yc for ye, yc in zip(ys, cs)]
+            run_of += [len(set(run_of)) if not run_of else (run_of[-1] + 1)] * len(got) if got else []
+            d += got
         if len(d) >= 2:
             out[bench][(fn, cand)][task] = d
+            RUNS[(bench, fn, cand, task)] = run_of
     return out
 
 
@@ -134,6 +168,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--min-cells", type=int, default=10)
     ap.add_argument("--splits", type=int, default=50)
+    ap.add_argument("--split", choices=["pairs", "run"], default="pairs",
+                    help="run: half A = the first saved run's pairs, half B = the other saved runs' pairs (robustness:"
+                         " the halves then share no fork state); tasks with one saved run are dropped")
     a = ap.parse_args()
     data = load()
     odd = lambda r: list(range(0, r, 2))    # noqa: E731  pairs 1, 3, ...
@@ -143,6 +180,23 @@ def main() -> None:
         rows = []
         for key, cells in sorted(edits.items()):
             if len(cells) < a.min_cells:
+                continue
+            if a.split == "run":
+                cells = {}
+                for t, d in edits[key].items():
+                    ro = RUNS[(bench, *key, t)]
+                    if len(set(ro)) >= 2:
+                        cells[t] = [x for x, r in zip(d, ro) if r == 0] + [x for x, r in zip(d, ro) if r != 0]
+                        RUNS[("cut", bench, *key, t)] = [sum(1 for r in ro if r == 0)]
+                if len(cells) < a.min_cells:
+                    continue
+                cut = {t: RUNS[("cut", bench, *key, t)][0] for t in cells}
+                pa = lambda t: (lambda r: list(range(cut[t])))       # noqa: E731
+                pb = lambda t: (lambda r: list(range(cut[t], r)))    # noqa: E731
+                p = antag_by(cells, pa, pb)
+                rows.append({"tasks": len(cells), "pairs": sum(len(d) for d in cells.values()),
+                             "mean_d": round(sum(sum(d) / len(d) for d in cells.values()) / len(cells), 4),
+                             "p_antag": round(p[0], 4), "A": round(p[1], 4)})
                 continue
             p, _, _, _ = antag(cells, odd, even)
             rng = random.Random(0)
