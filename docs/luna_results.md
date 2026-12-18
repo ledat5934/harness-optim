@@ -3155,3 +3155,17 @@ vòng phản biện 5 với Gemini. Không gọi model; chỉ đọc bản ghi F
 - **Cách đọc (mỗi bộ bài):** không sửa đổi nào có q ≤ 0,10, hoặc A lớn nhất < 0,02 → bỏ hẳn việc chọn theo bài trong
   một bộ bài. ≥ 2 sửa đổi có q ≤ 0,10 và A ≥ 0,03 → có chỗ cho chọn theo bài. Còn lại: chưa kết luận được.
 - Code `scripts/het_offline.py`, kiểm `tests/test_het_offline.py`.
+
+### Kết quả §42 (2026-12-18)
+
+- **AppWorld:** kiểm được 7 sửa đổi (20–27 bài mỗi sửa đổi, 82–296 cặp).
+  - 6 sửa đổi gần như không đổi dấu giữa các bài: độ lệch theo bài ≈ 0, A ≤ 0,004.
+  - 1 sửa đổi có đổi dấu thật: q = 0,045, A = +0,055. Đây là sửa đổi có hại khi bật cho mọi bài (trung bình d = −0,21),
+    nhưng giúp lặp lại được ở một nhóm nhỏ bài.
+  - Theo luật ghi trước: **chưa kết luận được** (cần ≥ 2 sửa đổi).
+- **TB2:** kiểm được 2 sửa đổi có ≥ 10 bài (9 nếu hạ còn ≥ 5 bài, chỉ để tham khảo): không có đổi dấu, A lớn nhất ≤ 0.
+  Theo luật: **bỏ** chọn theo bài trong TB2.
+- **BCP:** không có bản ghi FEC nên không kiểm được.
+- Cách hiểu: trong một bộ bài, phần lớn sửa đổi tác dụng giống nhau giữa các bài. Trường hợp duy nhất có đổi dấu là một
+  sửa đổi B4 đã loại vì có hại trung bình, nhưng vẫn có ích ở một số bài. Nếu biết trước bài nào, bật nó cho riêng các
+  bài đó sẽ được khoảng +5 điểm trên các bài nó chạm.
