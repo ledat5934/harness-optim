@@ -30,6 +30,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CALLS: dict[tuple, list] = {}  # (bench, file, edit) -> model call (1 = first) at which each edit fork diverged
 RUNS: dict[tuple, list[int]] = {}  # (bench, file, edit, task) -> saved-run index of each pair (for --split run)
 
 
@@ -143,6 +144,7 @@ def load() -> dict[str, dict[tuple, dict[str, list[int]]]]:
                 continue
             seen.add(tp)
             if r["phase"] == "fec":
+                CALLS.setdefault((bench, Path(f).name, r.get("cand")), []).append(r.get("fork_call"))
                 forks[(bench, Path(f).name, r.get("cand"), r.get("task_id"))].append(
                     ((r["fork_of"], r.get("fork_call")), int(r.get("k") or 0), int(bool(r["success"]))))
             else:
@@ -162,6 +164,13 @@ def load() -> dict[str, dict[tuple, dict[str, list[int]]]]:
             out[bench][(fn, cand)][task] = d
             RUNS[(bench, fn, cand, task)] = run_of
     return out
+
+
+def first_share(bench: str, key: tuple) -> float:
+    """Share of the edit's forks that diverge at the first model call: there the only state a gate can read is the
+    task itself, so a gate is a per-task version chooser (the step-0 case of I-42e)."""
+    c = CALLS.get((bench, *key), [])
+    return round(sum(1 for x in c if x == 1) / len(c), 3) if c else 0.0
 
 
 def main() -> None:
@@ -195,6 +204,7 @@ def main() -> None:
                 pb = lambda t: (lambda r: list(range(cut[t], r)))    # noqa: E731
                 p = antag_by(cells, pa, pb)
                 rows.append({"tasks": len(cells), "pairs": sum(len(d) for d in cells.values()),
+                             "first_call_share": first_share(bench, key),
                              "mean_d": round(sum(sum(d) / len(d) for d in cells.values()) / len(cells), 4),
                              "p_antag": round(p[0], 4), "A": round(p[1], 4)})
                 continue
@@ -208,6 +218,7 @@ def main() -> None:
             n_pairs = sum(len(d) for d in cells.values())
             mean_d = sum(sum(d) / len(d) for d in cells.values()) / len(cells)
             rows.append({"tasks": len(cells), "pairs": n_pairs, "mean_d": round(mean_d, 4),
+                         "first_call_share": first_share(bench, key),
                          "tau2": round(tau2(cells), 4), "p_antag": round(p, 4),
                          "A": round(sum(As) / len(As), 4)})
         if not rows:

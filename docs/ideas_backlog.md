@@ -145,6 +145,35 @@ khử nhiễu từng ô, thưởng bản chuyên) vì đều chia theo may rủi
 - Kiểm loại trước, không gọi model, trên log B4 trộn đã xong: chỉ làm nếu tỉ lệ xung đột (bước 7 của §41) có ≥ 3 sửa
   đổi hoặc ≥ 10%; nếu không, bỏ hướng tách theo nhóm.
 
+### I-42e. Cứu sửa đổi bị loại: thành phiên bản thứ hai, chỉ bật ở nơi nó thắng (phản biện vòng 5–7 với Gemini, 2026-12-18)
+
+Từ kết quả §42: trong một bộ bài, sửa đổi duy nhất đổi dấu thật là một sửa đổi B4 đã loại vì có hại trung bình, nhưng
+mạnh đúng ở chỗ harness hiện tại yếu. Ý tưởng của người dùng ("nhiều phiên bản cho một thành phần, chọn theo bài")
+trở thành: giữ sửa đổi đó như phiên bản thứ hai, kèm một điều kiện bật do pipeline tự viết và tự kiểm.
+- **Quan hệ với ý tưởng gốc:** nếu sửa đổi rẽ ở lần gọi model đầu tiên, điều kiện chỉ đọc được đề bài, tức là chọn
+  phiên bản theo bài (I-42 gốc). Rẽ giữa chừng thì điều kiện là công tắc theo trạng thái. Trên dữ liệu đã có, mọi sửa
+  đổi được kiểm đều rẽ giữa chừng (tỉ lệ rẽ ở lần gọi đầu = 0), nên chưa được nói là đã làm được trường hợp theo bài.
+- **Các bước (đều tự động, không viết tay):**
+  1. Kiểm đổi dấu (§42, chia theo lượt đã lưu) trên các sửa đổi bị loại, dùng nhánh rẽ trên **train**. Cần q ≤ 0,10,
+     A ≥ 0,03, ≥ 4 bài "lên" khác nhau.
+  2. Giữ nguyên phần phản ứng của sửa đổi; bộ đề xuất chỉ viết điều kiện bật (đúng/sai), được xem trạng thái ở bước rẽ
+     của các lượt "lên" và "xuống" (câu nhắc chỉ nói nơi cần bật, không nói phản ứng). Tối đa 3 vế; cấm chữ chỉ xuất
+     hiện ở ≤ 2 bài train. Thêm một điều kiện thứ hai không cần bộ đề xuất: ngưỡng trên độ yếu dự đoán của harness hiện
+     tại tại trạng thái đó.
+  3. Kiểm chéo theo bài, không gọi model: viết điều kiện trên 2/3 số bài train, phát lại trên 1/3 còn lại. Giá trị dự
+     tính = trung bình (có chạm) × d cũ ≥ +0,03; tỉ lệ chạm nhầm bài "xuống" ≤ 0,10; Fisher p ≤ 0,05. Không viết lại điều
+     kiện sau khi qua.
+  4. Xác nhận trên lượt val mới của F (dùng chung nguồn với I-42c): ≥ 6 cặp chạm, ≥ 3 bài; kiểm dấu chính xác
+     p ≤ 0,05 / M (M ≤ 3); D ≥ 0,04 (≥ 0,10 khi bộ có 10 bài val); bài lên ≥ 3, lên − xuống ≥ 2, xuống ≤ 1 (= 0 khi 10
+     bài); d dương ở ≥ một nửa số lượt. Qua thì vào vòng đua cuối như mọi bản dự thi.
+- **Luật dừng:** dừng nếu < 2 sửa đổi bị loại qua bước 1 (gộp ba bộ bài), hoặc không điều kiện nào qua bước 3 (khi đó
+  chưa tốn lượt chạy val nào); dừng nếu không bản nào qua bước 4 hoặc không bản nào sống qua vòng đua và cắt tỉa.
+- **Chạy thử trên log B4 trộn khi xong:** FEC của B4 chạy trên val, nên bước 1 cần nhánh rẽ train mới: khoảng 120 nhánh
+  ngắn cho mỗi sửa đổi, tối đa 2 sửa đổi; bước 4 khoảng 30–60 nhánh ngắn.
+- **Tên gợi ý (Gemini):** "Counterfactual Harness Optimization: Verifying Code Edits and Contrastive Component Gates
+  Under Rollout Noise". Gemini lưu ý: nếu chỉ cứu được 1 sửa đổi ở 1 bộ bài, người phản biện sẽ coi đây là biến thể nhỏ
+  của GUARD.
+
 ### Công trình gần nhất (Gemini nêu, đã tra arXiv có thật, 2026-12-18; chưa đọc toàn văn)
 
 - Meta-Harness (2603.28052), VERSE (2610.02616): sửa harness rồi chạy lại cả lượt; VERSE có phát lại lỗi để chẩn đoán.

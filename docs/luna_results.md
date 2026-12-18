@@ -3174,3 +3174,4 @@ vòng phản biện 5 với Gemini. Không gọi model; chỉ đọc bản ghi F
   6 sửa đổi còn lại vẫn không đổi dấu. Vậy hiệu ứng là theo bài, không phải do một trạng thái may rủi. Nhóm "lên" có 5 bài
   khác nhau: harness hiện tại giải khoảng 1/3 lần ở đó, sửa đổi giải khoảng 2/3. Ở 16 bài "xuống" thì ngược lại (harness
   gần như luôn giải, sửa đổi khoảng 0,6). Tức là sửa đổi này là một cách làm khác, mạnh đúng ở chỗ harness hiện tại yếu.
+- Mọi sửa đổi được kiểm ở §42 (cả AppWorld lẫn TB2) đều rẽ giữa chừng: không nhánh nào rẽ ở lần gọi model đầu tiên.
