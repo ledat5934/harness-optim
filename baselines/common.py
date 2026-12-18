@@ -52,7 +52,10 @@ TB2SMALL = {"name": "tb2small", "n_train": 20, "n_val": 10, "n_test": 15, "n_che
 # Terminal-Bench 2, more tasks (power): tb2small's splits plus the unused tasks dealt by a seeded shuffle into
 # train2 / test2 (scripts/make_tb2_splits.py --extend). The tb2small task lists stay a prefix-free subset.
 TB2MID = {**TB2SMALL, "name": "tb2mid", "n_train": 38, "n_test": 33, "extra": True}
-PROTOCOLS = {"smoke": SMOKE, "medium": MEDIUM, "tb2small": TB2SMALL, "tb2mid": TB2MID}
+# Mixed: BrowseComp-Plus + AppWorld (MEDIUM) and Terminal-Bench 2 (TB2MID) as one task pool (benchmarks/mixed): each
+# benchmark keeps its own train / val / test ids; one harness is made for all of them. Rounds and rolls as TB2MID.
+MIXED = {"name": "mixed", "n_train": 138, "n_val": 70, "n_test": 232, "n_check": 2, "rounds": 2, "workers": 3, "k": 2}
+PROTOCOLS = {"smoke": SMOKE, "medium": MEDIUM, "tb2small": TB2SMALL, "tb2mid": TB2MID, "mixed": MIXED}
 
 
 def use_protocol(cfg: dict) -> None:
@@ -79,6 +82,7 @@ SPLITS = {
     "appworld": {"train": "train", "val": "dev", "test": "test_normal"},
     "browsecomp_plus": {"train": "dev", "test": "test"},
     "terminal_bench2": {"train": "train", "val": "val", "test": "test"},
+    "mixed": {"train": "train", "val": "val", "test": "test"},
 }
 
 
@@ -86,6 +90,8 @@ def protocol_tasks(bench: str, cfg: dict = SMOKE) -> dict[str, tuple[str, list[s
     """Deterministic task ids for train/val/test. Returns {phase: (split, [ids])}."""
     ad = adapter(bench)
     s = SPLITS[bench]
+    if bench == "mixed":  # the table already holds each benchmark's own protocol ids (scripts/make_mixed_tasks.py)
+        return {ph: (ph, ad.list_tasks(ph)[: cfg[f"n_{ph}"]]) for ph in ("train", "val", "test")}
     if bench == "browsecomp_plus" and cfg["n_train"] + cfg["n_val"] > 10:
         tr = ad.list_tasks("dev80")  # the first 10 queries of dev80 are the smoke dev split
     else:
@@ -169,7 +175,7 @@ def tree_hash(root: Path) -> str:
     for f in sorted((root / "variants").rglob("*.py")):
         h.update(f.relative_to(root).as_posix().encode())
         h.update(f.read_bytes())
-    for f in ("bundle.json", "system_prompt.txt"):
+    for f in ("bundle.json", "system_prompt.txt", "router.json"):  # router.json names its routes' hashes (I-42b)
         if (root / f).exists():
             h.update(f.encode())
             h.update((root / f).read_bytes())
@@ -207,6 +213,10 @@ print('GATE_OK')
 def evaluate(bench: str, split: str, task_ids: list[str], root: Path | str, client, run_tag: str,
              out_jsonl: Path, composer=None, memory=None, workers: int = 3, label: dict | None = None,
              harness_factory: Callable[[], Any] | None = None) -> list[dict]:
+    if bench == "mixed":  # one call per benchmark, each in its own interpreter (baselines/mixed_exec.py)
+        from baselines import mixed_exec as X
+        return X.evaluate(split, task_ids, root, client, run_tag, out_jsonl, composer=composer, memory=memory,
+                          workers=workers, label=label, harness_factory=harness_factory)
     ad = adapter(bench)
     # the harness content, not only its path: a later pipeline version may build a different response into a root of
     # the same name, and a resume must not reuse the earlier one's runs (b4_repertoire._evaluate)

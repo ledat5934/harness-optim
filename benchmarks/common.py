@@ -212,5 +212,12 @@ def instruction_of(rec: dict) -> str:
 
 def append_jsonl(path: Path, rec: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(public_record(rec), default=str) + "\n"
     with io.open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(public_record(rec), default=str) + "\n")
+        try:  # processes may append to one file at once (baselines/mixed_exec.py): one whole line per lock
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        except Exception:
+            pass
+        f.write(line)
+        f.flush()

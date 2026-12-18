@@ -325,6 +325,10 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
     `root` = `src_root` this resamples the run from the state it was in at that call. `lookahead` > 0 (I-17): each
     branch stops at its `lookahead`+1-th agent call past the divergence point, before any verdict: its record keeps
     the steps it made (b4_oracle.lookahead scores their progress); success is False and means nothing."""
+    if bench == "mixed":  # one call per benchmark, each in its own interpreter (baselines/mixed_exec.py)
+        from baselines import mixed_exec as X
+        return X.run_diff(split, srcs, root, src_root, client, tag, out, cache, k=k, workers=workers, label=label,
+                          dry=dry, lookahead=lookahead)
     ad = C.adapter(bench)
     done = {}
     if out is not None and V.B.RESUME and out.exists() and not dry:

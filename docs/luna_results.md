@@ -3036,3 +3036,51 @@ Mục đích: chỉ để đo. Không phương pháp nào được sửa từ c�
      với hiệu +4,8 điểm thì lần đo này gần như chắc chắn không đủ để có ý nghĩa với B1.
   3. Kiểm trôi: H0 lượt 1–5 so với 6–10. Nếu p < 0,05 thì ghi rõ có trôi, và báo thêm phép so chỉ trên lượt 6–10.
   4. Chi phí: token và số bước theo bài cho cả hai harness.
+
+## 40. Bộ trộn: train một harness cho cả BCP + AppWorld + TB2, test trên bộ test gộp (bản gọn; ghi trước, trước khi có số)
+
+Người dùng chọn bản gọn (2026-12-18): H0, B2, B4, và B4 có thêm bước I-42b (ý tưởng của người dùng: giữ nhiều phiên
+bản, chọn theo bài). Mục đích: một cài đặt gần thực tế hơn (một harness cho mọi loại bài), và là nơi các nhóm bài khác
+nhau thật, để thử lại ý I-42.
+
+- **Bộ bài (`benchmarks/mixed`, `scripts/make_mixed_tasks.py`):** mỗi bộ giữ đúng split và giao thức của nó.
+  - Train 138 bài (AppWorld 50, BCP 50, TB2 38); val 70 (30, 30, 10); test 232 (99, 100, 33).
+  - Mỗi lượt chạy vẫn chạy bằng adapter, split và môi trường Python của chính bộ bài đó (`baselines/mixed_exec.py`:
+    AppWorld và BCP chạy trong tiến trình con của môi trường riêng). Đây là cách chạy, không đổi lượt chạy nào.
+- **Bằng chứng H0 dùng chung (`scripts/make_mixed_h0.py`):** lấy lại các lượt H0 train (lượt 1–2) và val (lượt 1–2) đã có
+  của ba bộ (cùng H0 7afc5eefa6e3, cùng model). Chỉ chạy thêm phần thiếu: val lượt 2 của 30 bài BCP. Không chép lượt test.
+- **Phương pháp (cùng 2 vòng, k = 2):**
+  - H0: không train.
+  - B2: `scripts/run_baselines.py --bench mixed --method b2 --protocol mixed`.
+  - B4: cấu hình cuối như TB2 b4tb2v8j / AppWorld v21i (mọi cơ chế viết tay tắt; MCV, GUARD, FEC, nullcal, I-23, I-24
+    bật), `B4_ROUNDS=2 B4_N_PROBE=12 B4_N_SCREEN=32 H0_VAL_ROLLS=2 B4_K_VAL=2`, tag `b4mix`.
+  - B4 + I-42b: bước cuối thêm sau đúng lượt chạy B4 ở trên (`scripts/i42b_route.py`), nên hai bản chỉ khác ở bước này:
+    1. Nhóm bài: k-means trên chữ của đề bài train + val (túi từ băm, tf-idf), k từ 2 đến 6 theo silhouette. Không
+       dùng tên bộ bài. (Kiểm offline trước khi chạy: k = 3, ba nhóm trùng đúng ba bộ bài.)
+    2. Thư viện phiên bản: harness cuối F của B4 (mặc định), các finalist vòng đua cuối (đã có lượt val đầy đủ), và tối
+       đa 4 "bản chuyên nhóm": sửa đã thử mà trên các nhánh rẽ train của một nhóm thắng hơn thua ít nhất 2. Bản chuyên
+       chỉ chạy trên val của nhóm nó, 2 lượt.
+    3. F chạy đủ 2 lượt trên val (dùng lại lượt đã có).
+    4. Mỗi nhóm có ≥ 5 bài val: bản có điểm val trung bình cao nhất trên nhóm được chọn nếu hơn F quá ngưỡng hiệu chỉnh
+       theo null (q = 0,9, gộp lượt của các bản dự thi vào null, như vòng đua cuối của B4) và không giải trọn ít hơn F;
+       rồi phải qua xác nhận 2 lượt mới (`b4_nullcal.confirm`). Không qua thì nhóm dùng F.
+    5. Kết quả là một root định tuyến: bản sao đông lạnh của F và các bản được chọn, cùng `router.json`. Khi chạy, mỗi
+       bài đi tới nhóm có tâm gần nhất (`h0/route.py`) và chạy bằng phiên bản của nhóm đó.
+    - Nói rõ: cơ chế định tuyến (tâm gần nhất trên túi từ) là hạ tầng cố định, giống bộ chọn của B2. Nhóm nào, phiên
+      bản nào cho nhóm nào là do pipeline học. Không có luật hay câu chữ viết tay.
+- **Test:** 232 bài, 3 lượt mỗi phương pháp.
+  - Lượt 1 của B2 và B4 là lượt test ở cuối pipeline của chúng. H0 chạy mới cả 3 lượt (không dùng lượt test cũ, vì
+    §39 cho thấy H0 trên TB2 có thể trôi theo thời gian).
+  - B4 + I-42b: nếu không nhóm nào đổi phiên bản, router trùng F, và số của nó chính là số của B4 (ghi rõ, không chạy
+    lại). Nếu có nhóm đổi, chạy 3 lượt mới.
+  - Lượt 2–3 chạy xen kẽ giữa các phương pháp, từng lượt một.
+- **Phân tích chính (chỉ làm khi đủ 3 lượt của mọi phương pháp):**
+  - Đơn vị: tỉ lệ giải trọn của từng bài, trung bình 3 lượt. Mỗi bộ bài nặng như nhau: thống kê là trung bình của ba
+    hiệu trung bình theo bộ bài. Kiểm định hoán vị lật dấu theo bài, hai phía; CI bootstrap 95%.
+  - Câu hỏi chính về ý tưởng: B4 + I-42b so với B4.
+  - Sau đó: B4 + I-42b và B4, mỗi bản so với H0 và B2.
+- **Phụ:** từng bộ bài riêng; chi phí token và số bước; so với harness riêng từng bộ bài của §38 (chỉ để mô tả, vì đo
+  ở thời điểm khác).
+- **Giới hạn biết trước:** B4 coi bộ trộn là một bộ: công cụ kết thúc là `finish` (BCP và TB2 đều dùng tên này, AppWorld
+  không có công cụ kết thúc), nên việc nhận diện kết thúc vẫn đúng cho cả ba. Câu nhắc của pipeline vẫn nói "bộ bài
+  này có công cụ kết thúc", không đúng hẳn với AppWorld.

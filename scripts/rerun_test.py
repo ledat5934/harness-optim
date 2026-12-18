@@ -41,8 +41,13 @@ def main(bench: str, method: str, root: str, roll: int, protocol: str = "medium"
     split, ids = C.protocol_tasks(bench, cfg)["test"]
     tag, out = f"{method}_{bench}_test_r{roll}", C.OUT / f"rerun_{bench}.jsonl"
     have = done_runs(out, tag)
-    new = C.evaluate(bench, split, [t for t in ids if t not in have], Path(root), llm_mod.LLM(), tag, out,
-                     workers=int(os.environ.get("WORKERS", cfg["workers"])),
+    client = llm_mod.LLM()
+    composer = None
+    if os.environ.get("RERUN_COMPOSER") == "b2":  # B2's final harness composes per task (its LLM composer)
+        from baselines.b2_modular import llm_composer_factory
+        composer = llm_composer_factory(client, bench, [])
+    new = C.evaluate(bench, split, [t for t in ids if t not in have], Path(root), client, tag, out,
+                     workers=int(os.environ.get("WORKERS", cfg["workers"])), composer=composer,
                      label={"method": method, "phase": "test", "roll": roll})
     recs = list(have.values()) + new
     ok = [r for r in recs if not r.get("error")]
