@@ -3135,6 +3135,16 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
     (TB2 chỉ 33 bài × 3 lượt, quá ít để kết luận riêng).
   - Báo token và số bước trung bình mỗi bài cho mọi nhóm; ghi rõ nhóm nào dùng quá 1,25 lần token của F.
   - Báo bảng đếm: nhóm do bộ định tuyến gán so với bộ bài thật, trên 232 bài test (chỉ số đếm).
+- **Bổ sung sau phản biện vòng 9 (2026-12-18, trước khi có số test):**
+  - Thứ tự: B4 trộn → I-42b → I-42c → thử I-42e (train + val mới) → đông lạnh mọi nhóm → mới phân tích test. Lượt test
+    của các nhóm không phụ thuộc I-42 (H0, B2, B4) có thể chạy trước, nhưng không phân tích số test nào trước khi mọi
+    nhóm đã đông lạnh.
+  - Thêm mốc tham chiếu "B4 riêng từng bộ bài" (các harness đông lạnh của §38, chọn đúng harness theo bộ bài thật):
+    dùng các lượt test đã có (3–5 lượt) cộng 1 lượt mới chạy xen kẽ để kiểm trôi. Chỉ để mô tả: nó dùng nhãn bộ bài và
+    3 lần ngân sách huấn luyện. Câu hỏi đi kèm: bộ trộn có làm B4 tụt so với train riêng không, và I-42c lấy lại được
+    bao nhiêu mà không cần nhãn.
+  - Gemini đề nghị bỏ I-42b để tiết kiệm. Giữ lại, vì đã ghi trước và chi phí test có giới hạn: nhờ dùng lại lượt test
+    của F, chỉ các bài của nhóm bị đổi phiên bản mới phải chạy mới.
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
   học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
