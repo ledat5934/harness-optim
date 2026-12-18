@@ -170,6 +170,22 @@ trở thành: giữ sửa đổi đó như phiên bản thứ hai, kèm một đ
   chưa tốn lượt chạy val nào); dừng nếu không bản nào qua bước 4 hoặc không bản nào sống qua vòng đua và cắt tỉa.
 - **Chạy thử trên log B4 trộn khi xong:** FEC của B4 chạy trên val, nên bước 1 cần nhánh rẽ train mới: khoảng 120 nhánh
   ngắn cho mỗi sửa đổi, tối đa 2 sửa đổi; bước 4 khoảng 30–60 nhánh ngắn.
+- **Bổ sung sau vòng 8 (ghi trước khi chạy):**
+  - **Điều kiện chỉ đọc đề bài** (sửa đổi rẽ ở lần gọi đầu): không được dùng chữ của đề bài hay tên công cụ (đó là
+    thực thể của benchmark). Chỉ dùng đặc trưng cấu trúc: số từ, số câu, số dòng, số dấu hỏi, số con số; số công cụ, độ
+    dài mô tả công cụ; tối đa 5 trục SVD của chữ đề bài, học trên train rồi đóng băng. Tối đa 2 vế dạng ngưỡng một
+    phía (không dùng khoảng hẹp a < x < b). Phải bật ở ≥ 15% và ≥ 5 bài train. Với dạng này pipeline tự dò ngưỡng,
+    không cần bộ đề xuất.
+  - **Nguồn train chọn theo kết quả** (sàng của B4 cố ý lấy cả lượt trượt và lượt giải): phép kiểm đổi dấu vẫn đúng vì
+    chỉ so nhánh sửa với nhánh đối chứng cùng trạng thái. Nhưng A và giá trị dự tính phải cân lại theo tỉ lệ thật của
+    từng nhóm (trượt / giải). Khi chia nửa theo lượt đã lưu thì chia ngẫu nhiên trong từng nhóm, không để một nửa toàn
+    lượt trượt.
+  - **Muốn nói là "chọn theo bài" thật (mịn hơn chọn theo bộ bài)** thì phải đủ cả 3 điều: (1) trong một bộ bài, điều
+    kiện bật ở 15–85% số bài; (2) trên riêng bộ bài đó, F + sửa đổi có điều kiện qua bước 4 và hơn F trên test; (3) trên
+    bộ bài đó, nó hơn chính sửa đổi ấy bật cho cả bộ bài (tức là hơn I-42c).
+  - **Nếu mọi điều kiện ở lần gọi đầu đều chỉ là nhận biết bộ bài:** báo thẳng là chọn theo bài trong một bộ bài không
+    làm được ở lần gọi đầu. Khi đó kết luận: xung đột giữa các loại bài tách được ngay từ đầu (I-42c), còn khác biệt
+    trong một loại bài chỉ phát hiện và bật được giữa chừng, theo trạng thái lượt chạy.
 - **Tên gợi ý (Gemini):** "Counterfactual Harness Optimization: Verifying Code Edits and Contrastive Component Gates
   Under Rollout Noise". Gemini lưu ý: nếu chỉ cứu được 1 sửa đổi ở 1 bộ bài, người phản biện sẽ coi đây là biến thể nhỏ
   của GUARD.
