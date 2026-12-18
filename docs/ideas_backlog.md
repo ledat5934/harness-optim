@@ -206,6 +206,20 @@ không bao giờ được nhận.
   trên val. Nhận cả sửa đổi rẻ hơn ≥ 10% mà điểm val không giảm. Để chọn một harness chính: bắt đầu từ bản chính xác
   nhất, lần lượt bỏ thành phần tốn token nhất nếu bỏ đi bớt ≥ 10% token mà điểm val không giảm. Không dùng luật "bản rẻ
   nhất không kém có ý nghĩa": với 10–30 bài val, kém 6–10 điểm vẫn "không có ý nghĩa", nên luật đó sẽ quay về H0.
+- **Sau vòng 11, luật nhận một sửa đổi giúp rẻ hơn (trên các cặp nhánh rẽ ghép cặp):**
+  - Không tính phần tiết kiệm ở cặp bị kém đi (đang giải thành không giải). Nhờ vậy sửa đổi "bỏ cuộc sớm" không được
+    cộng điểm tiết kiệm.
+  - Chi phí: kiểm hoán vị lật dấu theo bài, một phía, trên phần tiết kiệm hợp lệ, p ≤ 0,05 / M, và tiết kiệm ≥ 5% toàn
+    harness.
+  - Tỉ lệ giải: số cặp lên ≥ số cặp xuống; số cặp xuống ≤ 1 (= 0 khi bộ chỉ có 10 bài val); cận dưới 95% của thay đổi
+    tỉ lệ giải > −δ. δ = 0,2 × (điểm val của F − điểm val của H0), tức giữ ít nhất 80% phần F đã thắng H0 (quy ước
+    quen dùng trong kiểm không kém hơn; vẫn là một con số chọn trước, ghi rõ). Lưu ý: với N cặp tổng cộng, cận dưới
+    không thể tốt hơn khoảng −3/N, nên cần đủ lượt để 3/N < δ.
+- **Khi tỉa lần lượt:** so với bản chưa tỉa cố định (không chỉ với bước trước) và dừng khi tổng thay đổi < 0 hoặc cận
+  dưới ≤ −δ; Bonferroni theo số thành phần đã thử; phát lại khô lại sau mỗi lần bỏ; cuối cùng kiểm lại một lần trên val
+  mới. Giới hạn đã biết: không bắt được cặp thành phần chỉ thừa khi đi cùng nhau.
+- **Câu nói điểm mới (Gemini đồng ý là công bằng):** chi phí kiểm chứng mỗi sửa đổi tỉ lệ với vùng nó chạm, cho cả tỉ lệ
+  giải lẫn chi phí. Phải nói "mỗi sửa đổi", không nói tổng ngân sách tìm kiếm (tổng của B4 vẫn cao hơn baseline).
 - Trên test (lần sau): vẽ đường tỉ lệ giải theo token cho H0, bản đã tỉa, bản chính xác nhất, B1–B3, và H0 với mức suy
   nghĩ cao hơn, để biết B4 có hơn việc chỉ cho model nghĩ nhiều hơn không.
 - Không đổi cấu hình của B4 trộn đang chạy; chỉ dùng cho lần chạy sau.
