@@ -3150,6 +3150,23 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
     ghi rõ "B2 = H0". Lượt test B2 tự chạy ở cuối pipeline chỉ để mô tả, chưa phân tích.
   - Gemini đề nghị bỏ I-42b để tiết kiệm. Giữ lại, vì đã ghi trước và chi phí test có giới hạn: nhờ dùng lại lượt test
     của F, chỉ các bài của nhóm bị đổi phiên bản mới phải chạy mới.
+- **Bổ sung sau phản biện vòng 12 (2026-12-18, trước khi có số test của các nhóm mới):**
+  - Lý do: trên bộ trộn, baseline ngoài duy nhất là B2, mà B2 không nhận gì (= H0). Đã kiểm log: mỗi vòng B2 chọn 1 đề
+    xuất và chính cổng duyệt của B2 loại đề xuất đó (vòng 1: lý do "cài đặt", vòng 2: lý do "đề xuất"). Không có lỗi
+    chạy, nên B2 chạy đúng như thiết kế. Dù vậy, bảng chỉ có B2 thì quá yếu để nói "hơn các baseline".
+  - Thêm B1 trên bộ trộn: cùng bộ chạy và cùng dữ liệu H0 dùng chung như B2, bắt đầu 21:11 UTC. Harness cuối của B1
+    vào khung test chung.
+  - Thêm B3 nếu chạy được: B3 có bước chỉnh cấu hình theo từng bài lúc test, mà cách chạy bộ trộn hiện chưa gửi được
+    bước này sang tiến trình con. Cách làm dự kiến: tính sẵn cấu hình chỉnh cho từng bài test ở tiến trình cha, rồi gửi
+    bảng đó sang. Nếu không làm kịp, bỏ B3 và ghi rõ là bỏ, không chạy B3 thiếu bước chỉnh.
+  - Thêm mốc "H0 nghĩ nhiều hơn" (mức suy nghĩ medium thay cho low), chạy trong khung test chung: để biết B4 có hơn việc
+    chỉ cho model nghĩ nhiều hơn không (bài 2607.12227 cho thấy với cùng ngân sách, chạy nhiều lần đơn giản có thể hơn
+    tự sửa harness). Không dùng "chạy K lần rồi chọn" vì trên ba bộ bài này lúc test không có bài kiểm để chọn, và tự
+    viết bộ chọn là viết tay vào harness.
+  - Cách tính chi phí: báo riêng token mỗi bài lúc test và tổng token tối ưu một lần (train + val), cộng số bài cần
+    chạy để phần lợi lúc test bù được chi phí tối ưu (nếu B4 vừa tốt hơn vừa rẻ hơn lúc test).
+  - So sánh với các nhóm mới (B1, B3, H0 nghĩ nhiều hơn) chỉ để mô tả, có khoảng tin cậy ghép cặp theo bài; không thêm
+    vào nhóm kiểm định Holm đã ghi trước.
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
   học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
