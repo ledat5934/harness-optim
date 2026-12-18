@@ -285,6 +285,11 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   - Giữ 4 nhánh mỗi bên. Nhiều nhánh hơn làm tăng nhận nhầm khi sửa đổi chỉ ăn may trên vài bài val.
   - Xếp hạng theo tác dụng trên toàn bộ lượt val. Kiểm "làm hỏng bài đang giải được" giữ mức 0,10, không chia.
   - Chưa chốt: có thêm kiểm theo bài hay không. Kiểm theo bài giữ đúng mức nhưng mất độ nhạy ở sửa đổi chạm ≤ 4 bài.
+- Cập nhật sau §43e (vòng 17):
+  - Không thêm kiểm theo bài. Phép kiểm chỉ tuyên bố "có lợi thật trên các bài val này"; bộ test giữ quyết định cuối.
+  - Chia mức theo Holm.
+  - Chọn nhánh rẽ hay chạy lại cả lượt bằng độ lệch chuẩn ở cùng chi phí, ước từ dữ liệu đã lưu (`cost_x_var` trong
+    `scripts/sham_same_pop.py`), thay cho ngưỡng "chạm quá nhiều" cố định.
 
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 

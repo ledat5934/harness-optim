@@ -113,6 +113,37 @@ def load(bench: str) -> list[dict]:
     return rows
 
 
+def ppv(s: int, n: int, prior) -> float:
+    """Posterior predictive E[x(1 - x)] for a chance with s successes in n tries under a Beta prior."""
+    a, b = prior[0] + s, prior[1] + n - s
+    return a * b / ((a + b) * (a + b + 1))
+
+
+def cost_x_var(r: dict, prior_t, prior_s, kf: int = K_F) -> dict:
+    """Fork-or-race choice before spending anything (review rounds 16-17): the standard deviation of the whole-harness
+    effect estimate that each way buys for the SAME new budget B (full-run equivalents), from stored data only, with
+    posterior predictive variances and paired on both sides.
+      - forks: kf edit forks + kf new controls at each touched step (B = touched x 2 kf x measured live share); the
+        estimate averages over all saved runs (untouched runs 0);
+      - race: B / (val tasks) new runs per task, split between candidate runs and extra runs of the current harness
+        added to its stored ones, the best split.
+    The simpler rule "pick the smaller cost x variance" (as round 17 endorsed) is wrong for the race: its variance has
+    a term from the current harness's stored runs that more candidate runs do not shrink, so cost x variance grows
+    with the budget and the rule favours the race at budgets where it loses (§43e)."""
+    n = r["n_runs"]
+    vq = [ppv(sum(p), len(p), prior_s) for p in r["pools"]]
+    budget = len(vq) * 2 * kf * r["live"]
+    sd_fork = math.sqrt(sum(2 * v / kf for v in vq)) / n
+    nt = len(r["tasks"])
+    per_task = max(1, round(budget / nt))
+    pv = [(ppv(s_, n_, prior_t), n_) for s_, n_ in r["tasks"]]
+    var_race = min(sum(v * (1 / rc + 1 / (n_ + per_task - rc)) for v, n_ in pv) / nt ** 2
+                   for rc in range(1, per_task + 1))
+    sd_race = math.sqrt(var_race)
+    return {"budget": round(budget, 1), "sd_fork": round(sd_fork, 5), "sd_race": round(sd_race, 5),
+            "pick": "fork" if sd_fork <= sd_race else "race"}
+
+
 def post(counts, prior, rng):
     a, b = prior
     return [rng.betavariate(a + s, b + n - s) for s, n in counts]
@@ -130,6 +161,34 @@ def hyper_pmf(t: int, kf: int) -> np.ndarray:
     for a in range(max(0, t - kf), min(t, kf) + 1):
         out[a] = math.comb(t, a) * math.comb(2 * kf - t, kf - a)
     return out / math.comb(2 * kf, kf)
+
+
+def hyper_pmf2(t: int, ne: int, nc: int) -> np.ndarray:
+    """Edit successes among ne edit draws given t successes among ne + nc draws, under no effect: Hypergeometric."""
+    out = np.zeros(ne + 1)
+    for a in range(max(0, t - nc), min(t, ne) + 1):
+        out[a] = math.comb(t, a) * math.comb(ne + nc - t, ne - a)
+    return out / math.comb(ne + nc, ne)
+
+
+def strat_hyper_p2(a_s: list[int], t_s: list[int], ne_s: list[int], nc_s: list[int]) -> float:
+    """strat_hyper_p with its own group sizes per stratum (edit draws ne, control draws nc)."""
+    dist = np.ones(1)
+    for t, ne, nc in zip(t_s, ne_s, nc_s):
+        dist = np.convolve(dist, hyper_pmf2(t, ne, nc))
+    return float(dist[sum(a_s):].sum())
+
+
+def race_hyper(p_cur, p_edit, n_inc, rng, k, r: int) -> bool:
+    """Full-run race judged with the same exact stratified test, the val task as stratum: the current harness's stored
+    runs (n_inc per task, free) against r fresh runs of each candidate per task (cost r per task); Bonferroni over k."""
+    inc = [sum(rng.random() < p for _ in range(n)) for p, n in zip(p_cur, n_inc)]
+    for _ in range(k):
+        cand = [sum(rng.random() < p for _ in range(r)) for p in p_edit]
+        pv = strat_hyper_p2(cand, [c + i for c, i in zip(cand, inc)], [r] * len(cand), list(n_inc))
+        if pv <= ALPHA / k:
+            return True
+    return False
 
 
 def strat_hyper_p(a_s: list[int], t_s: list[int], kf: int) -> float:
@@ -306,6 +365,7 @@ def main(argv=None) -> None:
               "cost_full_runs": {"val_mean": n_t, "unpaired_sign_R": rr * n_t, "fec_z": round(cost_fec, 1),
                                  "pair_sign": round(cost_pair, 1), "step_flip": round(cost_pair, 1)},
               "R": rr, "cells": {}}
+        ed["cost_x_var"] = cost_x_var(r, prior_t, prior_s)
         g_den = sum(t * fs for t, fs in zip(r["t_share"], fail_share(r["tasks"], prior_t))) / n_t
         h_den = sum(fail_share(steps, prior_s)) / max(1, r["n_runs"])
         for k, delta in cells:
@@ -321,6 +381,7 @@ def main(argv=None) -> None:
                 acc["val_mean"] += val_mean(p, pe, rng, k)
                 acc["batch_gate"] += batch_gate(p, pe, rng, k)
                 acc["unpaired_sign_R"] += unpaired_sign(p, pe, rng, k, rr)
+                acc["race_hyper_R"] += race_hyper(p, pe, tr, rng, k, rr)
                 q = post(steps, prior_s, rng)
                 qe = [lift(x, h) for x in q]
                 anyr = collections.Counter()
@@ -368,6 +429,7 @@ def main(argv=None) -> None:
                     acc["val_mean"] += val_mean(p, pe, rng, 1)
                     acc["batch_gate"] += batch_gate(p, pe, rng, 1)
                     acc["unpaired_sign_R"] += unpaired_sign(p, pe, rng, 1, rr * kf // K_F)
+                    acc["race_hyper_R"] += race_hyper(p, pe, tr, rng, 1, rr * kf // K_F)
                     q = post(steps, prior_s, rng)
                     qe = [x + sgn[ti] * c_het * min(x, 1 - x) for x, ti in zip(q, r["step_task"])]
                     for x, hit in fork_rules(q, qe, r["n_runs"], r["step_task"], rng, 1, nrng, kf, task_runs=tr).items():

@@ -3376,3 +3376,38 @@ mỗi điểm rẽ. K = số sửa đổi chấm cùng lúc. Số ghi K1 / K8.
   - rẽ thêm từ lượt train.
 - Code `scripts/sham_same_pop.py` (thêm `strat_hyper`, `task_flip`, `task_t`, kịch bản `het_zero`), kiểm
   `tests/test_sham_same_pop.py`, số liệu `results/sham/samepop_r16.json`.
+
+### 43e. Chọn "chấm bằng nhánh rẽ" hay "chạy lại cả lượt" cho từng sửa đổi (sau phản biện vòng 17)
+
+- **Gemini vòng 17, nhận:**
+  - Với sửa đổi chỉ chạm 4 bài val, chỉ tuyên bố "giúp ở các bài val này" và để bộ test giữ quyết định cuối.
+  - Không mượn độ lệch giữa các bài từ sửa đổi khác: các sửa đổi không giống nhau, và chính sửa đổi có lệch thật là sửa
+    đổi bị bỏ sót.
+  - Không rẽ từ lượt train, vì sửa đổi được đề xuất từ chính lỗi ở đó.
+  - Chia mức theo Holm thay vì Bonferroni. Holm luôn nhận ít nhất bằng Bonferroni và vẫn giữ đúng mức. Không dùng hoán vị
+    chung giữa các sửa đổi: chỉ đúng khi mọi sửa đổi cùng vô tác dụng, và lợi chỉ 1–4 điểm.
+- **Gemini vòng 17, không nhận sau khi thử:** luật "chọn cách có chi phí × phương sai nhỏ hơn". Luật này do tôi đề xuất ở
+  vòng 17 và Gemini đồng ý.
+  - Luật này chọn chạy lại cả lượt cho 6/11 sửa đổi rộng.
+  - Nhưng ở cùng chi phí, chấm bằng nhánh rẽ thắng ở cả 11 sửa đổi. Để so cho công bằng, phía chạy lại cũng dùng phép kiểm
+    chính xác, mỗi bài một tầng, so với các lượt đã lưu của harness hiện tại. Mức nhận ra +2 điểm, K = 1:
+    - sửa đổi rộng: 0,56–0,66 (nhánh rẽ) so với 0,26–0,40 (chạy lại);
+    - sửa đổi nhỏ: 0,82–0,94 so với 0,12–0,30.
+  - Lý do sai: luật coi tích chi phí × phương sai không đổi khi mua thêm lượt. Với phía chạy lại thì không đúng: phần
+    phương sai từ các lượt đã lưu của harness hiện tại không giảm khi chạy thêm lượt cho sửa đổi.
+  - Luật đã sửa: so độ lệch chuẩn của ước lượng ở cùng chi phí. Phía chạy lại được chia chi phí tốt nhất giữa lượt mới của
+    sửa đổi và lượt thêm của harness hiện tại. Luật sửa chọn nhánh rẽ cho cả 11 sửa đổi, và mức nhận ra dự tính xếp đúng thứ
+    tự như mô phỏng ở cả 11.
+  - Dùng luật cũ thì nhận ra trung bình 0,553; luôn dùng nhánh rẽ thì 0,720.
+- **Hệ quả cho pipeline:**
+  - Ở AppWorld, chấm bằng nhánh rẽ tốt hơn chạy lại cả lượt cho mọi sửa đổi, kể cả sửa đổi chạm gần hết các lượt.
+  - Giữ luật đã sửa để quyết định cho từng sửa đổi. Luật có thể chọn chạy lại khi sửa đổi rẽ ngay từ lần gọi model đầu:
+    khi đó nhánh rẽ không tiết kiệm được gì. Chưa gặp trường hợp này (§42).
+- **Kịch bản "ăn may trên vài bài" cũng đánh trúng phía chạy lại.** Mức đẩy mạnh, 8 nhánh: chạy lại nhận nhầm 0,166, kiểm
+  chính xác theo nhánh 0,238. Chỉ phép kiểm lấy bài làm đơn vị mới tránh được.
+  - Vậy chỗ yếu này thuộc về mọi cách chấm nhiều lượt trên cùng một tập val, không riêng nhánh rẽ.
+  - Khi viết bài, nói rõ phép kiểm chỉ bảo đảm "có lợi thật trên các bài val này".
+- Phản biện mạnh nhất Gemini dự đoán: phép kiểm chỉ nói về bài val, và harness của B4 tốn nhiều token lúc test hơn
+  (khoảng 3,4 lần ở AppWorld). Nhánh "H0 với mức suy nghĩ cao hơn" trong bộ test chung (§41) trả lời phần token.
+- Code `scripts/sham_same_pop.py` (`race_hyper`, `cost_x_var`), kiểm `tests/test_sham_same_pop.py`, số liệu
+  `results/sham/samepop_r17.json`.

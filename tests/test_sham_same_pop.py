@@ -52,3 +52,28 @@ def test_fork_rules_hold_level_without_effect():
             hits[k] = hits.get(k, 0) + bool(v)
     for k in ("pair_sign", "step_flip", "strat_hyper", "task_flip", "task_t", "hyper_and_task_t"):
         assert hits[k] / n <= 0.13, (k, hits[k] / n)
+
+
+def test_strat_hyper_p2_matches_equal_sizes_and_race_holds_level():
+    rng = random.Random(1)
+    a = [rng.randint(0, 4) for _ in range(15)]
+    c = [rng.randint(0, 4) for _ in range(15)]
+    t = [x + y for x, y in zip(a, c)]
+    assert abs(H.strat_hyper_p(a, t, 4) - H.strat_hyper_p2(a, t, [4] * 15, [4] * 15)) < 1e-12
+    hits = 0
+    for _ in range(800):
+        p = [rng.random() for _ in range(20)]
+        hits += H.race_hyper(p, p, [5] * 20, rng, 1, 2)
+    assert hits / 800 <= 0.13
+
+
+def test_cost_x_var_prefers_forks_for_small_footprint():
+    prior = (1.0, 1.0)
+    base = {"n_runs": 60, "tasks": [(3, 6)] * 10, "live": 0.5}
+    small = dict(base, pools=[[0, 1]] * 6)
+    broad = dict(base, pools=[[0, 1]] * 60, live=1.0)
+    assert H.cost_x_var(small, prior, prior)["pick"] == "fork"
+    assert H.cost_x_var(broad, prior, prior)["sd_fork"] > H.cost_x_var(small, prior, prior)["sd_fork"]
+    # a race with a huge budget per task gets precise; the stored runs of the current harness bound it otherwise
+    tiny = dict(base, pools=[[0, 1]] * 60, live=1.0, n_runs=60)
+    assert H.cost_x_var(tiny, prior, prior)["budget"] == 480.0
