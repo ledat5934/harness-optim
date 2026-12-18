@@ -3037,6 +3037,9 @@ Mục đích: chỉ để đo. Không phương pháp nào được sửa từ c�
   3. Kiểm trôi: H0 lượt 1–5 so với 6–10. Nếu p < 0,05 thì ghi rõ có trôi, và báo thêm phép so chỉ trên lượt 6–10.
   4. Chi phí: token và số bước theo bài cho cả hai harness.
 
+- **Dừng sớm (2026-12-18, theo yêu cầu của người dùng):** người dùng bỏ thí nghiệm này để dồn máy cho bộ trộn (§40).
+  Đã xong lượt 1–9; lượt 10 dừng giữa chừng. Không làm phân tích chính ở trên, không rút kết luận nào từ §39.
+
 ## 40. Bộ trộn: train một harness cho cả BCP + AppWorld + TB2, test trên bộ test gộp (bản gọn; ghi trước, trước khi có số)
 
 Người dùng chọn bản gọn (2026-12-18): H0, B2, B4, và B4 có thêm bước I-42b (ý tưởng của người dùng: giữ nhiều phiên
@@ -3084,3 +3087,43 @@ nhau thật, để thử lại ý I-42.
 - **Giới hạn biết trước:** B4 coi bộ trộn là một bộ: công cụ kết thúc là `finish` (BCP và TB2 đều dùng tên này, AppWorld
   không có công cụ kết thúc), nên việc nhận diện kết thúc vẫn đúng cho cả ba. Câu nhắc của pipeline vẫn nói "bộ bài
   này có công cụ kết thúc", không đúng hẳn với AppWorld.
+
+## 41. I-42c "ghép": giữ F làm thân chung, ghép một sửa đổi chỉ bật cho một nhóm bài (ghi trước, trước khi có số)
+
+Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). Hình thành qua 3 vòng phản biện với Gemini 4 Neon
+(`agy` CLI; chỉ gửi mô tả ý tưởng và số tổng, không gửi dữ liệu bài nào). Chạy trên bộ trộn §40, sau B4 (`b4mix`).
+
+- **Vì sao không dừng ở I-42b:** I-42b cho cả nhóm bài chạy một harness khác hẳn, nên nhóm đó mất mọi thứ harness cuối
+  F của B4 đã học. I-42c giữ F cho mọi bài, chỉ thêm một sửa đổi e cho các bài của nhóm g: bài nhóm g chạy F + e,
+  bài khác chạy F.
+- **Mọi thứ do pipeline làm:** nhóm học từ chữ đề bài (như I-42b, k = 3, tâm nhóm học trên train + val rồi đóng băng;
+  bài test đi tới tâm gần nhất). Sửa đổi lấy từ các sửa đổi B4 đã sàng trên nhánh rẽ train. Ghép vào F bằng `compose`
+  của B4 (từ chối nếu F đã đổi chính chỗ đó). Không có luật, câu chữ hay thành phần viết tay. Bộ định tuyến (tâm gần
+  nhất) là hạ tầng cố định, giống I-42b và bộ chọn của B2.
+- **Luật nhận (code `scripts/i42c_graft.py`, kiểm `tests/test_i42c.py`), mỗi nhóm có ≥ 5 bài val:**
+  - Nhóm lớn (≥ 20 bài val): R = 3 lượt, tối đa M = 3 ứng viên, cần D ≥ 0,05, ≥ 3 bài lên. Nhóm nhỏ: R = 5, M = 2,
+    D ≥ 0,12, ≥ 2 bài lên.
+  1. Ứng viên: sửa đổi có thắng − thua ≥ 2 trên nhánh rẽ train của nhóm.
+  2. Nguồn: R lượt val **mới** của F cho mỗi bài (không dùng lượt val cũ của F, vì chúng đã dùng để chọn F).
+  3. Lọc 0 (không gọi model): phát lại F + e trên các lượt nguồn. Giữ nếu chạm ≥ max(3, 10% số bài) và chạm đủ số cặp
+     (bài, lượt) để có thể qua ngưỡng (7 cặp khi M = 3, 6 cặp khi M = 2). Xếp: vòng sau trước, rồi thắng − 1,5 × thua,
+     rồi số thắng. Lấy M đầu.
+  4. Chạy thật: rẽ F + e từ mỗi lượt nguồn ở bước đầu tiên nó gửi khác. d = giải(nhánh) − giải(nguồn); 0 nếu không
+     chạm.
+  5. Chọn e* có D cao nhất (D = trung bình theo bài của d trung bình), dùng cả R lượt.
+  6. Nhận e* khi đủ cả bốn: (i) kiểm dấu chính xác trên các cặp khác nhau, p ≤ 0,033 / số ứng viên; (ii) D đạt ngưỡng;
+     (iii) đủ số bài lên và (bài lên − bài xuống) ≥ 2; (iv) trung bình d dương ở ≥ một nửa số lượt.
+  7. Chỉ để chẩn đoán (không dùng để nhận): tỉ lệ sửa đổi thắng ở nhóm này nhưng thua ở nhóm khác; và F + e* bật cho
+     mọi bài, đo trên lượt val mới của các nhóm khác (D_other).
+  8. Không nhóm nào qua: I-42c = F, không nới luật. Báo tỉ lệ xung đột và D_other làm kết quả.
+- **Đã sửa sau phản biện vòng 3, trước khi có số:** bỏ tách lượt giữ lại (luật chia ngưỡng cho số ứng viên đã đủ chặt,
+  tách thêm làm mất khoảng 20% sửa đổi thật); thay hoán vị Monte-Carlo bằng kiểm dấu chính xác (tương đương); bắt buộc
+  lượt nguồn mới; thêm ngưỡng số cặp chạm; xếp hạng phạt thua 1,5 lần.
+- **Test (thêm vào §40, cùng 232 bài, 3 lượt, xen kẽ):**
+  - B4 + I-42c (bộ định tuyến). Nếu không nhóm nào qua, số của nó là số của B4, không chạy lại.
+  - Đối chứng "không chặn nhóm": F + mọi e* đã nhận, bật cho mọi bài. Nếu hai e* đổi cùng một chỗ thì không ghép
+    chung được: ghi là xung đột, đối chứng dùng e* có D cao nhất.
+  - Câu hỏi chính: B4 + I-42c so với B4. Phụ: so với B4 + I-42b, H0, B2; và so với đối chứng không chặn nhóm (chặn nhóm
+    có cần không). Cùng cách phân tích như §40.
+- **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
+  phần đó chỉ được test trả lời. Nhóm TB2 chỉ có 10 bài val nên khó qua.
