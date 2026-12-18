@@ -74,6 +74,8 @@ TOOLS = [
 
 _pull_lock = threading.Lock()
 _pulled: set[str] = set()
+_last_used: dict[str, float] = {}  # image -> last time an episode asked for it (eviction order)
+PULL_RATE_WAIT_S = float(os.environ.get("TB2_PULL_RATE_WAIT_S", "3600"))
 
 
 def _docker(*args: str, timeout: float | None = None, input: str | None = None) -> subprocess.CompletedProcess:
@@ -177,22 +179,47 @@ def _nontest_images() -> set[str]:
     return out
 
 
+def _evict_for_space(keep: str) -> None:
+    """Remove train/val images one at a time, least recently used first, until MIN_FREE_GB + 2 GB is free. Removing all
+    of them at once (the old behaviour) made the next tasks pull everything again and ran into registry rate limits.
+    `docker rmi` refuses images a container uses; besides the images this process pulled, only train/val images are
+    candidates (other runs here grade on test tasks)."""
+    for img in sorted((_pulled | _nontest_images()) - {keep}, key=lambda im: _last_used.get(im, 0.0)):
+        if _free_gb() >= MIN_FREE_GB + 2:
+            break
+        if _docker("rmi", img, timeout=600).returncode == 0:
+            _pulled.discard(img)
+            _last_used.pop(img, None)
+
+
+def _rate_limited(stderr: str) -> bool:
+    s = stderr.lower()
+    return "429" in s or "toomanyrequests" in s or "too many requests" in s
+
+
 def _ensure_image(image: str) -> None:
-    with _pull_lock:
-        if _free_gb() < MIN_FREE_GB:  # `docker rmi` refuses images a container uses; besides the images this
-            for img in sorted((_pulled | _nontest_images()) - {image}):  # process pulled, only train/val images
-                if _docker("rmi", img, timeout=600).returncode == 0:   # (other runs here grade on test tasks)
-                    _pulled.discard(img)
-        if image in _pulled or _docker("image", "inspect", image, timeout=60).returncode == 0:
-            _pulled.add(image)
-            return
-        for attempt in range(3):
+    """Make `image` present. A registry rate limit (HTTP 429) is waited out with backoff, for at most
+    TB2_PULL_RATE_WAIT_S seconds, instead of failing the episode; other pull errors get 3 attempts. The lock is not held
+    while waiting, so episodes whose image is already present are not blocked."""
+    deadline = time.time() + PULL_RATE_WAIT_S
+    attempt = 0
+    while True:
+        with _pull_lock:
+            _last_used[image] = time.time()
+            if _free_gb() < MIN_FREE_GB:
+                _evict_for_space(image)
+            if image in _pulled or _docker("image", "inspect", image, timeout=60).returncode == 0:
+                _pulled.add(image)
+                return
             p = _docker("pull", "-q", image, timeout=1800)
             if p.returncode == 0:
                 _pulled.add(image)
                 return
-            time.sleep(10 * (attempt + 1))
-        raise RuntimeError(f"docker pull failed: {p.stderr[-500:]}")
+        attempt += 1
+        limited = _rate_limited(p.stderr)
+        if (limited and time.time() >= deadline) or (not limited and attempt >= 3):
+            raise RuntimeError(f"docker pull failed: {p.stderr[-500:]}")
+        time.sleep(min(60 * 2 ** (attempt - 1), 600) if limited else 10 * attempt)
 
 
 class TB2Env:
