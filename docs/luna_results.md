@@ -3207,3 +3207,31 @@ vòng phản biện 5 với Gemini. Không gọi model; chỉ đọc bản ghi F
   khác nhau: harness hiện tại giải khoảng 1/3 lần ở đó, sửa đổi giải khoảng 2/3. Ở 16 bài "xuống" thì ngược lại (harness
   gần như luôn giải, sửa đổi khoảng 0,6). Tức là sửa đổi này là một cách làm khác, mạnh đúng ở chỗ harness hiện tại yếu.
 - Mọi sửa đổi được kiểm ở §42 (cả AppWorld lẫn TB2) đều rẽ giữa chừng: không nhánh nào rẽ ở lần gọi model đầu tiên.
+
+## 43. Sửa đổi "giả" (không làm gì): mỗi luật nhận nhận nhầm bao nhiêu lần? (sau phản biện vòng 12, 2026-12-18)
+
+Gemini gợi ý cách so cách nhận sửa đổi của B4 với hai bài gần nhất mà không bị vòng lặp: cho mỗi luật chấm một sửa đổi
+giả, tức là chính harness hiện tại. Tác dụng thật của nó bằng 0, nên mỗi lần nhận đều là nhận nhầm. Chỉ dùng kết quả đã
+lưu, không chạy bài mới, không đọc nội dung bài. Chạy ngay sau khi thiết kế, không đặt ngưỡng trước; số chỉ để mô tả.
+
+- **Luật không ghép cặp, chạy cả lượt trên val** (dữ liệu: 70 bài val của bộ trộn, 2 lượt H0 mỗi bài, chỉ 10 bài có kết
+  quả khác nhau giữa 2 lượt; mỗi lần thử bốc lại kết quả mỗi bài từ các lượt đã lưu):
+  - "Điểm val trung bình cao hơn thì nhận" (như Causal Improvement Graph): nhận nhầm 0,42 với 1 ứng viên, 0,72 với 4,
+    0,82 với 8.
+  - "Không giảm trên một lô 40 bài và giảm ≤ 2,5 điểm trên 2 lô khác" (như HarnessEvolve): nhận nhầm 0,53 / 0,87 / 0,95.
+  - Cùng loại con số mà §(b4_nullcal) đã đo cho cuộc đua của chính B4 khi chưa hiệu chỉnh (0,44 / 0,68 / 0,78 trên
+    AppWorld); bước hiệu chỉnh theo null của B4 hạ xuống khoảng 0,10.
+- **Luật ghép cặp của B4 (FEC: nhánh sửa so với nhánh đối chứng từ cùng một bước):** thay nhánh sửa bằng một nhánh đối
+  chứng khác rẽ từ đúng bước đó.
+  - AppWorld (5 sửa đổi có đủ nhánh đối chứng, trung vị 148 điểm rẽ dùng được): luật z của FEC nhận nhầm trung bình
+    0,038, cao nhất 0,055 (mức danh nghĩa 0,10). Phép kiểm dấu chính xác (của I-42c) nhận nhầm 0,015, cao nhất 0,02.
+  - TB2: 0 cho cả hai, nhưng con số này không nói được gì: ở các điểm rẽ của TB2, các nhánh đối chứng hầu như luôn cùng
+    kết quả, nên sửa đổi giả không bao giờ tạo khác biệt.
+  - BCP: không có nhánh đối chứng FEC nên không đo được.
+- **Cách đọc:** khi sửa đổi không làm gì, các luật "so điểm trung bình" nhận nhầm từ 4 đến 9 lần trong 10, càng nhiều
+  ứng viên càng tệ. Luật ghép cặp của B4 giữ dưới mức danh nghĩa trên dữ liệu có nhiễu thật (AppWorld). Đây mới là một nửa:
+  chưa đo được luật nào bỏ sót sửa đổi tốt nhiều hơn. Muốn đo phải chạy lại mới một tập lớn hơn, chưa làm.
+- **Giới hạn:** chỉ 2 lượt mỗi bài cho phần không ghép cặp (bốc lại từ 2 kết quả thì độ dao động thấp hơn thật); phần
+  ghép cặp dùng 1 nhánh thay cho 4 nhánh của FEC; luật của hai bài kia được viết lại theo mô tả trong bài, không phải code
+  của họ.
+- Code `scripts/sham_rules.py`, kiểm `tests/test_sham_rules.py`.
