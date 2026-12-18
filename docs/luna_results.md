@@ -3208,30 +3208,63 @@ vòng phản biện 5 với Gemini. Không gọi model; chỉ đọc bản ghi F
   gần như luôn giải, sửa đổi khoảng 0,6). Tức là sửa đổi này là một cách làm khác, mạnh đúng ở chỗ harness hiện tại yếu.
 - Mọi sửa đổi được kiểm ở §42 (cả AppWorld lẫn TB2) đều rẽ giữa chừng: không nhánh nào rẽ ở lần gọi model đầu tiên.
 
-## 43. Sửa đổi "giả" (không làm gì): mỗi luật nhận nhận nhầm bao nhiêu lần? (sau phản biện vòng 12, 2026-12-18)
+## 43. Sửa đổi "giả" và sửa đổi "cài sẵn lợi": mỗi luật nhận nhầm bao nhiêu, bỏ sót bao nhiêu? (vòng 12–13, 2026-12-18)
 
-Gemini gợi ý cách so cách nhận sửa đổi của B4 với hai bài gần nhất mà không bị vòng lặp: cho mỗi luật chấm một sửa đổi
-giả, tức là chính harness hiện tại. Tác dụng thật của nó bằng 0, nên mỗi lần nhận đều là nhận nhầm. Chỉ dùng kết quả đã
-lưu, không chạy bài mới, không đọc nội dung bài. Chạy ngay sau khi thiết kế, không đặt ngưỡng trước; số chỉ để mô tả.
+Gemini gợi ý cách so cách nhận sửa đổi của B4 với hai bài gần nhất mà không bị vòng lặp. Phần 1 dùng sửa đổi giả, tức
+chính harness hiện tại: tác dụng thật bằng 0, nên mỗi lần nhận là nhận nhầm. Phần 2 dùng sửa đổi cài sẵn lợi: nâng cơ hội
+giải ở các chỗ nó chạm lên một lượng biết trước, rồi đếm luật nào nhận ra. Chỉ dùng kết quả đã lưu, không chạy bài mới,
+không đọc nội dung bài. Chạy ngay sau khi thiết kế, không đặt ngưỡng trước; số chỉ để mô tả.
 
-- **Luật không ghép cặp, chạy cả lượt trên val** (dữ liệu: 70 bài val của bộ trộn, 2 lượt H0 mỗi bài, chỉ 10 bài có kết
-  quả khác nhau giữa 2 lượt; mỗi lần thử bốc lại kết quả mỗi bài từ các lượt đã lưu):
-  - "Điểm val trung bình cao hơn thì nhận" (như Causal Improvement Graph): nhận nhầm 0,42 với 1 ứng viên, 0,72 với 4,
-    0,82 với 8.
-  - "Không giảm trên một lô 40 bài và giảm ≤ 2,5 điểm trên 2 lô khác" (như HarnessEvolve): nhận nhầm 0,53 / 0,87 / 0,95.
-  - Cùng loại con số mà §(b4_nullcal) đã đo cho cuộc đua của chính B4 khi chưa hiệu chỉnh (0,44 / 0,68 / 0,78 trên
-    AppWorld); bước hiệu chỉnh theo null của B4 hạ xuống khoảng 0,10.
-- **Luật ghép cặp của B4 (FEC: nhánh sửa so với nhánh đối chứng từ cùng một bước):** thay nhánh sửa bằng một nhánh đối
-  chứng khác rẽ từ đúng bước đó.
-  - AppWorld (5 sửa đổi có đủ nhánh đối chứng, trung vị 148 điểm rẽ dùng được): luật z của FEC nhận nhầm trung bình
-    0,038, cao nhất 0,055 (mức danh nghĩa 0,10). Phép kiểm dấu chính xác (của I-42c) nhận nhầm 0,015, cao nhất 0,02.
-  - TB2: 0 cho cả hai, nhưng con số này không nói được gì: ở các điểm rẽ của TB2, các nhánh đối chứng hầu như luôn cùng
-    kết quả, nên sửa đổi giả không bao giờ tạo khác biệt.
-  - BCP: không có nhánh đối chứng FEC nên không đo được.
-- **Cách đọc:** khi sửa đổi không làm gì, các luật "so điểm trung bình" nhận nhầm từ 4 đến 9 lần trong 10, càng nhiều
-  ứng viên càng tệ. Luật ghép cặp của B4 giữ dưới mức danh nghĩa trên dữ liệu có nhiễu thật (AppWorld). Đây mới là một nửa:
-  chưa đo được luật nào bỏ sót sửa đổi tốt nhiều hơn. Muốn đo phải chạy lại mới một tập lớn hơn, chưa làm.
-- **Giới hạn:** chỉ 2 lượt mỗi bài cho phần không ghép cặp (bốc lại từ 2 kết quả thì độ dao động thấp hơn thật); phần
-  ghép cặp dùng 1 nhánh thay cho 4 nhánh của FEC; luật của hai bài kia được viết lại theo mô tả trong bài, không phải code
-  của họ.
+- **Cách mô phỏng:** mỗi bài (hoặc mỗi điểm rẽ) có một cơ hội giải riêng, bốc từ phân phối khớp với các lượt đã lưu
+  (beta-binomial, khớp trên 208 bài train + val của H0 bộ trộn, và trên 941 điểm rẽ FEC của AppWorld). Cách này giữ được
+  độ dao động giữa các lượt mà bốc lại từ 2 kết quả sẽ làm mất. Sửa đổi chạm một phần f số bài (hoặc số lượt đã lưu):
+  f = 0,15, 0,3, 1. Lợi cài sẵn: bớt một tỉ lệ cố định số lần trượt ở chỗ bị chạm, chọn sao cho mức tăng chung Δ như
+  nhau cho mọi luật. Lô của luật HarnessEvolve giờ là 3 lô 40 bài rời nhau.
+- **Các luật:** "điểm val trung bình cao hơn" (như Causal Improvement Graph); "lô 40 bài không giảm, 2 lô khác giảm ≤ 2,5
+  điểm" (như HarnessEvolve); kiểm dấu chính xác trên cả lượt (một luật có hiệu chỉnh, không ghép cặp), thêm bản cùng chi
+  phí với B4 (mỗi bài chạy R lần mỗi bên); FEC của B4 (4 nhánh sửa, 1 nhánh đối chứng mỗi điểm rẽ, phép z); và kiểm dấu
+  chính xác trên cặp nhánh sửa / nhánh đối chứng ghép 1:1 (4 + 4 mỗi điểm rẽ, như I-42c). K = số ứng viên mỗi vòng.
+- **Phần 1, nhận nhầm khi sửa đổi không làm gì (3000 lần thử mỗi ô):**
+
+  | Luật | K = 1 | K = 8 |
+  |---|---|---|
+  | Điểm val trung bình cao hơn | 0,44 | 0,84–0,86 |
+  | Lô 40 bài (HarnessEvolve) | 0,29–0,30 | 0,86–0,87 |
+  | Kiểm dấu trên cả lượt | 0,06 | 0,03–0,05 |
+  | FEC của B4 (phép z) | 0,09–0,11 | 0,004–0,08 |
+  | Kiểm dấu trên cặp 1:1 | 0,04–0,07 | 0,03–0,07 |
+
+  Kiểm thêm không qua mô phỏng: trên 5 sửa đổi AppWorld có đủ nhánh đối chứng đã lưu, chia ngẫu nhiên các nhánh đối chứng
+  tại mỗi điểm rẽ thành hai nửa bằng nhau. FEC nhận nhầm trung bình 0,09 (K = 1) và 0,11, cao nhất 0,15 (K = 8), tức là
+  phép z của FEC hơi vượt mức danh nghĩa 0,10 khi chỉ vài điểm rẽ có kết quả khác nhau.
+- **Phần 2, tỉ lệ nhận khi sửa đổi thật sự tăng Δ (K = 1):**
+
+  | Chạm f | Δ | Điểm TB | Lô 40 | Dấu cả lượt (cùng chi phí) | FEC z | Dấu cặp 1:1 |
+  |---|---|---|---|---|---|---|
+  | 0,15 | +2 điểm | 0,59 | 0,45 | 0,12 (R = 1) | 0,89 | 0,97 |
+  | 0,3 | +2 điểm | 0,60 | 0,46 | 0,18 (R = 2) | 0,81 | 0,94 |
+  | 0,3 | +5 điểm | 0,80 | 0,64 | 0,42 (R = 2) | 1,00 | 1,00 |
+  | 1 | +2 điểm | 0,60 | 0,47 | 0,32 (R = 5) | 0,52 | 0,70 |
+  | 1 | +5 điểm | 0,79 | 0,66 | 0,79 (R = 5) | 0,96 | 1,00 |
+
+  Với f = 0,15, mức +5 điểm không đạt được ở phía nhánh rẽ: các điểm rẽ của AppWorld vốn giải được khoảng 80%, nên chạm 15%
+  số lượt thì tăng tối đa khoảng 3 điểm.
+- **Cách đọc:**
+  - Hai luật "so điểm trung bình" nhận cả sửa đổi tốt lẫn sửa đổi giả với tỉ lệ gần nhau (0,59 so với 0,44): chúng gần như
+    không phân biệt được. Với 8 ứng viên mỗi vòng, gần như vòng nào cũng nhận nhầm.
+  - Luật có hiệu chỉnh nhưng không ghép cặp thì không nhận nhầm, nhưng bỏ sót phần lớn sửa đổi tốt nhỏ, kể cả khi cho
+    cùng chi phí.
+  - Ghép cặp từ cùng một điểm rẽ vừa giữ nhận nhầm thấp vừa nhận ra phần lớn sửa đổi tốt, nhất là khi sửa đổi chạm ít.
+    Đây là ý chính của B4, giờ có số đo.
+  - Phát hiện về chính pipeline: phép z của FEC hơi lỏng khi ít điểm rẽ khác nhau; kiểm dấu chính xác trên cặp 1:1 vừa
+    chặt hơn vừa nhạy hơn trong mô phỏng, đổi lại tốn thêm 3 nhánh đối chứng mỗi điểm rẽ. Ghi thành I-49 cho lượt sau,
+    không đổi lượt trộn đang chạy.
+- **Giới hạn:**
+  - Đây là mô phỏng khớp trên dữ liệu thật, không phải sửa đổi thật.
+  - Phía cả lượt dùng các bài của bộ trộn, phía nhánh rẽ dùng điểm rẽ của AppWorld; hai bên khác nhau.
+  - Chi phí nhánh rẽ giả định mỗi nhánh chạy nốt một nửa lượt.
+  - Luật của hai bài kia được viết lại theo mô tả trong bài, không phải code của họ.
+  - BCP không có nhánh đối chứng FEC. Ở TB2, các nhánh đối chứng tại điểm rẽ hầu như cùng kết quả, nên không kiểm được.
+- Bản đầu của phần này (bốc lại từ 2 kết quả, lô chồng nhau, phép kiểm dấu lệch) đã được thay bằng bản trên theo phản
+  biện vòng 13.
 - Code `scripts/sham_rules.py`, kiểm `tests/test_sham_rules.py`.
