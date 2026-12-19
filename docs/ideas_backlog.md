@@ -352,6 +352,9 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Điều kiện chạy được: số bài val ít (TB2: 10) và tỉ lệ sửa đổi "không thử được" cao trong vòng trước.
 - Hành động: chạy thêm 6–8 lượt val của harness đang giữ một lần, dùng lại cho mọi vòng sau (FEC rẽ trên các lượt đó).
 - Giới hạn: không thêm bài mới; chỉ làm tăng số lượt chạm tới. Giữ m nhỏ mỗi vòng.
+- Kiểm offline (§43m): 12/15 sửa đổi TB2 chạm 16–60% lượt train nhưng thiếu lượt val. Đây là cách sửa chính cho TB2.
+- Đã cài trên nhánh I-49: `B4_VAL_MIN_RUNS` (0 = tắt). Lúc bắt đầu, nếu H0 có ít lượt val đã lưu hơn mức này thì chạy
+  thêm đủ số vòng val của H0 (nhãn `val_pool`) và dùng chung cho mọi vòng. Với TB2, mức 60 nghĩa là thêm 4 vòng × 10 bài.
 
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 

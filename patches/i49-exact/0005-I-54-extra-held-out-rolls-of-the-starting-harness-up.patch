@@ -1,0 +1,92 @@
+From 08f7f0aa74e1ff7123d9dbab91dab291cea64367 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 00:55:58 +0000
+Subject: [PATCH 5/5] I-54: extra held-out rolls of the starting harness up to
+ B4_VAL_MIN_RUNS saved runs (off by default)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UuqVzwVA5BB6n5KApcoznj
+---
+ baselines/b4_comp.py | 29 ++++++++++++++++++++++++++++-
+ tests/test_b4_fec.py |  7 +++++++
+ 2 files changed, 35 insertions(+), 1 deletion(-)
+
+diff --git a/baselines/b4_comp.py b/baselines/b4_comp.py
+index c7811a7..df1f51d 100644
+--- a/baselines/b4_comp.py
++++ b/baselines/b4_comp.py
+@@ -230,6 +230,10 @@ FEC_CTRL_K = max(1, int(os.environ.get("B4_FEC_CTRL_K", "1")))
+ FEC_SAVED = os.environ.get("B4_FEC_SAVED", "0") == "1"
+ # I-49c: also a sign-flip test over the val tasks an edit touches (unadjusted, at FEC_ALPHA) when it touches at least
+ # B4_FEC_TASK_MIN of them (review round 22)
++# I-54: at least this many saved held-out runs of the starting harness to fork on; with fewer (a small held-out set),
++# extra rolls of it are run once at the start and kept for every round (review round 21: on the terminal benchmark
++# most edits touched too few of its 20 saved held-out runs to be tested). 0: off
++VAL_MIN_RUNS = int(os.environ.get("B4_VAL_MIN_RUNS", "0"))
+ FEC_TASKGATE = os.environ.get("B4_FEC_TASKGATE", "0") == "1"
+ FEC_TASK_MIN = int(os.environ.get("B4_FEC_TASK_MIN", "6"))
+ FEC_KC = FEC_K + FEC_CTRL_K - 1  # forks + extra resamples, for b4_fec.fec_cost (which adds the first resample)
+@@ -3631,6 +3635,24 @@ def resample_at(bench, split, recs: list[dict], srcs: list[dict], inc_root: Path
+     return {c["fork_of"]: c for c in got if c.get("live") and not c.get("error")}
+ 
+ 
++def extra_rolls(have: int, n_tasks: int, min_runs: int) -> int:
++    """I-54: whole extra rolls of every held-out task needed to reach `min_runs` saved runs from `have`."""
++    if min_runs <= have or n_tasks <= 0:
++        return 0
++    return math.ceil((min_runs - have) / n_tasks)
++
++
++def val_pool_runs(bench, val_split, val_ids, have: int, client, out, cfg) -> list[dict]:
++    """I-54: extra full runs of the starting harness on the held-out tasks (run tags `..._valpool{k}`, so a resumed
++    run finds them), enough to reach VAL_MIN_RUNS saved runs."""
++    got = []
++    for k in range(extra_rolls(have, len(val_ids), VAL_MIN_RUNS)):
++        got += B._evaluate(bench, val_split, list(val_ids), Path(C.H0_ROOT), client,
++                           f"{B.TAG}_{bench}_{Path(C.H0_ROOT).name}_valpool{k}", out, workers=cfg["workers"],
++                           label={"method": "b4", "phase": "val_pool"})
++    return got
++
++
+ def val_saved(out, inc_root, val_split, val_ids, extra=()) -> list[dict]:
+     """The current harness's saved full runs on the held-out tasks (every roll it has; `extra`: H0's own, when it
+     is H0), one record per trajectory, those whose trajectory exists."""
+@@ -4019,6 +4041,11 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+     print(f"  [b4 {bench}] finish tool: {fin!r}; H0 runs ended by: "
+           f"{B.finish_check(bench, usable(shared['h0_train']), fin)}", flush=True)
+     cur, curv = usable(shared["h0_train"]), usable(shared["h0_val"])
++    if VAL_MIN_RUNS and len(curv) < VAL_MIN_RUNS:  # I-54
++        more = usable(val_pool_runs(bench, val_split, tasks["val"][1], len(curv), client, out, cfg))
++        print(f"  [b4 {bench}] I-54: {len(curv)} saved held-out runs of the starting harness; {len(more)} more "
++              f"run to reach {VAL_MIN_RUNS}", flush=True)
++        curv = curv + more
+     if not cur or not curv:
+         raise SystemExit("B4 v7 forks the saved H0 runs: the H0 train/val records need their trajectory files")
+     fcache: dict[str, dict] = {}
+@@ -4066,7 +4093,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
+                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
+                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
+-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_EXACT, FEC_HARM, FEC_CTRL_K, FEC_SAVED, FEC_TASKGATE, FEC_TASK_MIN] if FEC_EXACT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
++                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_EXACT, FEC_HARM, FEC_CTRL_K, FEC_SAVED, FEC_TASKGATE, FEC_TASK_MIN] if FEC_EXACT else []) + ([["val_min_runs", VAL_MIN_RUNS]] if VAL_MIN_RUNS else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
+     stall, n_c = 0, 0
+     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
+diff --git a/tests/test_b4_fec.py b/tests/test_b4_fec.py
+index fd5c87c..6eb5c4c 100644
+--- a/tests/test_b4_fec.py
++++ b/tests/test_b4_fec.py
+@@ -218,3 +218,10 @@ def test_task_gate_i49c():
+     got = F.select_exact(rows, 0.1, 0.1, task_alpha=0.1)
+     assert got["passed"] == ["y", "z"] and got["task_blocked"] == ["x"]
+     assert F.select_exact(rows, 0.1, 0.1)["passed"] == ["x", "y", "z"]
++
++
++def test_i54_extra_rolls():
++    from baselines import b4_comp as M
++    assert M.extra_rolls(20, 10, 60) == 4  # terminal: 10 tasks x 2 saved rolls -> 4 more rolls for 60
++    assert M.extra_rolls(55, 10, 60) == 1
++    assert M.extra_rolls(60, 10, 60) == 0 and M.extra_rolls(5, 0, 60) == 0
+-- 
+2.43.0
+
