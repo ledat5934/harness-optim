@@ -269,7 +269,8 @@ def fork_rules(q, qe, n_runs, step_task, rng, m, nrng, kf: int = K_F, task_runs=
     var = (sum((x - mu) ** 2 for x in v) + (n - len(v)) * mu ** 2) / (n - 1)
     hyp = strat_hyper_p(a_s, t_s, kf) <= a
     wl = sum(x > 0 for x in by_task.values()) - sum(x < 0 for x in by_task.values())
-    tf = bool(flip_p(np.array(list(by_task.values())), nrng) <= a)
+    p_tf = flip_p(np.array(list(by_task.values())), nrng)
+    tf = bool(p_tf <= a)
     tt = task_t_p(by_task, task_runs) <= a
     return {"fec_z": mu - NormalDist().inv_cdf(1 - a) * math.sqrt(var / n) > 1e-9,
             "pair_sign": sign_p(kp, km) <= a,
@@ -286,7 +287,10 @@ def fork_rules(q, qe, n_runs, step_task, rng, m, nrng, kf: int = K_F, task_runs=
             # ASSAY's admission rule at our budget: Pr[Bin(n10 + n01 + 1, 1/2) <= n10] >= 0.9 over all kf pairs at every
             # touched step, mean net gain > 0, no multiplicity correction
             "assay_allpairs": binom_half_cdf(kp, kp + km + 1) >= 0.9 and kp > km and len(q) * kf >= 4,
-            "eproc_mix": eproc(pp, a)}
+            "eproc_mix": eproc(pp, a),
+            # round 22 (Gemini): the exact test (alpha / K) and, when >= 6 val tasks are touched, a sign-flip test over the
+            # touched tasks only at the unadjusted alpha (intersection: both must pass)
+            "hyper_and_tflip_touched": hyp and (len(by_task) < 6 or bool(p_tf <= ALPHA))}
 
 
 ASSAY_N: list[int] = []  # states each ASSAY gate call used (one on/off pair per state)

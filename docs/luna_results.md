@@ -3560,3 +3560,70 @@ Phần token sống (bỏ token phát lại) tính trên mọi bản ghi B4 củ
   - Qua nếu: B4 gọn hơn H0 (p < 0,05 hai phía) **và** không kém B4 hiện tại (cận dưới khoảng tin cậy 95% của hiệu ≥ −2 điểm,
     ước lượng ≥ −1 điểm).
   - Chỉ số phụ: hiệu theo từng benchmark, tỉ lệ token tối ưu, token chạy mỗi bài.
+
+### 43j. Bài đã có làm gần giống B4 (ASSAY, Shepherd), và so luật nhận của ASSAY với phép kiểm của mình (2026-12-19)
+
+**Bài đã có** (đã đọc bài gốc, không dựa vào Gemini):
+- **Shepherd** (arXiv 2605.10913, 5/2026). Bước "Counterfactual Replay Optimization" rẽ nhánh từ chỗ đầu tiên sửa đổi tác
+  động rồi chạy lại phần sau. Nhận nếu bản mới hơn bản cũ trên bộ "fix + guard". Không có phép kiểm thống kê.
+- **ASSAY** (arXiv 2612.17171, 10/12/2026):
+  - Sửa đổi = điều kiện `detect(view)` + hành động, do chính model chạy viết từ cặp lượt trượt / lượt giải tách nhau ở một
+    nút của cây tiền tố. Sửa đổi phải kích hoạt ở lượt trượt và không kích hoạt ở lượt giải.
+  - Phát lại khô để sàng, bỏ 85–88% sửa đổi.
+  - Thử tại chỗ: rẽ nhánh ở chỗ điều kiện đúng lần đầu, ≤ 20 chỗ × 2 cặp có/không.
+  - Cổng nhận trên bài giữ riêng: một chỗ mỗi bài, một cặp. Nhận nếu Pr[Bin(n10 + n01 + 1, ½) ≤ n10] ≥ 0,9, lợi trung bình
+    > 0 và n ≥ 4. Chạy theo lô 5, kế hoạch 20, dừng sớm theo dự báo, kéo dài tới 120. Không hiệu chỉnh khi thử nhiều sửa đổi.
+  - Chính bài viết: luật này "không kiểm soát tỉ lệ sai lầm". Nó nhận 6/11 sửa đổi không có tác dụng trên test.
+  - Kết quả: hơn baseline tiến hoá mạnh nhất 5,6 điểm, cùng số lượt chạy, trên WebShop, ScienceWorld, AppWorld, GAIA2.
+- **SIREN** (arXiv 2605.05973): sửa "lời nguyền người thắng" bằng cách chia đi chia lại bộ chấm. Chỉ áp cho tìm prompt.
+- **Rethinking harness evolution** (arXiv 2607.12227): trên Terminal-Bench 2.1, tiến hoá harness không hơn chạy song song
+  nhiều lần; harness ban đầu và harness tiến hoá hoà nhau trên test giữ riêng.
+- Hệ quả: phần "sửa đổi điều kiện → hành động viết từ lượt trượt + phát lại khô + rẽ nhánh ở chỗ khác đầu tiên" của B4
+  **không còn mới**.
+
+**So luật nhận trên cùng mô phỏng** (`scripts/sham_same_pop.py`, 11 sửa đổi AppWorld thật, 1000 lần; α = 0,10 một phía
+chia cho K sửa đổi chấm cùng lúc; 4 nhánh sửa + 4 nhánh đối chứng mỗi điểm rẽ, trừ cổng ASSAY;
+`results/sham/samepop_r22.json`):
+
+| Tình huống | Phép kiểm chính xác (I-49) | Luật ASSAY, cùng số lượt với mình | Cổng ASSAY như bài (~20 cặp) | Kiểm dừng-sớm-vẫn-đúng (e-process) |
+|---|---|---|---|---|
+| Không tác dụng, 1 sửa đổi | 0,063 | 0,090 | 0,014 | 0,020 |
+| Không tác dụng, 8 sửa đổi (nhận nhầm ≥ 1) | **0,052** | **0,521** | 0,098 | 0,007 |
+| +2 điểm, 1 sửa đổi | 0,720 | 0,759 | **0,189** | 0,456 |
+| +5 điểm (7 sửa đổi rộng) | 0,996 | 0,997 | 0,167 | 0,964 (dùng 41% số cặp) |
+| Có hại −2 điểm (giúp chỗ hay trượt, hại chỗ hay giải) | 0,003 | 0,003 | 0,030 | 0,032 |
+| Lợi theo bài, trung bình 0 (mạnh, 8 nhánh) | 0,238 | 0,257 | 0,017 | 0,195 |
+
+- Cùng số lượt chạy, khác biệt chính là **thử nhiều sửa đổi cùng lúc**. Với 8 sửa đổi vô tác dụng, luật ASSAY nhận nhầm ít
+  nhất một cái 52% số lần; phép kiểm của mình 5%.
+- Cổng ASSAY như trong bài ít nhận nhầm vì quá ít cặp. Nó gần như không thấy sửa đổi +2 điểm (19%; sửa đổi rộng chỉ 5%).
+- Lấy một chỗ mỗi bài trước (ASSAY) giúp chống "lợi riêng vài bài" (0,017), nhưng độ nhạy rất thấp.
+- E-process: dừng sớm chỉ có lợi khi hiệu lớn (+5 điểm). Ở +2 điểm, độ nhạy tụt từ 0,72 xuống 0,46. Bản này không dùng.
+- Giới hạn của so sánh:
+  - Đây là mô phỏng trên dấu vết sửa đổi của AppWorld.
+  - Cổng ASSAY bỏ bước dừng sớm theo dự báo.
+  - Bộ val cố định, không có "bài dự trữ" như ASSAY.
+
+### 43k. Phần nào của B4 còn mới sau ASSAY (phản biện vòng 22)
+
+- **Xếp hạng của Gemini** (mạnh → yếu):
+  1. Phép kiểm chính xác có kiểm soát sai lầm khi chấm nhiều sửa đổi, đối chứng mới, chặn sửa đổi có hại (I-49). Nó lấp đúng
+     chỗ ASSAY tự nhận là thiếu.
+  2. Một harness chung cho ba benchmark, với phần chỉ bật cho một nhóm bài (ý của người dùng, I-42c). Chỉ giữ hạng này nếu
+     trên test thắng cả F và F + sửa đổi bật cho mọi bài. Nếu không nhóm nào qua thì tụt xuống cuối.
+  3. Chọn "nhánh rẽ hay chạy lại cả lượt" theo độ lệch ở cùng ngân sách, gộp bài học vào cùng một cổng chấm.
+  4. Mô phỏng cùng quần thể: bằng chứng chẩn đoán tốt, không phải thuật toán.
+  5. Kế thừa lượt chạy và tỉa: chỉ là phần nối (tỉa bỏ 0/11 phần).
+- **Luận điểm một câu** (Gemini, ta sửa cho đúng số): cùng ngân sách, luật của ASSAY nhận nhầm ít nhất một trong 8 sửa đổi vô
+  tác dụng 52% số lần, còn cổng chính xác của ta 5%. Cổng ASSAY như trong bài chỉ thấy 5% sửa đổi rộng +2 điểm; cổng của ta
+  thấy 62%.
+- **Thí nghiệm quyết định:** giữ nguyên bước đề xuất và kho sửa đổi. Chấm bằng cổng ASSAY (bản như bài và bản cùng ngân sách)
+  và bằng cổng chính xác, cùng tổng số lượt chạy. So tỉ lệ giải trên test, và tỉ lệ sửa đổi được nhận mà lợi còn giữ trên test.
+  - Có thể làm phần lớn offline: dùng bản ghi FEC đã lưu (như `scripts/i49_replay.py`) cho phần "được nhận". Phần test cần
+    chạy thật.
+- **Bẫy "lợi riêng vài bài":** Gemini đề xuất lấy phép kiểm chính xác (Holm theo K) **và** phép đảo dấu theo bài, chỉ trên
+  các bài sửa đổi chạm tới, ở mức α = 0,10 không chia. Phép theo bài chỉ áp khi ≥ 6 bài bị chạm. Bản ghép ở vòng 17 tụt
+  độ nhạy (0,40 ở K = 8) vì chia α cho cả hai phép và tính cả bài không bị chạm (giá trị 0). Đang thử trên mô phỏng (§43l).
+- **E-process:** bỏ. Gemini: mất 10–15 điểm độ nhạy là bản chất của kiểm liên tục. Số nhánh mỗi điểm rẽ của ta ít và cố
+  định, nên dừng sớm gần như không được gì. Nếu muốn dừng sớm cho sửa đổi rộng thì dùng 2 lần nhìn kiểu O'Brien–Fleming
+  (0,01 ở nửa số điểm rẽ, 0,095 ở cuối).
