@@ -247,12 +247,15 @@ def fork_rules(q, qe, n_runs, step_task, rng, m, nrng, kf: int = K_F, task_runs=
     """All fork rules on one draw of kf edit forks and kf controls per touched step (fec_z uses the first control only,
     as B4 does now). Rules: fec_z, pair_sign, step_flip, strat_hyper (exact stratified), hyper_breadth (strat_hyper and
     touched tasks the edit wins minus tasks it loses >= 2, as proposed in review round 16), task_flip (sign-flip over
-    tasks of each task's summed difference: the task is the unit, so it allows effects that differ by task)."""
-    v, dbar, a_s, t_s, kp, km = [], [], [], [], 0, 0
+    tasks of each task's summed difference: the task is the unit, so it allows effects that differ by task), assay_gate
+    (ASSAY's admission rule, for comparison)."""
+    v, dbar, a_s, t_s, kp, km, first, pp = [], [], [], [], 0, 0, [], []
     by_task = collections.defaultdict(float)
     for x, xe, ti in zip(q, qe, step_task):
         fk = [int(rng.random() < xe) for _ in range(kf)]
         ct = [int(rng.random() < x) for _ in range(kf)]
+        first.append((fk[0], ct[0]))
+        pp.append(list(zip(fk, ct)))
         v.append(sum(fk) / kf - ct[0])
         dbar.append((sum(fk) - sum(ct)) / kf)
         by_task[ti] += (sum(fk) - sum(ct)) / kf
@@ -277,7 +280,86 @@ def fork_rules(q, qe, n_runs, step_task, rng, m, nrng, kf: int = K_F, task_runs=
             "task_t": tt,
             # both nulls at once (intersection-union): accept only if the exact roll test and the task-level test agree
             "hyper_and_task_t": hyp and tt,
-            "hyper_and_task_flip": hyp and tf}
+            "hyper_and_task_flip": hyp and tf,
+            # ASSAY's gate on the first fork and first control at each step (one pair per state, no multiplicity)
+            "assay_gate": assay_gate(first, step_task),
+            # ASSAY's admission rule at our budget: Pr[Bin(n10 + n01 + 1, 1/2) <= n10] >= 0.9 over all kf pairs at every
+            # touched step, mean net gain > 0, no multiplicity correction
+            "assay_allpairs": binom_half_cdf(kp, kp + km + 1) >= 0.9 and kp > km and len(q) * kf >= 4,
+            "eproc_mix": eproc(pp, a)}
+
+
+ASSAY_N: list[int] = []  # states each ASSAY gate call used (one on/off pair per state)
+
+
+def binom_half_cdf(k: int, n: int) -> float:
+    """Pr[Bin(n, 1/2) <= k]."""
+    return sum(math.comb(n, j) for j in range(0, min(k, n) + 1)) / 2 ** n
+
+
+def assay_gate(pairs, step_task, plan: int = 20, batch: int = 5, cap: int = 120) -> bool:
+    """The admission gate of ASSAY (arXiv 2612.17171, section 3 and appendix A.4), for comparison: one on/off pair per
+    state; states ordered one per touched task first (its first activation), then the rest round-robin over tasks
+    (ASSAY draws reserve tasks instead; a fixed val set has none). Admit if Pr[Bin(n10 + n01 + 1, 1/2) <= n10] >= 0.9,
+    mean net gain (n10 - n01) / n > 0 and n >= 4, decided at the 20-state plan; on the boundary (0.5 <= P < 0.9, or
+    fewer than 4 states) it goes on in batches of 5 while the mean net gain >= 0.10, up to 120 states. ASSAY's
+    predictive early stop is left out (it stops only once the decision is 99% settled), and there is no correction
+    for several candidates, as in ASSAY."""
+    queues = collections.defaultdict(list)
+    for i, ti in enumerate(step_task):
+        queues[ti].append(i)
+    order, qs = [], [list(v) for v in queues.values()]
+    while any(qs):
+        for qq in qs:
+            if qq:
+                order.append(qq.pop(0))
+    last = min(cap, len(order))
+    n = min(plan, last)
+    while True:
+        n10 = sum(pairs[i][0] > pairs[i][1] for i in order[:n])
+        n01 = sum(pairs[i][0] < pairs[i][1] for i in order[:n])
+        p = binom_half_cdf(n10, n10 + n01 + 1)
+        abar = (n10 - n01) / n if n else 0.0
+        if not ((0.5 <= p < 0.9) or n < 4) or n >= last or abar < 0.10:
+            ASSAY_N.append(n)
+            return p >= 0.9 and abar > 0 and n >= 4
+        n = min(n + batch, last)
+
+
+EPROC_USED: list[float] = []  # share of the pairs an e-process judgement used before it stopped
+EPROC_LAMS = (0.05, 0.1, 0.2, 0.3, 0.4, 0.5)
+_ERNG = random.Random(12345)  # own stream, so adding this rule leaves the other rules' draws as they were
+
+
+def eproc(pairs_by_step, a: float) -> bool:
+    """Anytime-valid sign test (idea for round 22): steps in random order, each step's fork/control pairs in turn; a
+    discordant pair bets on 'the fork wins' with each stake in EPROC_LAMS, and the average of the wealth processes is
+    an e-process under no effect at any step (fork and control then equally likely to win a discordant pair). Stop and
+    accept once it reaches 1 / a (Ville's inequality: false accepts <= a whenever one looks)."""
+    order = list(range(len(pairs_by_step)))
+    _ERNG.shuffle(order)
+    total = sum(len(p) for p in pairs_by_step) or 1
+    e, used = [1.0] * len(EPROC_LAMS), 0
+    for s in order:
+        for f, c in pairs_by_step[s]:
+            used += 1
+            if f == c:
+                continue
+            x = 1.0 if f > c else -1.0
+            e = [v * (1 + lam * x) for v, lam in zip(e, EPROC_LAMS)]
+            if sum(e) / len(e) >= 1 / a:
+                EPROC_USED.append(used / total)
+                return True
+    EPROC_USED.append(1.0)
+    return False
+
+
+def _with_used(cell: dict) -> dict:
+    """Add the mean share of pairs the e-process used in this cell, and reset the tally."""
+    if EPROC_USED:
+        cell["eproc_used"] = round(mean(EPROC_USED), 3)
+    EPROC_USED.clear()
+    return cell
 
 
 def task_t_p(by_task: dict, task_runs) -> float:
@@ -394,7 +476,7 @@ def main(argv=None) -> None:
                         anyr["alloc_flip_half"] |= x2
                 for x, hit in anyr.items():
                     acc[x] += hit
-            ed["cells"][f"K{k}_d{delta}"] = {x: round(c / a.sims, 3) for x, c in acc.items()}
+            ed["cells"][f"K{k}_d{delta}"] = _with_used({x: round(c / a.sims, 3) for x, c in acc.items()})
         # harmful edit with opposite signs across steps (Gemini round 15 trap): halves the failures at steps that
         # mostly fail, and removes successes at steps that mostly succeed, net -2 points over the val runs
         qm = [(prior_s[0] + s_) / (prior_s[0] + prior_s[1] + n_) for s_, n_ in steps]
@@ -412,7 +494,7 @@ def main(argv=None) -> None:
                     x1, x2 = alloc_once(q, qe, r["pools"], prior_s, rng, 1, (K_F * len(q)) // 2, nrng=nrng)
                     acc["alloc_sign_half"] += x1
                     acc["alloc_flip_half"] += x2
-            ed["cells"]["het_harm_K1_d-0.02"] = {x: round(c / a.sims, 3) for x, c in acc.items()}
+            ed["cells"]["het_harm_K1_d-0.02"] = _with_used({x: round(c / a.sims, 3) for x, c in acc.items()})
         else:
             ed["cells"]["het_harm_K1_d-0.02"] = "not reachable"
         # zero-mean task-level effect (review round 16): each val task gets a sign e_i = +-1 at random, the same for
@@ -434,7 +516,10 @@ def main(argv=None) -> None:
                     qe = [x + sgn[ti] * c_het * min(x, 1 - x) for x, ti in zip(q, r["step_task"])]
                     for x, hit in fork_rules(q, qe, r["n_runs"], r["step_task"], rng, 1, nrng, kf, task_runs=tr).items():
                         acc[x] += hit
-                ed["cells"][f"het_zero_c{c_het}_k{kf}"] = {x: round(c / a.sims, 3) for x, c in acc.items()}
+                ed["cells"][f"het_zero_c{c_het}_k{kf}"] = _with_used({x: round(c / a.sims, 3) for x, c in acc.items()})
+        ed["assay_states_mean"] = round(mean(ASSAY_N), 1) if ASSAY_N else None
+        ed["fork_runs_per_judgement"] = 2 * K_F * len(steps)
+        ASSAY_N.clear()
         out["per_edit"].append(ed)
     het_keys = [f"het_zero_c{c}_k{kf}" for c in HET_C for kf in (K_F, 2 * K_F)]
     for key in [f"K{k}_d{delta}" for k, delta in cells] + ["het_harm_K1_d-0.02"] + het_keys:

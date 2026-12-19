@@ -3535,3 +3535,28 @@ Phần token sống (bỏ token phát lại) tính trên mọi bản ghi B4 củ
   - B4 gọn gồm: đề xuất (sửa đổi thường, sửa đổi theo chữ ký lỗi, bài học/quy trình) → phát lại khô và dò dòng → một phép
     kiểm chính xác (I-49 + đối chứng chung) → nhận → tỉa.
   - So với B4 hiện tại ở cùng ngân sách.
+
+### 43i. Gom chung hay tách phép kiểm; cách làm TB2 thử được; thí nghiệm nhỏ nhất cho B4 gọn (phản biện vòng 21)
+
+- **Bài học (rẽ từ lần gọi đầu) và sửa đổi giữa lượt, chung một họ Holm?** Gemini: vẫn đúng về mặt thống kê, vì cả hai đều
+  cho p chính xác. Nhưng có hai chỗ hỏng:
+  - Bài học yếu hơn (chạy lại cả lượt; §43e: 0,26–0,40 so với 0,56–0,94). Gom chung, m lớn hơn thì bài học bị đòi mức α/m khắt
+    khe hơn. Tách hai họ, mỗi họ α = 0,10, thì sai lầm cả vòng lên 1 − 0,9² ≈ 0,19.
+  - Bài học đổi mọi lượt từ bước 0, nên dấu vết rẽ đã đo của sửa đổi giữa lượt nhận cùng vòng không còn đúng.
+  - Cách làm: bài học có vòng riêng (như đấu loại cuối hiện nay), chung một họ Holm ở mức α. Nếu buộc phải cùng vòng thì chia
+    α/2 + α/2. Không bao giờ ghép bài học với sửa đổi giữa lượt mà không phát lại khô lại.
+  - Ta nhận. Đấu loại cuối hiện đã là vòng riêng, nên B4 gọn giữ thứ tự đó.
+- **TB2 (10 bài val): vì sao 5/10 và 9/11 sửa đổi "không thử được"?** Gemini thấy hai chỗ nghẽn:
+  - Ít lượt val đã lưu của harness đang giữ. Thêm 6–8 lượt (60–80 lượt chạy, dùng lại mọi vòng) thì số lượt sửa đổi chạm tới
+    tăng 3–4 lần. Lưu ý của Gemini: vẫn chỉ 10 bài, nên giữ m nhỏ mỗi vòng. → I-54.
+  - Điều kiện của sửa đổi quá hẹp. Thêm lượt val không cứu được trường hợp này. Cần sàn offline: sửa đổi phải đổi yêu cầu gửi
+    model trên ≥ 3 bài train khác nhau thì mới được thử trên val. Không tốn lượt chạy mới. → I-53.
+- **Thí nghiệm nhỏ nhất để nói "B4 gọn ≥ B4 hiện tại"** (bản nháp đăng ký trước, chưa chạy):
+  - Mỗi benchmark một lượt tối ưu. Cùng H0, cùng chia train/val/test. Token tối ưu của B4 gọn ≤ 1,0× token đã ghi của B4 hiện
+    tại; lưu bản giữa chừng ở 0,5×.
+  - Chấm test: B4 gọn, B4 hiện tại (harness cuối đã lưu) và H0 chạy xen kẽ trong cùng một đợt, 5 lượt mỗi bài. Không so lượt
+    mới với lượt cũ.
+  - Chỉ số chính: tỉ lệ giải trung bình đều ba benchmark; kiểm đảo dấu theo bài, có ghép cặp.
+  - Qua nếu: B4 gọn hơn H0 (p < 0,05 hai phía) **và** không kém B4 hiện tại (cận dưới khoảng tin cậy 95% của hiệu ≥ −2 điểm,
+    ước lượng ≥ −1 điểm).
+  - Chỉ số phụ: hiệu theo từng benchmark, tỉ lệ token tối ưu, token chạy mỗi bài.
