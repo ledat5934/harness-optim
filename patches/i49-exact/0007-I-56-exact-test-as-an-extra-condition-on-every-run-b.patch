@@ -1,0 +1,317 @@
+From e18204c7b7171bb03fdbb057285552c5dfe05ee6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 03:00:49 +0000
+Subject: [PATCH 7/7] I-56: exact test as an extra condition on every run-based
+ admission (main-round held-out forks, signature race and stack, bake-off and
+ stack, lessons revision); B4_RUN_EXACT, B4_RUN_ALPHA, off by default
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UuqVzwVA5BB6n5KApcoznj
+---
+ baselines/b4_comp.py | 95 +++++++++++++++++++++++++++++++++++++++++---
+ baselines/b4_fec.py  | 18 +++++++++
+ tests/test_b4_fec.py | 57 ++++++++++++++++++++++++++
+ 3 files changed, 164 insertions(+), 6 deletions(-)
+
+diff --git a/baselines/b4_comp.py b/baselines/b4_comp.py
+index f49b1f3..fd0a4da 100644
+--- a/baselines/b4_comp.py
++++ b/baselines/b4_comp.py
+@@ -245,6 +245,22 @@ FEC_TASK_MIN = int(os.environ.get("B4_FEC_TASK_MIN", "6"))
+ FEC_LOOKS = int(os.environ.get("B4_FEC_LOOKS", "1"))
+ FEC_LOOK1 = max(1, int(os.environ.get("B4_FEC_LOOK1", "2")))
+ FEC_LOOK2 = max(1, int(os.environ.get("B4_FEC_LOOK2", "4")))
++# I-56: one exact gate on every admission (review round 26). Each decision that admits an edit from runs, not from the
++# fork gate, must also pass an exact test at B4_RUN_ALPHA (default B4_FEC_ALPHA), as an extra condition next to its
++# own rule (an intersection: it only removes admissions):
++#  - a main-round edit adopted for success: its held-out forks against fresh resamples of the current harness at the
++#    same calls (the fork test), Bonferroni over the round's candidates (they are tried one after another);
++#  - the race in a signature round (contenders not judged on forks) and its stack: full runs against the fresh runs
++#    of the current harness, the task as stratum, Holm over the contenders (and the stack);
++#  - the bake-off and its stack: full runs against the incumbent's saved held-out runs, the task as stratum, Holm
++#    over the finalists (and the stack);
++#  - the lessons revision: its full runs against the runs of the text it revises.
++# With B4_FEC_EXACT, a stack judged on forks must also pass its own exact test. So every admission of an edit for
++# higher success passes an exact test, and P(the final harness holds an edit with no success effect at the point it
++# was tested) is at most the sum of the levels over the decisions of the run.
++RUN_EXACT = os.environ.get("B4_RUN_EXACT", "0") == "1"
++RUN_ALPHA = float(os.environ.get("B4_RUN_ALPHA", os.environ.get("B4_FEC_ALPHA", "0.1")))
++BAKE_RUNS: dict = {}  # I-56: finalist id -> its full held-out runs in the last bake-off (the lessons revision needs them)
+ FEC_KC = FEC_K + FEC_CTRL_K - 1  # forks + extra resamples, for b4_fec.fec_cost (which adds the first resample)
+ if FEC_EXACT and FEC_LOOKS == 2:  # I-55: expected draws per touched call when about half the designs stop at look 1
+     FEC_KC = 2 * FEC_LOOK1 + FEC_LOOK2 - 1
+@@ -3813,6 +3829,25 @@ def fork_outcomes(recs: list[dict]) -> dict:
+     return fo
+ 
+ 
++def val_exact(bench, val_split, curv: list[dict], vdry: list[dict], vhit: list[dict], vrecs: list[dict], inc_root,
++              client, out, cfg, cid: str, rnd, alpha: float) -> dict:
++    """I-56: the exact fork test (as B4_FEC_EXACT) of a main-round edit's held-out forks `vrecs`: at each touched
++    saved run, its forks against max(B4_FEC_CTRL_K, B4_K_VAL) fresh resamples of the current harness at the same call
++    (the saved outcome only with B4_FEC_SAVED, or at a terminal divergence). Passes at `alpha`."""
++    ctl = defaultdict(list)
++    for k in range(max(FEC_CTRL_K, K_VAL)):
++        for p, c in resample_at(bench, val_split, vrecs, vhit, inc_root, client, out, cfg, f"valctl_{cid}",
++                                {"method": "b4", "phase": "val_ctrl", "round": rnd, "cand": cid, "ctrl_k": k},
++                                k=k).items():
++            ctl[p].append(float(bool(c.get("success"))))
++    dry = [{**x, "fork_of": s["trajectory_path"], "task_id": s.get("task_id")} for s, x in zip(curv, vdry)]
++    solved = {s["trajectory_path"]: float(bool(s.get("success"))) for s in curv}
++    st = F.exact_strata(dry, fork_outcomes(vrecs), ctl, solved, with_saved=FEC_SAVED)
++    p = F.strat_tail(st, upper=True) if st else 1.0
++    return {"p": round(p, 5), "strata": len(st), "controls": sum(x[3] for x in st), "alpha": round(alpha, 5),
++            "pass": bool(st) and p <= alpha}
++
++
+ def fec_exact(judged: list[str], found: dict, drawn: dict, solved: dict, log: dict, more=None, own=None,
+               stop=None) -> dict:
+     """I-49 (B4_FEC_EXACT): the exact stratified test (b4_fec.strat_tail) of each judged design on solve outcomes.
+@@ -3983,16 +4018,23 @@ def refine(bench, tr_split, tr_ids, val_split, val_ids, win: Path, base_root: Pa
+         v = BCF.revision_passes(got[0], ref_runs, rolls, X.BAKE_GUARD)
+         log.update(score=v["score"], solve=v["solve"], n=v["n"], vs_fresh=v["ref"], need=v["need"],
+                    rerun_winner=len(got) > 1)
+-        if v["pass"]:
++        if RUN_EXACT:  # I-56: the revision's runs against the runs of the text it revises
++            log["run_exact_p"] = round(F.runs_p(got[0], ref_runs), 5)
++        if v["pass"] and (not RUN_EXACT or log["run_exact_p"] <= RUN_ALPHA):
+             log["chosen"] = True
+             return root, log
+         return None, log
+-    sc, so, n = held_out(bench, val_split, val_ids, root, client, out, cfg, bk.get("rolls", 1), f"{key}:r2")
++    recs = held_out_runs(bench, val_split, val_ids, root, client, out, cfg, bk.get("rolls", 1), f"{key}:r2")
++    sc, so, n = X.mean_score(recs), X.solve_rate(recs), len(recs)
+     log.update(score=round(sc, 4), solve=round(so, 4), n=n)
+     ref = bk.get(key) or {}
+     if X.BAKE_GUARD and so < ref.get("solve", 0):
+         log["guard"] = "fewer full solves than the text it revises"
+         return None, log
++    if RUN_EXACT:  # I-56: the revision's runs against the bake-off runs of the text it revises
++        log["run_exact_p"] = round(F.runs_p(recs, BAKE_RUNS.get(key) or []), 5)
++        if log["run_exact_p"] > RUN_ALPHA:
++            return None, log
+     if sc > ref.get("score", 0) + X.BAKE_MIN:
+         log["chosen"] = True
+         return root, log
+@@ -4024,10 +4066,12 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
+     res["need"] = need
+     best, best_root = inc_score + need, inc_root
+     arms, roots, raw = [], {}, {}  # B4_NULLCAL_PERM: the finalists' runs, their roots and unrounded scores
++    BAKE_RUNS.clear()
+ 
+     def run_one(root, cid):  # the runs `held_out` makes (same run tags), kept for the permutation null
+         recs = [x for k in range(rolls) for x in _roll(bench, val_split, val_ids, root, client, out, cfg, k, cid)]
+         arms.extend(recs)
++        BAKE_RUNS[cid] = recs
+         return X.mean_score(recs), X.solve_rate(recs), len(recs)
+     lid = _lid
+     for f in fins:
+@@ -4061,8 +4105,20 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
+         for f in fins:
+             if f["id"] in raw and not res[f["id"]].get("guard") and raw[f["id"]] > best:
+                 best, best_root, res["chosen"] = raw[f["id"]], roots[f["id"]], f["id"]
++    fam, bacc = {}, None
++    if RUN_EXACT:  # I-56: finalists' full runs against the incumbent's saved held-out runs, Holm over the finalists
++        fam = {f["id"]: F.runs_p(BAKE_RUNS.get(f["id"]) or [], curv) for f in fins}
++        if texts:
++            fam["_stack"] = 1.0  # the stack below, if it runs, joins the family
++        bacc = F.holm(fam, RUN_ALPHA)
++        res["run_exact"] = {"p": {k: round(v, 5) for k, v in fam.items() if k != "_stack"}, "holm": sorted(bacc)}
++        if res["chosen"] != "incumbent" and res["chosen"] not in bacc:  # choose again among those that pass
++            best, best_root, res["chosen"] = inc_score + need, inc_root, "incumbent"
++            for f in fins:
++                if f["id"] in raw and f["id"] in bacc and not res[f["id"]].get("guard") and raw[f["id"]] > best:
++                    best, best_root, res["chosen"] = raw[f["id"]], roots[f["id"]], f["id"]
+     good = sorted((k for k in texts if (res.get(k) or {}).get("score", 0) > inc_score + need
+-                   and not res[k].get("guard")), key=lambda k: -res[k]["score"])
++                   and not res[k].get("guard") and (bacc is None or k in bacc)), key=lambda k: -res[k]["score"])
+     if good and res["chosen"] not in ["incumbent", *texts]:
+         k = good[0]
+         root = lessons_root(best_root, texts[k], ws / "roots" / f"bake_lessons{lid(texts[k])}_on_{C.tree_hash(best_root)[:8]}")
+@@ -4070,8 +4126,13 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
+             key = f"{k}+{res['chosen']}"
+             sc, so, n = run_one(root, key)
+             res[key] = {"score": round(sc, 4), "solve": round(so, 4), "n": n, "kind": "stack"}
++            if RUN_EXACT:  # I-56
++                fam["_stack"] = F.runs_p(BAKE_RUNS.get(key) or [], curv)
++                res[key]["run_exact_p"] = round(fam["_stack"], 5)
+             if X.BAKE_GUARD and so < inc_solve:
+                 res[key]["guard"] = "fewer full solves than the incumbent"
++            elif RUN_EXACT and "_stack" not in F.holm(fam, RUN_ALPHA):
++                res[key]["run_exact"] = "not passed"
+             elif sc > best:
+                 best, best_root, res["chosen"] = sc, Path(root), key
+     return best_root, res
+@@ -4150,7 +4211,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
+                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
+                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
+-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_EXACT, FEC_HARM, FEC_CTRL_K, FEC_SAVED, FEC_TASKGATE, FEC_TASK_MIN, ["looks", FEC_LOOKS, FEC_LOOK1, FEC_LOOK2]] if FEC_EXACT else []) + ([["val_min_runs", VAL_MIN_RUNS]] if VAL_MIN_RUNS else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
++                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_EXACT, FEC_HARM, FEC_CTRL_K, FEC_SAVED, FEC_TASKGATE, FEC_TASK_MIN, ["looks", FEC_LOOKS, FEC_LOOK1, FEC_LOOK2]] if FEC_EXACT else []) + ([["val_min_runs", VAL_MIN_RUNS]] if VAL_MIN_RUNS else []) + ([["run_exact", RUN_ALPHA]] if RUN_EXACT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
+     stall, n_c = 0, 0
+     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
+@@ -4300,6 +4361,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+                 {"method": "b4", "phase": "peer_ctrl", "round": r}))
+             if rd["peer_ctrl"]:
+                 print(f"  [b4 {bench}] round {r} source effects: {rd['peer_ctrl']}", flush=True)
++        m_round = sum(x["status"] == "admitted" for x in rows)  # I-56: candidates this round may adopt
+         for row in sorted([x for x in rows if x["status"] == "admitted"],
+                           key=lambda x: (PR.last(x), x.get("basis") != "success", -(x["outcome"]["W"] - x["outcome"]["L"]),
+                                          x["outcome"]["p"], -x.get("gain", 0))):
+@@ -4345,6 +4407,12 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+             # stay reliable. Adopted for another benefit: no net loss, and the claimed effect appears again.
+             if row["basis"] == "success":
+                 confirmed = merge_ok(row["outcome"], tv)
++                if RUN_EXACT:  # I-56: and the held-out forks pass the exact fork test (Bonferroni over the round)
++                    row["val_exact"] = val_exact(bench, val_split, curv, vdry, vhit, vrecs, inc_root, client, out, cfg,
++                                                 row["id"], r, RUN_ALPHA / max(1, m_round))
++                    print(f"  [b4 {bench}] round {r} {row['id']} exact held-out fork test: {row['val_exact']}",
++                          flush=True)
++                    confirmed = confirmed and row["val_exact"]["pass"]
+             else:
+                 c = row["review"]["claim"]
+                 row["val_claim"] = behaviour_shift(compile_metric(c["behaviour"]), c["direction"], vrecs, feats)
+@@ -4663,6 +4731,12 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+                         arms=[x for v in (rr.get("runs") or {}).values() for x in v]) if racing else None
+                     rlog["vs_fresh"] = {"score": round(rs, 4), "solve": round(ro, 4), "n": rn, "rolls": rolls,
+                                         "need": need}
++                    racc, rp = None, {}
++                    if RUN_EXACT:  # I-56: racing contenders' full runs against the current harness's fresh runs
++                        rp = {b[0]["id"]: F.runs_p((rr.get("runs") or {}).get(b[0]["id"]) or [], rr.get("ref_runs") or [])
++                              for b in racing}
++                        racc = F.holm({**rp, **({"_stack": 1.0} if SIG_STACK else {})}, RUN_ALPHA)
++                        rlog["run_exact"] = {"p": {k: round(v, 5) for k, v in rp.items()}, "holm": sorted(racc)}
+                     wins = {}  # signature -> (gain over its reference, cand, root) of its best response that won
+                     for cand, got, j in built:
+                         row = {"id": cand["id"], **rr["rows"][cand["id"]]}
+@@ -4673,6 +4747,8 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+                             row["raced_out"] = row["out_at"]
+                         elif X.BAKE_GUARD and row["solve"] < ro_k:
+                             row["guard"] = "fewer full solves than the current harness"
++                        elif racc is not None and not row.get("fec") and cand["id"] not in racc:
++                            row["run_exact"] = "not passed"  # I-56
+                         elif gain > row.get("need", need) and (j not in wins or gain > wins[j][0]):
+                             wins[j] = (gain, cand, got["root"])  # a judged response: its own bound, z * SE
+                         rlog.setdefault("val", []).append(row)
+@@ -4688,15 +4764,22 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+                                 key = "stack:" + "+".join(ids)
+                                 sf = fec_judge(bench, val_split, vsaved, [(key, sroot)], inc_root, client, out, cfg) \
+                                     if fe and judged else None
++                                stack_ok = True
+                                 if sf and key in sf["rows"]:  # judged as its parts were, on the same saved runs
+                                     srow = sf["rows"][key]
+                                     sgain, sbase = srow["score"] - srow["base"][0], srow["base"][1]
++                                    if FEC_EXACT and key not in (sf["sel"].get("passed") or []):
++                                        stack_ok = False  # I-56: a stack judged on forks passes its own exact test
+                                 else:
+                                     st = race(bench, val_split, tasks["val"][1], [(key, sroot)], client, out, cfg, rolls)
+                                     srow = st["rows"][key]
+                                     sgain, sbase = srow["score"] - rs, ro
+-                                rlog["stack"] = {"ids": ids, **srow}
+-                                if sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase):
++                                    if RUN_EXACT:  # I-56: in the family of the race's contenders
++                                        sp = F.runs_p((st.get("runs") or {}).get(key) or [], rr.get("ref_runs") or [])
++                                        stack_ok = "_stack" in F.holm({**rp, "_stack": sp}, RUN_ALPHA)
++                                        srow = {**srow, "run_exact_p": round(sp, 5)}
++                                rlog["stack"] = {"ids": ids, **srow, **({} if stack_ok else {"exact": "not passed"})}
++                                if stack_ok and sgain > pick[2] and not (X.BAKE_GUARD and srow["solve"] < sbase):
+                                     options = [((sroot, ids, sgain), bool(srow.get("fec")))] + (
+                                         options if STACK_FALLBACK else [])
+ 
+diff --git a/baselines/b4_fec.py b/baselines/b4_fec.py
+index 8d207af..f6e9e77 100644
+--- a/baselines/b4_fec.py
++++ b/baselines/b4_fec.py
+@@ -174,6 +174,24 @@ def exact_strata(dry: list[dict], forks: dict, ctrl_lists: dict, saved: dict, on
+     return out
+ 
+ 
++def task_strata(cand: list[dict], ref: list[dict]) -> list[tuple]:
++    """I-56: strata of the exact test for full runs, one per held-out task run on both sides: (candidate solves,
++    candidate runs, reference solves, reference runs). Errored runs are left out."""
++    a, b = defaultdict(list), defaultdict(list)
++    for side, recs in ((a, cand), (b, ref)):
++        for x in recs:
++            if not x.get("error") and x.get("task_id") is not None:
++                side[str(x["task_id"])].append(int(bool(x.get("success"))))
++    return [(sum(a[t]), len(a[t]), sum(b[t]), len(b[t])) for t in sorted(a) if b.get(t)]
++
++
++def runs_p(cand: list[dict], ref: list[dict]) -> float:
++    """I-56: one-sided exact p that the candidate's full runs solve more than the reference's, the task as stratum
++    (exact Cochran-Mantel-Haenszel). 1 when no task has runs on both sides."""
++    st = task_strata(cand, ref)
++    return strat_tail(st, upper=True) if st else 1.0
++
++
+ def look_net(strata: list[tuple]) -> float:
+     """I-55: the exact test's statistic, centred: edit successes observed minus expected under no effect (given each
+     stratum's total), summed over strata. At most 0 means a first look shows no sign of a gain."""
+diff --git a/tests/test_b4_fec.py b/tests/test_b4_fec.py
+index 71ffc47..589d872 100644
+--- a/tests/test_b4_fec.py
++++ b/tests/test_b4_fec.py
+@@ -286,3 +286,60 @@ def test_i55_judge_flow(monkeypatch, tmp_path):
+     assert sorted(k for t, k in calls["ctl"] if t.endswith("good")) == [0, 1, 2, 3, 4, 5]
+     assert got["log"]["good"]["exact"]["controls"] == 6 * (2 + 2 + 4)  # look-1 resamples of both designs + own 4
+     assert got["sel"]["exact"]["holm"] == ["good"] and got["sel"]["passed"] == ["good"]
++
++
++def test_i56_runs_p():
++    cand = [{"task_id": t, "success": True} for t in range(10) for _ in range(3)]
++    ref = [{"task_id": t, "success": False} for t in range(10) for _ in range(2)]
++    st = F.task_strata(cand, ref)
++    assert len(st) == 10 and st[0] == (3, 3, 0, 2)
++    assert F.runs_p(cand, ref) < 1e-6
++    assert F.runs_p(ref, cand) > 1 - 1e-9
++    assert F.runs_p(cand, []) == 1.0  # no task on both sides
++    assert F.task_strata([{"task_id": 1, "success": True, "error": "x"}], ref) == []
++
++
++def test_i56_val_exact(monkeypatch, tmp_path):
++    from baselines import b4_comp as M
++    curv = [{"trajectory_path": f"r{i}", "success": False, "task_id": f"t{i}"} for i in range(8)]
++    vdry = [{"branched": i < 6} for i in range(8)]
++    vhit = curv[:6]
++    vrecs = [{"fork_of": f"r{i}", "fork_call": 2, "live": True, "success": True, "k": k} for i in range(6) for k in range(2)]
++
++    def resample_at(bench, split, recs, touched, inc_root, client, out, cfg, tag, label, k=0):
++        return {x["trajectory_path"]: {"fork_of": x["trajectory_path"], "fork_call": 2, "success": False} for x in touched}
++    monkeypatch.setattr(M, "resample_at", resample_at)
++    monkeypatch.setattr(M, "FEC_CTRL_K", 4)
++    got = M.val_exact("b", "val", curv, vdry, vhit, vrecs, tmp_path, None, None, {}, "c1", 1, 0.05)
++    assert got["strata"] == 6 and got["controls"] == 24 and got["pass"]
++    vrecs_bad = [{**x, "success": False} for x in vrecs]
++    assert not M.val_exact("b", "val", curv, vdry, vhit, vrecs_bad, tmp_path, None, None, {}, "c1", 1, 0.05)["pass"]
++
++
++def test_i56_bakeoff(monkeypatch, tmp_path):
++    """The bake-off keeps its own rule and, with B4_RUN_EXACT, also needs the finalist to pass the exact test."""
++    from baselines import b4_comp as M
++    rate = {"strong": 1.0, "weak": 0.35}  # incumbent saved runs solve 0.3
++
++    def _roll(bench, split, ids, root, client, out, cfg, k, cid, fresh=""):
++        r = rate[Path(root).name]
++        return [{"task_id": t, "success": (t * 7 + k) % 20 < r * 20, "score": 0.0} for t in ids]
++    monkeypatch.setattr(M, "_roll", _roll)
++    monkeypatch.setattr(M.X, "runners_up", lambda tested: [])
++    monkeypatch.setattr(M.X, "BAKE_GUARD", False)
++    monkeypatch.setattr(M.LS, "REFINE", False, raising=False)
++    monkeypatch.setattr(M, "lessons_root", lambda inc, text, dest: tmp_path / text)
++    monkeypatch.setattr(M.X, "mean_score", lambda recs: sum(bool(x["success"]) for x in recs) / max(1, len(recs)))
++    ids = list(range(20))
++    curv = [{"task_id": t, "success": (t * 3 + k) % 10 < 3, "score": 0.0} for t in ids for k in range(2)]
++    monkeypatch.setattr(M, "RUN_EXACT", False)
++    root, res = M.bakeoff("b", "val", ids, [], tmp_path / "inc", curv, None, tmp_path, None, {"workers": 1},
++                          lessons={"a": "weak"})
++    assert res["chosen"] == "a"  # the old rule: any gain over the saved runs
++    monkeypatch.setattr(M, "RUN_EXACT", True)
++    root, res = M.bakeoff("b", "val", ids, [], tmp_path / "inc", curv, None, tmp_path, None, {"workers": 1},
++                          lessons={"a": "weak"})
++    assert res["chosen"] == "incumbent" and "a" not in res["run_exact"]["holm"]
++    root, res = M.bakeoff("b", "val", ids, [], tmp_path / "inc", curv, None, tmp_path, None, {"workers": 1},
++                          lessons={"a": "weak", "b": "strong"})
++    assert res["chosen"] == "b" and Path(root).name == "strong" and res["run_exact"]["holm"] == ["b"]
+-- 
+2.43.0
+

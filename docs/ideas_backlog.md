@@ -369,6 +369,25 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Đã cài trên nhánh I-49: `B4_FEC_LOOKS=2`, `B4_FEC_LOOK1`, `B4_FEC_LOOK2` (mặc định tắt). Đề xuất gốc của Gemini (đợt 2 chỉ
   2 + 2) chỉ tiết kiệm nhánh, không tăng sức kiểm.
 
+### I-56 RUN-GATE: mọi đường nhận sửa đổi đều qua phép kiểm chính xác (2026-12-19; vòng 26)
+
+- Điều kiện chạy được: một quyết định nhận sửa đổi dựa trên lượt chạy (không qua cổng nhánh rẽ I-49).
+- Hành động: thêm phép kiểm chính xác như một điều kiện **thêm** (giao với luật cũ, chỉ bớt số lần nhận).
+  - Vòng chính: nhánh val của sửa đổi so với lượt đối chứng mới tại đúng lần gọi đó. Bonferroni trên số ứng viên của vòng
+    (thử lần lượt).
+  - Đua trong giai đoạn chữ ký lỗi và tổ hợp của nó: lượt trọn so với lượt mới của harness đang giữ, bài làm tầng. Holm
+    trên các ứng viên đua, cộng tổ hợp.
+  - Đấu loại cuối và tổ hợp: lượt trọn so với lượt val đã lưu của harness đang giữ, bài làm tầng. Holm trên các ứng viên
+    vào chung kết, cộng tổ hợp.
+  - Sửa bài học: lượt của bản sửa so với lượt của bản nó sửa.
+  - Với `B4_FEC_EXACT`, tổ hợp được chấm bằng nhánh rẽ cũng phải tự qua phép kiểm. Trước đây nó chỉ cần lớn hơn sửa đổi
+    đơn lẻ, một lỗ hổng.
+- Cam kết cho cả lượt: P(harness cuối có sửa đổi được nhận vì giải nhiều hơn mà thật ra không có hiệu tại chỗ được kiểm)
+  ≤ tổng mức α của các quyết định trong lượt.
+- Đã cài trên nhánh I-49: `B4_RUN_EXACT=1`, `B4_RUN_ALPHA` (mặc định bằng `B4_FEC_ALPHA`), mặc định tắt. Có kiểm thử cho
+  phép kiểm theo bài, phép kiểm nhánh val, và đấu loại cuối. 437 kiểm thử qua.
+- Chưa kiểm: trên log cũ, các lần đấu loại cuối đã nhận có qua phép kiểm này không (cần dựng lại lượt đối chứng).
+
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
 - Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ
