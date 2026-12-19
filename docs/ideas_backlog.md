@@ -330,6 +330,20 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Phép kiểm vẫn chính xác, vì số nhánh chỉ phụ thuộc phát lại khô.
 - Mức có ích: AppWorld 70%, TB2 58% điểm rẽ có ≥ 2 sửa đổi rẽ cùng chỗ; BCP 0% (§43g).
 
+### I-53 TRAIN-BREADTH: sửa đổi phải đổi yêu cầu trên ≥ 3 bài train rồi mới lên val (2026-12-19; vòng 21)
+
+- Điều kiện chạy được: phát lại khô trên các lượt train đã lưu cho biết, với mỗi sửa đổi, những bài train mà yêu cầu gửi model
+  bị đổi.
+- Hành động: dưới 3 bài thì không đưa lên val; trả về bước dựng với thông báo "quá hẹp" kèm dò dòng (I-51) để nới điều kiện.
+- Chi phí: không gọi model. Lý do: ở TB2, phần lớn sửa đổi bị "không thử được" vì điều kiện khớp một chuỗi lỗi duy nhất.
+- Cần đo trước trên log đã lưu: bao nhiêu sửa đổi cũ qua sàn này, và trong số sửa đổi từng được nhận có cái nào bị sàn chặn.
+
+### I-54 MORE-VAL-ROLLS: thêm lượt val đã lưu của harness đang giữ khi bộ val nhỏ (2026-12-19; vòng 21)
+
+- Điều kiện chạy được: số bài val ít (TB2: 10) và tỉ lệ sửa đổi "không thử được" cao trong vòng trước.
+- Hành động: chạy thêm 6–8 lượt val của harness đang giữ một lần, dùng lại cho mọi vòng sau (FEC rẽ trên các lượt đó).
+- Giới hạn: không thêm bài mới; chỉ làm tăng số lượt chạm tới. Giữ m nhỏ mỗi vòng.
+
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
 - Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ

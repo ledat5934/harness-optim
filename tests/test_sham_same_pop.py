@@ -77,3 +77,26 @@ def test_cost_x_var_prefers_forks_for_small_footprint():
     # a race with a huge budget per task gets precise; the stored runs of the current harness bound it otherwise
     tiny = dict(base, pools=[[0, 1]] * 60, live=1.0, n_runs=60)
     assert H.cost_x_var(tiny, prior, prior)["budget"] == 480.0
+
+
+def test_assay_gate_rule():
+    assert abs(H.binom_half_cdf(4, 5) - 31 / 32) < 1e-12
+    # 3 rescues, 0 regressions in 4 states: Pr[Bin(4, 1/2) <= 3] = 15/16 >= 0.9 -> admitted
+    assert H.assay_gate([(1, 0)] * 3 + [(0, 0)], [0, 1, 2, 3])
+    # 2 rescues: 7/8 < 0.9, on the boundary, no states left -> rejected
+    assert not H.assay_gate([(1, 0)] * 2 + [(0, 0)] * 2, [0, 1, 2, 3])
+    # one per task first: task 0's three wins come last within the plan of 20 only if there are other tasks
+    assert H.ASSAY_N[-1] == 4
+
+
+def test_eproc_level_and_power():
+    rnd = random.Random(3)
+    a, n_sim = 0.05, 400
+    null = sum(H.eproc([[(int(rnd.random() < .5), int(rnd.random() < .5)) for _ in range(4)] for _ in range(40)], a)
+               for _ in range(n_sim)) / n_sim
+    assert null <= a + 0.03
+    strong = sum(H.eproc([[(int(rnd.random() < .7), int(rnd.random() < .3)) for _ in range(4)] for _ in range(40)], a)
+                 for _ in range(100)) / 100
+    assert strong > 0.9
+    assert 0 < min(H.EPROC_USED) and max(H.EPROC_USED) <= 1
+    H.EPROC_USED.clear()
