@@ -1,0 +1,312 @@
+From 5143fbcfeb995585da7780eec4a2f52b749fc479 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 05:19:57 +0000
+Subject: [PATCH 11/11] I-59 SPLIT: re-split the mixed train/val pool by a
+ fixed rule into a new task table
+
+scripts/resplit_mixed.py writes a NEW table (the one in use is never changed): per benchmark, while its val phase has
+fewer than --val-min tasks, train tasks move to val in a seeded random order, stopping at the first that would leave
+fewer than --keep-fail expected failures of the starting harness on train (no skipping, so outcomes never pick which
+tasks move). A moved task keeps its benchmark's own split (table 'moved'); mixed_exec groups work by (benchmark,
+split) and runs the groups of one benchmark one after another. Test phase copied unchanged. Prints counts only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UuqVzwVA5BB6n5KApcoznj
+---
+ baselines/mixed_exec.py     |  51 ++++++++++--------
+ benchmarks/mixed/adapter.py |   6 ++-
+ scripts/resplit_mixed.py    | 100 ++++++++++++++++++++++++++++++++++++
+ tests/test_mixed_resplit.py |  54 +++++++++++++++++++
+ 4 files changed, 188 insertions(+), 23 deletions(-)
+ create mode 100644 scripts/resplit_mixed.py
+ create mode 100644 tests/test_mixed_resplit.py
+
+diff --git a/baselines/mixed_exec.py b/baselines/mixed_exec.py
+index f992c01..7c230c4 100644
+--- a/baselines/mixed_exec.py
++++ b/baselines/mixed_exec.py
+@@ -60,18 +60,17 @@ def _ad():
+     return M
+ 
+ 
+-def _groups(items, task_of) -> dict[str, list]:
++def _groups(items, task_of, split: str) -> dict[tuple[str, str], list]:
++    """Items by (benchmark, the benchmark's own split): a task the table moved between phases (I-59) runs under the
++    split it came from, so one phase can hold two splits of one benchmark."""
+     M = _ad()
+-    out: dict[str, list] = {}
++    out: dict[tuple[str, str], list] = {}
+     for it in items:
+-        out.setdefault(M.bench_of(task_of(it)), []).append(it)
++        t = task_of(it)
++        out.setdefault((M.bench_of(t), M.sub_split(t, split)), []).append(it)
+     return out
+ 
+ 
+-def _sub_split(bench: str, split: str) -> str:
+-    return _ad().table()["subs"][bench]["phases"][split]["split"]
+-
+-
+ def call(bench: str, fn: str, kwargs: dict, client, composer: dict | None = None) -> list[dict]:
+     """Run `fn` (evaluate / run_diff) with `kwargs` in a child of `bench`'s interpreter; its returned records."""
+     import benchmarks.common as bc
+@@ -120,13 +119,20 @@ def _composer_spec(composer) -> dict | None:
+     return spec
+ 
+ 
+-def _run_groups(groups: dict[str, list], run) -> dict[str, list[dict]]:
+-    if len(groups) == 1:
+-        (b, items), = groups.items()
+-        return {b: run(b, items)}
+-    with ThreadPoolExecutor(max_workers=len(groups)) as ex:
+-        futs = {b: ex.submit(run, b, items) for b, items in groups.items()}
+-        return {b: f.result() for b, f in futs.items()}
++def _run_groups(groups: dict[tuple[str, str], list], run) -> dict[tuple[str, str], list[dict]]:
++    """Benchmarks in parallel; the groups of one benchmark (two of its splits, I-59) one after another, so a benchmark
++    never runs more episodes at once than before."""
++    by_bench: dict[str, list] = {}
++    for key in groups:
++        by_bench.setdefault(key[0], []).append(key)
++
++    def one(keys):
++        return {key: run(key, groups[key]) for key in keys}
++    if len(by_bench) == 1:
++        return one(next(iter(by_bench.values())))
++    with ThreadPoolExecutor(max_workers=len(by_bench)) as ex:
++        futs = [ex.submit(one, keys) for keys in by_bench.values()]
++        return {key: recs for f in futs for key, recs in f.result().items()}
+ 
+ 
+ def evaluate(split: str, task_ids: list[str], root, client, run_tag: str, out_jsonl: Path, composer=None,
+@@ -135,8 +141,8 @@ def evaluate(split: str, task_ids: list[str], root, client, run_tag: str, out_js
+     from baselines import common as C
+     lab = {**(label or {}), "split": split}
+ 
+-    def run(b, ids):
+-        ss = _sub_split(b, split)
++    def run(key, ids):
++        b, ss = key
+         _wait(b)
+         if local(b):
+             return C.evaluate(b, ss, ids, root, client, run_tag, out_jsonl, composer=composer, memory=memory,
+@@ -146,7 +152,7 @@ def evaluate(split: str, task_ids: list[str], root, client, run_tag: str, out_js
+         return call(b, "evaluate", {"bench": b, "split": ss, "task_ids": ids, "root": str(root), "run_tag": run_tag,
+                                     "out_jsonl": str(out_jsonl), "workers": workers, "label": lab},
+                     client, composer=_composer_spec(composer))
+-    got = _run_groups(_groups(task_ids, lambda t: t), run)
++    got = _run_groups(_groups(task_ids, lambda t: t, split), run)
+     by = {r["task_id"]: r for recs in got.values() for r in recs}
+     return [by[t] for t in task_ids if t in by]
+ 
+@@ -158,8 +164,8 @@ def run_diff(split: str, srcs: list[dict], root, src_root, client, tag: str, out
+     from baselines import b4_diff as D
+     lab = {**(label or {}), "split": split}
+ 
+-    def run(b, ss_srcs):
+-        ss = _sub_split(b, split)
++    def run(key, ss_srcs):
++        b, ss = key
+         if not dry:
+             _wait(b)
+         if local(b):
+@@ -169,10 +175,11 @@ def run_diff(split: str, srcs: list[dict], root, src_root, client, tag: str, out
+                                     "src_root": str(src_root), "tag": tag, "out": str(out) if out else None,
+                                     "cache": str(cache), "k": k, "workers": workers, "label": lab, "dry": dry,
+                                     "lookahead": lookahead}, client)
+-    got = _run_groups(_groups(srcs, lambda s: s["task_id"]), run)
++    groups = _groups(srcs, lambda s: s["task_id"], split)
++    got = _run_groups(groups, run)
+     by = {}
+-    for b, recs in got.items():
+-        for s, r in zip(_groups(srcs, lambda s: s["task_id"])[b], recs):
++    for key, recs in got.items():
++        for s, r in zip(groups[key], recs):
+             by[s["trajectory_path"]] = r
+     return [by[s["trajectory_path"]] for s in srcs]
+ 
+diff --git a/benchmarks/mixed/adapter.py b/benchmarks/mixed/adapter.py
+index 7d0a326..53eeb0e 100644
+--- a/benchmarks/mixed/adapter.py
++++ b/benchmarks/mixed/adapter.py
+@@ -41,7 +41,11 @@ def bench_of(task_id: str) -> str:
+ 
+ 
+ def sub_split(task_id: str, split: str) -> str:
+-    """The benchmark's own split name of a task in phase `split` (e.g. AppWorld val is its `dev`)."""
++    """The benchmark's own split name of a task in phase `split` (e.g. AppWorld val is its `dev`). A task the table
++    moved to another phase (I-59, `moved`: {phase: {task id: its benchmark split}}) keeps the split it came from."""
++    moved = (table().get("moved") or {}).get(split) or {}
++    if str(task_id) in moved:
++        return moved[str(task_id)]
+     return table()["subs"][bench_of(task_id)]["phases"][split]["split"]
+ 
+ 
+diff --git a/scripts/resplit_mixed.py b/scripts/resplit_mixed.py
+new file mode 100644
+index 0000000..3dfb25e
+--- /dev/null
++++ b/scripts/resplit_mixed.py
+@@ -0,0 +1,100 @@
++"""I-59 SPLIT (review rounds 29-30): move tasks of the mixed benchmark from train to val by a fixed rule, writing a NEW
++task table (the table in use is never changed). Ids only; the test phase is copied as it is and never read.
++
++Rule, per benchmark: if its val phase has fewer than `--val-min` tasks, move tasks from its train phase to its val phase,
++in a seeded random order, one at a time, while the train tasks left keep at least `--keep-fail` expected failures of
++the starting harness (the mean failure of each train task over the starting harness's saved train runs; a task
++without runs counts the benchmark's mean). The first task that would break that floor stops the moves (no skipping,
++so which tasks move never depends on their outcomes). A moved task keeps its benchmark's own split (table `moved`).
++
++  python3 scripts/resplit_mixed.py --out results/mixed/runs/tasks_i59.json [--val-min 20] [--keep-fail 15]
++      [--h0 results/mixed/h0_mixed.jsonl] [--seed 0]
++Prints counts only."""
++from __future__ import annotations
++
++import argparse
++import copy
++import json
++import random
++from collections import defaultdict
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++ORDER = ("appworld", "browsecomp_plus", "terminal_bench2")
++
++
++def failures(h0_jsonl: Path) -> dict[str, float]:
++    """Task id -> mean failure of the starting harness over its saved train runs (errored runs left out)."""
++    runs = defaultdict(list)
++    if h0_jsonl.exists():
++        for line in h0_jsonl.read_text(encoding="utf-8").splitlines():
++            try:
++                r = json.loads(line)
++            except Exception:
++                continue
++            if r.get("split") == "train" and not r.get("error") and r.get("task_id") is not None:
++                runs[str(r["task_id"])].append(0.0 if r.get("success") else 1.0)
++    return {t: sum(v) / len(v) for t, v in runs.items() if v}
++
++
++def interleave(lists: list[list[str]]) -> list[str]:
++    out, i = [], 0
++    while any(i < len(x) for x in lists):  # round robin, as scripts/make_mixed_tasks.py
++        out += [x[i] for x in lists if i < len(x)]
++        i += 1
++    return out
++
++
++def resplit(table: dict, fail_of: dict[str, float], val_min: int = 20, keep_fail: float = 15.0,
++            seed: int = 0) -> dict:
++    new = copy.deepcopy(table)
++    moved, counts = {}, {}
++    for b in ORDER:
++        ph = table["subs"][b]["phases"]
++        train, val = list(ph["train"]["ids"]), list(ph["val"]["ids"])
++        need = max(0, val_min - len(val))
++        known = [fail_of[t] for t in train if t in fail_of]
++        mean = sum(known) / len(known) if known else 0.5
++        left = sum(fail_of.get(t, mean) for t in train)
++        order = sorted(train)
++        random.Random(f"{seed}:{b}").shuffle(order)
++        take = []
++        for t in order:
++            if len(take) >= need or left - fail_of.get(t, mean) < keep_fail:
++                break
++            take.append(t)
++            left -= fail_of.get(t, mean)
++        for t in take:
++            moved[t] = ph["train"]["split"]
++        new["subs"][b]["phases"]["train"]["ids"] = [t for t in train if t not in set(take)]
++        new["subs"][b]["phases"]["val"]["ids"] = val + take
++        counts[b] = {"moved": len(take), "train": len(train) - len(take), "val": len(val) + len(take),
++                     "train_expected_failures": round(left, 1)}
++    for p in ("train", "val"):
++        new["phases"][p] = interleave([list(new["subs"][b]["phases"][p]["ids"]) for b in ORDER])
++    new["moved"] = {"val": moved}
++    new["resplit"] = {"rule": {"val_min": val_min, "keep_fail": keep_fail, "seed": seed}, "counts": counts}
++    return new
++
++
++def main() -> None:
++    ap = argparse.ArgumentParser()
++    ap.add_argument("--table", default=str(ROOT / "results" / "mixed" / "runs" / "tasks.json"))
++    ap.add_argument("--out", required=True)
++    ap.add_argument("--h0", default=str(ROOT / "results" / "mixed" / "h0_mixed.jsonl"))
++    ap.add_argument("--val-min", type=int, default=20)
++    ap.add_argument("--keep-fail", type=float, default=15.0)
++    ap.add_argument("--seed", type=int, default=0)
++    a = ap.parse_args()
++    if Path(a.out).resolve() == Path(a.table).resolve():
++        raise SystemExit("write a new table: the table in use is never changed")
++    table = json.loads(Path(a.table).read_text(encoding="utf-8"))
++    new = resplit(table, failures(Path(a.h0)), a.val_min, a.keep_fail, a.seed)
++    Path(a.out).write_text(json.dumps(new, indent=0), encoding="utf-8")
++    print(json.dumps(new["resplit"]))
++    for p in ("train", "val", "test"):
++        print(f"{p}: {len(new['phases'][p])} tasks")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_mixed_resplit.py b/tests/test_mixed_resplit.py
+new file mode 100644
+index 0000000..eeeb7cc
+--- /dev/null
++++ b/tests/test_mixed_resplit.py
+@@ -0,0 +1,54 @@
++"""I-59: the mixed task table is re-split by a fixed rule, and a moved task keeps its benchmark's own split."""
++import json
++
++from scripts import resplit_mixed as R
++
++
++def _table():
++    subs = {}
++    for b, (ntr, nva) in {"appworld": (6, 4), "browsecomp_plus": (6, 4), "terminal_bench2": (10, 2)}.items():
++        subs[b] = {"phases": {"train": {"split": f"{b}_tr", "ids": [f"{b[:2]}{i}" for i in range(ntr)]},
++                              "val": {"split": f"{b}_va", "ids": [f"{b[:2]}v{i}" for i in range(nva)]},
++                              "test": {"split": f"{b}_te", "ids": [f"{b[:2]}t{i}" for i in range(2)]}}}
++    bench_of = {t: b for b, d in subs.items() for p in d["phases"].values() for t in p["ids"]}
++    phases = {p: R.interleave([subs[b]["phases"][p]["ids"] for b in R.ORDER]) for p in ("train", "val", "test")}
++    return {"subs": subs, "phases": phases, "bench_of": bench_of}
++
++
++def test_resplit_rule():
++    t = _table()
++    fail = {f"te{i}": 1.0 for i in range(10)}  # every terminal_bench2 train task fails: 10 expected failures
++    new = R.resplit(t, fail, val_min=4, keep_fail=7.0, seed=1)
++    c = new["resplit"]["counts"]
++    assert c["appworld"]["moved"] == 0 and c["browsecomp_plus"]["moved"] == 0  # already 4 val tasks
++    assert c["terminal_bench2"] == {"moved": 2, "train": 8, "val": 4, "train_expected_failures": 8.0}
++    moved = new["moved"]["val"]
++    assert len(moved) == 2 and set(moved.values()) == {"terminal_bench2_tr"}
++    assert set(moved) <= set(new["phases"]["val"]) and not set(moved) & set(new["phases"]["train"])
++    assert new["phases"]["test"] == t["phases"]["test"] and t.get("moved") is None  # input untouched
++    tight = R.resplit(t, fail, val_min=4, keep_fail=9.5, seed=1)  # the floor stops the moves
++    assert tight["resplit"]["counts"]["terminal_bench2"]["moved"] == 0
++    assert R.resplit(t, fail, val_min=4, keep_fail=7.0, seed=1)["moved"]["val"] == moved  # seeded
++
++
++def test_moved_task_keeps_its_split(tmp_path, monkeypatch):
++    from benchmarks.mixed import adapter as A
++    from baselines import mixed_exec as X
++    new = R.resplit(_table(), {}, val_min=4, keep_fail=0.0, seed=0)
++    f = tmp_path / "t.json"
++    f.write_text(json.dumps(new))
++    monkeypatch.setattr(A, "TABLE", f)
++    A.table.cache_clear()
++    try:
++        moved = sorted(new["moved"]["val"])
++        assert A.sub_split(moved[0], "val") == "terminal_bench2_tr"
++        assert A.sub_split("tev0", "val") == "terminal_bench2_va"
++        monkeypatch.setattr(X, "_ad", lambda: A)
++        g = X._groups(new["phases"]["val"], lambda x: x, "val")
++        assert sorted(g[("terminal_bench2", "terminal_bench2_tr")]) == moved
++        assert ("terminal_bench2", "terminal_bench2_va") in g and ("appworld", "appworld_va") in g
++        order = []
++        got = X._run_groups(g, lambda key, items: order.append(key) or [{"k": key}] * len(items))
++        assert set(got) == set(g) and sum(len(v) for v in got.values()) == len(new["phases"]["val"])
++    finally:
++        A.table.cache_clear()
+-- 
+2.43.0
+

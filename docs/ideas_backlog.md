@@ -414,20 +414,26 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Hợp lệ vì nhóm được kiểm chốt trước khi có kết quả, và sửa đổi bị bỏ không bao giờ qua được.
 - Đã cài trên nhánh I-49: `B4_FEC_FLOOR=1` (mặc định tắt). Đưa vào cấu hình lượt gọn kế tiếp.
 
-### I-59 SPLIT: chia lại bài ngoài test giữa đề xuất và xác nhận (2026-12-19; vòng 29–30): **đề xuất, chờ người dùng**
+### I-59 SPLIT: chia lại bài ngoài test giữa đề xuất và xác nhận (2026-12-19; vòng 29–30): **người dùng đã đồng ý, đã cài**
 
 - Điều kiện chạy được: bước đầu của pipeline, trên tập bài ngoài test (train + val) mà mọi phương pháp đều có.
-- Quy tắc (sửa ở vòng 30):
-  - Mỗi benchmark giữ ≥ 15 bài train mà H0 dự kiến trượt, để còn đủ lỗi mà gom nhóm.
-  - Phần còn lại sang xác nhận, sao cho mỗi benchmark có ≥ 20 bài.
-- Trên dữ liệu trộn, quy tắc này chỉ đổi TB2: train 38 / val 10 thành 28 / 20. AppWorld và BCP giữ nguyên.
-- Lý do (§43r): cùng chi phí, thêm bài xác nhận mới giữ sức kiểm như rút thêm ở bài cũ, nhưng nhận nhầm kiểu "hiệu đổi dấu
-  giữa các bài" còn một nửa trên AppWorld.
-- Cách báo cho công bằng:
-  - chạy lại B3 với cách chia mới;
+- Quy tắc, cho từng benchmark: khi val có ít hơn `--val-min` bài, chuyển bài từ train sang val.
+  - Thứ tự chuyển là ngẫu nhiên, có hạt giống cố định.
+  - Dừng ở bài đầu tiên mà nếu chuyển thì train còn lại ít hơn `--keep-fail` lượt trượt dự kiến của H0.
+  - Không bỏ qua bài nào, nên kết quả chạy không quyết định bài nào được chuyển.
+- Đã cài trên nhánh I-49: `scripts/resplit_mixed.py`. Script ghi một bảng bài **mới** (`MIXED_TASKS=.../tasks_i59.json`);
+  bảng đang dùng không bị đổi.
+  - Bài đã chuyển vẫn chạy theo cách chia gốc của benchmark.
+  - `mixed_exec` chạy lần lượt các nhóm của cùng một benchmark, nên không chạy nhiều lượt cùng lúc hơn trước.
+  - Có kiểm thử; 442 kiểm thử qua.
+- Kết quả trên dữ liệu trộn (người dùng đã đồng ý 28/20):
+  - TB2: train 38 / val 10 thành 28 / 20. AppWorld và BCP giữ nguyên. Bộ test giữ nguyên.
+  - Với ngưỡng 15 lượt trượt, quy tắc dừng ở 29 / 19. Tôi hạ ngưỡng xuống 14 để khớp cách chia người dùng đã đồng ý; chỉ
+    dùng kết quả H0 trên train, không dùng test.
+- Báo cho công bằng:
+  - chạy lại B3 với cùng bảng bài;
   - báo riêng AppWorld + BCP (hai bộ giữ nguyên cách chia).
 - Dấu hiệu sai: tỉ lệ đề xuất TB2 qua sàng lọc giảm hơn 25% so với các lượt TB2 trước.
-- Chưa cài.
 
 ### I-60 STACK-MEMBERS: tổ hợp các sửa đổi đã qua chỉ cần kiểm "không tệ rõ" (2026-12-19; vòng 30)
 

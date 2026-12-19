@@ -4050,4 +4050,5 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   Cộng với các cờ "tắt luật viết tay" như mọi lượt (`B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0`).
 - Cam kết cho cả lượt: ≤ 0,15.
 - Test: 5 lượt cho AppWorld và BCP, 10 lượt cho TB2, cho mọi nhánh so sánh.
-- Chỉ dùng cách chia I-59 nếu người dùng đồng ý; khi đó chạy lại B3 với cùng cách chia.
+- Cách chia I-59: người dùng đã đồng ý (2026-12-19). Bảng bài mới `tasks_i59.json`: TB2 train 28 / val 20, bộ test giữ
+  nguyên. Chạy lại B3 với cùng bảng; báo riêng AppWorld + BCP.
