@@ -3700,3 +3700,76 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   1. I-54: thêm 6–8 lượt val đã lưu cho TB2.
   2. I-53: sàn ≥ 3 bài train, rẻ, giữ.
   3. Xếp hạng tương phản: tuỳ chọn, chỉ AppWorld/BCP.
+
+### 43n. Phản biện vòng 24–25: thí nghiệm quyết định, luận điểm, ý của người dùng dưới phép kiểm chính xác, và đo hai đợt (I-55)
+
+**Gemini vòng 24:**
+- Thí nghiệm quyết định: làm cả hai.
+  - Đổi cổng offline trên cùng bản ghi, rồi rẽ nhánh mới ở các sửa đổi mà các cổng bất đồng.
+  - Chạy trọn pipeline cho mỗi cổng, cùng ngân sách, test chung.
+  - Bỏ cách "chỉ vòng đầu".
+- Luận điểm: tiến hoá harness là bài toán kiểm nhiều giả thuyết nối tiếp, và cổng nhận phải giữ được mức sai cho cả lượt.
+- Ý của người dùng (bật sửa đổi theo nhóm bài):
+  - Kiểm "toàn bộ" thất bại rồi kiểm lại "theo nhóm" ở cùng mức α là **sai**: mức sai tăng gấp đôi.
+  - Cách đúng: chia α theo kiểu đồ thị (Bretz 2009), một phần cho toàn bộ, một phần cho theo nhóm, và chỉ chuyển α khi
+    một phép kiểm **đã nhận**.
+
+**Tôi kiểm lại vòng 24, và vòng 25 sửa theo:**
+- Gemini viết "số sửa đổi vô ích trung bình ≤ Σα". Holm không cho điều đó (chỉ Bonferroni cho). Mô phỏng 200 nghìn lần:
+  Holm, 2 giả thuyết, α = 0,1 cho trung bình 0,105.
+  - Câu đúng là: xác suất harness cuối có ≥ 1 sửa đổi vô ích đi qua cổng ≤ Σ_r α_r.
+  - Với α = 0,1 mỗi vòng và 2–4 vòng, cận đó là 0,2–0,4.
+  - Câu này chỉ nói về đường qua cổng. Ba đường khác (đua cuối, giai đoạn chữ ký/bài học, sửa đổi ở lần gọi đầu) chưa được
+    nó che.
+- Gợi ý "gom lượt trượt theo dấu hiệu, lọc theo tương phản" của Gemini: pipeline đã gom theo dấu hiệu rồi. Lọc tương phản
+  thì làm mất sửa đổi tốt duy nhất của TB2 (§43m).
+- Dùng kết quả sàng train làm trọng số cho Holm (ý của tôi): trên 61 sửa đổi có cả hai số, hệ số Spearman giữa hiệu train
+  và hiệu val chỉ 0,14, cùng dấu 31/55. **Bỏ**: tín hiệu trước val gần như toàn nhiễu.
+- Ý của người dùng có chỗ dùng: trong lượt trộn, 7/10 sửa đổi đã sàng rẽ trên bài train của ≥ 2 benchmark.
+
+**Gemini vòng 25:**
+- Cam kết cho cả lượt: chia α cố định trước cho các vòng (ví dụ tổng 0,15 cho 3 vòng). Kiểu "kiếm lại α" không đáng làm
+  khi mỗi vòng chỉ có 0–2 sửa đổi thật. Câu cam kết chỉ nói về điểm rẽ trên val, không nói về test.
+- Muốn cam kết che cả harness cuối thì ba đường kia phải đi qua cùng cổng:
+  - sửa đổi ở lần gọi đầu thì kiểm trên lượt val mới, lấy bài làm tầng;
+  - đua cuối thì thay bằng phép kiểm chính xác theo bài.
+- Tăng sức kiểm khi nhiễu lấn át: đứng đầu là **đo hai đợt**, bỏ sớm sửa đổi trông vô ích và dồn nhánh cho cái còn lại.
+  Loại "gộp rồi tách" và "chỉ giữ 3 cái đứng đầu theo train".
+- Bật theo nhóm: đừng chọn nhóm từ train (nhiễu). Kiểm cả 3 nhóm trên toàn bộ nhánh, Holm trong phần α dành cho nhóm. Chỉ
+  dùng cho sửa đổi rộng hoặc sửa đổi ở lần gọi đầu.
+- Ablation chỉ có 1 hạt giống mỗi bên: lấy kết quả chính là tỉ lệ sửa đổi được nhận mà có hiệu dương trên test, theo từng
+  sửa đổi.
+
+**Mô phỏng đo hai đợt** (`scripts/sham_twolook.py`, `results/sham/twolook_*.json`):
+- Dựng một vòng có K sửa đổi trên mô hình cùng quần thể của §43l, 600 lần cho mỗi sửa đổi đã lưu. Một sửa đổi có hiệu thật,
+  các sửa đổi kia không có (hoặc tất cả đều không có).
+- Holm trên K. Chi phí tính bằng phần của F.
+- Các cách:
+  - **F**: 4 nhánh + 4 lượt đối chứng ở mỗi bước rẽ (cổng I-49 hiện tại).
+  - **G** (đúng đề xuất của Gemini): đợt 1 là 2 + 2; bỏ sửa đổi có hiệu ≤ 0; sửa đổi còn lại thêm 2 + 2.
+  - **G4**: như G, nhưng đợt 2 cố định 4 + 4.
+  - **A**: đợt 2 chia phần ngân sách còn lại cho các sửa đổi còn lại, hai đợt ghép bằng tổ hợp chuẩn có trọng số định
+    trước.
+  - **P**: như A nhưng gộp thẳng hai đợt, không có bảo đảm.
+
+| AppWorld, α = 0,1 | F | G | **G4** | A | P |
+|---|---|---|---|---|---|
+| Nhận nhầm, K = 4 / K = 8 (không sửa đổi nào có hiệu) | 0,052 / 0,045 | 0,051 / 0,049 | 0,058 / 0,059 | 0,037 / 0,033 | 0,056 / 0,054 |
+| Nhận đúng +2 điểm, K = 4 / K = 8 | 0,505 / 0,427 | 0,497 / 0,412 | **0,642 / 0,568** | 0,553 / 0,506 | 0,617 / 0,566 |
+| Nhận đúng +2 điểm ở α = 0,05 | 0,416 / 0,347 | 0,406 / 0,329 | **0,560 / 0,494** | 0,473 / 0,430 | 0,539 / 0,497 |
+| Nhận đúng +5 điểm, K = 4 / K = 8 | 0,975 / 0,946 | 0,973 / 0,947 | 0,995 / 0,989 | 0,977 / 0,973 | 0,985 / 0,980 |
+| Chi phí (+2 điểm, K = 4 / K = 8) | 1 / 1 | 0,77 / 0,74 | 1,04 / 0,98 | 0,96 / 0,97 | 0,96 / 0,97 |
+
+- **TB2:** G4 cũng hơn F (+5 điểm: K = 4 thì 0,151 → 0,240; K = 8 thì 0,096 → 0,157). Nhưng cả hai vẫn thấp vì TB2 có ít
+  lượt val; I-54 lo phần đó.
+- **Đọc kết quả:**
+  - G (đúng như Gemini đề xuất) chỉ tiết kiệm khoảng 25% nhánh, sức kiểm không đổi.
+  - G4 cùng chi phí với F mà nhận đúng thêm khoảng 14 điểm phần trăm, nhận nhầm vẫn dưới α.
+  - G4 ở α = 0,05 còn mạnh hơn F ở α = 0,1. Vậy chia α cho các vòng (để có cam kết cho cả lượt) không làm mất sức kiểm so
+    với hiện nay.
+  - G4 đúng về lý thuyết: đợt 2 cố định trước, chỉ phụ thuộc đợt 1 của chính sửa đổi đó; bỏ sớm chỉ làm bớt số lần nhận.
+  - A cũng đúng nhưng yếu hơn G4. P không có bảo đảm.
+- **Đã cài (I-55):** trên nhánh I-49, sau cờ `B4_FEC_LOOKS=2` (`B4_FEC_LOOK1=2`, `B4_FEC_LOOK2=4`), mặc định tắt.
+  - Đối chứng đợt 1 dùng chung giữa các sửa đổi; đối chứng đợt 2 là của riêng sửa đổi đó.
+  - Sửa đổi dừng ở đợt 1 vẫn được đếm trong Holm với p = 1.
+  - Kiểm thử chạy cả luồng với lời gọi model giả. Toàn bộ 434 kiểm thử qua.

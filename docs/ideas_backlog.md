@@ -356,6 +356,19 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Đã cài trên nhánh I-49: `B4_VAL_MIN_RUNS` (0 = tắt). Lúc bắt đầu, nếu H0 có ít lượt val đã lưu hơn mức này thì chạy
   thêm đủ số vòng val của H0 (nhãn `val_pool`) và dùng chung cho mọi vòng. Với TB2, mức 60 nghĩa là thêm 4 vòng × 10 bài.
 
+### I-55 TWO-LOOK: đo hai đợt ở bước rẽ val, bỏ sớm sửa đổi trông vô ích (2026-12-19; vòng 24–25)
+
+- Điều kiện chạy được: một vòng FEC có ≥ 2 sửa đổi được chấm bằng phép kiểm chính xác (I-49).
+- Hành động:
+  1. Đợt 1: mọi sửa đổi có 2 nhánh + 2 lượt đối chứng ở mỗi bước rẽ.
+  2. Sửa đổi có hiệu đợt 1 ≤ 0 (số thắng quan sát trừ số kỳ vọng khi không có hiệu) thì dừng, tính p = 1.
+  3. Sửa đổi còn lại thêm 4 + 4 (đối chứng riêng), kiểm trên toàn bộ.
+  4. Holm trên số sửa đổi ban đầu.
+- Mô phỏng (§43n): cùng chi phí với cổng hiện tại, nhận đúng +2 điểm tăng 0,505 → 0,642 (K = 4) và 0,427 → 0,568 (K = 8).
+  Nhận nhầm vẫn dưới α. Ở α = 0,05 vẫn hơn cổng hiện tại ở α = 0,1, nên cho phép chia α theo vòng để có cam kết cho cả lượt.
+- Đã cài trên nhánh I-49: `B4_FEC_LOOKS=2`, `B4_FEC_LOOK1`, `B4_FEC_LOOK2` (mặc định tắt). Đề xuất gốc của Gemini (đợt 2 chỉ
+  2 + 2) chỉ tiết kiệm nhánh, không tăng sức kiểm.
+
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
 - Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ
