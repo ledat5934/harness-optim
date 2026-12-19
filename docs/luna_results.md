@@ -4085,3 +4085,50 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
 **Cấu hình lượt gọn kế tiếp:** thêm `B4_COST_GUARD=1` vào danh sách cờ ở §43s. Hệ quả có thể có: ít sửa đổi được nhận
 hơn. Đổi lại, harness cuối không tốn token quá 1,25 lần H0 một cách rõ, nên so sánh với baseline công bằng hơn.
 
+### 43u. Phản biện vòng 32: chỗ nghẽn là bộ đề xuất, không phải cổng; chặn chi phí sớm hơn
+
+**Câu hỏi:** 27 sửa đổi đã chấm bằng nhánh rẽ ở các lượt cũ (AppWorld 7 lượt, TB2 2 lượt) gần như không có cái nào tốt.
+Lỗi do cổng quá chặt, hay do bộ đề xuất làm ra sửa đổi vô hiệu?
+
+**Số liệu (so nhánh rẽ của sửa đổi với lấy mẫu lại của harness đang giữ tại cùng chỗ):**
+- p tăng ≤ 0,1: 1/27; ≤ 0,3: 2/27; ≤ 0,5: 13/27; trung vị 0,67. p giảm ≤ 0,1: 4/27.
+- Hiệu ứng trung bình −1,0 điểm; 14 sửa đổi dương, 13 âm.
+- 26/27 sửa đổi thuộc cùng một vị trí (`agent_loop`).
+- 6 sửa đổi làm số bước tăng hơn 1,5 lần: hiệu ứng trung bình **−10,3 điểm**, không cái nào có p tăng ≤ 0,3. 21 cái còn
+  lại: +1,6 điểm, 2 cái p tăng ≤ 0,3.
+
+**Gemini trả lời:**
+- Q1: số liệu nghiêng về "bộ đề xuất yếu". Đề xuất hai phép đo không tốn lượt chạy nào: (1) phương sai thừa giữa các sửa
+  đổi (I²), (2) tỉ lệ sửa đổi vô hiệu π0 của Storey, tính trên p ngẫu nhiên hoá để bỏ độ "khó tính" của phép kiểm rời rạc.
+- Q2: xếp hạng: (c) chặn chi phí ngay ở bước train > (e) soạn nhiều bản nháp hơn rồi lọc bằng phát lại khô (miễn phí) >
+  (d) sửa chi phí ở vòng sau (chỉ đáng với sửa đổi tốn 1,3–2 lần). Bỏ (a) bandit theo điểm train, vì tương quan
+  train–val chỉ 0,14 (số từ bản tóm tắt vòng 25 của tôi; đúng). Bỏ (b) vì dồn nhánh sang train làm giảm độ nhạy.
+- (d) như tôi viết là **sai logic**: "kiểm hại không bác bỏ" không có nghĩa là "không kém hơn". Cách đúng nếu dùng: so bản
+  đã sửa với harness **trước** sửa đổi tốn kém, bằng cổng chính xác, và vẫn qua I-61.
+- Q3: giữ I-61 là luật chặn cứng. Thắng nhờ tốn 5–17 lần token là thất bại tệ hơn khi viết bài, vì đó là tăng tính toán
+  chứ không phải thiết kế harness (bài 2607.12227, đã có trong backlog). Nếu sợ không nhận được gì thì ghi trước ngưỡng
+  1,5, không bỏ luật.
+
+**Tôi kiểm lại (tính trên 27 sửa đổi):**
+
+| Nhóm | Số sửa đổi | π0 phía tăng | π0 phía giảm | Độ lệch thật giữa các sửa đổi | I² |
+|---|---|---|---|---|---|
+| Tất cả | 27 | 0,92 | 1,00 | 3,5 điểm | 0,57 |
+| Bỏ 6 cái làm tăng số bước | 22 | 0,78 | 1,00 | 0 | 0 |
+
+- Bỏ nhóm làm tăng số bước thì các sửa đổi còn lại **giống hệt nhau về hiệu quả** (I² = 0; phương sai z 0,86 ≈ 1 như khi
+  không có hiệu ứng; z trung bình +0,21). Nghĩa là: chúng hầu như không làm gì, hoặc cùng tạo một hiệu ứng rất nhỏ.
+- Toàn bộ chênh lệch giữa các sửa đổi đến từ nhóm làm tác tử chạy lâu hơn: ở dữ liệu cũ nhóm này có hại (−10 điểm), ở
+  lượt trộn thì có lợi nhưng tốn 5,5 lần token.
+- Kết luận: chỗ nghẽn là bộ đề xuất (sửa đổi gần như vô hiệu), không phải cổng. Nới cổng sẽ không giúp.
+- Trên lượt trộn: hai sửa đổi duy nhất "được ủng hộ trên train" cũng là hai cái tốn token nhất (lượt bị chạm tốn 15 và
+  19 lần). Pipeline cũ thắng chủ yếu nhờ cho tác tử chạy lâu hơn.
+
+**Đã làm:** cài I-61b COST-SCREEN (xem backlog): bỏ ở bước train sửa đổi làm cả harness tốn hơn 1,5 lần H0 rõ ràng. Kiểm
+offline trên lượt trộn: bỏ đúng hai cái trên, không bỏ cái nào khác. Chưa đưa vào cấu hình lượt gọn (đang chờ người dùng
+trả lời về I-61).
+
+**Việc tiếp theo cho vòng 33:** làm sao để bộ đề xuất tạo ra sửa đổi thật sự đổi hành vi ở bước quyết định mà không chỉ
+kéo dài lượt chạy. Hướng (e) của Gemini (nhiều bản nháp + lọc bằng phát lại khô) là ứng viên đầu tiên; cũng cần xem vì
+sao 26/27 sửa đổi dồn vào cùng một vị trí.
+
