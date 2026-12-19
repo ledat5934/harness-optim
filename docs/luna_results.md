@@ -3773,3 +3773,59 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   - Đối chứng đợt 1 dùng chung giữa các sửa đổi; đối chứng đợt 2 là của riêng sửa đổi đó.
   - Sửa đổi dừng ở đợt 1 vẫn được đếm trong Holm với p = 1.
   - Kiểm thử chạy cả luồng với lời gọi model giả. Toàn bộ 434 kiểm thử qua.
+
+### 43o. Phản biện vòng 26: kiểm lỗ hổng của I-55, bài đã có, gộp mọi đường nhận vào một cổng
+
+**Lưới cỡ đợt** (`twolook_grid.py` trong scratchpad, 500 lần cho mỗi sửa đổi đã lưu, AppWorld, +2 điểm, K = 4 / 8):
+
+| Cách | Nhận đúng | Chi phí |
+|---|---|---|
+| F4 (hiện tại) | 0,50 / 0,40 | 1 |
+| F6 (cố định 6 + 6) | 0,67 / 0,57 | 1,5 |
+| 2 + 2 rồi 4 + 4 (I-55) | 0,65 / 0,56 | 0,98–1,04 |
+| 1 + 1 rồi 6 + 6 | 0,62 / 0,56 | 0,90–0,99 |
+| 2 + 2 rồi 6 + 6 | 0,73 / 0,66 | 1,22–1,31 |
+| Cho hoà đi tiếp | như I-55 | +15% |
+
+- I-55 đạt sức kiểm của F6 với 2/3 chi phí.
+- Nhận nhầm luôn trong 0,04–0,07 (α = 0,1).
+
+**Gemini vòng 26:**
+- **Lỗ hổng:** Gemini không thấy. Lập luận "so với bản không dừng sớm" đúng cho cả ba điểm tôi lo:
+  - đối chứng đợt 1 dùng chung;
+  - cỡ tầng phụ thuộc đợt 1;
+  - sửa đổi đã dừng vẫn góp đối chứng đợt 1.
+- Hai điều không được phá:
+  1. Không dùng chung đối chứng đợt 2 giữa các sửa đổi còn lại.
+  2. Không nhận sớm ở đợt 1, và không đổi cỡ đợt 2 theo số sửa đổi còn lại (trừ khi ghép hai đợt bằng tổ hợp có trọng số
+     định trước).
+- **Bài đã có:**
+  - Gần nhất là thiết kế nhiều nhánh nhiều đợt với dừng vì vô ích không ràng buộc (Royston và cộng sự 2003; Magirr, Jaki,
+    Whitehead 2012).
+  - Không phải "drop-the-losers" (Sampson & Sill 2005), vì mình bỏ từng nhánh theo ngưỡng 0 chứ không chỉ giữ nhánh tốt nhất.
+  - Phía cấu hình thuật toán có F-Race và Successive Halving/Hyperband, nhưng không kiểm sai số kiểu này.
+  - Phần mới khi áp vào harness: đối chứng dùng chung đúng tại trạng thái rẽ, phép kiểm chính xác có điều kiện, nhiều vòng
+    nối tiếp với harness đang giữ thay đổi.
+  - Gemini còn nêu một bản thảo trên OpenReview mà tôi chưa kiểm được nên không ghi.
+- **Gộp các đường nhận còn lại:**
+  - Sửa đổi ở lần gọi đầu (bài học, quy trình) phải chạy lại cả lượt.
+    - Trên 70 bài val, để thấy +3 điểm với sức kiểm 0,6 cần khoảng 18 lượt mỗi bên (K = 1), quá đắt.
+    - Với +5 điểm thì cần khoảng 6–11 lượt.
+    - Hai đợt dùng được, lấy bài làm tầng.
+  - Đua cuối: thay bằng phép kiểm chính xác theo bài với harness đang giữ thì không mất gì quan trọng.
+  - Giai đoạn chữ ký lỗi: cho đi thẳng qua cổng nhánh rẽ. Dấu hiệu lỗi chỉ được học từ train.
+- **Thí nghiệm kế tiếp (2 lượt trọn):**
+  - Lượt 1: B4 gọn, mọi đường qua một cổng: I-49c + I-55 + α 0,05 mỗi vòng × 3 vòng + I-54.
+  - Lượt 2: y hệt nhưng thay cổng bằng luật nhận của ASSAY, cùng ngân sách.
+  - Test chung 232 bài × 3 lượt, xen kẽ, với H0 (thấp/vừa), B1, B2, B3.
+  - Kết quả chính:
+    1. B4 gọn so với baseline ngoài tốt nhất, theo tỉ lệ giải trung bình qua ba bộ;
+    2. tỉ lệ sửa đổi được nhận mà có hiệu dương trên test, B4 gọn so với cổng ASSAY.
+
+**Việc tôi nhận làm:**
+- Đưa các đường còn lại vào cùng cổng, cài như một điều kiện thêm (giao): đua cuối, đua trong vòng, sửa bài học.
+  - Mỗi quyết định nhận dựa trên lượt chạy trọn phải qua thêm phép kiểm chính xác theo bài (lượt của ứng viên so với lượt
+    đối chứng dùng trong chính quyết định đó), Holm trên số ứng viên của quyết định đó.
+  - Là phép giao, nó chỉ bớt số lần nhận, nên mức sai của mỗi đường ≤ α.
+- Chưa làm: kiểm offline xem các lần đua cuối đã nhận trước đây có qua phép kiểm này không. Cần dựng lại lượt đối chứng của
+  từng lần.
