@@ -3500,6 +3500,7 @@ xét đề nghị này, tôi đếm từ log vòng của 4 lượt B4 đã chạ
 | — không dựng được / code chết | 5 | 3 | 0 | 0 |
 | — không tác dụng / không thử được | 0 | 7 | 5 | 9 |
 | — chưa kết luận / có hại / bác | 12 | 4 | 3 | 1 |
+| — qua sàng train, không qua val | 2 | 2 | 1 | 1 |
 | — được nhận | 1 | 2 | 1 | 0 |
 | Đấu loại cuối (bài học + quy trình, sửa đổi còn lại): chọn harness mới? | có | có | không | không |
 | Bước chữ ký lỗi: dựng / FEC chấm / FEC nhận / được nhận | 8 / 3 / 2 / 1 | 7 / 0 / 0 / 0 | 8 / 4 / 0 / 0 | 10 / 8 / 0 / 0 |
