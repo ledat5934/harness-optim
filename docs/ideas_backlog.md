@@ -1,0 +1,476 @@
+# Ý tưởng để dành (chưa thực nghiệm)
+
+Mỗi mục ghi: ý tưởng, chỗ nó khác những gì đã có, ràng buộc phải giữ, cách thử rẻ nhất trước.
+
+## I-42. Nhiều phiên bản cho mỗi thành phần, chọn theo từng task khi chạy (ý tưởng của người dùng, 2026-12-14)
+
+**Ý tưởng.**
+- Trong lúc train, với mỗi thành phần harness (ví dụ vòng lặp agent, verifier, quản lý context, prompt), lưu nhiều phiên bản. Mỗi phiên bản có ưu và nhược điểm riêng.
+- Khi chạy (infer), với từng task, chọn cho từng thành phần phiên bản hợp với task đó.
+
+**Khác gì với hiện tại.**
+- B4 hiện giữ một harness duy nhất cho mọi task. Ứng viên có tác động lẫn lộn (thắng ở nhóm task này, thua ở nhóm khác, ví dụ kết luận `INCONCLUSIVE` hoặc W3 L4) bị bỏ. Đây chính là nguyên liệu cho ý tưởng này: một kết quả lẫn lộn có thể là dấu hiệu của ưu/nhược riêng chứ không phải vô dụng.
+- B1, B2, B3 cũng ra một harness cho mọi task. B3 có truy hồi theo task, nhưng thứ được truy hồi là bộ nhớ, không phải phiên bản thành phần.
+- Ý gần nhất đã có là I-06 (thư viện thành phần, chọn ghép kiểu Caruana), nhưng I-06 chọn một tổ hợp cố định. Ý này chọn theo từng task. `docs/idea_v3.md` P5 (router theo task) mới chỉ dừng ở mức bật/tắt cơ chế, chưa có nhiều phiên bản cho cùng một thành phần.
+
+**Ràng buộc phải giữ.**
+- Mọi phiên bản do pipeline tự tạo, bắt đầu từ H0. Không viết tay phiên bản nào.
+- Bộ chọn chỉ dùng thông tin có lúc chạy: văn bản đề bài và/hoặc tín hiệu ở vài bước đầu của lượt chạy. Không dùng ID task, tên test hay tên file benchmark. Luật chọn có dạng `điều kiện -> phiên bản`.
+- Bộ chọn học trên train, được chọn và kiểm trên val. Không chạm test.
+- Khi không chắc, dùng phiên bản mặc định (harness hiện tại).
+
+**Cách thử, rẻ nhất trước.**
+1. **Trần trên, không tốn lời gọi mới.** Từ các lượt rẽ nhánh đã lưu (mỗi ứng viên so với H0 trên cùng task), tính: nếu mỗi task được chọn đúng phiên bản tốt nhất thì điểm val tăng bao nhiêu. Nếu trần này nhỏ, dừng ở đây.
+2. **Bộ chọn đơn giản.** So ba cách: (a) task gần nhất theo văn bản đề bài; (b) tín hiệu ở vài bước đầu; (c) LLM đọc mô tả ưu/nhược của từng phiên bản (pipeline tự viết từ thắng/thua đã đo) rồi chọn. So với phiên bản đơn tốt nhất trên val, ghép cặp theo task.
+3. Nếu thắng rõ trên val: chạy test, so ghép cặp theo task với H0, B1, B2, B3 như §38 của `docs/luna_results.md`.
+
+**Rủi ro.**
+- Ít dữ liệu cho mỗi task (TB2 có ít task), nên bộ chọn dễ học nhầm nhiễu. Một lần thắng trên một task có thể là may. Cần nhiều lượt cho mỗi cặp (task, phiên bản).
+- Nếu chọn dựa vào vài bước đầu thì phải đổi phiên bản giữa chừng hoặc chạy lại từ đầu, làm tăng chi phí.
+- Số tổ hợp tăng nhanh theo số thành phần. Nên chọn từng thành phần một, hoặc chỉ giữ vài phiên bản mỗi thành phần.
+
+### Kết quả thử I-42, bước 1–2 (2026-12-17, không gọi model)
+
+Dữ liệu: các phiên bản harness mà pipeline B4 đã tự tạo từ H0 và đã chạy đủ trên val (các "ứng viên vòng đấu cuối":
+thay đổi vòng lặp agent, verifier, văn bản bài học, bản đã tỉa, bản ghép) cùng với H0. Bỏ các cơ chế viết tay
+(`control_n*`, `giveup_*`, `end_review`, `metacog`). Chỉ giữ phiên bản có ít nhất 2 lượt trên mọi bài val.
+Script: `scripts/i42_oracle.py`, `scripts/i42_interact.py`, `scripts/i42_select.py`.
+
+| | TB2 (v9) | AppWorld (b4v8i) | BCP (b4v8) |
+|---|---|---|---|
+| số bài val / số phiên bản | 10 / 15 | 30 / 24 | 30 / 14 |
+| H0 | 0.680 | 0.841 | (H0 chỉ có 1 lượt val) |
+| Một phiên bản tốt nhất (chọn trên chính val) | 0.774 | 0.967 | 0.373 |
+| Trần chọn theo bài, chọn trên chính val (lạc quan) | 0.849 | 0.991 | 0.513 |
+| **Chọn theo bài bằng 1 lượt, chấm bằng lượt khác, trừ "một phiên bản tốt nhất" chấm cùng cách** | +0.030 [−0.073..+0.128] | **−0.040** [−0.081..−0.001] | +0.043 [−0.017..+0.117] |
+| Có thật "phiên bản hợp với bài" không (độ lặp lại giữa hai lượt) | yếu (p≈0.05) | có (p<0.01) | chưa thấy (p≈0.16) |
+| Bộ chọn đọc đề bài (k bài gần nhất theo chữ), trừ "một phiên bản tốt nhất" | +0.01 [−0.10..+0.12] | −0.09..−0.11 (bản thận trọng: 0) | +0.02..+0.03 [−0.04..+0.10] |
+
+Cách đọc:
+- Trần lạc quan trông lớn (TB2 +0.17 so với H0) nhưng phần lớn là nhiễu: chọn "phiên bản thắng trên bài này" bằng một
+  lượt rồi chấm bằng lượt khác thì gần như không hơn việc dùng một phiên bản tốt nhất cho mọi bài.
+- Ở AppWorld có ưu/nhược theo bài thật, nhưng phiên bản tốt nhất đã ở khoảng 0.95 nên không còn chỗ.
+- Bộ chọn đọc đề bài không học được bài nào hợp phiên bản nào với 10–30 bài val.
+- Theo luật dừng ghi ở trên ("nếu trần này nhỏ, dừng ở đây"): **dừng với các phiên bản hiện có.**
+
+Vì sao có thể chưa công bằng với ý tưởng:
+- Các phiên bản đem thử đều là ứng viên vòng đấu cuối, tức là đã được chọn vì *trung bình* tốt, nên chúng giống
+  nhau. Ý tưởng cần các phiên bản *chuyên* (thắng ở nhóm bài này, thua ở nhóm kia). Pipeline hiện bỏ đúng những ứng
+  viên như vậy (kết quả lẫn lộn) trước khi chạy đủ trên val, nên chưa có dữ liệu cho chúng.
+- Cơ chế GUARD của B4 đã là một dạng "chọn theo tín hiệu ở giữa lượt chạy" (trigger quyết định lúc nào dùng phản
+  ứng khác), nên cách (b) trong kế hoạch phần lớn đã có sẵn trong harness.
+
+Thử tiếp (tốn lượt chạy, chỉ làm nếu người dùng muốn): cho pipeline giữ các ứng viên có kết quả lẫn lộn rõ trên train
+(thắng nhiều và thua nhiều), chạy đủ chúng trên train và val, rồi lặp lại bước 1–2. Nếu bước 1 làm lại cho thấy trần
+trung thực rõ hơn 0, mới làm bộ chọn.
+
+### I-42, thử nghiệm với phiên bản chuyên (người dùng duyệt 2026-12-17). Ghi trước, trước khi có số.
+
+**Benchmark:** AppWorld. Lý do: đây là nơi bước 1 thấy "phiên bản hợp với bài" là có thật, và lượt chạy b4v8i có nhiều
+ứng viên kết quả lẫn lộn rõ (thắng và thua cùng lớn trên 64 nhánh train). Mỗi lượt chạy khoảng 50 giây, nên chạy được
+song song với v9 trên TB2.
+
+**Thư viện phiên bản (pipeline tự làm, không chọn tay):**
+- Mặc định: `c2_a2`, harness hiện tại của b4v8i sau vòng 1 (H0 + c2).
+- Phiên bản chuyên: các ứng viên vòng 2–3 của b4v8i dựng trên cùng gốc đó, có sàng lọc ≥32 nhánh. Xếp theo
+  min(W, L) giảm dần, rồi W+L giảm dần, lấy 5 đầu: `c12_rev_a3` (W16 L16), `c10_a2` (W15 L15), `c17_a3` (W16 L13),
+  `c14_a2` (W13 L13), `c11_a3` (W13 L11).
+
+**Giai đoạn A (train, 50 bài, mỗi phiên bản 2 lượt, 600 lượt):** `scripts/i42_runs.py`. Đo trên train:
+- (a) độ lặp lại của "phiên bản hợp bài" giữa hai lượt (`i42_interact.py`), p hoán vị;
+- (b) chọn theo bài bằng 1 lượt, chấm bằng lượt kia, trừ một phiên bản tốt nhất (`i42_oracle.py`);
+- (c) bộ chọn đọc đề bài (kNN, k=5, giấu cả kịch bản) trừ một phiên bản tốt nhất, chia theo lượt (`i42_select.py`).
+- **Qua** nếu (a) p<0.05 **và** (c) trung bình ≥ +0.03 điểm. Nếu không qua: dừng, ghi kết quả âm, không chạy val.
+
+**Giai đoạn B (val, 30 bài, chỉ khi A qua):**
+- Bộ chọn học trên toàn bộ lượt train, chọn một phiên bản cho mỗi bài val chỉ từ đề bài.
+- So với phiên bản đơn tốt nhất trên train, mỗi bên 3 lượt trên mọi bài val, ghép cặp theo bài.
+- **Nhận** nếu hiệu ≥ +0.03 và p hoán vị một phía < 0.10. Chỉ khi nhận mới bàn tới test.
+
+Ghi chú: đây là phép thử cơ chế của ý tưởng. Gốc `c2_a2` không phải harness cuối của AppWorld (b4v8i cuối là bản ghép
+l1a2+l1b2 sau vòng chữ ký), nên số ở đây không so trực tiếp với bảng §38.
+
+### I-42, kết quả giai đoạn A (2026-12-17): **không qua, dừng, không chạy val**
+
+600/600 lượt, 0 lỗi máy. Số bài giải được (lượt 1 / lượt 2, trên 50): mặc định 36/41, c12 43/37, c10 40/35, c17 41/45,
+c14 41/40, c11 41/39. Cùng một phiên bản mà hai lượt lệch tới 6 bài.
+
+| Phép đo (ghi trước) | Kết quả | Ngưỡng | Đạt? |
+|---|---|---|---|
+| (a) "phiên bản hợp bài" lặp lại giữa hai lượt | cov −0,0017, p≈0,88 | p<0,05 | không |
+| (b) chọn theo bài bằng 1 lượt, chấm bằng lượt kia, trừ một phiên bản tốt nhất | −0,031 [−0,068; +0,010] | (chỉ báo) | — |
+| (c) bộ chọn đọc đề bài kNN k=5, trừ một phiên bản tốt nhất | −0,010 (giấu kịch bản); +0,001 (chia theo lượt) | ≥ +0,03 | không |
+
+Bản thận trọng (chỉ đổi khi hàng xóm nghiêng rõ) luôn trùng với một phiên bản tốt nhất (+0,000).
+
+**Kết luận.** Với các phiên bản pipeline tự làm và có kết quả lẫn lộn trên train, không thấy "phiên bản này hợp với
+nhóm bài kia" vượt qua nhiễu giữa các lượt. Kết quả "thắng nhiều, thua nhiều" ở sàng lọc là nhiễu của từng lượt, không
+phải ưu/nhược riêng theo bài. Điều này khớp với bước 1–2 (AppWorld b4v8i: −0,040) và với đo độc lập của B (B-0104: thua
+một phiên bản đơn ở 21/23 phép đo). Ý tưởng I-42 dừng ở đây cho các thành phần pipeline hiện tạo ra.
+
+Phát hiện phụ, không phải kết luận: trên train, cả 5 phiên bản chuyên đều hơn bản mặc định (điểm graded 0,918–0,953 so
+với 0,911; c17 cao nhất). Các phiên bản này đã được chọn từ sàng lọc trên chính các bài train, nên đây là số trong mẫu.
+Nó gợi ý rằng ngưỡng nhận ở vòng lõi có thể đang bỏ sót vài ứng viên tốt, nhưng cần đo trên val mới nói được.
+
+### I-42b. Chọn phiên bản theo nhóm bài, trên bộ trộn ba benchmark (người dùng đề xuất thử lại, 2026-12-18)
+
+Sửa đúng chỗ làm I-42 thất bại (§I-42 giai đoạn A: chênh lệch theo từng bài chủ yếu là may rủi của mỗi lượt):
+- Chọn theo **nhóm** bài (pipeline tự gom từ chữ của đề bài), không theo từng bài: mỗi nhóm có vài chục bài nên may rủi
+  của từng lượt bị trung bình bớt.
+- Giữ cả bản "chuyên nhóm": sửa thắng rõ trên các nhánh rẽ train của một nhóm dù không thắng trung bình, kiểm trên val
+  của chính nhóm đó.
+- Nhận theo cùng luật với vòng đua cuối của B4 (ngưỡng hiệu chỉnh theo null, không giải trọn ít hơn), rồi xác nhận
+  trên lượt mới.
+- Thử ở nơi nhóm bài khác nhau thật: train một harness cho cả BCP + AppWorld + TB2 (bộ trộn). Ghi trước ở
+  `docs/luna_results.md` §40; code `scripts/i42b_route.py`, `h0/route.py`.
+- Kiểm offline trước khi chạy: nhóm học từ chữ đề bài ra k = 3 và trùng đúng ba bộ bài. Vậy trên bộ trộn, I-42b thực
+  chất là "chọn phiên bản theo loại bài", học tự động.
+
+### I-42c. Ghép, không định tuyến: F làm thân chung + một sửa đổi chỉ bật cho một nhóm (2026-12-18)
+
+Hình thành qua phản biện với Gemini 4 Neon (3 vòng). Gemini bác 4 hướng đầu (gom bài theo kết quả, chọn giữa chừng,
+khử nhiễu từng ô, thưởng bản chuyên) vì đều chia theo may rủi hoặc cần quá nhiều lượt. Hướng còn lại:
+- Giữ harness cuối F của B4 cho mọi bài; ghép một sửa đổi B4 đã sàng, chỉ bật cho bài thuộc một nhóm.
+- Nhận theo cặp nhánh rẽ / nguồn trên lượt val mới, kiểm dấu chính xác, chia ngưỡng cho số ứng viên, đòi lên ở nhiều
+  bài và nhiều lượt.
+- Đối chứng: cùng sửa đổi nhưng bật cho mọi bài, để biết việc chặn theo nhóm có cần thật không.
+- Tên Gemini gợi ý: "Scoped Counterfactual Synthesis". Ghi trước ở `docs/luna_results.md` §41; code
+  `scripts/i42c_graft.py`.
+
+### I-42d (dự phòng, nếu I-42c không nhận nhóm nào). Tách một chỗ của harness ngay trong lúc tìm (gợi ý của Gemini, vòng 4)
+
+- Khi một sửa đổi vừa sàng xong thắng rõ ở một nhóm (thắng − thua ≥ 2) mà thua ở nhóm khác (≤ −1), pipeline yêu cầu
+  bộ đề xuất viết lại đúng chỗ đó chỉ cho nhóm thắng (câu nhắc chỉ nói sửa đổi áp dụng ở đâu, không nói phản ứng thế
+  nào), rồi kiểm ngay "harness hiện tại + sửa đổi chỉ bật cho nhóm đó" như B4 đang kiểm.
+- Kiểm loại trước, không gọi model, trên log B4 trộn đã xong: chỉ làm nếu tỉ lệ xung đột (bước 7 của §41) có ≥ 3 sửa
+  đổi hoặc ≥ 10%; nếu không, bỏ hướng tách theo nhóm.
+
+### I-42e. Cứu sửa đổi bị loại: thành phiên bản thứ hai, chỉ bật ở nơi nó thắng (phản biện vòng 5–7 với Gemini, 2026-12-18)
+
+Từ kết quả §42: trong một bộ bài, sửa đổi duy nhất đổi dấu thật là một sửa đổi B4 đã loại vì có hại trung bình, nhưng
+mạnh đúng ở chỗ harness hiện tại yếu. Ý tưởng của người dùng ("nhiều phiên bản cho một thành phần, chọn theo bài")
+trở thành: giữ sửa đổi đó như phiên bản thứ hai, kèm một điều kiện bật do pipeline tự viết và tự kiểm.
+- **Quan hệ với ý tưởng gốc:** nếu sửa đổi rẽ ở lần gọi model đầu tiên, điều kiện chỉ đọc được đề bài, tức là chọn
+  phiên bản theo bài (I-42 gốc). Rẽ giữa chừng thì điều kiện là công tắc theo trạng thái. Trên dữ liệu đã có, mọi sửa
+  đổi được kiểm đều rẽ giữa chừng (tỉ lệ rẽ ở lần gọi đầu = 0), nên chưa được nói là đã làm được trường hợp theo bài.
+- **Các bước (đều tự động, không viết tay):**
+  1. Kiểm đổi dấu (§42, chia theo lượt đã lưu) trên các sửa đổi bị loại, dùng nhánh rẽ trên **train**. Cần q ≤ 0,10,
+     A ≥ 0,03, ≥ 4 bài "lên" khác nhau.
+  2. Giữ nguyên phần phản ứng của sửa đổi; bộ đề xuất chỉ viết điều kiện bật (đúng/sai), được xem trạng thái ở bước rẽ
+     của các lượt "lên" và "xuống" (câu nhắc chỉ nói nơi cần bật, không nói phản ứng). Tối đa 3 vế; cấm chữ chỉ xuất
+     hiện ở ≤ 2 bài train. Thêm một điều kiện thứ hai không cần bộ đề xuất: ngưỡng trên độ yếu dự đoán của harness hiện
+     tại tại trạng thái đó.
+  3. Kiểm chéo theo bài, không gọi model: viết điều kiện trên 2/3 số bài train, phát lại trên 1/3 còn lại. Giá trị dự
+     tính = trung bình (có chạm) × d cũ ≥ +0,03; tỉ lệ chạm nhầm bài "xuống" ≤ 0,10; Fisher p ≤ 0,05. Không viết lại điều
+     kiện sau khi qua.
+  4. Xác nhận trên lượt val mới của F (dùng chung nguồn với I-42c): ≥ 6 cặp chạm, ≥ 3 bài; kiểm dấu chính xác
+     p ≤ 0,05 / M (M ≤ 3); D ≥ 0,04 (≥ 0,10 khi bộ có 10 bài val); bài lên ≥ 3, lên − xuống ≥ 2, xuống ≤ 1 (= 0 khi 10
+     bài); d dương ở ≥ một nửa số lượt. Qua thì vào vòng đua cuối như mọi bản dự thi.
+- **Luật dừng:** dừng nếu < 2 sửa đổi bị loại qua bước 1 (gộp ba bộ bài), hoặc không điều kiện nào qua bước 3 (khi đó
+  chưa tốn lượt chạy val nào); dừng nếu không bản nào qua bước 4 hoặc không bản nào sống qua vòng đua và cắt tỉa.
+- **Chạy thử trên log B4 trộn khi xong:** FEC của B4 chạy trên val, nên bước 1 cần nhánh rẽ train mới: khoảng 120 nhánh
+  ngắn cho mỗi sửa đổi, tối đa 2 sửa đổi; bước 4 khoảng 30–60 nhánh ngắn.
+- **Bổ sung sau vòng 8 (ghi trước khi chạy):**
+  - **Điều kiện chỉ đọc đề bài** (sửa đổi rẽ ở lần gọi đầu): không được dùng chữ của đề bài hay tên công cụ (đó là
+    thực thể của benchmark). Chỉ dùng đặc trưng cấu trúc: số từ, số câu, số dòng, số dấu hỏi, số con số; số công cụ, độ
+    dài mô tả công cụ; tối đa 5 trục SVD của chữ đề bài, học trên train rồi đóng băng. Tối đa 2 vế dạng ngưỡng một
+    phía (không dùng khoảng hẹp a < x < b). Phải bật ở ≥ 15% và ≥ 5 bài train. Với dạng này pipeline tự dò ngưỡng,
+    không cần bộ đề xuất.
+  - **Nguồn train chọn theo kết quả** (sàng của B4 cố ý lấy cả lượt trượt và lượt giải): phép kiểm đổi dấu vẫn đúng vì
+    chỉ so nhánh sửa với nhánh đối chứng cùng trạng thái. Nhưng A và giá trị dự tính phải cân lại theo tỉ lệ thật của
+    từng nhóm (trượt / giải). Khi chia nửa theo lượt đã lưu thì chia ngẫu nhiên trong từng nhóm, không để một nửa toàn
+    lượt trượt.
+  - **Muốn nói là "chọn theo bài" thật (mịn hơn chọn theo bộ bài)** thì phải đủ cả 3 điều: (1) trong một bộ bài, điều
+    kiện bật ở 15–85% số bài; (2) trên riêng bộ bài đó, F + sửa đổi có điều kiện qua bước 4 và hơn F trên test; (3) trên
+    bộ bài đó, nó hơn chính sửa đổi ấy bật cho cả bộ bài (tức là hơn I-42c).
+  - **Nếu mọi điều kiện ở lần gọi đầu đều chỉ là nhận biết bộ bài:** báo thẳng là chọn theo bài trong một bộ bài không
+    làm được ở lần gọi đầu. Khi đó kết luận: xung đột giữa các loại bài tách được ngay từ đầu (I-42c), còn khác biệt
+    trong một loại bài chỉ phát hiện và bật được giữa chừng, theo trạng thái lượt chạy.
+- **Tên gợi ý (Gemini):** "Counterfactual Harness Optimization: Verifying Code Edits and Contrastive Component Gates
+  Under Rollout Noise". Gemini lưu ý: nếu chỉ cứu được 1 sửa đổi ở 1 bộ bài, người phản biện sẽ coi đây là biến thể nhỏ
+  của GUARD.
+
+### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
+
+Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
+lệ giải. Mỗi lần nhận một sửa đổi tốn thêm vài chục phần trăm, cộng dồn qua nhiều vòng; còn sửa đổi giúp rẻ hơn thì
+không bao giờ được nhận.
+- (a) Nhận cả sửa đổi rẻ hơn ≥ 10% mà tỉ lệ giải không kém hơn có ý nghĩa (phép kiểm không kém hơn trên nhánh rẽ ghép
+  cặp). Khi tỉa, bỏ thành phần nào bớt được ≥ 10% token mà không mất tỉ lệ giải có ý nghĩa.
+- (b) Sửa đổi tốn thêm gấp m lần phải thắng mức mà chính F đạt được nếu dùng số token đó để chạy lại, ước từ tỉ lệ
+  giải từng bài của F trên val: 1 − (1 − p)^m. Lưu ý của tôi: công thức này giả định biết lần chạy lại nào đúng, nên
+  là cận trên, quá khắt khe với bài không tự kiểm được đáp án. Còn phải phản biện thêm.
+- **Sau vòng 10:** bỏ (b) vì đó là "chạy lại và biết lần nào đúng", cả ba benchmark đều không có cách kiểm đáp án lúc
+  chạy. So với "F được cho thêm token" cũng không dùng được: tăng giới hạn bước vô ích khi F tự dừng sớm, còn chọn giữa
+  nhiều lần chạy thì cần viết tay một câu nhắc chấm điểm (trái luật). Hướng chọn: giữ một tập Pareto (tỉ lệ giải, token)
+  trên val. Nhận cả sửa đổi rẻ hơn ≥ 10% mà điểm val không giảm. Để chọn một harness chính: bắt đầu từ bản chính xác
+  nhất, lần lượt bỏ thành phần tốn token nhất nếu bỏ đi bớt ≥ 10% token mà điểm val không giảm. Không dùng luật "bản rẻ
+  nhất không kém có ý nghĩa": với 10–30 bài val, kém 6–10 điểm vẫn "không có ý nghĩa", nên luật đó sẽ quay về H0.
+- **Sau vòng 11, luật nhận một sửa đổi giúp rẻ hơn (trên các cặp nhánh rẽ ghép cặp):**
+  - Không tính phần tiết kiệm ở cặp bị kém đi (đang giải thành không giải). Nhờ vậy sửa đổi "bỏ cuộc sớm" không được
+    cộng điểm tiết kiệm.
+  - Chi phí: kiểm hoán vị lật dấu theo bài, một phía, trên phần tiết kiệm hợp lệ, p ≤ 0,05 / M, và tiết kiệm ≥ 5% toàn
+    harness.
+  - Tỉ lệ giải: số cặp lên ≥ số cặp xuống; số cặp xuống ≤ 1 (= 0 khi bộ chỉ có 10 bài val); cận dưới 95% của thay đổi
+    tỉ lệ giải > −δ. δ = 0,2 × (điểm val của F − điểm val của H0), tức giữ ít nhất 80% phần F đã thắng H0 (quy ước
+    quen dùng trong kiểm không kém hơn; vẫn là một con số chọn trước, ghi rõ). Lưu ý: với N cặp tổng cộng, cận dưới
+    không thể tốt hơn khoảng −3/N, nên cần đủ lượt để 3/N < δ.
+- **Khi tỉa lần lượt:** so với bản chưa tỉa cố định (không chỉ với bước trước) và dừng khi tổng thay đổi < 0 hoặc cận
+  dưới ≤ −δ; Bonferroni theo số thành phần đã thử; phát lại khô lại sau mỗi lần bỏ; cuối cùng kiểm lại một lần trên val
+  mới. Giới hạn đã biết: không bắt được cặp thành phần chỉ thừa khi đi cùng nhau.
+- **Câu nói điểm mới (Gemini đồng ý là công bằng):** chi phí kiểm chứng mỗi sửa đổi tỉ lệ với vùng nó chạm, cho cả tỉ lệ
+  giải lẫn chi phí. Phải nói "mỗi sửa đổi", không nói tổng ngân sách tìm kiếm (tổng của B4 vẫn cao hơn baseline).
+- Trên test (lần sau): vẽ đường tỉ lệ giải theo token cho H0, bản đã tỉa, bản chính xác nhất, B1–B3, và H0 với mức suy
+  nghĩ cao hơn, để biết B4 có hơn việc chỉ cho model nghĩ nhiều hơn không.
+- Không đổi cấu hình của B4 trộn đang chạy; chỉ dùng cho lần chạy sau.
+
+### Công trình gần nhất (Gemini nêu, đã tra arXiv có thật, 2026-12-18; chưa đọc toàn văn)
+
+- Meta-Harness (2603.28052), VERSE (2610.02616): sửa harness rồi chạy lại cả lượt; VERSE có phát lại lỗi để chẩn đoán.
+- Causal Agent Replay (2606.08275), AgenTracer, Who&When: phát lại phản thực tế để tìm bước gây lỗi, không dùng làm
+  phép kiểm chấp nhận sửa đổi.
+- The Replay Gap (2608.08239): nhánh rẽ có đối chứng, nhưng để kiểm bộ đánh giá bộ chuyển model.
+- Đã đọc tóm tắt và phần phương pháp (2026-12-18):
+  - Causal Improvement Graph (2610.05039): đồ thị bằng chứng, giả thuyết, can thiệp, kết quả thay cho lịch sử trong
+    prompt. Nhãn kết quả chỉ dẫn hướng lập kế hoạch; harness cuối chọn theo điểm val. Trung bình 5 lần chạy, không có
+    phép kiểm thống kê, tác giả tự nói chênh lệch cỡ 1–2 điểm so với độ lệch cỡ 1 điểm. Có AppWorld và TB2.
+  - HarnessEvolve (2609.00829): so lượt lỗi với lượt mẫu đúng làm sẵn bằng đáp án (cần đáp án), tìm bước lệch đầu tiên,
+    gom lỗi theo nguyên nhân, cổng chặn rò đáp án, cổng nhận: không giảm trên lô 40 bài hiện tại và giảm ≤ 2,5 điểm trên
+    2 lô trước. Mỗi ô chỉ một con số, không có độ dao động.
+  - Rethinking the Evaluation (2607.12227): bài phê bình. Cùng ngân sách, lấy mẫu song song K=5 (84,8) và sửa tuần tự
+    (83,1) hơn tiến hoá harness (73,0) trên TB 2.1; trên bài giữ lại, tiến hoá harness gần như không tăng.
+- Khác biệt của B4: bước lệch của B4 không cần đáp án hay lượt mẫu (so cùng một lượt đã lưu dưới harness cũ và mới);
+  quyết định nhận dựa trên cặp nhánh sửa đổi và nhánh đối chứng từ cùng một điểm, có phép kiểm, không dựa trên điểm val
+  trung bình. Bài (2607.12227) là mối đe doạ trực tiếp: cần một nhánh cùng ngân sách trên test (đang hỏi Gemini vòng 12).
+- Điểm khác của B4 cần giữ khi viết: mỗi sửa đổi chỉ được đánh giá bằng nhánh rẽ ghép cặp từ bước đầu tiên nó gửi
+  khác, có nhánh đối chứng và ngưỡng hiệu chỉnh theo null.
+
+### I-48 SUFFIX-JUDGE (ý của B), kiểm offline trên dữ liệu TB2 của A (2026-12-17): **không qua luật giữ của B**
+
+Script của B (`scripts/suffix_judge.py`, từ 24f3d7d), luật giữ B ghi trước trong B-0111: (i) tỉ lệ hoà gộp giảm ≥ 0,20
+tuyệt đối so với chấm cả lượt trên chính các cặp đó; (ii) null cân với từng thước đo (|đúng hướng − ngược hướng| < 3 và
+p > 0,2). Dữ liệu: các ứng viên `mode:` của b4tb2v8j (c1, c4, c10) và b4tb2v9 (c3, c5), tối đa 32 cặp mỗi lần dựng,
+24 cặp null mỗi thước đo. Khoảng 500 lần chấm, không chạy agent.
+
+- b4tb2v8j (cùng cặp cho cả hai cách chấm): hoà 27/30 = 0,90 khi chấm phần sau chỗ rẽ, so với 29/30 = 0,97 khi chấm cả
+  lượt. Giảm 0,07.
+- b4tb2v9: hoà 43/61 = 0,70 (phần sau chỗ rẽ), so với 23/26 = 0,88 (cả lượt; bộ nhớ đệm chỉ có 26 cặp). Gộp hai run,
+  kể cả khi số cặp không trùng: giảm khoảng 0,16. Dưới 0,20 → (i) không đạt.
+- Null: `unvalidated_heuristic_revision` trên b4tb2v8j cho 0 đúng hướng / 6 ngược hướng → (ii) không đạt.
+- Ở những cặp không hoà, không ứng viên nào nghiêng về hướng dự đoán (ví dụ c3: 2 đúng / 5 ngược; c5: 4 / 5). Trên dữ
+  liệu của A, các kết luận INEFFECTIVE của ứng viên `mode:` không phải do thước đo mù với phần sau chỗ rẽ: code thật sự
+  không làm đổi hành vi.
+- Chỉ có 1–3/32 lượt gốc mắc lỗi *chỉ* ở trước chỗ rẽ, nên cơ chế "hoà do dựng phép đo" mà B nghi ngờ hiếm trên dữ liệu
+  này.
+
+Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số của B trên b4B8/b4B1.
+
+### I-49 EXACT-FEC: quyết định của FEC bằng kiểm dấu chính xác trên cặp ghép 1:1 (2026-12-18, cho lượt sau)
+
+- Vấn đề (đo ở §43): FEC dùng phép z trên hiệu "trung bình 4 nhánh sửa trừ 1 nhánh đối chứng". Khi chỉ vài điểm rẽ có
+  kết quả khác nhau, phép z hơi lỏng (nhận nhầm tới 0,15 ở mức danh nghĩa 0,10). Hiệu đó cũng không đối xứng khi không có
+  tác dụng (4 nhánh so với 1 nhánh ở điểm rẽ hay giải được cho dấu âm nhiều hơn dấu dương), nên không dùng kiểm dấu trên nó được.
+- Đổi trong pipeline: mỗi điểm rẽ chạy k nhánh sửa và k nhánh đối chứng, ghép 1:1, rồi kiểm dấu chính xác một phía trên các
+  cặp khác kết quả, ở mức 0,10 / số sửa đổi được chấm. Trong mô phỏng §43: nhận nhầm 0,04–0,07, nhận ra +2 điểm 0,70–0,97
+  (FEC z hiện tại: 0,52–0,89).
+- Chi phí: thêm k − 1 nhánh đối chứng mỗi điểm rẽ. Có thể dùng chung nhánh đối chứng giữa các sửa đổi rẽ cùng chỗ (như
+  B4_FEC_POOL đang làm).
+- Không chạm harness; chỉ đổi luật nhận. Kiểm trước bằng `scripts/sham_rules.py` với k = 2 để xem có giữ được độ nhạy không.
+- Cập nhật sau §43b (cùng tập bài, chi phí đo thật): kiểm dấu cặp 1:1 nhận nhầm 0,06, nhận ra +2 điểm 0,72; FEC z 0,10 và
+  0,57; lật dấu theo điểm rẽ 0,05 và 0,65. Giữ kiểm dấu cặp; dùng lật dấu theo điểm rẽ nếu thấy tác dụng đổi dấu giữa các
+  điểm rẽ (cảnh báo của Gemini vòng 14).
+- Cập nhật sau §43d (vòng 16):
+  - Thay kiểm dấu cặp bằng phép kiểm chính xác phân tầng (Cochran-Mantel-Haenszel chính xác). Mạnh ngang hoặc hơn chút,
+    không phụ thuộc cách ghép, dùng được số nhánh đối chứng khác số nhánh sửa (nên dùng được cả nhánh đối chứng đã lưu).
+  - Giữ 4 nhánh mỗi bên. Nhiều nhánh hơn làm tăng nhận nhầm khi sửa đổi chỉ ăn may trên vài bài val.
+  - Xếp hạng theo tác dụng trên toàn bộ lượt val. Kiểm "làm hỏng bài đang giải được" giữ mức 0,10, không chia.
+  - Chưa chốt: có thêm kiểm theo bài hay không. Kiểm theo bài giữ đúng mức nhưng mất độ nhạy ở sửa đổi chạm ≤ 4 bài.
+- Cập nhật sau §43e (vòng 17):
+  - Không thêm kiểm theo bài. Phép kiểm chỉ tuyên bố "có lợi thật trên các bài val này"; bộ test giữ quyết định cuối.
+  - Chia mức theo Holm.
+  - Chọn nhánh rẽ hay chạy lại cả lượt bằng độ lệch chuẩn ở cùng chi phí, ước từ dữ liệu đã lưu (`cost_x_var` trong
+    `scripts/sham_same_pop.py`), thay cho ngưỡng "chạm quá nhiều" cố định.
+- Đã cài (2026-12-19), nhánh `claude-2/i49-exact`, tắt mặc định. Chưa gộp vào nhánh đang chạy; gộp khi các lượt chạy hiện
+  tại xong.
+  - Cờ: `B4_FEC_EXACT=1` (phép kiểm chính xác trên kết quả giải/không giải, Holm, kiểm "làm hỏng bài đang giải được" ở mức
+    `B4_FEC_HARM`, không chia); `B4_FEC_CTRL_K=4` (số nhánh đối chứng mỗi điểm rẽ).
+  - Bên đối chứng ở một điểm rẽ gồm: kết quả của lượt đã lưu, mọi nhánh đối chứng mà bất kỳ sửa đổi nào rẽ ở cùng lần gọi của
+    cùng lượt đã lưu, và các nhánh đối chứng thêm. Kiểm "làm hỏng" bỏ kết quả lượt đã lưu ra, vì chính kết quả đó dùng để chọn
+    lượt.
+  - Kiểm `tests/test_b4_fec.py` (12 kiểm).
+- Phát lại trên bản ghi FEC đã lưu (`scripts/i49_replay.py` trên nhánh đó, chỉ đếm):
+  - AppWorld, 12 sửa đổi khác nhau: phép z nhận 3, phép chính xác nhận 1. Phép chính xác bác 1 sửa đổi có hại (z cũng bác).
+  - Hai sửa đổi z nhận mà phép chính xác không nhận: nhánh sửa giải 6/50, đối chứng 0/25. Chỉ có 1 đối chứng mỗi điểm rẽ
+    (kết quả lượt đã lưu), và chỉ 5 điểm rẽ cho kết quả khác. Phép chính xác cho p = 0,066, trên mức 0,033 (0,10 chia 3).
+    Phép z coi 5 điểm rẽ đó là bằng chứng chắc hơn mức thật.
+  - TB2 12, BCP 3 sửa đổi: cả hai phép đều bác hết.
+  - Vì vậy I-49 cần nhiều nhánh đối chứng mỗi điểm rẽ (`B4_FEC_CTRL_K`); chỉ dùng kết quả lượt đã lưu thì quá yếu.
+
+### I-51 MISS-TRACE: dò dòng code trên đúng các lượt sửa đổi bỏ lỡ (2026-12-19, cho lượt sau; vòng 18)
+
+- Điều kiện chạy được (precondition): sửa đổi có điều kiện đo được (`when`). Lượt chạy mà điều kiện đúng và yêu cầu gửi model
+  không đổi chiếm phần lớn số lượt điều kiện đúng (thông báo "quá hẹp" của `reach_gap`).
+- Hành động: phát lại đúng các lượt đó dưới sửa đổi với `line_trace` (đã có, đang chỉ dùng khi sửa đổi không đổi gì). Báo
+  người viết dòng nào không chạy, hàm nào không được gọi, hoặc "mọi dòng đều chạy nhưng không đến được yêu cầu". Không báo
+  chỉ tiêu % (Gemini: chỉ tiêu dẫn tới chèn chữ thừa).
+- Chi phí: không gọi model. Chỉ đổi phản hồi cho bước dựng sửa đổi, không chạm harness.
+
+### I-52 SPLIT-REFINE: học lại điều kiện của sửa đổi từ kết quả nhánh rẽ, chấm trên nửa còn lại (2026-12-19; vòng 18)
+
+- Điều kiện: sửa đổi chưa kết luận hoặc có hại; nửa học có ≥ 8 điểm rẽ thắng và ≥ 8 điểm thua, mỗi bên ≥ 4 bài.
+- Hành động: tìm điều kiện ngắn trên đặc trưng sẵn có của lượt chạy tách điểm thắng khỏi điểm thua; thu hẹp sửa đổi; chấm
+  bằng nhánh rẽ mới trên nửa lượt còn lại (chia theo bài), phép kiểm chính xác của I-49.
+- Dữ liệu hiện có: chỉ 1 sửa đổi khác nhau đạt ngưỡng (§43f). Làm sau I-49 và I-51.
+
+### I-49b SHARED-CTRL: số nhánh đối chứng chung theo số sửa đổi rẽ cùng chỗ (2026-12-19; vòng 19)
+
+- Điều kiện chạy được: phát lại khô cho biết m_s, số sửa đổi được chấm rẽ ở cùng lần gọi của cùng lượt đã lưu.
+- Hành động: rẽ chung ⌈√m_s × k⌉ nhánh đối chứng ở điểm đó, thay cho k nhánh đối chứng riêng cho mỗi sửa đổi. Mỗi sửa đổi vẫn
+  rẽ k nhánh sửa.
+- Phép kiểm vẫn chính xác, vì số nhánh chỉ phụ thuộc phát lại khô.
+- Mức có ích: AppWorld 70%, TB2 58% điểm rẽ có ≥ 2 sửa đổi rẽ cùng chỗ; BCP 0% (§43g).
+
+### I-49c TASK-GATE: thêm kiểm đảo dấu theo bài trên các bài bị chạm (2026-12-19; vòng 22, đã cài trên nhánh I-49)
+
+- Điều kiện chạy được: phép kiểm chính xác (I-49) cho qua theo Holm, và sửa đổi chạm ≥ 6 bài val (có lượt rẽ so được).
+- Hành động: tính tổng (trung bình nhánh sửa − trung bình đối chứng) của mỗi bài bị chạm. Kiểm đảo dấu một phía trên các tổng
+  đó ở α = 0,10 không chia. Không qua thì không nhận.
+- Mô phỏng (§43l): giữ độ nhạy khi chấm 8 sửa đổi (0,922). Với sửa đổi rộng, "lợi riêng vài bài" giảm từ 0,24 xuống 0,09.
+  Mất 0,10 độ nhạy khi chỉ chấm 1 sửa đổi rộng.
+- Cờ `B4_FEC_TASKGATE`, `B4_FEC_TASK_MIN`. Dùng cùng I-49 trong lượt B4 gọn.
+
+### I-53 TRAIN-BREADTH: sửa đổi phải đổi yêu cầu trên ≥ 3 bài train rồi mới lên val (2026-12-19; vòng 21)
+
+- Điều kiện chạy được: phát lại khô trên các lượt train đã lưu cho biết, với mỗi sửa đổi, những bài train mà yêu cầu gửi model
+  bị đổi.
+- Hành động: dưới 3 bài thì không đưa lên val; trả về bước dựng với thông báo "quá hẹp" kèm dò dòng (I-51) để nới điều kiện.
+- Chi phí: không gọi model. Lý do: ở TB2, phần lớn sửa đổi bị "không thử được" vì điều kiện khớp một chuỗi lỗi duy nhất.
+- Cần đo trước trên log đã lưu: bao nhiêu sửa đổi cũ qua sàn này, và trong số sửa đổi từng được nhận có cái nào bị sàn chặn.
+
+### I-54 MORE-VAL-ROLLS: thêm lượt val đã lưu của harness đang giữ khi bộ val nhỏ (2026-12-19; vòng 21)
+
+- Điều kiện chạy được: số bài val ít (TB2: 10) và tỉ lệ sửa đổi "không thử được" cao trong vòng trước.
+- Hành động: chạy thêm 6–8 lượt val của harness đang giữ một lần, dùng lại cho mọi vòng sau (FEC rẽ trên các lượt đó).
+- Giới hạn: không thêm bài mới; chỉ làm tăng số lượt chạm tới. Giữ m nhỏ mỗi vòng.
+- Kiểm offline (§43m): 12/15 sửa đổi TB2 chạm 16–60% lượt train nhưng thiếu lượt val. Đây là cách sửa chính cho TB2.
+- Đã cài trên nhánh I-49: `B4_VAL_MIN_RUNS` (0 = tắt). Lúc bắt đầu, nếu H0 có ít lượt val đã lưu hơn mức này thì chạy
+  thêm đủ số vòng val của H0 (nhãn `val_pool`) và dùng chung cho mọi vòng. Với TB2, mức 60 nghĩa là thêm 4 vòng × 10 bài.
+
+### I-55 TWO-LOOK: đo hai đợt ở bước rẽ val, bỏ sớm sửa đổi trông vô ích (2026-12-19; vòng 24–25)
+
+- Điều kiện chạy được: một vòng FEC có ≥ 2 sửa đổi được chấm bằng phép kiểm chính xác (I-49).
+- Hành động:
+  1. Đợt 1: mọi sửa đổi có 2 nhánh + 2 lượt đối chứng ở mỗi bước rẽ.
+  2. Sửa đổi có hiệu đợt 1 ≤ 0 (số thắng quan sát trừ số kỳ vọng khi không có hiệu) thì dừng, tính p = 1.
+  3. Sửa đổi còn lại thêm 4 + 4 (đối chứng riêng), kiểm trên toàn bộ.
+  4. Holm trên số sửa đổi ban đầu.
+- Mô phỏng (§43n): cùng chi phí với cổng hiện tại, nhận đúng +2 điểm tăng 0,505 → 0,642 (K = 4) và 0,427 → 0,568 (K = 8).
+  Nhận nhầm vẫn dưới α. Ở α = 0,05 vẫn hơn cổng hiện tại ở α = 0,1, nên cho phép chia α theo vòng để có cam kết cho cả lượt.
+- Đã cài trên nhánh I-49: `B4_FEC_LOOKS=2`, `B4_FEC_LOOK1`, `B4_FEC_LOOK2` (mặc định tắt). Đề xuất gốc của Gemini (đợt 2 chỉ
+  2 + 2) chỉ tiết kiệm nhánh, không tăng sức kiểm.
+
+### I-56 RUN-GATE: mọi đường nhận sửa đổi đều qua phép kiểm chính xác (2026-12-19; vòng 26)
+
+- Điều kiện chạy được: một quyết định nhận sửa đổi dựa trên lượt chạy (không qua cổng nhánh rẽ I-49).
+- Hành động: thêm phép kiểm chính xác như một điều kiện **thêm** (giao với luật cũ, chỉ bớt số lần nhận).
+  - Vòng chính: nhánh val của sửa đổi so với lượt đối chứng mới tại đúng lần gọi đó. Bonferroni trên số ứng viên của vòng
+    (thử lần lượt).
+  - Đua trong giai đoạn chữ ký lỗi và tổ hợp của nó: lượt trọn so với lượt mới của harness đang giữ, bài làm tầng. Holm
+    trên các ứng viên đua, cộng tổ hợp.
+  - Đấu loại cuối và tổ hợp: lượt trọn so với lượt val đã lưu của harness đang giữ, bài làm tầng. Holm trên các ứng viên
+    vào chung kết, cộng tổ hợp.
+  - Sửa bài học: lượt của bản sửa so với lượt của bản nó sửa.
+  - Với `B4_FEC_EXACT`, tổ hợp được chấm bằng nhánh rẽ cũng phải tự qua phép kiểm. Trước đây nó chỉ cần lớn hơn sửa đổi
+    đơn lẻ, một lỗ hổng.
+- Cam kết cho cả lượt: P(harness cuối có sửa đổi được nhận vì giải nhiều hơn mà thật ra không có hiệu tại chỗ được kiểm)
+  ≤ tổng mức α của các quyết định trong lượt.
+- Đã cài trên nhánh I-49: `B4_RUN_EXACT=1`, `B4_RUN_ALPHA` (mặc định bằng `B4_FEC_ALPHA`), mặc định tắt. Có kiểm thử cho
+  phép kiểm theo bài, phép kiểm nhánh val, và đấu loại cuối. 437 kiểm thử qua.
+- Chưa kiểm: trên log cũ, các lần đấu loại cuối đã nhận có qua phép kiểm này không (cần dựng lại lượt đối chứng).
+
+### I-57 PLACEBO: đo sai lệch do cách chạy bằng sửa đổi giả trên hệ thống thật (2026-12-19; vòng 28–29)
+
+- Điều kiện chạy được: có lượt val đã lưu của harness đang giữ; máy rảnh (không chạy cùng lượt khác).
+- Đã có kiểm A/A miễn phí (§43r): đối chứng của một sửa đổi so với đối chứng của sửa đổi khác, rút vào giờ khác. 24 sửa
+  đổi, không thấy trôi theo giờ. Máy chủ không trả lời từ bộ nhớ đệm. Còn lại hai chỗ chưa kiểm được: nạp harness từ thư
+  mục khác, và thứ tự chạy nhánh rồi mới tới đối chứng.
+- Hành động (kiểm pipeline, không đổi harness):
+  1. 8 sửa đổi giả, mỗi cái là bản sao y hệt harness đang giữ ở thư mục khác.
+  2. Mỗi sửa đổi giả lấy 20–30 lần gọi giữa lượt có kết quả lẫn lộn trong đối chứng đã lưu, ép rẽ ở đó qua đúng đường code
+     của nhánh sửa đổi. Đối chứng lấy qua đường đối chứng như thật. Cổng hai đợt I-55.
+  3. 4 sửa đổi giả chạy xen kẽ nhánh và đối chứng theo thời gian, 4 cái chạy tuần tự như pipeline.
+- Ghi trước:
+  - (a) chính: phép kiểm chính xác hai phía gộp mọi tầng của 8 sửa đổi giả. Qua nếu p > 0,05 và |hiệu trung bình| ≤ 0,02.
+  - (b) phụ: hiệu trung bình nhóm tuần tự trừ nhóm xen kẽ, kiểm hoán vị hai phía, p > 0,05.
+  - Số sửa đổi giả bị nhận chỉ để mô tả, không phải ước lượng tỉ lệ.
+- Sửa sau vòng 31: sửa đổi giả không được tính vào số đếm m của Holm. Nó được chấm theo ngưỡng α/m của vòng, nhưng
+  không làm m tăng, để không lấy bớt α của sửa đổi thật.
+- Giới hạn đã biết: 6–8 sửa đổi giả không đủ để thấy cổng nhận sai gấp 3 lần mức danh nghĩa (0,91^6 = 57% khả năng
+  không có cái nào bị nhận). Chúng chỉ dùng để kiểm đường chạy, qua phép kiểm gộp.
+- Chưa cài.
+
+### I-58 FLOOR: không rẽ nhánh và không đếm trong Holm sửa đổi không thể qua (2026-12-19; vòng 29)
+
+- Điều kiện chạy được: một vòng FEC có cổng chính xác (I-49), trước khi rút nhánh.
+- Hành động:
+  - Từ lần chạy khô, tính p nhỏ nhất mà sửa đổi có thể đạt (mọi nhánh giải, mọi đối chứng trượt), dùng số lượt dự định.
+  - Nếu p đó > α: không rẽ nhánh và bỏ khỏi số đếm của Holm.
+- Hợp lệ vì nhóm được kiểm chốt trước khi có kết quả, và sửa đổi bị bỏ không bao giờ qua được.
+- Đã cài trên nhánh I-49: `B4_FEC_FLOOR=1` (mặc định tắt). Đưa vào cấu hình lượt gọn kế tiếp.
+
+### I-59 SPLIT: chia lại bài ngoài test giữa đề xuất và xác nhận (2026-12-19; vòng 29–30): **người dùng đã đồng ý, đã cài**
+
+- Điều kiện chạy được: bước đầu của pipeline, trên tập bài ngoài test (train + val) mà mọi phương pháp đều có.
+- Quy tắc, cho từng benchmark: khi val có ít hơn `--val-min` bài, chuyển bài từ train sang val.
+  - Thứ tự chuyển là ngẫu nhiên, có hạt giống cố định.
+  - Dừng ở bài đầu tiên mà nếu chuyển thì train còn lại ít hơn `--keep-fail` lượt trượt dự kiến của H0.
+  - Không bỏ qua bài nào, nên kết quả chạy không quyết định bài nào được chuyển.
+- Đã cài trên nhánh I-49: `scripts/resplit_mixed.py`. Script ghi một bảng bài **mới** (`MIXED_TASKS=.../tasks_i59.json`);
+  bảng đang dùng không bị đổi.
+  - Bài đã chuyển vẫn chạy theo cách chia gốc của benchmark.
+  - `mixed_exec` chạy lần lượt các nhóm của cùng một benchmark, nên không chạy nhiều lượt cùng lúc hơn trước.
+  - Có kiểm thử; 442 kiểm thử qua.
+- Kết quả trên dữ liệu trộn (người dùng đã đồng ý 28/20):
+  - TB2: train 38 / val 10 thành 28 / 20. AppWorld và BCP giữ nguyên. Bộ test giữ nguyên.
+  - Với ngưỡng 15 lượt trượt, quy tắc dừng ở 29 / 19. Tôi hạ ngưỡng xuống 14 để khớp cách chia người dùng đã đồng ý; chỉ
+    dùng kết quả H0 trên train, không dùng test.
+- Báo cho công bằng:
+  - chạy lại B3 với cùng bảng bài;
+  - báo riêng AppWorld + BCP (hai bộ giữ nguyên cách chia).
+- Dấu hiệu sai: tỉ lệ đề xuất TB2 qua sàng lọc giảm hơn 25% so với các lượt TB2 trước.
+
+### I-60 STACK-MEMBERS: tổ hợp các sửa đổi đã qua chỉ cần kiểm "không tệ rõ" (2026-12-19; vòng 30)
+
+- Điều kiện chạy được: một tổ hợp (giai đoạn chữ ký lỗi hoặc đấu loại cuối) mà mọi thành phần đã tự qua phép kiểm chính
+  xác (I-56 bật).
+- Hành động:
+  - Tổ hợp không cần phép kiểm tăng riêng và không chiếm chỗ trong nhóm Holm của quyết định đó.
+  - Thay vào đó là kiểm "không tệ rõ" không chia α, ở mức `B4_FEC_HARM`: bằng nhánh rẽ nếu tổ hợp được chấm bằng nhánh
+    rẽ, bằng lượt trọn chia tầng theo bài nếu không.
+  - Các luật cũ giữ nguyên.
+- Cam kết cho cả lượt không đổi, vì tổ hợp không thêm sửa đổi nào chưa kiểm. Mục đích là tăng tổng lợi của harness cuối.
+- Đã cài trên nhánh I-49: `B4_STACK_MEMBERS=1` (mặc định tắt). Có kiểm thử.
+
+### I-61 COST-GUARD: không nhận harness tốn token rõ hơn 1,25 lần harness gốc (2026-12-19; vòng 31)
+
+- Điều kiện chạy được: mọi chỗ nhận một sửa đổi (vòng chính, sửa đổi chấm bằng nhánh rẽ, đua, tổ hợp, đấu loại cuối, sửa
+  bài học), khi có số token của các lượt val.
+- Hành động:
+  - Với mỗi bài val, lấy số token trung bình mỗi lượt của harness mới. Với sửa đổi chấm bằng nhánh rẽ, lượt nó chạm lấy
+    token của nhánh rẽ, lượt khác giữ token của lượt đã lưu.
+  - So với số token của harness gốc (H0) trên cùng bài: kiểm lật dấu một phía theo bài, tổng (E − 1,25·C) > 0.
+  - Nếu p ≤ 0,10 (không chia α): không nhận.
+- Hợp lệ vì luật này chỉ bỏ bớt sửa đổi, không tốn α, không nằm trong Holm (giống kiểm "không tệ rõ").
+- Mốc là harness gốc, không phải harness đang giữ, nên giới hạn áp cho harness cuối và không cộng dồn qua các lần nhận.
+- Ngưỡng 1,25 lấy từ mốc báo cáo token đã ghi trước ở vòng 5, không chỉnh theo dữ liệu.
+- Lý do: lượt trộn đang chạy đã nhận một sửa đổi làm lượt chạy dài tới giới hạn bước. Trên train: số bước 9,4 → 84,6
+  (32/32 nhánh tăng), số lần gọi mô hình 9,5 → 147. Trên val, cả harness tốn 5,5 lần token của H0 (BCP 16,8 lần, TB2 7,3
+  lần, AppWorld không bị chạm). Luật này chặn nó với p ≈ 0.
+- Kiểm trên 27 sửa đổi đã chấm ở các lượt cũ: tỉ lệ token ở lượt bị chạm có trung vị 1,16; luật chặn 6 cái. Cái duy nhất
+  có p tăng ≤ 0,1 có tỉ lệ 0,92, không bị chặn.
+- Đã cài trên nhánh I-49: `B4_COST_GUARD=1` (mặc định tắt; `B4_COST_R=1.25`, `B4_COST_P=0.1`). Có kiểm thử (445 qua).
+
+### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
+
+- Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ
+  hay giải" tới 0,08–0,18. Chỉ xem lại nếu có cách giữ cả độ nhạy lẫn tỉ lệ nhận nhầm.

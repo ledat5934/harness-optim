@@ -1,0 +1,357 @@
+=== MH frontier test eval 2026-11-29T07:02:40Z ===
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+OK: agents.verified_finish_gate:AgentHarness
+agent:       agents.verified_finish_gate:AgentHarness
+environment: docker
+task_set:    test
+model:       openai/cx/gpt-6-luna-low
+concurrent:  4
+runs:        1
+timeout:     14400s
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[92m07:03:02 - LiteLLM:WARNING[0m: core_helpers.py:112 - Unmapped finish_reason 'failed', defaulting to 'stop'
+⠋  7/15 Mean: 0.286 ━━━━━━━━━━━━━━━━━━╸                      0:09:16 0:00:33╭───────────────────── Traceback (most recent call last) ──────────────────────╮
+│ /home/user/harness-optim/third_party/meta-harness/reference_examples/termina │
+│ l_bench_2/.venv/lib/python3.12/site-packages/harbor/cli/jobs.py:1568 in      │
+│ start                                                                        │
+│                                                                              │
+│   1565 │   # `_run_job` itself prints the summary + invokes the upload       │
+│        finalize                                                              │
+│   1566 │   # (when --upload is set) so everything stays on one event loop.   │
+│        See                                                                   │
+│   1567 │   # the long comment in `HarborHubUploadPlugin.on_job_end` for why  │
+│        this matters.                                                         │
+│ ❱ 1568 │   job, job_result = run_async(_run_job())                           │
+│   1569 │                                                                     │
+│   1570 │   if export_traces:                                                 │
+│   1571 │   │   from harbor.utils.traces_utils import export_traces as        │
+│        _export_traces                                                        │
+│                                                                              │
+│ /home/user/harness-optim/third_party/meta-harness/reference_examples/termina │
+│ l_bench_2/.venv/lib/python3.12/site-packages/harbor/cli/utils.py:62 in       │
+│ run_async                                                                    │
+│                                                                              │
+│    59 │   """                                                                │
+│    60 │   if sys.platform == "win32":                                        │
+│    61 │   │   return asyncio.run(coro,                                       │
+│       loop_factory=asyncio.ProactorEventLoop)                                │
+│ ❱  62 │   return asyncio.run(coro)                                           │
+│    63                                                                        │
+│    64                                                                        │
+│    65 def parse_kwargs(kwargs_list: list[str] | None) -> dict[str, Any]:     │
+│                                                                              │
+│ /usr/lib/python3.12/asyncio/runners.py:194 in run                            │
+│                                                                              │
+│   191 │   │   │   "asyncio.run() cannot be called from a running event       │
+│       loop")                                                                 │
+│   192 │                                                                      │
+│   193 │   with Runner(debug=debug, loop_factory=loop_factory) as runner:     │
+│ ❱ 194 │   │   return runner.run(main)                                        │
+│   195                                                                        │
+│   196                                                                        │
+│   197 def _cancel_all_tasks(loop):                                           │
+│                                                                              │
+│ /usr/lib/python3.12/asyncio/runners.py:118 in run                            │
+│                                                                              │
+│   115 │   │                                                                  │
+│   116 │   │   self._interrupt_count = 0                                      │
+│   117 │   │   try:                                                           │
+│ ❱ 118 │   │   │   return self._loop.run_until_complete(task)                 │
+│   119 │   │   except exceptions.CancelledError:                              │
+│   120 │   │   │   if self._interrupt_count > 0:                              │
+│   121 │   │   │   │   uncancel = getattr(task, "uncancel", None)             │
+│                                                                              │
+│ /usr/lib/python3.12/asyncio/base_events.py:687 in run_until_complete         │
+│                                                                              │
+│    684 │   │   if not future.done():                                         │
+│    685 │   │   │   raise RuntimeError('Event loop stopped before Future      │
+│        completed.')                                                          │
+│    686 │   │                                                                 │
+│ ❱  687 │   │   return future.result()                                        │
+│    688 │                                                                     │
+│    689 │   def stop(self):                                                   │
+│    690 │   │   """Stop running the event loop.                               │
+│                                                                              │
+│ /home/user/harness-optim/third_party/meta-harness/reference_examples/termina │
+│ l_bench_2/.venv/lib/python3.12/site-packages/harbor/cli/jobs.py:1521 in      │
+│ _run_job                                                                     │
+│                                                                              │
+│   1518 │   │   │   )                                                         │
+│   1519 │   │   │   await hub_plugin.on_job_start(job)                        │
+│   1520 │   │                                                                 │
+│ ❱ 1521 │   │   job_result = await job.run()                                  │
+│   1522 │   │                                                                 │
+│   1523 │   │   # Print the run summary BEFORE plugin and Harbor Hub finalize │
+│        so users                                                              │
+│   1524 │   │   # see results even if downstream operations fail.             │
+│                                                                              │
+│ /home/user/harness-optim/third_party/meta-harness/reference_examples/termina │
+│ l_bench_2/.venv/lib/python3.12/site-packages/harbor/job.py:803 in run        │
+│                                                                              │
+│   800 │   │   │   │   │   │   completed=n_existing,                          │
+│   801 │   │   │   │   │   )                                                  │
+│   802 │   │   │   │   │                                                      │
+│ ❱ 803 │   │   │   │   │   trial_results = await self._run_trials_with_queue( │
+│   804 │   │   │   │   │   │   loading_progress, progress_task,               │
+│       running_progress                                                       │
+│   805 │   │   │   │   │   )                                                  │
+│   806                                                                        │
+│                                                                              │
+│ /home/user/harness-optim/third_party/meta-harness/reference_examples/termina │
+│ l_bench_2/.venv/lib/python3.12/site-packages/harbor/job.py:942 in            │
+│ _run_trials_with_queue                                                       │
+│                                                                              │
+│   939 │   │                                                                  │
+│   940 │   │   coros =                                                        │
+│       self._trial_queue.submit_batch(self._remaining_trial_configs)          │
+│   941 │   │                                                                  │
+│ ❱ 942 │   │   async with asyncio.TaskGroup() as tg:                          │
+│   943 │   │   │   tasks = [tg.create_task(coro) for coro in coros]           │
+│   944 │   │                                                                  │
+│   945 │   │   return [t.result() for t in tasks]                             │
+│                                                                              │
+│ /usr/lib/python3.12/asyncio/taskgroups.py:145 in __aexit__                   │
+│                                                                              │
+│   142 │   │   │   # a bunch of them.                                         │
+│   143 │   │   │   try:                                                       │
+│   144 │   │   │   │   me = BaseExceptionGroup('unhandled errors in a         │
+│       TaskGroup', self._errors)                                              │
+│ ❱ 145 │   │   │   │   raise me from None                                     │
+│   146 │   │   │   finally:                                                   │
+│   147 │   │   │   │   self._errors = None                                    │
+│   148                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────╯
+ExceptionGroup: unhandled errors in a TaskGroup (2 sub-exceptions)
+
+╭────────────────────────────── Sub-exception #1 ──────────────────────────────╮
+│ ╭─────────────────── Traceback (most recent call last) ────────────────────╮ │
+│ │ /home/user/harness-optim/third_party/meta-harness/reference_examples/ter │ │
+│ │ minal_bench_2/.venv/lib/python3.12/site-packages/harbor/trial/queue.py:2 │ │
+│ │ 42 in _run_trial                                                         │ │
+│ │                                                                          │ │
+│ │   239 │   async def _run_trial(self, trial_config: TrialConfig) ->       │ │
+│ │       TrialResult:                                                       │ │
+│ │   240 │   │   """Execute a single trial, acquiring the semaphore for     │ │
+│ │       concurrency control."""                                            │ │
+│ │   241 │   │   async with self._semaphore:                                │ │
+│ │ ❱ 242 │   │   │   return await                                           │ │
+│ │       self._execute_trial_with_retries(trial_config)                     │ │
+│ │   243 │                                                                  │ │
+│ │   244 │   def submit(self, trial_config: TrialConfig) -> Coroutine[Any,  │ │
+│ │       Any, TrialResult]:                                                 │ │
+│ │   245 │   │   """                                                        │ │
+│ │                                                                          │ │
+│ │ /home/user/harness-optim/third_party/meta-harness/reference_examples/ter │ │
+│ │ minal_bench_2/.venv/lib/python3.12/site-packages/harbor/trial/queue.py:2 │ │
+│ │ 03 in _execute_trial_with_retries                                        │ │
+│ │                                                                          │ │
+│ │   200 │   │   for attempt in range(self._retry_config.max_retries + 1):  │ │
+│ │   201 │   │   │   trial = await Trial.create(trial_config)               │ │
+│ │   202 │   │   │   self._setup_hooks(trial)                               │ │
+│ │ ❱ 203 │   │   │   result = await trial.run()                             │ │
+│ │   204 │   │   │                                                          │ │
+│ │   205 │   │   │   if result.exception_info is None:                      │ │
+│ │   206 │   │   │   │   return result                                      │ │
+│ │                                                                          │ │
+│ │ /home/user/harness-optim/third_party/meta-harness/reference_examples/ter │ │
+│ │ minal_bench_2/.venv/lib/python3.12/site-packages/harbor/trial/trial.py:3 │ │
+│ │ 62 in run                                                                │ │
+│ │                                                                          │ │
+│ │    359 │   │   │   raise                                                 │ │
+│ │    360 │   │   except Exception as exc:                                  │ │
+│ │    361 │   │   │   self.logger.debug(f"Trial {self.config.trial_name}    │ │
+│ │        failed: {exc}")                                                   │ │
+│ │ ❱  362 │   │   │   self._record_exception(exc)                           │ │
+│ │    363 │   │   │   await self._recover_outputs()                         │ │
+│ │    364 │   │   finally:                                                  │ │
+│ │    365 │   │   │   await self._finalize()                                │ │
+│ │                                                                          │ │
+│ │ /home/user/harness-optim/third_party/meta-harness/reference_examples/ter │ │
+│ │ minal_bench_2/.venv/lib/python3.12/site-packages/harbor/trial/trial.py:4 │ │
+│ │ 01 in _record_exception                                                  │ │
+│ │                                                                          │ │
+│ │    398 │   │   │   return                                                │ │
+│ │    399 │   │                                                             │ │
+│ │    400 │   │   self.result.exception_info =                              │ │
+│ │        ExceptionInfo.from_exception(exc)                                 │ │
+│ │ ❱  401 │   │                                                             │ │
+│ │        self.paths.exception_message_path.write_text(traceback.format_exc │ │
+│ │        ())                                                               │ │
+│ │    402 │                                                                 │ │
+│ │    403 │   def _resolve_timeout_sec(                                     │ │
+│ │    404 │   │   self,                                                     │ │
+│ │                                                                          │ │
+│ │ /usr/lib/python3.12/pathlib.py:1049 in write_text                        │ │
+│ │                                                                          │ │
+│ │   1046 │   │   │   raise TypeError('data must be str, not %s' %          │ │
+│ │   1047 │   │   │   │   │   │   │   data.__class__.__name__)              │ │
+│ │   1048 │   │   encoding = io.text_encoding(encoding)                     │ │
+│ │ ❱ 1049 │   │   with self.open(mode='w', encoding=encoding,               │ │
+│ │        errors=errors, newline=newline) as f:                             │ │
+│ │   1050 │   │   │   return f.write(data)                                  │ │
+│ │   1051 │                                                                 │ │
+│ │   1052 │   def iterdir(self):                                            │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+│ OSError: [Errno 28] No space left on device                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+╭────────────────────────────── Sub-exception #2 ──────────────────────────────╮
+│ ╭─────────────────── Traceback (most recent call last) ────────────────────╮ │
+│ │ /home/user/harness-optim/third_party/meta-harness/reference_examples/ter │ │
+│ │ minal_bench_2/.venv/lib/python3.12/site-packages/harbor/trial/queue.py:2 │ │
+│ │ 42 in _run_trial                                                         │ │
+│ │                                                                          │ │
+│ │   239 │   async def _run_trial(self, trial_config: TrialConfig) ->       │ │
+│ │       TrialResult:                                                       │ │
+│ │   240 │   │   """Execute a single trial, acquiring the semaphore for     │ │
+│ │       concurrency control."""                                            │ │
+│ │   241 │   │   async with self._semaphore:                                │ │
+│ │ ❱ 242 │   │   │   return await                                           │ │
+│ │       self._execute_trial_with_retries(trial_config)                     │ │
+│ │   243 │                                                                  │ │
+│ │   244 │   def submit(self, trial_config: TrialConfig) -> Coroutine[Any,  │ │
+│ │       Any, TrialResult]:                                                 │ │
+│ │   245 │   │   """                                                        │ │
+│ │                                                                          │ │
+│ │ /home/user/harness-optim/third_party/meta-harness/reference_examples/ter │ │
+│ │ minal_bench_2/.venv/lib/python3.12/site-packages/harbor/trial/queue.py:2 │ │
+│ │ 03 in _execute_trial_with_retries                                        │ │
+│ │                                                                          │ │
+│ │   200 │   │   for attempt in range(self._retry_config.max_retries + 1):  │ │
+│ │   201 │   │   │   trial = await Trial.create(trial_config)               │ │
+│ │   202 │   │   │   self._setup_hooks(trial)                               │ │
+│ │ ❱ 203 │   │   │   result = await trial.run()                             │ │
+│ │   204 │   │   │                                                          │ │
+│ │   205 │   │   │   if result.exception_info is None:                      │ │
+│ │   206 │   │   │   │   return result                                      │ │
+│ │                                                                          │ │
+│ │ /home/user/harness-optim/third_party/meta-harness/reference_examples/ter │ │
+│ │ minal_bench_2/.venv/lib/python3.12/site-packages/harbor/trial/trial.py:3 │ │
+│ │ 62 in run                                                                │ │
+│ │                                                                          │ │
+│ │    359 │   │   │   raise                                                 │ │
+│ │    360 │   │   except Exception as exc:                                  │ │
+│ │    361 │   │   │   self.logger.debug(f"Trial {self.config.trial_name}    │ │
+│ │        failed: {exc}")                                                   │ │
+│ │ ❱  362 │   │   │   self._record_exception(exc)                           │ │
+│ │    363 │   │   │   await self._recover_outputs()                         │ │
+│ │    364 │   │   finally:                                                  │ │
+│ │    365 │   │   │   await self._finalize()                                │ │
+│ │                                                                          │ │
+│ │ /home/user/harness-optim/third_party/meta-harness/reference_examples/ter │ │
+│ │ minal_bench_2/.venv/lib/python3.12/site-packages/harbor/trial/trial.py:4 │ │
+│ │ 01 in _record_exception                                                  │ │
+│ │                                                                          │ │
+│ │    398 │   │   │   return                                                │ │
+│ │    399 │   │                                                             │ │
+│ │    400 │   │   self.result.exception_info =                              │ │
+│ │        ExceptionInfo.from_exception(exc)                                 │ │
+│ │ ❱  401 │   │                                                             │ │
+│ │        self.paths.exception_message_path.write_text(traceback.format_exc │ │
+│ │        ())                                                               │ │
+│ │    402 │                                                                 │ │
+│ │    403 │   def _resolve_timeout_sec(                                     │ │
+│ │    404 │   │   self,                                                     │ │
+│ │                                                                          │ │
+│ │ /usr/lib/python3.12/pathlib.py:1049 in write_text                        │ │
+│ │                                                                          │ │
+│ │   1046 │   │   │   raise TypeError('data must be str, not %s' %          │ │
+│ │   1047 │   │   │   │   │   │   │   data.__class__.__name__)              │ │
+│ │   1048 │   │   encoding = io.text_encoding(encoding)                     │ │
+│ │ ❱ 1049 │   │   with self.open(mode='w', encoding=encoding,               │ │
+│ │        errors=errors, newline=newline) as f:                             │ │
+│ │   1050 │   │   │   return f.write(data)                                  │ │
+│ │   1051 │                                                                 │ │
+│ │   1052 │   def iterdir(self):                                            │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+│ OSError: [Errno 28] No space left on device                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯
+=== MH frontier test eval rerun after disk-full 2026-11-29T07:12:54Z ===
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+OK: agents.verified_finish_gate:AgentHarness
+agent:       agents.verified_finish_gate:AgentHarness
+environment: docker
+task_set:    test
+model:       openai/cx/gpt-6-luna-low
+concurrent:  4
+runs:        1
+timeout:     14400s
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[92m07:16:22 - LiteLLM:WARNING[0m: core_helpers.py:112 - Unmapped finish_reason 'failed', defaulting to 'stop'
+[92m07:28:12 - LiteLLM:WARNING[0m: core_helpers.py:112 - Unmapped finish_reason 'failed', defaulting to 'stop'
+  15/15 Mean: 0.400 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1:03:26 0:00:00
+terminal-bench • verified-finish-gate • cx/gpt-6-luna-low
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│     15 │          2 │ 0.400 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     6 │
+│ 0.0    │     9 │
+└────────┴───────┘
+
+┏━━━━━━━━━━━━━━━━━━━┳━━━━━━━┓
+┃ Exception         ┃ Count ┃
+┡━━━━━━━━━━━━━━━━━━━╇━━━━━━━┩
+│ AgentTimeoutError │     2 │
+└───────────────────┴───────┘
+
+Job Info
+Total runtime: 1h 3m 26s
+Results written to jobs/test-verified_finish_gate/result.json
+Inspect results by running `harbor view jobs`
+Share results by running `harbor upload jobs/test-verified_finish_gate`
+
+=== H0 seed test eval via MH runner 2026-11-29T08:16:53Z ===
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+OK: agents.h0_seed:AgentHarness
+agent:       agents.h0_seed:AgentHarness
+environment: docker
+task_set:    test
+model:       openai/cx/gpt-6-luna-low
+concurrent:  4
+runs:        1
+timeout:     14400s
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[92m08:17:14 - LiteLLM:WARNING[0m: core_helpers.py:112 - Unmapped finish_reason 'failed', defaulting to 'stop'
+[92m08:22:30 - LiteLLM:WARNING[0m: core_helpers.py:112 - Unmapped finish_reason 'failed', defaulting to 'stop'
+=== H0 seed fix-ocaml-gc rerun (verifier apt hang) 2026-11-29T14:46:45Z ===
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+OK: agents.h0_seed:AgentHarness
+agent:       agents.h0_seed:AgentHarness
+environment: docker
+task_set:    full
+model:       openai/cx/gpt-6-luna-low
+concurrent:  1
+runs:        1
+timeout:     14400s
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[92m14:48:41 - LiteLLM:WARNING[0m: core_helpers.py:112 - Unmapped finish_reason 'failed', defaulting to 'stop'
+  1/1 Mean: 1.000 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 0:16:45 0:00:00
+terminal-bench • h0-seed • cx/gpt-6-luna-low
+┏━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━┓
+┃ Trials ┃ Exceptions ┃  Mean ┃
+┡━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━┩
+│      1 │          0 │ 1.000 │
+└────────┴────────────┴───────┘
+
+┏━━━━━━━━┳━━━━━━━┓
+┃ Reward ┃ Count ┃
+┡━━━━━━━━╇━━━━━━━┩
+│ 1.0    │     1 │
+└────────┴───────┘
+
+Job Info
+Total runtime: 16m 45s
+Results written to jobs/test-h0_seed-ocaml/result.json
+Inspect results by running `harbor view jobs`
+Share results by running `harbor upload jobs/test-h0_seed-ocaml`
+
