@@ -71,21 +71,30 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import threading
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 TRIGGER = {trigger}
+# one lock for the whole process: forks of the same root load this file in parallel threads, and a thread that found
+# the module in sys.modules while another was still running it got a half-built module (AttributeError)
+_LOCK = sys.__dict__.setdefault("_hg_guard_lock", threading.RLock())
 
 
 def _module(fname: str):
     path = _HERE / fname
     name = "_hg_guard_" + str(abs(hash(str(path)))) + "_" + path.stem.lstrip("_")
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, path)
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[name] = mod
-        spec.loader.exec_module(mod)
-    return sys.modules[name]
+    with _LOCK:
+        if name not in sys.modules:
+            spec = importlib.util.spec_from_file_location(name, path)
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules[name] = mod
+            try:
+                spec.loader.exec_module(mod)
+            except BaseException:
+                sys.modules.pop(name, None)
+                raise
+        return sys.modules[name]
 
 
 def register(reg):

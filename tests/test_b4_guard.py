@@ -265,3 +265,39 @@ def test_generated_roots_pass_the_gate_and_guarded_responses_nest(tmp_path):
     assert r.success and [e.get("type") for e in events(r)].count("verifier_reject") == 2
     assert llm.calls[0][-1]["content"] != "Mind the open question."  # before any trigger: the loop's own request
     assert llm.calls[1][-1]["content"] == "Mind the open question."  # the request after step 1: the inner response
+
+
+def test_parallel_forks_of_a_new_guarded_root_each_get_a_whole_runtime(tmp_path):
+    """Forks of one root start in parallel threads, and each thread loads the root's variants. The runtime must be
+    whole for every thread: a thread that took it from sys.modules while another was still running it raised
+    AttributeError and the fork was lost."""
+    import threading
+    from baselines import b4_comp as BC
+    from baselines import common as C
+    from h0.compose import compose as H0compose
+    from h0.registry import load_registry
+    r1 = tmp_path / "g1"
+    c1 = {"id": "l1a", "vname": "l1a_check", "guard": {"when": "step >= 1", "signature": "", "fin": "finish",
+                                                       "ending": None}}
+    C.new_candidate(r1, C.H0_ROOT)
+    GD.write_root(r1, BC.root_bundle_raw(C.H0_ROOT), c1, REACTION)
+    (r1 / "bundle.json").write_text(json.dumps({"agent_loop": {"name": "l1a_check", "config": {}}}), encoding="utf-8")
+    rt = r1 / "variants" / "agent_loop" / GD.RUNTIME_NAME
+    src = rt.read_text(encoding="utf-8")
+    head = "from __future__ import annotations\n"
+    rt.write_text(src.replace(head, head + "import time\ntime.sleep(0.3)\n", 1), encoding="utf-8")  # a slow load
+    errs, go = [], threading.Barrier(6)
+
+    def one():
+        try:
+            go.wait()
+            reg = load_registry(r1)
+            reg.instantiate("agent_loop", "l1a_check", {})
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"{type(e).__name__}: {e}")
+
+    ts = [threading.Thread(target=one) for _ in range(6)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert errs == []
+    assert H0compose(None, r1) is not None
