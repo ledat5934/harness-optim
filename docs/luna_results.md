@@ -4082,8 +4082,9 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   harness cuối và không cộng dồn.
 - Kiểm trên 27 sửa đổi đã chấm ở các lượt cũ: luật chặn 6 cái tốn kém; không chặn cái nào có p tăng ≤ 0,1.
 
-**Cấu hình lượt gọn kế tiếp:** thêm `B4_COST_GUARD=1` vào danh sách cờ ở §43s. Hệ quả có thể có: ít sửa đổi được nhận
-hơn. Đổi lại, harness cuối không tốn token quá 1,25 lần H0 một cách rõ, nên so sánh với baseline công bằng hơn.
+**Cấu hình lượt gọn kế tiếp:** đề xuất thêm `B4_COST_GUARD=1` vào danh sách cờ ở §43s. **Người dùng quyết định để
+tắt (2026-12-19)**: lượt gọn chạy không có I-61 (và không có I-61b). Khi so sánh, vẫn báo số token cạnh điểm của mọi
+nhánh, để thấy rõ phần thắng nào đến từ việc tốn thêm token.
 
 ### 43u. Phản biện vòng 32: chỗ nghẽn là bộ đề xuất, không phải cổng; chặn chi phí sớm hơn
 
@@ -4125,8 +4126,8 @@ Lỗi do cổng quá chặt, hay do bộ đề xuất làm ra sửa đổi vô h
   19 lần). Pipeline cũ thắng chủ yếu nhờ cho tác tử chạy lâu hơn.
 
 **Đã làm:** cài I-61b COST-SCREEN (xem backlog): bỏ ở bước train sửa đổi làm cả harness tốn hơn 1,5 lần H0 rõ ràng. Kiểm
-offline trên lượt trộn: bỏ đúng hai cái trên, không bỏ cái nào khác. Chưa đưa vào cấu hình lượt gọn (đang chờ người dùng
-trả lời về I-61).
+offline trên lượt trộn: bỏ đúng hai cái trên, không bỏ cái nào khác. Không đưa vào cấu hình lượt gọn: người dùng quyết
+định để tắt luật chặn token (I-61), nên I-61b cũng để tắt.
 
 **Việc tiếp theo cho vòng 33:** làm sao để bộ đề xuất tạo ra sửa đổi thật sự đổi hành vi ở bước quyết định mà không chỉ
 kéo dài lượt chạy. Hướng (e) của Gemini (nhiều bản nháp + lọc bằng phát lại khô) là ứng viên đầu tiên; cũng cần xem vì

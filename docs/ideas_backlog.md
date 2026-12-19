@@ -469,6 +469,7 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Kiểm trên 27 sửa đổi đã chấm ở các lượt cũ: tỉ lệ token ở lượt bị chạm có trung vị 1,16; luật chặn 6 cái. Cái duy nhất
   có p tăng ≤ 0,1 có tỉ lệ 0,92, không bị chặn.
 - Đã cài trên nhánh I-49: `B4_COST_GUARD=1` (mặc định tắt; `B4_COST_R=1.25`, `B4_COST_P=0.1`). Có kiểm thử (445 qua).
+- **Trạng thái: để tắt trong lượt gọn kế tiếp (người dùng quyết định, 2026-12-19).** Vẫn báo token cạnh điểm khi so sánh.
 
 ### I-61b COST-SCREEN: bỏ sửa đổi quá tốn token ngay ở bước lọc train (2026-12-19; vòng 32)
 
@@ -485,6 +486,7 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   chạm tốn 15 và 19 lần, cả harness ước khoảng 4,5 và 12 lần). Luật này bỏ cả hai với p ≈ 0; không bỏ sửa đổi nào khác.
 - Đã cài trên nhánh I-49: `B4_COST_SCREEN=1` (mặc định tắt; `B4_COST_SCREEN_R=1.5`, dùng chung `B4_COST_P`). Có kiểm
   thử (447 qua).
+- **Trạng thái: để tắt trong lượt gọn kế tiếp**, cùng với I-61 (người dùng quyết định, 2026-12-19).
 
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
