@@ -4052,3 +4052,36 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
 - Test: 5 lượt cho AppWorld và BCP, 10 lượt cho TB2, cho mọi nhánh so sánh.
 - Cách chia I-59: người dùng đã đồng ý (2026-12-19). Bảng bài mới `tasks_i59.json`: TB2 train 28 / val 20, bộ test giữ
   nguyên. Chạy lại B3 với cùng bảng; báo riêng AppWorld + BCP.
+
+### 43t. Phản biện vòng 31: sửa đổi được nhận mà cơ chế không như dự đoán, chi phí token, sửa đổi giả
+
+**Phát hiện trên lượt trộn đang chạy (pipeline cũ, trước I-49..I-61).** Sửa đổi được nhận ở vòng 2:
+- Train: chạm 63,5% lượt; 6 thắng / 0 thua trên 32 nhánh (p 0,016). Hành vi dự đoán (số công cụ khác nhau) không đổi
+  (1/32 nhánh theo dự đoán).
+- Điều thật sự đổi: số bước 9,4 → 84,6, số lần gọi mô hình 9,5 → 147, tỉ lệ lượt chạy tới giới hạn bước 0,12 → 1,0.
+  Nghĩa là sửa đổi làm tác tử chạy tới giới hạn bước.
+- Val: 17 thắng / 4 thua trên 160 nhánh, so với lượt đã lưu. Cả harness tốn 5,5 lần token của H0 trên val (BCP 16,8
+  lần, TB2 7,3 lần; AppWorld không bị chạm). Pipeline cũ không xét token khi nhận.
+
+**Gemini trả lời:**
+- Q1 (cơ chế không như dự đoán): nhận theo kết quả (a), và ghi lại cơ chế đo được (c). Bỏ (b), vì hạ α theo một chỉ số
+  do mô hình đoán là phụ thuộc dữ liệu sau khi rẽ. Bỏ (d), vì so khớp theo độ dài sau khi rẽ là điều kiện trên một biến
+  chịu ảnh hưởng của sửa đổi, gây lệch. Tài liệu: Kohavi, Tang và Xu, *Trustworthy Online Controlled Experiments* (2020),
+  phần chỉ số bảo vệ.
+- Q2 (token): chọn luật chặn cứng nằm ngoài Holm, đo trên **cả harness** chứ không chỉ lượt bị chạm, ngưỡng 1,25 lấy từ
+  mốc đã ghi ở vòng 5, p ≤ 0,10 không chia α.
+- Q3 (sửa đổi giả): 6 cái không đủ để thấy cổng sai gấp 3 lần (0,91^6 = 57% không cái nào bị nhận). Chúng chỉ dùng để
+  kiểm đường chạy qua phép kiểm gộp. Sửa đổi giả không được tính vào m của Holm.
+
+**Tôi kiểm lại:**
+- Các con số Gemini trích (3,4 lần token của B4 trên AppWorld; mốc 1,25 lần) đúng là từ bản tóm tắt vòng 9 và vòng 5.
+- Ước lượng "+38%" của Gemini cho sửa đổi này là quá thấp. Đo thật trên val: 5,5 lần.
+- (c) đã có phần lớn trong pipeline: sổ ghi cho bộ đề xuất đã kèm "các thay đổi rõ khác" đo được (ở đây có số bước tăng
+  32/32). Không cài thêm.
+- Đã cài I-61 COST-GUARD trên nhánh I-49 (xem backlog). Mốc là H0 chứ không phải harness đang giữ, để giới hạn áp cho
+  harness cuối và không cộng dồn.
+- Kiểm trên 27 sửa đổi đã chấm ở các lượt cũ: luật chặn 6 cái tốn kém; không chặn cái nào có p tăng ≤ 0,1.
+
+**Cấu hình lượt gọn kế tiếp:** thêm `B4_COST_GUARD=1` vào danh sách cờ ở §43s. Hệ quả có thể có: ít sửa đổi được nhận
+hơn. Đổi lại, harness cuối không tốn token quá 1,25 lần H0 một cách rõ, nên so sánh với baseline công bằng hơn.
+

@@ -403,6 +403,10 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   - (a) chính: phép kiểm chính xác hai phía gộp mọi tầng của 8 sửa đổi giả. Qua nếu p > 0,05 và |hiệu trung bình| ≤ 0,02.
   - (b) phụ: hiệu trung bình nhóm tuần tự trừ nhóm xen kẽ, kiểm hoán vị hai phía, p > 0,05.
   - Số sửa đổi giả bị nhận chỉ để mô tả, không phải ước lượng tỉ lệ.
+- Sửa sau vòng 31: sửa đổi giả không được tính vào số đếm m của Holm. Nó được chấm theo ngưỡng α/m của vòng, nhưng
+  không làm m tăng, để không lấy bớt α của sửa đổi thật.
+- Giới hạn đã biết: 6–8 sửa đổi giả không đủ để thấy cổng nhận sai gấp 3 lần mức danh nghĩa (0,91^6 = 57% khả năng
+  không có cái nào bị nhận). Chúng chỉ dùng để kiểm đường chạy, qua phép kiểm gộp.
 - Chưa cài.
 
 ### I-58 FLOOR: không rẽ nhánh và không đếm trong Holm sửa đổi không thể qua (2026-12-19; vòng 29)
@@ -446,6 +450,25 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   - Các luật cũ giữ nguyên.
 - Cam kết cho cả lượt không đổi, vì tổ hợp không thêm sửa đổi nào chưa kiểm. Mục đích là tăng tổng lợi của harness cuối.
 - Đã cài trên nhánh I-49: `B4_STACK_MEMBERS=1` (mặc định tắt). Có kiểm thử.
+
+### I-61 COST-GUARD: không nhận harness tốn token rõ hơn 1,25 lần harness gốc (2026-12-19; vòng 31)
+
+- Điều kiện chạy được: mọi chỗ nhận một sửa đổi (vòng chính, sửa đổi chấm bằng nhánh rẽ, đua, tổ hợp, đấu loại cuối, sửa
+  bài học), khi có số token của các lượt val.
+- Hành động:
+  - Với mỗi bài val, lấy số token trung bình mỗi lượt của harness mới. Với sửa đổi chấm bằng nhánh rẽ, lượt nó chạm lấy
+    token của nhánh rẽ, lượt khác giữ token của lượt đã lưu.
+  - So với số token của harness gốc (H0) trên cùng bài: kiểm lật dấu một phía theo bài, tổng (E − 1,25·C) > 0.
+  - Nếu p ≤ 0,10 (không chia α): không nhận.
+- Hợp lệ vì luật này chỉ bỏ bớt sửa đổi, không tốn α, không nằm trong Holm (giống kiểm "không tệ rõ").
+- Mốc là harness gốc, không phải harness đang giữ, nên giới hạn áp cho harness cuối và không cộng dồn qua các lần nhận.
+- Ngưỡng 1,25 lấy từ mốc báo cáo token đã ghi trước ở vòng 5, không chỉnh theo dữ liệu.
+- Lý do: lượt trộn đang chạy đã nhận một sửa đổi làm lượt chạy dài tới giới hạn bước. Trên train: số bước 9,4 → 84,6
+  (32/32 nhánh tăng), số lần gọi mô hình 9,5 → 147. Trên val, cả harness tốn 5,5 lần token của H0 (BCP 16,8 lần, TB2 7,3
+  lần, AppWorld không bị chạm). Luật này chặn nó với p ≈ 0.
+- Kiểm trên 27 sửa đổi đã chấm ở các lượt cũ: tỉ lệ token ở lượt bị chạm có trung vị 1,16; luật chặn 6 cái. Cái duy nhất
+  có p tăng ≤ 0,1 có tỉ lệ 0,92, không bị chặn.
+- Đã cài trên nhánh I-49: `B4_COST_GUARD=1` (mặc định tắt; `B4_COST_R=1.25`, `B4_COST_P=0.1`). Có kiểm thử (445 qua).
 
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
