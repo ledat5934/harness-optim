@@ -3829,3 +3829,53 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   - Là phép giao, nó chỉ bớt số lần nhận, nên mức sai của mỗi đường ≤ α.
 - Chưa làm: kiểm offline xem các lần đua cuối đã nhận trước đây có qua phép kiểm này không. Cần dựng lại lượt đối chứng của
   từng lần.
+
+### 43p. Phản biện vòng 27: chia mức sai cho các quyết định trong một lượt; bài học ở lần gọi đầu
+
+**Số mới đưa Gemini:**
+- Sức kiểm của phép kiểm chính xác theo bài khi chạy lại cả lượt (`runs_power.py` trong scratchpad; 70 bài; cơ hội từng
+  bài theo Beta(0,6; 0,6); α một phía 0,033), R lượt ứng viên và S lượt đối chứng mỗi bài:
+
+| R, S | +3 điểm | +5 điểm | +10 điểm | Không có hiệu |
+|---|---|---|---|---|
+| 3, 3 | 0,12 | 0,26 | 0,78 | 0,03 |
+| 3, 6 | 0,14 | 0,39 | 0,84 | 0,02 |
+| 6, 6 | 0,24 | 0,54 | 0,96 | 0,03 |
+
+- Vậy bài học/quy trình (rẽ từ lần gọi đầu) chỉ được nhận khi hiệu lớn (khoảng +10 điểm), trừ khi trả 6 lượt mỗi bài.
+- Một lượt có nhiều quyết định nhận (vòng chính, vòng chữ ký, đấu loại cuối, sửa bài học). Nếu mỗi quyết định ở mức 0,1
+  thì cận cho cả lượt vô nghĩa.
+
+**Gemini vòng 27:**
+- **Chia mức sai:**
+  - Bớt quyết định trước: bỏ bước sửa bài học, gộp sửa đổi theo chữ ký lỗi vào vòng chính, chỉ một đấu loại cuối.
+  - Ví dụ: vòng 1 = 0,05, vòng 2 = 0,05, đấu loại cuối = 0,05, cả lượt ≤ 0,15.
+  - Không dùng FDR: mỗi lượt chỉ nhận 1–3 sửa đổi, một sửa đổi sai là 50%.
+- **Bài học ở lần gọi đầu:**
+  - Chọn một văn bản tốt nhất trên train, rồi kiểm một lần trên val với 6 lượt mỗi bên và hai đợt, ở α = 0,05.
+  - Biến bài học thành "điều kiện → hành động" chỉ hợp với thói quen phản ứng giữa lượt, không hợp với lời khuyên lập kế
+    hoạch ở bước đầu.
+- **Giao hay thay:** Gemini muốn bỏ hẳn luật cũ (biên hiệu chỉnh null, xác nhận thêm), chỉ giữ cổng chính xác, phép phủ
+  quyết có hại và phép kiểm theo bài.
+- **Đối chứng của đấu loại cuối:** Gemini muốn dùng lượt mới của harness đang giữ, không dùng lượt đã lưu.
+- **Tăng sửa đổi lớn:** một nửa đề xuất mỗi vòng là viết lại cả một thành phần, dựa trên tổng hợp mọi lượt trượt.
+
+**Tôi kiểm lại:**
+- **Đối chứng đã lưu không làm sai cổng.** Lượt đã lưu của harness đang giữ chỉ có thể lệch lên (các nhánh được thừa kế
+  vì đã thắng), nên phép kiểm chỉ chặt hơn, không lỏng hơn. Đổi sang lượt mới thì tăng sức kiểm nhưng tốn thêm R × 70 lượt.
+  Để làm lựa chọn, không phải sửa lỗi.
+- **"Bỏ luật cũ" làm được bằng cờ, không cần code:** `B4_NULLCAL=0` (biên về 0), `B4_NULLCAL_CONFIRM=0`,
+  `B4_BAKE_CONFIRM=0`, `B4_LESSON_REFINE=0`. Khi đó cổng chính xác gần như quyết định một mình.
+- **"Viết lại cả thành phần" chưa có bằng chứng trên log.** Pipeline đã ép 3 kiểu cấu trúc mỗi vòng. Trên các sổ ghi vòng
+  chính (bỏ trùng):
+  - sửa đổi cấu trúc: 2 được nhận / 28 dựng được;
+  - sửa đổi cục bộ: 2 / 24.
+
+  Không khác nhau, nên chưa có lý do dồn về sửa đổi lớn.
+- **Phân bổ cho lượt B4 gọn kế tiếp** (ghi trước, mỗi giá trị là một quyết định):
+  - 2 vòng chính, mỗi vòng `B4_RUN_ALPHA`;
+  - 1 vòng chữ ký, gồm họ FEC ở `B4_FEC_ALPHA` và họ đua ở `B4_RUN_ALPHA`;
+  - 1 đấu loại cuối ở `B4_RUN_ALPHA`;
+  - không sửa bài học.
+
+  Tổng là 4 × RUN + 1 × FEC. Đặt cả hai bằng 0,03 thì cả lượt ≤ 0,15.
