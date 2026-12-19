@@ -290,6 +290,21 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   - Chia mức theo Holm.
   - Chọn nhánh rẽ hay chạy lại cả lượt bằng độ lệch chuẩn ở cùng chi phí, ước từ dữ liệu đã lưu (`cost_x_var` trong
     `scripts/sham_same_pop.py`), thay cho ngưỡng "chạm quá nhiều" cố định.
+- Đã cài (2026-12-19), nhánh `claude-2/i49-exact`, tắt mặc định. Chưa gộp vào nhánh đang chạy; gộp khi các lượt chạy hiện
+  tại xong.
+  - Cờ: `B4_FEC_EXACT=1` (phép kiểm chính xác trên kết quả giải/không giải, Holm, kiểm "làm hỏng bài đang giải được" ở mức
+    `B4_FEC_HARM`, không chia); `B4_FEC_CTRL_K=4` (số nhánh đối chứng mỗi điểm rẽ).
+  - Bên đối chứng ở một điểm rẽ gồm: kết quả của lượt đã lưu, mọi nhánh đối chứng mà bất kỳ sửa đổi nào rẽ ở cùng lần gọi của
+    cùng lượt đã lưu, và các nhánh đối chứng thêm. Kiểm "làm hỏng" bỏ kết quả lượt đã lưu ra, vì chính kết quả đó dùng để chọn
+    lượt.
+  - Kiểm `tests/test_b4_fec.py` (12 kiểm).
+- Phát lại trên bản ghi FEC đã lưu (`scripts/i49_replay.py` trên nhánh đó, chỉ đếm):
+  - AppWorld, 12 sửa đổi khác nhau: phép z nhận 3, phép chính xác nhận 1. Phép chính xác bác 1 sửa đổi có hại (z cũng bác).
+  - Hai sửa đổi z nhận mà phép chính xác không nhận: nhánh sửa giải 6/50, đối chứng 0/25. Chỉ có 1 đối chứng mỗi điểm rẽ
+    (kết quả lượt đã lưu), và chỉ 5 điểm rẽ cho kết quả khác. Phép chính xác cho p = 0,066, trên mức 0,033 (0,10 chia 3).
+    Phép z coi 5 điểm rẽ đó là bằng chứng chắc hơn mức thật.
+  - TB2 12, BCP 3 sửa đổi: cả hai phép đều bác hết.
+  - Vì vậy I-49 cần nhiều nhánh đối chứng mỗi điểm rẽ (`B4_FEC_CTRL_K`); chỉ dùng kết quả lượt đã lưu thì quá yếu.
 
 ### I-51 MISS-TRACE: dò dòng code trên đúng các lượt sửa đổi bỏ lỡ (2026-12-19, cho lượt sau; vòng 18)
 
