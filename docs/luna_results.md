@@ -3627,3 +3627,42 @@ chia cho K sửa đổi chấm cùng lúc; 4 nhánh sửa + 4 nhánh đối ch�
 - **E-process:** bỏ. Gemini: mất 10–15 điểm độ nhạy là bản chất của kiểm liên tục. Số nhánh mỗi điểm rẽ của ta ít và cố
   định, nên dừng sớm gần như không được gì. Nếu muốn dừng sớm cho sửa đổi rộng thì dùng 2 lần nhìn kiểu O'Brien–Fleming
   (0,01 ở nửa số điểm rẽ, 0,095 ở cuối).
+
+### 43l. Thử đề xuất vòng 22: phép kiểm chính xác + kiểm theo bài trên các bài bị chạm (I-49c), và đối chiếu trên log thật
+
+Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/samepop_r22.json` cập nhật:
+
+| Tình huống | Chính xác (I-49) | + kiểm theo bài bị chạm, α 0,10 không chia, khi ≥ 6 bài (I-49c) | Bản ghép vòng 17 (chia α cho cả hai, tính cả bài không chạm) |
+|---|---|---|---|
+| Không tác dụng, 1 / 8 sửa đổi | 0,063 / 0,052 | 0,053 / 0,052 | 0,052 / 0,022 |
+| +2 điểm, 1 sửa đổi | 0,720 | 0,656 | 0,611 |
+| +2 điểm, 8 sửa đổi | 0,922 | **0,922** | 0,400 |
+| Lợi theo bài trung bình 0, mạnh, 4 / 8 nhánh | 0,163 / 0,238 | 0,101 / 0,141 | 0,086 / 0,101 |
+| — riêng sửa đổi rộng (23–27 bài), 8 nhánh | 0,243 | **0,090** | 0,100 |
+| — riêng sửa đổi nhỏ (4 bài), 8 nhánh | 0,230 | 0,230 (không áp được) | 0,103 |
+
+- I-49c giữ độ nhạy khi chấm nhiều sửa đổi. Với sửa đổi rộng, nó cắt "lợi riêng vài bài" từ 24% xuống 9%.
+- Cái giá: với 1 sửa đổi rộng +2 điểm, độ nhạy giảm từ 0,62 xuống 0,52.
+- Sửa đổi nhỏ (< 6 bài) không có phép theo bài nào đủ mạnh. Với chúng: giữ ≤ 4 nhánh mỗi bên (0,14 thay vì 0,23), dựa vào
+  chặn có hại và test.
+- Đã cài trên nhánh `claude-2/i49-exact` (cục bộ; patch trong `patches/i49-exact/`):
+  - Cờ: `B4_FEC_TASKGATE=1`, `B4_FEC_TASK_MIN=6`, tắt mặc định.
+  - Hàm mới trong `b4_fec`: `task_diffs`, `flip_tail` (chính xác tới 16 bài, Monte Carlo khi nhiều hơn).
+  - `select_exact` thêm `task_alpha` và trả `task_blocked`.
+  - 13 kiểm `tests/test_b4_fec.py` qua; 56 kiểm cùng nhóm qua.
+
+**Đối chiếu trên bản ghi FEC thật** (offline, chỉ đếm; sửa đổi trùng giữa các file chỉ tính một lần):
+
+| | AppWorld (12 sửa đổi) | TB2 (12) | BCP (3) |
+|---|---|---|---|
+| Phép z (cũ) nhận | 3 | 0 | 0 |
+| Chính xác nhận / chặn có hại | 1 / 1 | 0 / 0 | 0 / 0 |
+| Luật ASSAY cùng số lượt nhận | 2 | 1 | 0 |
+| Cổng ASSAY như bài nhận | 2 | 1 | 0 |
+
+- Cả ba cổng đều nhận sửa đổi AppWorld duy nhất mà phép chính xác nhận. Sửa đổi này sau đó qua kiểm lại trên lượt mới
+  (0,967 so với 0,909).
+- Bốn sửa đổi chỉ cổng ASSAY nhận. Phép chính xác cho p = 0,5, 0,26, 0,21 và 0,038; cái cuối ở vòng có 9 sửa đổi, nên mức
+  Holm là 0,011. Chưa biết sự thật về 4 sửa đổi này: chúng không được nhận nên không có lượt kiểm lại.
+- Trên log thật, các cổng khác nhau ở 4/27 sửa đổi. Quá ít để phân xử. Muốn phân xử cần thí nghiệm "cùng kho sửa đổi, đổi
+  cổng chấm" của §43k.

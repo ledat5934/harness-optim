@@ -330,6 +330,15 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Phép kiểm vẫn chính xác, vì số nhánh chỉ phụ thuộc phát lại khô.
 - Mức có ích: AppWorld 70%, TB2 58% điểm rẽ có ≥ 2 sửa đổi rẽ cùng chỗ; BCP 0% (§43g).
 
+### I-49c TASK-GATE: thêm kiểm đảo dấu theo bài trên các bài bị chạm (2026-12-19; vòng 22, đã cài trên nhánh I-49)
+
+- Điều kiện chạy được: phép kiểm chính xác (I-49) cho qua theo Holm, và sửa đổi chạm ≥ 6 bài val (có lượt rẽ so được).
+- Hành động: tính tổng (trung bình nhánh sửa − trung bình đối chứng) của mỗi bài bị chạm. Kiểm đảo dấu một phía trên các tổng
+  đó ở α = 0,10 không chia. Không qua thì không nhận.
+- Mô phỏng (§43l): giữ độ nhạy khi chấm 8 sửa đổi (0,922). Với sửa đổi rộng, "lợi riêng vài bài" giảm từ 0,24 xuống 0,09.
+  Mất 0,10 độ nhạy khi chỉ chấm 1 sửa đổi rộng.
+- Cờ `B4_FEC_TASKGATE`, `B4_FEC_TASK_MIN`. Dùng cùng I-49 trong lượt B4 gọn.
+
 ### I-53 TRAIN-BREADTH: sửa đổi phải đổi yêu cầu trên ≥ 3 bài train rồi mới lên val (2026-12-19; vòng 21)
 
 - Điều kiện chạy được: phát lại khô trên các lượt train đã lưu cho biết, với mỗi sửa đổi, những bài train mà yêu cầu gửi model

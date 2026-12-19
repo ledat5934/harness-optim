@@ -1,0 +1,177 @@
+From 500c2168ead726a7ffcd8ed1534cd95a9f4fcd89 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 00:50:19 +0000
+Subject: [PATCH 4/4] I-49c: touched-task sign-flip gate next to the exact test
+ (B4_FEC_TASKGATE, B4_FEC_TASK_MIN; off by default)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UuqVzwVA5BB6n5KApcoznj
+---
+ baselines/b4_comp.py | 20 +++++++++++++-----
+ baselines/b4_fec.py  | 50 ++++++++++++++++++++++++++++++++++++++++----
+ tests/test_b4_fec.py | 23 ++++++++++++++++++++
+ 3 files changed, 84 insertions(+), 9 deletions(-)
+
+diff --git a/baselines/b4_comp.py b/baselines/b4_comp.py
+index 815efc5..c7811a7 100644
+--- a/baselines/b4_comp.py
++++ b/baselines/b4_comp.py
+@@ -228,6 +228,10 @@ FEC_CTRL_K = max(1, int(os.environ.get("B4_FEC_CTRL_K", "1")))
+ # I-49: count the saved run's own outcome as a control draw at a live divergence (default no: fresh resamples only,
+ # review round 19; a terminal divergence always uses it)
+ FEC_SAVED = os.environ.get("B4_FEC_SAVED", "0") == "1"
++# I-49c: also a sign-flip test over the val tasks an edit touches (unadjusted, at FEC_ALPHA) when it touches at least
++# B4_FEC_TASK_MIN of them (review round 22)
++FEC_TASKGATE = os.environ.get("B4_FEC_TASKGATE", "0") == "1"
++FEC_TASK_MIN = int(os.environ.get("B4_FEC_TASK_MIN", "6"))
+ FEC_KC = FEC_K + FEC_CTRL_K - 1  # forks + extra resamples, for b4_fec.fec_cost (which adds the first resample)
+ OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
+ SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
+@@ -3736,7 +3740,8 @@ def fec_exact(judged: list[str], found: dict, drawn: dict, solved: dict, log: di
+     run by any design (all are draws of its continuation from that state), and the saved outcome with B4_FEC_SAVED
+     (always at a terminal divergence). Holm over the
+     judged designs on the gain side; a harm check, unadjusted (B4_FEC_HARM), on the runs the current harness solved,
+-    without their saved outcome. Returns {"passed": ranked by the whole-harness effect, "exact": the details}."""
++    without their saved outcome. I-49c (B4_FEC_TASKGATE): a sign-flip test over the touched val tasks as well, when an
++    edit touches >= B4_FEC_TASK_MIN of them. Returns {"passed": ranked by the whole-harness effect, "exact": details}."""
+     every = defaultdict(list, {k: list(v) for k, v in (more or {}).items()})  # (saved run, agent call) -> draws
+     for _recs, ctl in drawn.values():
+         for p, c in ctl.items():
+@@ -3754,11 +3759,16 @@ def fec_exact(judged: list[str], found: dict, drawn: dict, solved: dict, log: di
+         gain = F.exact_strata(dry, fo, lists, solved, with_saved=FEC_SAVED)
+         harm = F.exact_strata(dry, fo, lists, solved, only=won, with_saved=False)
+         ex[cid] = {"est": found[cid]["est"], "p_gain": F.strat_tail(gain, upper=True),
+-                   "p_harm": F.strat_tail(harm, upper=False) if harm else None}
++                   "p_harm": F.strat_tail(harm, upper=False) if harm else None, "p_task": None}
++        if FEC_TASKGATE:
++            td = F.task_diffs(dry, fo, lists, solved, with_saved=FEC_SAVED)
++            if len(td) >= FEC_TASK_MIN:
++                ex[cid]["p_task"] = F.flip_tail(list(td.values()))
+         log[cid]["exact"] = {"p_gain": round(ex[cid]["p_gain"], 5), "strata": len(gain),
+                              "controls": sum(x[3] for x in gain), "harm_strata": len(harm),
+-                             "p_harm": None if ex[cid]["p_harm"] is None else round(ex[cid]["p_harm"], 5)}
+-    got = F.select_exact(ex, FEC_ALPHA, FEC_HARM)
++                             "p_harm": None if ex[cid]["p_harm"] is None else round(ex[cid]["p_harm"], 5),
++                             "p_task": None if ex[cid]["p_task"] is None else round(ex[cid]["p_task"], 5)}
++    got = F.select_exact(ex, FEC_ALPHA, FEC_HARM, task_alpha=FEC_ALPHA if FEC_TASKGATE else None)
+     return {"passed": got["passed"], "exact": got}
+ 
+ 
+@@ -4056,7 +4066,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
+                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
+                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
+-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_EXACT, FEC_HARM, FEC_CTRL_K, FEC_SAVED] if FEC_EXACT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
++                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_EXACT, FEC_HARM, FEC_CTRL_K, FEC_SAVED, FEC_TASKGATE, FEC_TASK_MIN] if FEC_EXACT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
+     stall, n_c = 0, 0
+     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
+diff --git a/baselines/b4_fec.py b/baselines/b4_fec.py
+index 2dd302a..bfc235c 100644
+--- a/baselines/b4_fec.py
++++ b/baselines/b4_fec.py
+@@ -174,6 +174,42 @@ def exact_strata(dry: list[dict], forks: dict, ctrl_lists: dict, saved: dict, on
+     return out
+ 
+ 
++def task_diffs(dry: list[dict], forks: dict, ctrl_lists: dict, saved: dict, with_saved: bool = True) -> dict:
++    """I-49c: per val task, the sum over its touched runs of (mean of the edit forks - mean of the control draws), the
++    control side as in exact_strata. Only tasks with a touched, comparable run appear."""
++    out = defaultdict(float)
++    for x in dry:
++        p = x.get("fork_of")
++        if not x.get("branched") or x.get("unfaithful") or x.get("error") or not forks.get(p):
++            continue
++        ctl = [int(saved[p] > 0.5)] if x.get("terminal") else \
++            ([int(saved[p] > 0.5)] if with_saved else []) + [int(c > 0.5) for c in ctrl_lists.get(p, [])]
++        if not ctl:
++            continue
++        f = [int(v > 0.5) for v in forks[p]]
++        out[x.get("task_id")] += sum(f) / len(f) - sum(ctl) / len(ctl)
++    return dict(out)
++
++
++def flip_tail(vals: list[float], n_mc: int = 20000, seed: int = 0) -> float:
++    """One-sided sign-flip p over tasks: the share of sign patterns of the values whose sum is at least the observed
++    sum. Exact up to 16 tasks; beyond, Monte Carlo with a fixed seed and the +1 correction (never below 1/(n_mc+1))."""
++    import random
++    v = [abs(x) for x in vals]
++    obs = sum(vals) - 1e-12
++    n = len(v)
++    if n == 0:
++        return 1.0
++    if n <= 16:
++        hit = 0
++        for mask in range(1 << n):
++            hit += sum(x if mask >> i & 1 else -x for i, x in enumerate(v)) >= obs
++        return hit / (1 << n)
++    rnd = random.Random(seed)
++    hit = sum(sum(x if rnd.random() < 0.5 else -x for x in v) >= obs for _ in range(n_mc))
++    return (hit + 1) / (n_mc + 1)
++
++
+ def holm(pvals: dict, alpha: float = 0.1) -> set:
+     """Holm's step-down at family-wise level `alpha`: never accepts fewer than Bonferroni, same strong control."""
+     acc, m = set(), len(pvals)
+@@ -184,17 +220,23 @@ def holm(pvals: dict, alpha: float = 0.1) -> set:
+     return acc
+ 
+ 
+-def select_exact(rows: dict, alpha: float = 0.1, harm_alpha: float = 0.1) -> dict:
++def select_exact(rows: dict, alpha: float = 0.1, harm_alpha: float = 0.1, task_alpha: float | None = None) -> dict:
+     """I-49: the judged edits that pass Holm on the exact test's upper tail and whose whole-harness score effect is
+     positive, minus those the harm check vetoes (lower tail on the runs the current harness solved, at `harm_alpha`,
+     NOT divided by the number of edits: dividing would make harm harder to catch as more edits are judged). Ranked by
+     the whole-harness effect (`est.delta`: untouched runs count 0), not by the effect where they act, which would
+-    favour small edits. `rows`: id -> {"est": estimate(...), "p_gain", "p_harm"}."""
++    favour small edits. `rows`: id -> {"est": estimate(...), "p_gain", "p_harm", "p_task"}.
++    I-49c (`task_alpha` set): an edit with a task-level p (`p_task`, set only when it touches enough val tasks) must
++    also have p_task <= task_alpha, NOT divided by the number of edits (an intersection with the Holm-controlled exact
++    test: it can only remove edits, so the family-wise level stays; it guards against a gain that sits on a few tasks
++    and does not carry over to new ones, review round 22)."""
+     acc = holm({i: r["p_gain"] for i, r in rows.items()}, alpha)
+     vetoed = sorted(i for i, r in rows.items() if r.get("p_harm") is not None and r["p_harm"] <= harm_alpha)
+-    passed = sorted((i for i in acc if i not in vetoed and rows[i]["est"]["delta"] > 1e-9),
++    blocked = sorted(i for i in acc if task_alpha is not None and rows[i].get("p_task") is not None
++                     and rows[i]["p_task"] > task_alpha)
++    passed = sorted((i for i in acc if i not in vetoed and i not in blocked and rows[i]["est"]["delta"] > 1e-9),
+                     key=lambda i: -rows[i]["est"]["delta"])
+-    return {"passed": passed, "vetoed": vetoed, "holm": sorted(acc)}
++    return {"passed": passed, "vetoed": vetoed, "holm": sorted(acc), "task_blocked": blocked}
+ 
+ 
+ # ---------------------------------------------------------------- B4_CONFINE: where an edit acts vs its trigger
+diff --git a/tests/test_b4_fec.py b/tests/test_b4_fec.py
+index 3800cbd..fd5c87c 100644
+--- a/tests/test_b4_fec.py
++++ b/tests/test_b4_fec.py
+@@ -195,3 +195,26 @@ def test_fec_exact_pools_controls_at_the_same_call():
+     # per run: both designs' resamples at call 3 and the two extra ones (the saved outcome only with B4_FEC_SAVED)
+     assert log["g"]["exact"]["controls"] == 6 * 4 and log["g"]["exact"]["p_gain"] < 1e-6
+     assert log["f"]["exact"]["p_gain"] == 1.0
++
++
++def test_task_gate_i49c():
++    # sign-flip over tasks: exact for few tasks
++    assert abs(F.flip_tail([1.0, 1.0, 1.0]) - 1 / 8) < 1e-12
++    assert F.flip_tail([1.0, -1.0]) == 0.75
++    assert F.flip_tail([]) == 1.0
++    many = F.flip_tail([0.5] * 20)
++    assert many <= 2 / 20001 + 1e-9
++    # per-task sums: two runs of task a, one of task b; terminal uses the saved outcome only
++    dry = [{"fork_of": "r1", "branched": True, "task_id": "a"}, {"fork_of": "r2", "branched": True, "task_id": "a"},
++           {"fork_of": "r3", "branched": True, "task_id": "b", "terminal": True},
++           {"fork_of": "r4", "branched": False, "task_id": "c"}]
++    td = F.task_diffs(dry, {"r1": [1, 1], "r2": [0, 1], "r3": [1], "r4": [1]}, {"r1": [0, 0], "r2": [1]},
++                      {"r1": 0, "r2": 0, "r3": 0, "r4": 1}, with_saved=False)
++    assert td == {"a": 1.0 + (0.5 - 1.0), "b": 1.0}
++    # the task gate removes an edit Holm passed when its task-level p is too large, and only then
++    rows = {"x": {"est": {"delta": 0.1}, "p_gain": 0.001, "p_harm": None, "p_task": 0.4},
++            "y": {"est": {"delta": 0.05}, "p_gain": 0.001, "p_harm": None, "p_task": None},
++            "z": {"est": {"delta": 0.02}, "p_gain": 0.001, "p_harm": None, "p_task": 0.05}}
++    got = F.select_exact(rows, 0.1, 0.1, task_alpha=0.1)
++    assert got["passed"] == ["y", "z"] and got["task_blocked"] == ["x"]
++    assert F.select_exact(rows, 0.1, 0.1)["passed"] == ["x", "y", "z"]
+-- 
+2.43.0
+
