@@ -388,19 +388,42 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   phép kiểm theo bài, phép kiểm nhánh val, và đấu loại cuối. 437 kiểm thử qua.
 - Chưa kiểm: trên log cũ, các lần đấu loại cuối đã nhận có qua phép kiểm này không (cần dựng lại lượt đối chứng).
 
-### I-57 PLACEBO: đo tỉ lệ nhận nhầm thật bằng sửa đổi giả chạy trên hệ thống thật (2026-12-19; vòng 28)
+### I-57 PLACEBO: đo sai lệch do cách chạy bằng sửa đổi giả trên hệ thống thật (2026-12-19; vòng 28–29)
 
 - Điều kiện chạy được: có lượt val đã lưu của harness đang giữ; máy rảnh (không chạy cùng lượt khác).
+- Đã có kiểm A/A miễn phí (§43r): đối chứng của một sửa đổi so với đối chứng của sửa đổi khác, rút vào giờ khác. 24 sửa
+  đổi, không thấy trôi theo giờ. Máy chủ không trả lời từ bộ nhớ đệm. Còn lại hai chỗ chưa kiểm được: nạp harness từ thư
+  mục khác, và thứ tự chạy nhánh rồi mới tới đối chứng.
 - Hành động (kiểm pipeline, không đổi harness):
-  1. Tạo sửa đổi giả bằng bản sao y hệt của harness đang giữ (khác thư mục, cùng nội dung).
-  2. Mỗi sửa đổi giả chọn ngẫu nhiên một phần lượt val (độ phủ 0,15–1,0) và một lần gọi giữa lượt, rồi ép rẽ ở đó qua
-     **đúng đường code của nhánh sửa đổi**. Đối chứng lấy qua đường đối chứng như thật.
-  3. Chấm bằng I-49c + I-55 và bằng luật của ASSAY.
-- Cỡ: 3 vòng × 8 sửa đổi giả. Báo cáo:
-  - tỉ lệ nhận nhầm của mỗi cổng;
-  - phân bố p (phải gần đều);
-  - hiệu trung bình giữa nhánh giả và đối chứng (phát hiện sai lệch do đường code hoặc do lệch giờ).
-- Nếu thấy lệch: chạy xen kẽ nhánh và đối chứng theo thời gian, hoặc rút đối chứng cùng đường code.
+  1. 8 sửa đổi giả, mỗi cái là bản sao y hệt harness đang giữ ở thư mục khác.
+  2. Mỗi sửa đổi giả lấy 20–30 lần gọi giữa lượt có kết quả lẫn lộn trong đối chứng đã lưu, ép rẽ ở đó qua đúng đường code
+     của nhánh sửa đổi. Đối chứng lấy qua đường đối chứng như thật. Cổng hai đợt I-55.
+  3. 4 sửa đổi giả chạy xen kẽ nhánh và đối chứng theo thời gian, 4 cái chạy tuần tự như pipeline.
+- Ghi trước:
+  - (a) chính: phép kiểm chính xác hai phía gộp mọi tầng của 8 sửa đổi giả. Qua nếu p > 0,05 và |hiệu trung bình| ≤ 0,02.
+  - (b) phụ: hiệu trung bình nhóm tuần tự trừ nhóm xen kẽ, kiểm hoán vị hai phía, p > 0,05.
+  - Số sửa đổi giả bị nhận chỉ để mô tả, không phải ước lượng tỉ lệ.
+- Chưa cài.
+
+### I-58 FLOOR: không rẽ nhánh và không đếm trong Holm sửa đổi không thể qua (2026-12-19; vòng 29)
+
+- Điều kiện chạy được: một vòng FEC có cổng chính xác (I-49), trước khi rút nhánh.
+- Hành động:
+  - Từ lần chạy khô, tính p nhỏ nhất mà sửa đổi có thể đạt (mọi nhánh giải, mọi đối chứng trượt), dùng số lượt dự định.
+  - Nếu p đó > α: không rẽ nhánh và bỏ khỏi số đếm của Holm.
+- Hợp lệ vì nhóm được kiểm chốt trước khi có kết quả, và sửa đổi bị bỏ không bao giờ qua được.
+- Đã cài trên nhánh I-49: `B4_FEC_FLOOR=1` (mặc định tắt). Đưa vào cấu hình lượt gọn kế tiếp.
+
+### I-59 SPLIT: chia lại bài ngoài test giữa đề xuất và xác nhận (2026-12-19; vòng 29): **đề xuất, chờ người dùng**
+
+- Điều kiện chạy được: bước đầu của pipeline, trên tập bài ngoài test (train + val) mà mọi phương pháp đều có.
+- Hành động: để khoảng 55–60% bài cho đề xuất và sàng lọc; phần còn lại cho xác nhận, mỗi benchmark ≥ 20 bài, chia theo
+  từng benchmark.
+- Lý do (§43r):
+  - Sàng lọc trên train gần như không đoán được kết quả trên val (Spearman 0,142).
+  - Cùng chi phí, thêm bài xác nhận mới giữ sức kiểm như rút thêm ở bài cũ, nhưng nhận nhầm kiểu "hiệu đổi dấu giữa các
+    bài" còn một nửa trên AppWorld.
+- Cần người dùng đồng ý: cách chia này khác cách chia mà các baseline trong thí nghiệm trộn đã dùng. Bộ test giữ nguyên.
 - Chưa cài.
 
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)

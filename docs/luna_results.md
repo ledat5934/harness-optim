@@ -3910,3 +3910,80 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   - Chúng còn chạy **lệch giờ**: nhánh của từng sửa đổi chạy trước, đối chứng chạy sau. Nếu máy chủ model trôi theo thời
     gian thì có sai lệch có hệ thống.
 - Ghi vào backlog là I-57 PLACEBO. Cách sửa rẻ đi kèm: chạy xen kẽ nhánh và đối chứng.
+
+### 43r. Phản biện vòng 29: kiểm A/A miễn phí, bỏ sửa đổi không thể qua khỏi số đếm, dồn bài sang val
+
+**Số mới, không chạy model:**
+- **Kiểm A/A trên đối chứng đã lưu** (`scripts/aa_controls.py` trên nhánh I-49; 8 lượt cũ AppWorld + TB2):
+  - Lấy đối chứng mà một sửa đổi đã rút làm "sửa đổi giả", so với đối chứng mà các sửa đổi khác rút ở cùng lần gọi, vào
+    giờ khác.
+  - 24 sửa đổi, trung vị 30 tầng mỗi sửa đổi.
+
+  | Mức p một phía | ≤ 0,05 | ≤ 0,1 | ≤ 0,2 | ≤ 0,5 |
+  |---|---|---|---|---|
+  | phía tăng | 1/24 | 1/24 | 1/24 | 8/24 |
+  | phía giảm | 0/24 | 0/24 | 0/24 | 7/24 |
+
+  - Không thấy trôi theo giờ giữa các đợt đối chứng. Phép kiểm thận trọng (nhiều tầng toàn giải hoặc toàn trượt).
+  - Máy chủ model không trả lời từ bộ nhớ đệm: 0/795 lần gọi có ≥ 2 đối chứng trả về đúng cùng số token.
+- **Thêm tầng từ bài train vào phép kiểm chính xác** (`scripts/sham_more_strata.py`, mô hình cùng quần thể; Holm, α 0,1):
+
+  | AppWorld, +2 điểm | K = 4 | K = 8 | chi phí |
+  |---|---|---|---|
+  | val, 2+2 rồi 4+4 (I-55) | 0,64 | 0,56 | 1,0 |
+  | val, 2+2 rồi 8+8 | 0,79 | 0,72 | 1,45–1,58 |
+  | val + 0,5× bài mới, 2+2 rồi 4+4 | 0,80 | 0,73 | 1,50–1,60 |
+  | val + 1× bài mới, 2+2 rồi 4+4 | 0,88 | 0,83 | 2,0–2,2 |
+
+  - TB2 ở +5 điểm, K = 4: 0,23 / 0,38 / 0,35 / 0,49, cùng thứ tự.
+  - Cùng chi phí thì thêm bài mới và thêm lượt rút ở bài cũ có sức kiểm gần bằng nhau. Nhận nhầm vẫn 0,04–0,08.
+
+**Gemini nói (vòng 29):**
+1. 8 sửa đổi giả không ước lượng được tỉ lệ nhận nhầm (0/8 cho khoảng tin cậy 95% là [0; 0,37]).
+   - Nên gộp kiểm A/A ở trên với một kiểm sống nhỏ, nhắm đúng chỗ còn ngờ: nạp harness từ thư mục khác, và thứ tự chạy.
+   - Chọn lần gọi có kết quả lẫn lộn để không phí nhánh.
+   - Ghi trước hai thống kê: (a) hai phía, phép kiểm chính xác gộp mọi tầng của 8 sửa đổi giả: qua nếu p > 0,05 và
+     |hiệu trung bình| ≤ 0,02; (b) hiệu giữa nhóm chạy xen kẽ và nhóm chạy tuần tự.
+2. Chuyển mức α của quyết định đã nhận sang quyết định sau (Online Fallback, Tian & Ramdas, arXiv 1910.04900): không
+   đáng vì chỉ có 4–5 quyết định và hiếm khi nhận.
+   - ADDIS-Spending (bỏ qua p lớn) không dùng được. Gemini nói p của cổng hai đợt không "thận trọng đều" theo đúng nghĩa
+     của bài báo.
+   - Bỏ khỏi số đếm của Holm sửa đổi không thể qua, nếu biết trước khi rút: hợp lệ.
+3. Thêm bài từ train chỉ là "làm val to hơn". Nói thẳng: đang để quá nhiều bài cho train (138 so với 70; TB2 chỉ 10 bài
+   val). Quy tắc nên là:
+   - để khoảng 50–60% bài ngoài test cho đề xuất;
+   - phần còn lại cho val, mỗi bộ ≥ 20 bài.
+   Gemini cũng không đồng ý với kết luận "cùng chi phí thì như nhau" của tôi. Khi hiệu đổi dấu giữa các bài, rút thêm ở
+   bài cũ làm lỗi "giả lặp" nặng hơn, còn thêm bài mới làm nó nhẹ đi.
+
+**Tôi kiểm lại:**
+- **Gemini sai ở con số về ADDIS.**
+  - Mô phỏng cổng hai đợt khi sửa đổi không có hiệu cho P(p ≤ 0,05 | p ≤ 0,5) = 0,084 trên AppWorld và 0,084 trên TB2,
+    dưới mức 0,1 mà điều kiện cần.
+  - Con số 0,13 của Gemini là tự đặt ra.
+  - Vẫn không dùng ADDIS, vì hai lý do khác: nó cần các p độc lập, mà đối chứng đợt 1 dùng chung giữa các sửa đổi; và lợi
+    rất nhỏ khi chỉ có 4–5 quyết định.
+- **Gemini đúng về giả lặp** (`scripts/sham_het_strata.py`, mỗi sửa đổi một mình, α 0,1). Kịch bản: hiệu mỗi bài đổi dấu
+  ngẫu nhiên, trung bình trên bài mới bằng 0, nên mọi lần nhận đều là nhận nhầm. Mỗi ô ghi: chỉ phép kiểm chính xác / thêm
+  phép kiểm theo bài I-49c.
+
+  | | val 2+2 rồi 4+4 | val 2+2 rồi 8+8 | val + 0,5× bài mới, 4+4 | val + 1× bài mới, 4+4 |
+  |---|---|---|---|---|
+  | AppWorld, hiệu đổi dấu c = 1 | 0,195 / 0,119 | 0,242 / 0,148 | 0,190 / **0,068** | 0,210 / 0,079 |
+  | AppWorld, +2 điểm thật | 0,80 / 0,73 | 0,86 / 0,82 | 0,90 / 0,81 | 0,95 / 0,93 |
+  | TB2, hiệu đổi dấu c = 1 | 0,188 / 0,064 | 0,204 / 0,079 | 0,176 / 0,065 | 0,189 / 0,073 |
+  | TB2, +2 điểm thật | 0,16 / 0,11 | 0,20 / 0,15 | 0,21 / 0,17 | 0,27 / 0,23 |
+
+  Cùng chi phí, khoảng 1,5:
+  - Thêm bài mới giữ sức kiểm như rút thêm.
+  - Khi có kèm phép kiểm theo bài, nhận nhầm kiểu này còn một nửa trên AppWorld (0,068 so với 0,148).
+  - Vậy thêm lượt chạy thì nên dùng cho bài val mới, không rút thêm ở bài cũ.
+- **Đã cài I-58 FLOOR** trên nhánh I-49 (`B4_FEC_FLOOR=1`, mặc định tắt):
+  - Trước khi rút, tính p nhỏ nhất mà các tầng của một sửa đổi có thể cho (mọi nhánh giải, mọi đối chứng trượt), từ số
+    lượt dự định, không dùng kết quả nào.
+  - Nếu p đó > α thì không rẽ nhánh sửa đổi này và bỏ nó khỏi số đếm của Holm.
+  - Ví dụ: sửa đổi không chạm lần gọi nào; hoặc chỉ chạm một lượt ở bước cuối (p nhỏ nhất 1/7).
+  - Có 2 kiểm thử mới; 439 kiểm thử qua.
+  - Chưa đo được lợi trên log cũ, vì log cũ không ghi sửa đổi được chấm mà không chạm lượt nào.
+- Ghi vào backlog: I-57 sửa lại theo đề nghị của Gemini; I-58 FLOOR; I-59 SPLIT (chia lại bài giữa đề xuất và val, chờ
+  người dùng đồng ý vì đổi cách chia so với các baseline).
