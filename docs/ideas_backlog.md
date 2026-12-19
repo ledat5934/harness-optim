@@ -470,6 +470,22 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   có p tăng ≤ 0,1 có tỉ lệ 0,92, không bị chặn.
 - Đã cài trên nhánh I-49: `B4_COST_GUARD=1` (mặc định tắt; `B4_COST_R=1.25`, `B4_COST_P=0.1`). Có kiểm thử (445 qua).
 
+### I-61b COST-SCREEN: bỏ sửa đổi quá tốn token ngay ở bước lọc train (2026-12-19; vòng 32)
+
+- Điều kiện chạy được: một sửa đổi vừa được nhận ở bước lọc train (vòng chính), có số token của các nhánh rẽ train và
+  của lượt train đã lưu.
+- Hành động:
+  - Với mỗi bài train, so token trung bình của nhánh rẽ với token của lượt đã lưu mà nó rẽ ra.
+  - Quy ra cả harness: khoảng ρ·(1 + độ phủ·(tỉ lệ ở lượt bị chạm − 1)), với ρ là harness đang giữ tốn bao nhiêu lần H0
+    trên train.
+  - Kiểm lật dấu một phía theo bài: cả harness tốn hơn 1,5 lần H0 rõ ràng (p ≤ 0,10) thì bỏ, không đưa sang val.
+- Ngưỡng 1,5 lỏng hơn I-61 (1,25) có chủ ý: bước này chỉ để đỡ tốn nhánh rẽ val; I-61 trên val vẫn là luật quyết định.
+- Hợp lệ vì chỉ bỏ bớt ứng viên trước val, dùng dữ liệu train, không tốn α.
+- Lý do (đo offline trên lượt trộn): hai sửa đổi duy nhất "được ủng hộ trên train" là hai cái tốn token nhất (lượt bị
+  chạm tốn 15 và 19 lần, cả harness ước khoảng 4,5 và 12 lần). Luật này bỏ cả hai với p ≈ 0; không bỏ sửa đổi nào khác.
+- Đã cài trên nhánh I-49: `B4_COST_SCREEN=1` (mặc định tắt; `B4_COST_SCREEN_R=1.5`, dùng chung `B4_COST_P`). Có kiểm
+  thử (447 qua).
+
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
 - Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ
