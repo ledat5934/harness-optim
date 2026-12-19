@@ -3666,3 +3666,37 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   Holm là 0,011. Chưa biết sự thật về 4 sửa đổi này: chúng không được nhận nên không có lượt kiểm lại.
 - Trên log thật, các cổng khác nhau ở 4/27 sửa đổi. Quá ít để phân xử. Muốn phân xử cần thí nghiệm "cùng kho sửa đổi, đổi
   cổng chấm" của §43k.
+
+### 43m. Cách tăng số sửa đổi tốt: kiểm trên log cũ theo gợi ý vòng 23
+
+**Gemini vòng 23:**
+- Phân xử giữa các cổng chấm (§43k):
+  - Chỉ chạy lại những sửa đổi mà các cổng bất đồng thì vẫn đúng, nếu dùng lượt mới hoàn toàn. Nhưng tập đó lệch về các sửa
+    đổi sát ngưỡng.
+  - Chạy lại cả lượt không đủ sức thấy +2–5 điểm trên 10–27 bài: cần khoảng 60 lượt mỗi bên, TB2 còn hơn 150.
+  - Rẻ hơn: rẽ thêm 8–10 nhánh mới mỗi bên ở đúng các điểm rẽ của 4 sửa đổi bất đồng.
+- Điều kiện "tương phản" của ASSAY: không chép luật cứng. Miễn trừ bài học (rẽ ở lần gọi đầu). Với sửa đổi giữa lượt, chỉ
+  dùng để xếp hạng mềm, cộng một sàn lỏng loại sửa đổi "ngược".
+- Thứ tự nên làm: (ii) sàn ≥ 3 bài train, rồi (iii) thêm lượt val cho TB2, rồi (i) xếp hạng tương phản. Kèm một phép kiểm
+  offline cho từng cái.
+
+**Kiểm offline** (`yield_offline.py` trong scratchpad; ghép bản ghi sàng train với nhãn kết quả trong log vòng, 25 lượt B4
+đã lưu; sửa đổi lặp giữa các lượt chạy tiếp chỉ tính một lần, gần đúng; chỉ đếm):
+- **Sàn ≥ 3 bài train (I-53):**
+  - Trong khoảng 119 sửa đổi đã qua sàng train, chỉ 4 sửa đổi chạm < 3 bài (AppWorld 2, TB2 2). Không cái nào tốt.
+  - Cả 8 sửa đổi tốt (được nhận) đều chạm ≥ 3 bài.
+  - Kết luận: sàn an toàn và rẻ, nhưng gần như không tăng số sửa đổi tốt.
+- **TB2 "không thử được" do thiếu lượt val, không do điều kiện hẹp:**
+  - 12/15 sửa đổi TB2 đã sàng chạm 16–60% số lượt train (10–37 lượt, 8–26 bài), nhưng vẫn thiếu lượt val để thử
+    (10 bài × 2 lượt).
+  - Theo tiêu chí của Gemini (chạm ≥ 15% train thì do "xui" trên val), thêm lượt val đã lưu (I-54) mới là cách sửa chính
+    cho TB2.
+- **Điều kiện tương phản** (tỉ lệ lượt trượt trong số lượt train bị chạm, trừ tỉ lệ nền):
+  - Mức tách sửa đổi tốt khỏi còn lại: BCP 0,96, AppWorld 0,66, chung 0,69.
+  - TB2 0,14: sửa đổi tốt duy nhất của TB2 có tương phản âm.
+  - Tiêu chí của Gemini ("≥ 0,65 và không loại sửa đổi nào từng được nhận") **không đạt** nếu dùng làm sàn cứng.
+  - Chỉ có thể dùng làm thứ tự ưu tiên khi số sửa đổi được đưa lên val bị giới hạn (AppWorld, BCP). Không dùng cho TB2.
+- **Thứ tự cho lượt sau:**
+  1. I-54: thêm 6–8 lượt val đã lưu cho TB2.
+  2. I-53: sàn ≥ 3 bài train, rẻ, giữ.
+  3. Xếp hạng tương phản: tuỳ chọn, chỉ AppWorld/BCP.
