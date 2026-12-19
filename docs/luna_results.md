@@ -3482,3 +3482,55 @@ Trong bộ trộn, 2 vòng đầu B4 chấm 10 sửa đổi: 3 có lợi, 3 khô
     - F + cùng sửa đổi đó bật cho mọi bài.
   - Hơn F thì không phải học vẹt. Hơn bản bật cho mọi bài, nhất là ở phần bài cổng tắt, thì cổng đang chặn tác hại thật.
   - Thiết kế §41 đã có đúng ba nhánh này (I-42c, nhánh "bật cho mọi bài", và B4). Giữ nguyên.
+
+### 43h. Bước nào trong B4 thật sự sinh ra phần được giữ (phản biện vòng 20; đếm từ log đã lưu, không nhìn test)
+
+Gemini vòng 20 đề nghị rút B4 còn 4 bước:
+1. đề xuất sửa đổi và phát lại khô, có dò dòng code;
+2. một phép kiểm chính xác bằng nhánh rẽ (I-49), thay cho sàng trên train, FEC và đua cả lượt;
+3. nhận sửa đổi;
+4. tỉa bằng chính phép kiểm đó.
+
+Gemini cũng đề nghị cắt bước "chữ ký lỗi + định vị bước quyết định (MCV)" nếu nó sinh ra dưới 25–40% phần được giữ sau cùng. Để
+xét đề nghị này, tôi đếm từ log vòng của 4 lượt B4 đã chạy xong (bản cuối của mỗi dòng). Chỉ dùng quyết định trên train/val.
+
+| | AppWorld (v8i) | BCP (v8) | TB2 (v8j) | TB2 (v9) |
+|---|---|---|---|---|
+| Vòng chính: số sửa đổi đề xuất | 20 | 18 | 10 | 11 |
+| — không dựng được / code chết | 5 | 3 | 0 | 0 |
+| — không tác dụng / không thử được | 0 | 7 | 5 | 9 |
+| — chưa kết luận / có hại / bác | 12 | 4 | 3 | 1 |
+| — được nhận | 1 | 2 | 1 | 0 |
+| Đấu loại cuối (bài học + quy trình, sửa đổi còn lại): chọn harness mới? | có | có | không | không |
+| Bước chữ ký lỗi: dựng / FEC chấm / FEC nhận / được nhận | 8 / 3 / 2 / 1 | 7 / 0 / 0 / 0 | 8 / 4 / 0 / 0 | 10 / 8 / 0 / 0 |
+| Tỉa: số phần thử bỏ / số phần bỏ | 4 / 0 | 6 / ? | 1 / 0 | 0 / 0 |
+| Phần trong harness cuối | 2 | 3 | 1 | 0 |
+
+Phần token sống (bỏ token phát lại) tính trên mọi bản ghi B4 của từng bộ bài, không kể lượt test:
+
+| | AppWorld | BCP | TB2 |
+|---|---|---|---|
+| Sàng trên train | 22% | 35% | 13% |
+| FEC (nhánh sửa + nhánh đối chứng) | 24% | 1% | 19% |
+| Đấu loại cuối | 25% | 12% | 21% |
+| Bước chữ ký lỗi (gồm MCV) | 12% | 6% | 38% |
+
+- **Bước chữ ký lỗi.** Ở AppWorld nó sinh 1 trong 2 phần của harness cuối. Phần đó (l1a2 + l1b2) đã qua kiểm lại trên lượt val
+  mới: 0,967 so với 0,909, trên 60 lượt. Ở TB2 nó tốn 38% token mà không nhận gì. Theo luật của Gemini thì giữ ở AppWorld,
+  cắt ở TB2.
+  - Đề xuất: không để nó là một giai đoạn riêng. Gộp "định vị bước lỗi" vào bước đề xuất, cho mọi sửa đổi cùng đi qua một
+    cổng chấm.
+- **Đấu loại cuối không thừa.** Nó chọn harness mới ở 2/4 lượt (bài học + quy trình ở AppWorld; một tổ hợp sửa đổi ở BCP).
+  - Phần lớn sửa đổi của nó (bài học trong lời dặn hệ thống) rẽ ngay từ lần gọi đầu. Theo §43e đó là chỗ duy nhất chạy lại
+    cả lượt có thể thắng nhánh rẽ.
+  - Đề xuất: giữ nó như một nguồn đề xuất ("bài học, quy trình"), chấm bằng cùng phép kiểm chính xác, mỗi bài một tầng.
+- **Tỉa:** đã thử bỏ 11 phần ở AppWorld và TB2, không bỏ phần nào. Rẻ, giữ ở cuối.
+- **Sàng trên train:** từ log không biết được nó có bỏ sót sửa đổi tốt hay không (sửa đổi bị sàng loại không được chấm trên
+  val). Cách kiểm: một lượt sau cho mọi sửa đổi qua thẳng phép kiểm I-49 và so số được nhận.
+- **Phát lại trên log cũ:** nếu chỉ có 1 đối chứng mỗi điểm rẽ, phép kiểm chính xác đã chặn l1a ở AppWorld v8g (p = 0,066 với
+  3 sửa đổi). Bản sau của nó (l1a2, v8i) qua với p < 0,001 và được kiểm lại trên lượt mới. Đây thêm một lý do cần 4 nhánh đối
+  chứng mỗi điểm rẽ.
+- Kết luận cho lượt sau (thay đổi pipeline, không chạm harness), cần thử trước khi tuyên bố gì:
+  - B4 gọn gồm: đề xuất (sửa đổi thường, sửa đổi theo chữ ký lỗi, bài học/quy trình) → phát lại khô và dò dòng → một phép
+    kiểm chính xác (I-49 + đối chứng chung) → nhận → tỉa.
+  - So với B4 hiện tại ở cùng ngân sách.
