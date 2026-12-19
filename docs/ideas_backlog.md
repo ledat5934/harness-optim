@@ -388,6 +388,21 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   phép kiểm theo bài, phép kiểm nhánh val, và đấu loại cuối. 437 kiểm thử qua.
 - Chưa kiểm: trên log cũ, các lần đấu loại cuối đã nhận có qua phép kiểm này không (cần dựng lại lượt đối chứng).
 
+### I-57 PLACEBO: đo tỉ lệ nhận nhầm thật bằng sửa đổi giả chạy trên hệ thống thật (2026-12-19; vòng 28)
+
+- Điều kiện chạy được: có lượt val đã lưu của harness đang giữ; máy rảnh (không chạy cùng lượt khác).
+- Hành động (kiểm pipeline, không đổi harness):
+  1. Tạo sửa đổi giả bằng bản sao y hệt của harness đang giữ (khác thư mục, cùng nội dung).
+  2. Mỗi sửa đổi giả chọn ngẫu nhiên một phần lượt val (độ phủ 0,15–1,0) và một lần gọi giữa lượt, rồi ép rẽ ở đó qua
+     **đúng đường code của nhánh sửa đổi**. Đối chứng lấy qua đường đối chứng như thật.
+  3. Chấm bằng I-49c + I-55 và bằng luật của ASSAY.
+- Cỡ: 3 vòng × 8 sửa đổi giả. Báo cáo:
+  - tỉ lệ nhận nhầm của mỗi cổng;
+  - phân bố p (phải gần đều);
+  - hiệu trung bình giữa nhánh giả và đối chứng (phát hiện sai lệch do đường code hoặc do lệch giờ).
+- Nếu thấy lệch: chạy xen kẽ nhánh và đối chứng theo thời gian, hoặc rút đối chứng cùng đường code.
+- Chưa cài.
+
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
 - Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ

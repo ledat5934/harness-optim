@@ -3879,3 +3879,34 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   - không sửa bài học.
 
   Tổng là 4 × RUN + 1 × FEC. Đặt cả hai bằng 0,03 thì cả lượt ≤ 0,15.
+
+### 43q. Phản biện vòng 28: Gemini đóng vai người phản biện khó tính
+
+- **Ba lý do dễ bị bác nhất** (theo Gemini, xếp theo khả năng bị nêu), kèm thí nghiệm trả lời:
+  1. "Thống kê sách giáo khoa gắn vào ASSAY/Shepherd" → so cổng I-49c với cổng ASSAY trên cùng bộ đề xuất, cùng ngân sách.
+     Đo tỉ lệ giải trên test, token test, và tỉ lệ sửa đổi được nhận mà lặp lại trên test.
+  2. "Chưa có kết quả test, tốn token, chỉ một model mức suy nghĩ thấp" → test chung xen kẽ cả 3 bộ, có thêm H0 ở mức
+     suy nghĩ cao hơn để vẽ đường "tốn thêm token thì được bao nhiêu". Pipeline phải nằm trên đường đó.
+  3. "Bộ val nhỏ dùng lại nhiều lần, ít sửa đổi được nhận, nhóm bài chỉ là đoán benchmark" → kiểm từng sửa đổi được nhận
+     trên 232 bài test.
+- **Cam kết trên val so với test:**
+  - Không cổng nào trên 10–30 bài val bảo đảm được test.
+  - Cổng chỉ loại một kiểu hỏng chính: nhận sửa đổi chỉ do may rủi lượt chạy.
+  - Con số người dùng cần: tỉ lệ sửa đổi được nhận có hiệu dương trên test, theo từng sửa đổi, kèm mức tụt lớn nhất và hệ
+    số token.
+- **Kiểm độc lập để khỏi bị nói "mô phỏng vòng vo":** chạy "sửa đổi giả" (placebo) thật trên hệ thống thật. Pipeline ép
+  rẽ tại một lần gọi giữa lượt nhưng gửi đúng yêu cầu cũ, đi qua đúng đường code của nhánh sửa đổi. Rồi chấm bằng cổng
+  I-49c và cổng ASSAY.
+  - Không dùng sửa đổi "chỉ đổi khoảng trắng": đổi token có thể đổi hành vi thật.
+- **Tên và câu tuyên bố** (gợi ý của Gemini):
+  - Nay: "Controlling Multiple-Testing Error in Counterfactual Agent-Harness Optimization".
+  - Nếu lượt sau thắng mọi baseline trên test: "Error-Controlled Counterfactual Optimization of LLM Agent Harnesses".
+
+**Tôi đánh giá:**
+- Kiểm bằng sửa đổi giả là ý có ích nhất vòng này, nhưng lý do không hẳn như Gemini nói. Về toán, nhánh giả và đối chứng
+  đổi chỗ được cho nhau, nên phép kiểm đúng sẵn. Cái kiểm giả đo được là **sai lệch do cách chạy**:
+  - Nhánh sửa đổi và đối chứng đi hai đường code khác nhau: `run_diff` với gốc sửa đổi, và `resample_at` với gốc đang giữ.
+    Phần phát lại lời gọi phụ của I-27 cũng khác giữa hai đường.
+  - Chúng còn chạy **lệch giờ**: nhánh của từng sửa đổi chạy trước, đối chứng chạy sau. Nếu máy chủ model trôi theo thời
+    gian thì có sai lệch có hệ thống.
+- Ghi vào backlog là I-57 PLACEBO. Cách sửa rẻ đi kèm: chạy xen kẽ nhánh và đối chứng.
