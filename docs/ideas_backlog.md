@@ -414,17 +414,32 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Hợp lệ vì nhóm được kiểm chốt trước khi có kết quả, và sửa đổi bị bỏ không bao giờ qua được.
 - Đã cài trên nhánh I-49: `B4_FEC_FLOOR=1` (mặc định tắt). Đưa vào cấu hình lượt gọn kế tiếp.
 
-### I-59 SPLIT: chia lại bài ngoài test giữa đề xuất và xác nhận (2026-12-19; vòng 29): **đề xuất, chờ người dùng**
+### I-59 SPLIT: chia lại bài ngoài test giữa đề xuất và xác nhận (2026-12-19; vòng 29–30): **đề xuất, chờ người dùng**
 
 - Điều kiện chạy được: bước đầu của pipeline, trên tập bài ngoài test (train + val) mà mọi phương pháp đều có.
-- Hành động: để khoảng 55–60% bài cho đề xuất và sàng lọc; phần còn lại cho xác nhận, mỗi benchmark ≥ 20 bài, chia theo
-  từng benchmark.
-- Lý do (§43r):
-  - Sàng lọc trên train gần như không đoán được kết quả trên val (Spearman 0,142).
-  - Cùng chi phí, thêm bài xác nhận mới giữ sức kiểm như rút thêm ở bài cũ, nhưng nhận nhầm kiểu "hiệu đổi dấu giữa các
-    bài" còn một nửa trên AppWorld.
-- Cần người dùng đồng ý: cách chia này khác cách chia mà các baseline trong thí nghiệm trộn đã dùng. Bộ test giữ nguyên.
+- Quy tắc (sửa ở vòng 30):
+  - Mỗi benchmark giữ ≥ 15 bài train mà H0 dự kiến trượt, để còn đủ lỗi mà gom nhóm.
+  - Phần còn lại sang xác nhận, sao cho mỗi benchmark có ≥ 20 bài.
+- Trên dữ liệu trộn, quy tắc này chỉ đổi TB2: train 38 / val 10 thành 28 / 20. AppWorld và BCP giữ nguyên.
+- Lý do (§43r): cùng chi phí, thêm bài xác nhận mới giữ sức kiểm như rút thêm ở bài cũ, nhưng nhận nhầm kiểu "hiệu đổi dấu
+  giữa các bài" còn một nửa trên AppWorld.
+- Cách báo cho công bằng:
+  - chạy lại B3 với cách chia mới;
+  - báo riêng AppWorld + BCP (hai bộ giữ nguyên cách chia).
+- Dấu hiệu sai: tỉ lệ đề xuất TB2 qua sàng lọc giảm hơn 25% so với các lượt TB2 trước.
 - Chưa cài.
+
+### I-60 STACK-MEMBERS: tổ hợp các sửa đổi đã qua chỉ cần kiểm "không tệ rõ" (2026-12-19; vòng 30)
+
+- Điều kiện chạy được: một tổ hợp (giai đoạn chữ ký lỗi hoặc đấu loại cuối) mà mọi thành phần đã tự qua phép kiểm chính
+  xác (I-56 bật).
+- Hành động:
+  - Tổ hợp không cần phép kiểm tăng riêng và không chiếm chỗ trong nhóm Holm của quyết định đó.
+  - Thay vào đó là kiểm "không tệ rõ" không chia α, ở mức `B4_FEC_HARM`: bằng nhánh rẽ nếu tổ hợp được chấm bằng nhánh
+    rẽ, bằng lượt trọn chia tầng theo bài nếu không.
+  - Các luật cũ giữ nguyên.
+- Cam kết cho cả lượt không đổi, vì tổ hợp không thêm sửa đổi nào chưa kiểm. Mục đích là tăng tổng lợi của harness cuối.
+- Đã cài trên nhánh I-49: `B4_STACK_MEMBERS=1` (mặc định tắt). Có kiểm thử.
 
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 

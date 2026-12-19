@@ -3987,3 +3987,67 @@ Mô phỏng như §43j (1000 lần, 11 sửa đổi AppWorld), `results/sham/sam
   - Chưa đo được lợi trên log cũ, vì log cũ không ghi sửa đổi được chấm mà không chạm lượt nào.
 - Ghi vào backlog: I-57 sửa lại theo đề nghị của Gemini; I-58 FLOOR; I-59 SPLIT (chia lại bài giữa đề xuất và val, chờ
   người dùng đồng ý vì đổi cách chia so với các baseline).
+
+### 43s. Phản biện vòng 30: chia lại bài, số lượt test cần có, ghép các sửa đổi đã qua
+
+**Kiểm thêm sau vòng 29:**
+- I-58 hầu như không có tác dụng trên log cũ: 26 sửa đổi được chấm trong 11 giai đoạn chữ ký lỗi, cả 26 đều chạm ≥ 3 lượt.
+  Nó chỉ là van an toàn.
+- **Sai khác nhỏ nhất thấy được trên test.**
+  - Ước lượng từ độ dao động giữa các lượt của H0 trên chính các bài train và val (không dùng test). Ghép cặp theo bài,
+    trung bình đều 3 benchmark, mức 0,05 hai phía, sức kiểm 80%.
+
+  | Số lượt test mỗi bài | Sai số chuẩn | Sai khác nhỏ nhất thấy được |
+  |---|---|---|
+  | 3 cho cả ba bộ | 1,8 điểm | 5,0 điểm |
+  | 5 cho cả ba bộ | 1,4 điểm | 3,9 điểm |
+  | 3, riêng TB2 10 | 1,3 điểm | 3,7 điểm |
+  | 5, riêng TB2 10 | 1,1 điểm | 3,2 điểm |
+  | 10 cho cả ba bộ | 1,0 điểm | 2,7 điểm |
+
+  - TB2 chỉ có 33 bài test nhưng chiếm 1/3 trọng số, nên nó làm phần lớn sai số.
+
+**Gemini nói (vòng 30):**
+1. Mọi phương pháp tự chia cùng 208 bài ngoài test và cùng được thử trên 232 bài test cố định: cách làm này bảo vệ được.
+   Nhưng nên:
+   - chạy lại B3 với cách chia mới (B3 chọn trên val, nên có thể được lợi);
+   - báo riêng kết quả AppWorld + BCP, vì hai bộ này giữ nguyên cách chia.
+2. Gemini tự sửa quy tắc vòng 29. Mỗi benchmark cần ≥ 15 bài train mà H0 trượt (để gom nhóm lỗi), và val ≥ 20.
+   - Trên dữ liệu này, quy tắc chọn cách chia tối thiểu: chỉ TB2 đổi, 38/10 thành 28/20 (train 128, val 80).
+   - Con số để biết là sai: nếu tỉ lệ đề xuất TB2 qua được bước sàng lọc giảm hơn 25% so với các lượt TB2 trước (38 bài
+     train), thì 28 bài train là quá ít.
+3. Lý do dễ hòa với H0 nhất là các sửa đổi được nhận quá ít, hoặc quá hẹp, chứ không phải không nhận được gì.
+   - Ví dụ: 2 sửa đổi, mỗi cái chạm 40% lượt, mỗi cái +3,5 điểm ở chỗ chạm, thì tổng chỉ +2,8 điểm.
+   - Cách sửa Gemini đề nghị:
+     - (a) gộp còn 3 quyết định, mỗi cái α = 0,05;
+     - (b) ghép mọi sửa đổi đã qua, không bắt tổ hợp tự qua thêm một phép kiểm;
+     - (c) TB2 chạy 5 lượt test.
+
+**Tôi kiểm lại:**
+- **Gemini ước lượng sai số quá cao.** Họ cho sai khác nhỏ nhất thấy được là 7,0 điểm, vì giả định độ dao động trong mỗi
+  bài là p(1 − p) của tỉ lệ trung bình. Đo thật thì nhỏ hơn nhiều (BCP: 0,031), vì nhiều bài luôn trượt hoặc luôn giải.
+  Số đúng là 5,0 điểm với 3 lượt. Kết luận của Gemini vẫn đúng: 3 lượt không đủ để thấy +2–3 điểm.
+- **(b) hợp lệ, đã cài là I-60 STACK-MEMBERS** (`B4_STACK_MEMBERS=1`, cần `B4_RUN_EXACT`; nhánh I-49, có kiểm thử,
+  440 qua).
+  - Khi mọi thành phần của tổ hợp đã tự qua phép kiểm chính xác, tổ hợp không thêm sửa đổi nào chưa kiểm. Vì vậy nó không
+    cần phép kiểm tăng riêng, và không chiếm một chỗ trong nhóm Holm (nhóm Holm của các ứng viên nhỏ đi một).
+  - Nó vẫn giữ các luật cũ: hiệu ước lượng lớn hơn sửa đổi đơn, luật chặn, và thêm một kiểm "không tệ rõ" không chia α.
+  - Cam kết cho cả lượt của I-56 giữ nguyên.
+- (a) chưa nhận. Bỏ giai đoạn chữ ký lỗi thì mất một đường tìm sửa đổi. Gộp α từ 0,03 lên 0,05 chỉ thêm khoảng vài điểm sức
+  kiểm. Ghi lại làm phương án.
+- (c) nhận và làm mạnh hơn. Ghi trước cho lượt gọn: test 5 lượt cho AppWorld và BCP, 10 lượt cho TB2, cho mọi nhánh so
+  sánh. Sai khác nhỏ nhất thấy được: 3,2 điểm.
+- I-59 sửa theo quy tắc tối thiểu (chỉ TB2 38/10 → 28/20). Vẫn chờ người dùng đồng ý, vì phải chạy lại B3 với cách chia
+  mới cho công bằng.
+
+**Cấu hình lượt gọn kế tiếp (cập nhật, ghi trước khi chạy):**
+- Cờ:
+  ```
+  B4_NULLCAL=0 B4_NULLCAL_CONFIRM=0 B4_BAKE_CONFIRM=0 B4_LESSON_REFINE=0 B4_SIG_ROUNDS=1
+  B4_FEC_EXACT=1 B4_FEC_CTRL_K=4 B4_FEC_TASKGATE=1 B4_FEC_LOOKS=2 B4_FEC_FLOOR=1
+  B4_RUN_EXACT=1 B4_RUN_ALPHA=0.03 B4_FEC_ALPHA=0.03 B4_STACK_MEMBERS=1 B4_VAL_MIN_RUNS
+  ```
+  Cộng với các cờ "tắt luật viết tay" như mọi lượt (`B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0`).
+- Cam kết cho cả lượt: ≤ 0,15.
+- Test: 5 lượt cho AppWorld và BCP, 10 lượt cho TB2, cho mọi nhánh so sánh.
+- Chỉ dùng cách chia I-59 nếu người dùng đồng ý; khi đó chạy lại B3 với cùng cách chia.
