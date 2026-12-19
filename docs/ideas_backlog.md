@@ -322,6 +322,14 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   bằng nhánh rẽ mới trên nửa lượt còn lại (chia theo bài), phép kiểm chính xác của I-49.
 - Dữ liệu hiện có: chỉ 1 sửa đổi khác nhau đạt ngưỡng (§43f). Làm sau I-49 và I-51.
 
+### I-49b SHARED-CTRL: số nhánh đối chứng chung theo số sửa đổi rẽ cùng chỗ (2026-12-19; vòng 19)
+
+- Điều kiện chạy được: phát lại khô cho biết m_s, số sửa đổi được chấm rẽ ở cùng lần gọi của cùng lượt đã lưu.
+- Hành động: rẽ chung ⌈√m_s × k⌉ nhánh đối chứng ở điểm đó, thay cho k nhánh đối chứng riêng cho mỗi sửa đổi. Mỗi sửa đổi vẫn
+  rẽ k nhánh sửa.
+- Phép kiểm vẫn chính xác, vì số nhánh chỉ phụ thuộc phát lại khô.
+- Mức có ích: AppWorld 70%, TB2 58% điểm rẽ có ≥ 2 sửa đổi rẽ cùng chỗ; BCP 0% (§43g).
+
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
 - Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ

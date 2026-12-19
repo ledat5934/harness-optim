@@ -1,0 +1,111 @@
+From 099120f76cd18a68a9014fbfd26892951bd6a3de Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 00:12:56 +0000
+Subject: [PATCH 3/3] I-49: fresh resamples only as controls at live
+ divergences by default (B4_FEC_SAVED to add the saved outcome)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UuqVzwVA5BB6n5KApcoznj
+---
+ baselines/b4_comp.py | 12 ++++++++----
+ baselines/b4_fec.py  | 10 ++++++----
+ tests/test_b4_fec.py |  6 +++---
+ 3 files changed, 17 insertions(+), 11 deletions(-)
+
+diff --git a/baselines/b4_comp.py b/baselines/b4_comp.py
+index 7e8770f..815efc5 100644
+--- a/baselines/b4_comp.py
++++ b/baselines/b4_comp.py
+@@ -225,6 +225,9 @@ FEC_HARM = float(os.environ.get("B4_FEC_HARM", "0.1"))
+ # I-49: resamples of the current harness at each touched call per judged design (1: as before). The exact test needs
+ # several: with the saved outcome alone a run where the edit's forks win is weak evidence (§43f replay).
+ FEC_CTRL_K = max(1, int(os.environ.get("B4_FEC_CTRL_K", "1")))
++# I-49: count the saved run's own outcome as a control draw at a live divergence (default no: fresh resamples only,
++# review round 19; a terminal divergence always uses it)
++FEC_SAVED = os.environ.get("B4_FEC_SAVED", "0") == "1"
+ FEC_KC = FEC_K + FEC_CTRL_K - 1  # forks + extra resamples, for b4_fec.fec_cost (which adds the first resample)
+ OBS_MARGIN = 2                                      # tasks (agree - disagree) for saved runs to move a hypothesis
+ SHIFT_MARGIN, SHIFT_ALPHA = 3, 0.1                  # behaviour shift: net pairs in the stated direction, sign test
+@@ -3729,8 +3732,9 @@ def fec_judge(bench, val_split, srcs: list[dict], contenders: list[tuple[str, Pa
+ 
+ def fec_exact(judged: list[str], found: dict, drawn: dict, solved: dict, log: dict, more=None) -> dict:
+     """I-49 (B4_FEC_EXACT): the exact stratified test (b4_fec.strat_tail) of each judged design on solve outcomes.
+-    Control side at a touched run: the saved outcome and every resample of the current harness drawn at the same
+-    call of the same saved run by any design (all are draws of its continuation from that state). Holm over the
++    Control side at a touched run: every resample of the current harness drawn at the same call of the same saved
++    run by any design (all are draws of its continuation from that state), and the saved outcome with B4_FEC_SAVED
++    (always at a terminal divergence). Holm over the
+     judged designs on the gain side; a harm check, unadjusted (B4_FEC_HARM), on the runs the current harness solved,
+     without their saved outcome. Returns {"passed": ranked by the whole-harness effect, "exact": the details}."""
+     every = defaultdict(list, {k: list(v) for k, v in (more or {}).items()})  # (saved run, agent call) -> draws
+@@ -3747,7 +3751,7 @@ def fec_exact(judged: list[str], found: dict, drawn: dict, solved: dict, log: di
+             if not r.get("error") and not r.get("unfaithful"):
+                 fo[r["fork_of"]].append(float(bool(r.get("success"))))
+         lists = {p: every.get((p, c.get("fork_call")), []) for p, c in ctl.items()}
+-        gain = F.exact_strata(dry, fo, lists, solved)
++        gain = F.exact_strata(dry, fo, lists, solved, with_saved=FEC_SAVED)
+         harm = F.exact_strata(dry, fo, lists, solved, only=won, with_saved=False)
+         ex[cid] = {"est": found[cid]["est"], "p_gain": F.strat_tail(gain, upper=True),
+                    "p_harm": F.strat_tail(harm, upper=False) if harm else None}
+@@ -4052,7 +4056,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
+                       "dense": X.DENSE, "critic": X.CRITIC, "critic_tries": X.CRITIC_TRIES, "target": X.TARGET,
+                       "sim": X.SIM, "sim_panel": X.SIM_PANEL, "sim_runs": X.SIM_RUNS, "bakeoff": X.BAKEOFF,
+                       "bake_n": X.BAKE_N, "bake_rolls": X.BAKE_ROLLS, "bake_min": X.BAKE_MIN,
+-                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_EXACT, FEC_HARM, FEC_CTRL_K] if FEC_EXACT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
++                      "bake_guard": X.BAKE_GUARD, "lessons": LS.LESSONS, "lesson_refine": LS.REFINE, "end_review": END_REVIEW, "giveup_gate": [GIVEUP_GATE, GIVEUP_MIN_RUNS, END_GIVEUP], "metacog": [METACOG, METACOG_RESTARTS, CONF_MIN_FAIL], "sigboost": [SIGBOOST, SIG_ROUNDS, SIG_K, SIG_TRAIN_ROLLS, SIG_POOL, S.PROXY_RHO], "v17": [SIG_DESIGNS, SIG_SCREEN, RACE, RACE_KEEP, RACE_ROLLS, RACE_MAX, SIG_STACK], "v18_mcv": [MCV, MCV_RUNS, MCV_K, list(MCV_POINTS), MCV_MIN_CASES, MCV_SOLVED, MCV_EARLY, MCV_WHEN, MCV_WHEN_HIT, MCV_WHEN_TRIES], "v19_screen_ctrl": [SCREEN_CTRL, SCREEN_STRATA, SCREEN_Z], "v19c_fp_gate": [FP_GATE, FP_COVER, FP_PRUNE], "confine": [CONFINE, CONFINE_PREC, CONFINE_TRIES, CONFINE_DROP], "guard": GD.GUARD, "fec": [FEC, FEC_K, FEC_ALPHA, FEC_COV, FEC_SHARE, FEC_BUDGET, FEC_CONFIRM, FEC_KIND, FEC_POOL] + ([FEC_EXACT, FEC_HARM, FEC_CTRL_K, FEC_SAVED] if FEC_EXACT else []), "nullcal": [NC.NULLCAL, NC.Q, NC.POOL, NC.CONFIRM], **({"bake_confirm": [BCF.DRIFT_Z]} if BCF.ON else {}), "stack_fallback": STACK_FALLBACK, "inherit": INHERIT, "when_cost": WHEN_COST, **({"peer": [PR.MODE, PR.MIN] + ([PR.FLAG_MIN, PR.FLAG_SHARE, PR.CTRL_SHARE] if PR.MODE == "or" else [])} if PR.MODE else {}), "oracle": [O.ORACLE, O.LOOKAHEAD, list(O.CATS), O.PLACEBO], "prune": PRUNE, "refine_wf": [LS.REFINE_SOLVED, LS.REFINE_BATCHES, LS.REFINE_WORKFLOWS], "n_lessons": LS.N_LESSONS,
+                       "lesson_pairs": LS.N_PAIRS, "lesson_fails": LS.N_FAILS}}
+     stall, n_c = 0, 0
+     tested: list[dict] = []  # every tested candidate of every round, private fields kept (the bake-off reads them)
+diff --git a/baselines/b4_fec.py b/baselines/b4_fec.py
+index 6d268fd..2dd302a 100644
+--- a/baselines/b4_fec.py
++++ b/baselines/b4_fec.py
+@@ -154,8 +154,10 @@ def exact_strata(dry: list[dict], forks: dict, ctrl_lists: dict, saved: dict, on
+     forks (`forks[p]`, 0/1); the control side is every draw of the current harness's own continuation from the
+     divergence point: the saved run's outcome (`saved[p]`) and the resamples drawn there by any design
+     (`ctrl_lists[p]`, 0/1; none for a terminal divergence). `only`: the runs to keep. `with_saved` False leaves the
+-    saved outcome out of the control side: needed when `only` was chosen by that outcome (the harm check keeps the
+-    runs the current harness solved; counting their saved success as a control draw would bias the test)."""
++    saved outcome out of a live divergence's control side (fresh resamples only). Reasons: the harm check keeps the
++    runs the current harness solved, chosen by that outcome; and the saved runs are those the current harness was
++    selected on, or (I-23) forks inherited because an adopted edit did well there, which lifts them (review round
++    19). A terminal divergence keeps it: the current harness's outcome there is certain, and it is the only one."""
+     out = []
+     for x in dry:
+         p = x.get("fork_of")
+@@ -163,8 +165,8 @@ def exact_strata(dry: list[dict], forks: dict, ctrl_lists: dict, saved: dict, on
+             continue
+         if only is not None and p not in only:
+             continue
+-        ctl = ([int(saved[p] > 0.5)] if with_saved else []) + \
+-            ([] if x.get("terminal") else [int(c > 0.5) for c in ctrl_lists.get(p, [])])
++        ctl = [int(saved[p] > 0.5)] if x.get("terminal") else \
++            ([int(saved[p] > 0.5)] if with_saved else []) + [int(c > 0.5) for c in ctrl_lists.get(p, [])]
+         if not ctl:
+             continue  # no draw of the current harness to compare with
+         f = [int(v > 0.5) for v in forks[p]]
+diff --git a/tests/test_b4_fec.py b/tests/test_b4_fec.py
+index 6c4a295..3800cbd 100644
+--- a/tests/test_b4_fec.py
++++ b/tests/test_b4_fec.py
+@@ -163,7 +163,7 @@ def test_exact_strata_controls_and_harm_side():
+     lists = {"a": [0.0, 1.0], "b": [1.0]}
+     saved = {"a": 0.0, "b": 1.0, "c": 1.0, "d": 0.0}
+     assert F.exact_strata(dry, forks, lists, saved) == [(3, 4, 1, 3), (1, 4, 1, 1)]  # terminal: saved outcome only
+-    assert F.exact_strata(dry, forks, lists, saved, only={"b"}, with_saved=False) == []  # terminal, no resample
++    assert F.exact_strata(dry, forks, lists, saved, only={"b"}, with_saved=False) == [(1, 4, 1, 1)]  # certain
+     assert F.exact_strata(dry, forks, lists, saved, only={"a"}, with_saved=False) == [(3, 4, 1, 2)]
+ 
+ 
+@@ -192,6 +192,6 @@ def test_fec_exact_pools_controls_at_the_same_call():
+     log = {"g": {}, "f": {}}
+     got = C.fec_exact(["g", "f"], found, drawn, solved, log, more)
+     assert got["passed"] == ["g"]
+-    # per run: the saved outcome, both designs' resamples at call 3, and the two extra ones
+-    assert log["g"]["exact"]["controls"] == 6 * 5 and log["g"]["exact"]["p_gain"] < 1e-6
++    # per run: both designs' resamples at call 3 and the two extra ones (the saved outcome only with B4_FEC_SAVED)
++    assert log["g"]["exact"]["controls"] == 6 * 4 and log["g"]["exact"]["p_gain"] < 1e-6
+     assert log["f"]["exact"]["p_gain"] == 1.0
+-- 
+2.43.0
+

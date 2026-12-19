@@ -3449,3 +3449,36 @@ Trong bộ trộn, 2 vòng đầu B4 chấm 10 sửa đổi: 3 có lợi, 3 khô
   - Gần nữa: Policy-Constrained Causal Repair for Tool-Using Agents (arXiv 2612.00565).
   - Khác biệt của B4: sửa đổi là code của harness, không phải một model can thiệp lúc chạy; mỗi sửa đổi được chấm bằng phép
     kiểm chính xác trên nhánh rẽ từ chỗ yêu cầu bắt đầu khác.
+
+### 43g. Bên đối chứng của phép kiểm chính xác, và cách thử ý "chuyên gia" (phản biện vòng 19)
+
+- **Không tính kết quả của lượt đã lưu vào bên đối chứng nữa; chỉ dùng nhánh đối chứng mới rẽ.** Gemini đề nghị, nhận, nhưng
+  không nhận lý do Gemini đưa ra.
+  - Lý do Gemini: người viết sửa đổi nhắm vào lượt hỏng, nên lượt đã lưu bị kéo về "không giải". Ở B4 lý do này không đúng.
+    Sửa đổi được viết từ lỗi trên train, còn FEC rẽ từ lượt val. Sửa đổi có chạm một lượt hay không chỉ phụ thuộc phần lượt
+    trước điểm rẽ.
+  - Lý do thật để bỏ:
+    - Các lượt val đã lưu là lượt harness hiện tại thắng khi được chọn.
+    - Sau một lần nhận sửa đổi, một phần lượt đã lưu là nhánh rẽ được kế thừa (I-23), vốn được giữ vì sửa đổi làm tốt ở đó.
+    - Cả hai đẩy bên đối chứng lên. Kiểm "làm hỏng" khi đó dễ bác nhầm sửa đổi tốt.
+  - Ngoại lệ: điểm rẽ sau câu trả lời cuối của lượt đã lưu. Ở đó kết quả của harness hiện tại là chắc chắn và là đối chứng
+    duy nhất, nên vẫn giữ.
+  - Cờ `B4_FEC_SAVED=1` để tính lại như cũ.
+- **Dùng chung nhánh đối chứng giữa các sửa đổi rẽ ở cùng chỗ.** Đo trên bản ghi đã lưu, theo (vòng, lượt, lần gọi):
+  - AppWorld: 70% điểm rẽ có ≥ 2 sửa đổi rẽ cùng chỗ (476 điểm có 2 sửa đổi, 148 điểm có 3, 270 điểm chỉ có 1);
+  - TB2: 58%;
+  - BCP: 0%.
+  - Gemini đề nghị chia theo kiểu Dunnett: số nhánh đối chứng chung ≈ √m × số nhánh mỗi sửa đổi, với m là số sửa đổi rẽ ở
+    điểm đó. Phép kiểm vẫn chính xác, vì m biết trước từ phát lại khô, không nhìn kết quả.
+  - Ghi thành I-49b, cài sau.
+- **Không thêm nhánh đối chứng có điều kiện** ("chỉ rẽ thêm ở chỗ nhánh sửa và đối chứng khác nhau"). Gộp hai đợt làm phép
+  kiểm sai, trừ khi mỗi đợt là một tầng riêng. Lợi cũng nhỏ (§43c).
+- **Ý "chuyên gia" của người dùng (một sửa đổi giúp nhóm bài này, hại nhóm khác).**
+  - Gemini: dạng theo điểm rẽ (I-52) mới hơn, nhưng gần như chưa có dữ liệu để dùng (1/28 sửa đổi). Dạng ghép theo nhóm bài
+    (I-42c) dễ bảo vệ hơn ngay bây giờ.
+  - Thí nghiệm quyết định: trên bộ test chung, so ba nhánh với cùng các lượt chạy:
+    - thân F;
+    - F + sửa đổi có cổng;
+    - F + cùng sửa đổi đó bật cho mọi bài.
+  - Hơn F thì không phải học vẹt. Hơn bản bật cho mọi bài, nhất là ở phần bài cổng tắt, thì cổng đang chặn tác hại thật.
+  - Thiết kế §41 đã có đúng ba nhánh này (I-42c, nhánh "bật cho mọi bài", và B4). Giữ nguyên.
