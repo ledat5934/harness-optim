@@ -3411,3 +3411,41 @@ mỗi điểm rẽ. K = số sửa đổi chấm cùng lúc. Số ghi K1 / K8.
   (khoảng 3,4 lần ở AppWorld). Nhánh "H0 với mức suy nghĩ cao hơn" trong bộ test chung (§41) trả lời phần token.
 - Code `scripts/sham_same_pop.py` (`race_hyper`, `cost_x_var`), kiểm `tests/test_sham_same_pop.py`, số liệu
   `results/sham/samepop_r17.json`.
+
+### 43f. Ba hướng nâng số sửa đổi có ích (phản biện vòng 18)
+
+Trong bộ trộn, 2 vòng đầu B4 chấm 10 sửa đổi: 3 có lợi, 3 không tác dụng (chạm 0,4–7% lượt), 3 chưa kết luận được (chạm
+87–100% lượt), 1 làm hỏng bài đang giải được. Ba hướng gửi Gemini, Gemini xếp hạng:
+
+- **B (xếp đầu): cho người viết sửa đổi biết vì sao sửa đổi chỉ chạm vài lượt.**
+  - Pipeline đã có một nửa: khi sửa đổi không đổi gì, nó phát lại vài lượt đã lưu dưới sửa đổi và báo hàm nào không được
+    gọi, dòng nào không chạy (`line_trace`).
+  - Khi sửa đổi chạm quá ít lượt, pipeline mới chỉ báo con số ("đổi 1 trong 259 lượt, trong khi điều kiện đúng ở 60 lần
+    gọi").
+  - Bước tiếp, ghi thành I-51: chạy cùng phép dò dòng đó trên đúng các lượt mà điều kiện đúng nhưng yêu cầu gửi model
+    không đổi. Không tốn lần gọi model nào.
+  - Gemini cảnh báo: nếu chỉ đòi "chạm đủ X%", người viết sẽ chèn chữ thừa cho yêu cầu khác đi. Phải báo nguyên nhân, không
+    báo chỉ tiêu.
+- **A (xếp hai): học lại điều kiện từ kết quả nhánh rẽ.** Với sửa đổi rộng mà chưa kết luận hoặc có hại, tìm điều kiện ngắn
+  trên đặc trưng của lượt chạy tách chỗ sửa đổi thắng khỏi chỗ nó thua. Học trên nửa số lượt đã lưu, rồi chấm sửa đổi đã
+  thu hẹp bằng nhánh rẽ mới trên nửa còn lại. Ghi thành I-52.
+  - Điều kiện của Gemini: nửa học cần ≥ 8 điểm rẽ thắng và ≥ 8 điểm thua, trải trên ≥ 4 bài mỗi bên. Nửa chấm phải dùng
+    nhánh rẽ mới, không dùng lại nhánh cũ.
+  - Đếm trên toàn bộ bản ghi FEC đã lưu: chỉ 1 sửa đổi khác nhau đạt ngưỡng (AppWorld; chính sửa đổi đổi dấu ở §42, thắng
+    ở 20 điểm rẽ, thua ở 65). 0/13 sửa đổi TB2, 0/3 BCP. Hướng này đúng nhưng hiếm khi dùng được. Đây cũng là bản theo điểm
+    rẽ của ý "chọn theo nhóm bài" (I-42c): điều kiện viết bằng đặc trưng của lượt chạy, không cần biết bài nào.
+- **C (loại): gộp các sửa đổi nhỏ rồi chấm một lần.** Sửa đổi nhỏ chấm riêng đã đủ nhạy (0,81–0,95). Gộp thì một sửa đổi
+  tốt có thể che một sửa đổi xấu.
+- Công trình gần Gemini nêu, đã tra:
+  - Có thật và đúng mô tả:
+    - Causal Trees (Athey & Imbens, PNAS 2016): chia mẫu học/chấm để tìm nhóm có tác dụng khác nhau.
+    - Policy Learning (Athey & Wager, Econometrica 2021); Kitagawa & Tetenov (Econometrica 2018).
+    - Nopol (Xuan và cộng sự, IEEE TSE): tổng hợp điều kiện if từ lượt chạy qua/trượt.
+    - VERGE-Mem (arXiv 2612.27839, 12/2026): học khi nào can thiệp bằng bộ nhớ, so với hành động không có bộ nhớ, kiểm
+      bằng phát lại có ghép cặp.
+    - CORA (arXiv 2612.07560, 12/2026): tác tử sửa lỗi học từ các lượt rẽ có ghép cặp, từ cùng một trạng thái phục hồi.
+  - Gemini mô tả sai: "CPL (9/2026)". Bài có thật là Conformal Policy Learning (arXiv 2609.17296), về gán điều trị bằng
+    p-value conformal, không về tác tử.
+  - Gần nữa: Policy-Constrained Causal Repair for Tool-Using Agents (arXiv 2612.00565).
+  - Khác biệt của B4: sửa đổi là code của harness, không phải một model can thiệp lúc chạy; mỗi sửa đổi được chấm bằng phép
+    kiểm chính xác trên nhánh rẽ từ chỗ yêu cầu bắt đầu khác.

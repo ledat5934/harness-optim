@@ -291,6 +291,22 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
   - Chọn nhánh rẽ hay chạy lại cả lượt bằng độ lệch chuẩn ở cùng chi phí, ước từ dữ liệu đã lưu (`cost_x_var` trong
     `scripts/sham_same_pop.py`), thay cho ngưỡng "chạm quá nhiều" cố định.
 
+### I-51 MISS-TRACE: dò dòng code trên đúng các lượt sửa đổi bỏ lỡ (2026-12-19, cho lượt sau; vòng 18)
+
+- Điều kiện chạy được (precondition): sửa đổi có điều kiện đo được (`when`). Lượt chạy mà điều kiện đúng và yêu cầu gửi model
+  không đổi chiếm phần lớn số lượt điều kiện đúng (thông báo "quá hẹp" của `reach_gap`).
+- Hành động: phát lại đúng các lượt đó dưới sửa đổi với `line_trace` (đã có, đang chỉ dùng khi sửa đổi không đổi gì). Báo
+  người viết dòng nào không chạy, hàm nào không được gọi, hoặc "mọi dòng đều chạy nhưng không đến được yêu cầu". Không báo
+  chỉ tiêu % (Gemini: chỉ tiêu dẫn tới chèn chữ thừa).
+- Chi phí: không gọi model. Chỉ đổi phản hồi cho bước dựng sửa đổi, không chạm harness.
+
+### I-52 SPLIT-REFINE: học lại điều kiện của sửa đổi từ kết quả nhánh rẽ, chấm trên nửa còn lại (2026-12-19; vòng 18)
+
+- Điều kiện: sửa đổi chưa kết luận hoặc có hại; nửa học có ≥ 8 điểm rẽ thắng và ≥ 8 điểm thua, mỗi bên ≥ 4 bài.
+- Hành động: tìm điều kiện ngắn trên đặc trưng sẵn có của lượt chạy tách điểm thắng khỏi điểm thua; thu hẹp sửa đổi; chấm
+  bằng nhánh rẽ mới trên nửa lượt còn lại (chia theo bài), phép kiểm chính xác của I-49.
+- Dữ liệu hiện có: chỉ 1 sửa đổi khác nhau đạt ngưỡng (§43f). Làm sau I-49 và I-51.
+
 ### I-50 VAR-ALLOC: dồn nhánh rẽ vào chỗ kết quả hay đổi (2026-12-18): **loại sau thử offline** (§43c)
 
 - Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ
