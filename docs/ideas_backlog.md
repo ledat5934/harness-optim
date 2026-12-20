@@ -190,6 +190,49 @@ trở thành: giữ sửa đổi đó như phiên bản thứ hai, kèm một đ
   Under Rollout Noise". Gemini lưu ý: nếu chỉ cứu được 1 sửa đổi ở 1 bộ bài, người phản biện sẽ coi đây là biến thể nhỏ
   của GUARD.
 
+### I-42f/g. Router "co về trung bình" và router "bật nơi F yếu": kiểm offline (phản biện vòng 35–36, 2026-12-20)
+
+Mục tiêu (người dùng, 2026-12-20): giữ đúng ý "mỗi thành phần một pool nhiều candidate, lúc infer chọn cho từng bài".
+Mọi phép đo dưới đây không gọi model. AppWorld: 600 lượt train ở giai đoạn A (6 phiên bản × 50 bài × 2 lượt); 148 trạng
+thái rẽ trên val (27 bài, 6 sửa đổi, mỗi trạng thái có 3–6 nhánh đối chứng mới của F). Nhánh đối chứng được chia làm hai
+nửa: 2 nhánh làm nửa "cổng", còn lại làm nửa "chấm", để việc bật/tắt và việc chấm không dùng chung mẫu nào.
+Script: `scripts/i42_eb.py`, `scripts/i42g_weak.py`.
+
+- **(a) Router co về trung bình (empirical Bayes)**, nhãn là kết quả cả lượt:
+  - Phần khác biệt thật theo bài: tau²/var(d) = −0,05..+0,24 tuỳ phiên bản.
+  - Router trừ một phiên bản tốt nhất: −0,004 (khoảng qua các cách chia: −0,040..+0,040).
+  - **Bỏ.** Không có tín hiệu thì co về trung bình chỉ trả về F.
+- **Trần của "bật nơi F yếu"** (dùng nhãn, nên không triển khai được):
+  - Độ yếu của F gắn với trạng thái: tỉ lệ trượt của nửa cổng và nửa chấm tương quan +0,90 (TB2: +0,88, chỉ 10 trạng thái).
+  - Sửa đổi chuyên bật cho mọi trạng thái được −0,209. Chỉ bật nơi nửa cổng trượt thì được +0,054 (tính đều theo bài: −0,219
+    thành +0,056). Các sửa đổi khác: khoảng 0.
+- **Các tín hiệu không cần nhãn, dùng để đoán chỗ F yếu lúc infer, đều thất bại:**
+
+| Tín hiệu (chi phí lúc infer) | Tương quan với độ yếu (val) | Lợi ích ngoài mẫu của sửa đổi chuyên |
+|---|---|---|
+| Đặc trưng trạng thái kiểu GUARD, logistic L2, CV theo bài (0) | — | −0,008 |
+| Hai mẫu hành động kế tiếp khác nhau (≈ 2 lần gọi) | −0,11 / +0,08 (bước +1 / +2) | −0,003 |
+| Hai lượt tiếp diễn khác nhau, cả phần sau / hành động cuối / độ dài (≈ 2 lượt) | +0,08 / −0,13 / −0,00 | — (dưới ngưỡng +0,35 ghi trước) |
+| Nội dung 3 kết quả công cụ gần nhất + lời model, TF-IDF → SVD + cây nông, học trên 9.221 trạng thái train (0) | −0,01 (train, bỏ theo kịch bản: +0,24 theo bài, dưới ngưỡng +0,25) | −0,003 |
+| Dấu hiệu bế tắc đã xảy ra (lỗi ≥ 2, lặp kết quả, lặp lệnh), tức kiểu "leo thang khi có lỗi" (0) | độ yếu khi bật 0,11 so với khi không bật 0,20 | −0,008..+0,000 |
+| Độ khó theo bài từ chữ đề bài, kNN học trên train (0) | train bỏ theo kịch bản −0,02; train → val +0,21 (≈ 1σ, p ≈ 0,3) | +0,033 ở top 20%, nhưng ngưỡng chọn sau khi xem số: không tin |
+
+- **Kết luận cho AppWorld:**
+  - Pool có candidate mạnh đúng nơi F yếu, và chỗ yếu đó ổn định.
+  - Nhưng chỗ F yếu là chỗ F *trượt im lặng*: không có lỗi, không bế tắc, hành động không dao động. Mọi tín hiệu không cần
+    nhãn đã thử đều không thấy nó.
+  - Vì vậy, trong AppWorld, chọn theo bài hay theo trạng thái chưa có đường đi. Điểm nghẽn là thiếu tín hiệu, không phải
+    thiếu candidate hay thiếu phép kiểm.
+- **Còn mở:**
+  - Chọn theo loại bài trên bộ trộn (I-42b; chờ B4 trộn chạy xong).
+  - TB2: lỗi thường lộ ra (lệnh báo lỗi, test chạy được trong lượt), nên kiểu "leo thang khi có lỗi" có thể dùng được. Cần
+    thêm dữ liệu nhánh rẽ (hiện chỉ có 10 trạng thái).
+- **Luật ghi trước cho mọi tín hiệu cấp bài sau này** (Gemini vòng 36):
+  - Trên train, bỏ theo kịch bản, tương quan phải ≥ +0,25 thì mới được chạm val.
+  - Chốt một ngưỡng duy nhất trên train.
+  - Kiểm trên lượt val mới của F: chỉ chạy các bài bị bật, R = 5, kiểm chính xác ghép cặp. Nhận khi p ≤ 0,05, số bài thắng
+    ≥ 3, số bài thua ≤ 1, và router hơn cả F lẫn bản bật cho mọi bài.
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
