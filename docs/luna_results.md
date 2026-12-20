@@ -3173,6 +3173,21 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
   - Máy bị khởi động lại lúc khoảng 23:12 UTC. B4 chạy tiếp từ chỗ dừng; B3 phải chạy lại từ đầu (bản ghi dở được để riêng
     ở b3_mixed.partial_restart1.jsonl). Cả 33 image test TB2 vẫn còn; các image train TB2 bị chính bộ chạy xoá bớt để lấy
     chỗ, sẽ tải lại khi cần.
+- **Bổ sung sau phản biện vòng 38–40 (2026-12-20, trước khi có F và trước mọi số test của bộ trộn):**
+  - Thu hẹp phần "ghép thêm": chỉ xét sửa đổi KHÔNG có trong F, qua `compose(e, F)`, và dry-replay trên lượt lưu của F
+    chạm ≥ max(3, ⌈0,1·n_g⌉) bài của nhóm g (≥ 6 cặp chạm). Nhóm ứng viên g* = argmax (W_g − 1,5·L_g) trên screen, sàn
+    W − L ≥ 2 và W ≥ 3; tối đa 2 ứng viên mỗi nhóm. Nhận bằng cổng exact phân tầng một phía, ngưỡng 0,033/M_g (Holm).
+  - Thêm biến thể ngược "tắt theo nhóm" (gate-off): với mỗi thành phần e của F và nhóm g:
+    - Cổng 0 (0 lượt gọi): dry-replay F bỏ e trên lượt lưu của F ở nhóm g. Bỏ (e, g) nếu chạm < max(3, ⌈0,1·n_g⌉) bài
+      hoặc < 6 cặp. Không cặp nào qua thì dừng, 0 lượt mới.
+    - Cổng 1: giữ tối đa 2 cặp mỗi nhóm có hiệu ở nhóm g trên dữ liệu val/screen sẵn có ≤ −0,05.
+    - Cổng 2: nhánh rẽ tại điểm kích hoạt của e trên lượt val mới của F ở nhóm g (R = 3 với nhóm 30 bài, R = 5 với nhóm
+      10 bài; 4 nhánh bỏ e và 4 đối chứng giữ F mỗi trạng thái chạm; lượt không chạm tính d = 0). Nhận khi: exact phân
+      tầng một phía p ≤ 0,033/M_g; mức cứu toàn nhóm ≥ +0,05 (nhóm 30 bài) hoặc ≥ +0,12 (nhóm 10 bài); W − L theo bài ≥ 2.
+  - Lý do ghi trước: hai sửa đổi giữa lượt mạnh ở AppWorld có full-run ở nhóm tìm kiếm thấp hơn incumbent −0,10
+    (bake-off 2 lượt) và −0,092 (lượt val riêng; p 0,12), dù lúc screen chúng không chạm nhóm đó. Nếu Cổng 0 cho
+    footprint ≈ 0 thì mức chênh này là nhiễu hoặc do khác biệt khác của harness, và gate-off không chạy.
+  - Không chạy nhóm terminal cho cả hai hướng (không có sửa đổi đổi dấu; 10 bài val).
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
   học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
