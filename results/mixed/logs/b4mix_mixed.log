@@ -3858,3 +3858,142 @@ INFO: Java vector incubator API enabled; uses preferredBitSize=512; FMA enabled
     [b4mix_mixed_l1d_a2_fec_k1_38541796] prove-plus-comm                          ok=True was=True branched=True at=9/193 tok=566703 err=
     [b4mix_mixed_l1d_a2_fec_k1_868e19f1] sam-cell-seg                             ok=False was=False branched=True at=8/191 tok=989931 err=
     [b4mix_mixed_l1d_a2_fec_k1_3d83456e] schemelike-metacircular-eval             ok=False was=False branched=True at=7/128 tok=1546828 err=
+== B4 mixed b4mix start Sun Dec 20 05:08:40 UTC 2026
+shared H0 mixed: train=276 val=140 test=0
+rounds: 2
+  [b4 mixed] finish tool: 'finish'; H0 runs ended by: finish 176, done 100
+[budget] b4[mixed] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=971631
+  [b4 mixed] round 1 rehearsal agent_loop/explore_then_verify: +0 {'none': 10}
+  [b4 mixed] round 1 rehearsal agent_loop/run_evidence_notes: +8 {'help': 8, 'none': 2}
+  [b4 mixed] round 1 rehearsal context_mgmt/pin_task_and_evidence: +2 {'help': 2, 'none': 8}
+  [b4 mixed] round 1 rehearsal tool_policy/recover_full_observation: +2 {'help': 4, 'none': 5, 'harm': 1}
+  [b4 mixed] round 1 rehearsal agent_loop/continue_after_silence: +0 {'none': 10}
+  [b4 mixed] round 1 rehearsal agent_loop/restart_after_no_call: +0 {'none': 10}
+  [b4 mixed] round 1 rehearsal verifier/finish_after_progress: +0 {'none': 10}
+  [b4 mixed] round 1 rehearsal tool_policy/dedup_call_results: +0 {'none': 10}
+  [b4 mixed] round 1 c1 agent_loop/run_evidence_notes: `mode:unsupported_evidence_leap` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 21} when=`step >= 1` {'runs': 276, 'n_runs': 276, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Evidence is recorded only for non-finish tool calls, not every executed tool
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is included before any result exists, so it acts before step >= 1
+  [b4 mixed] round 1 c1: cover=1.0 shift={'n': 32, 'before': 0.656, 'after': 0.438, 'as_predicted': 7, 'opposite': 0, 'p': 0.0078, 'shifted': True} outcome={'W': 4, 'L': 3, 'n': 32, 'p': 0.5} -> INCONCLUSIVE: behaviour changed as predicted, gain too small to tell from noise
+    [c1] effects: n_errors: 1.094 -> 1.469 (higher in 10, lower in 4 of 32 branches); obs_chars: 44049.375 -> 51021.906 (higher in 21, lower in 11 of 32 branches); tokens: 72520.844 -> 291798.75 (higher in 23, lower in 9 of 32 branches)
+    [c1] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The predicted unsupported-evidence behavior decreased, but this is not a measured benefit the decision criteria allow, and success was inconclusive rather than improved. The edit substantially increased token use, so there is no demonstrated success or efficiency benefit to offset the added cost and complexity.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 mixed] round 1 c2 context_mgmt/pin_task_and_evidence: `mode:search_query_drift` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 75} when=`history_chars > 12000 and step >= 2` {'runs': 237, 'n_runs': 276, 'in_failed': 0.865, 'in_success': 0.852}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses tool and user content lengths rather than characters of all results so 
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses cumulative tool-result characters rather than characters of all results
+  [b4 mixed] round 1 c2: cover=0.87 shift={'n': 32, 'before': 0.812, 'after': 0.812, 'as_predicted': 1, 'opposite': 1, 'p': 0.75, 'shifted': False} outcome={'W': 1, 'L': 1, 'n': 32, 'p': 0.75} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c2] effects: steps: 6.781 -> 6.438 (higher in 5, lower in 16 of 32 branches); step_frac: 0.23 -> 0.207 (higher in 5, lower in 16 of 32 branches); loop_frac: 0.23 -> 0.207 (higher in 5, lower in 16 of 32 branches); llm_calls: 6.781 -> 6.594 (higher in 5, lower in 16 of 32 branches); n_actions: 5.906 -> 5.562 (higher in 5, lower in 16 of 32 branches); distinct_actions: 5.906 -> 5.562 (higher in 5, lower in 16 of 32 branches); obs_chars: 43934.125 -> 37782.656 (higher in 7, lower in 22 of 32 branches); distinct_results: 5.906 -> 5.531 (higher in 5, lower in 17 of 32 branches); max_tool_streak: 5.688 -> 5.312 (higher in 6, lower in 16 of 32 branches)
+    [c2] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'The measured reduction in steps is small and not clearly distinguishable from run-to-run variation; the same number of branches improved and worsened on success, with no reliable success gain. Other lower-cost signals, including fewer tool-result characters, do not establish a clear benefit beyond that noise, so the added harness complexity is not justified.', 'claim': {'behaviour': 'steps', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 mixed] round 1 c3 tool_policy/recover_full_observation: `mode:premature_tool_abandonment` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 19} when=`result_chars > 6000` {'runs': 224, 'n_runs': 276, 'in_failed': 0.851, 'in_success': 0.766}
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses an 8000-character threshold instead of the stated 6000-character per-ca
+    [c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The retrieval handle is matched against any response text and intercepted be
+  [b4 mixed] round 1 c3: cover=0.823 shift={'n': 22, 'before': 0.636, 'after': 0.682, 'as_predicted': 3, 'opposite': 4, 'p': 0.7734, 'shifted': False} outcome={'W': 6, 'L': 4, 'n': 22, 'p': 0.377} -> HARMFUL ON SOLVED TASKS: 3 of 8 branches of tasks solved on every roll failed (p=0.0381 against a loss rate of 0.1); behaviour did NOT change as predicted
+  [b4 mixed] round 1 c4 tool_policy/dedup_call_results: `n_errors` down obs={'mean_success': 0.805, 'mean_fail': 0.696, 'mixed_tasks': 22, 'agree': 6, 'disagree': 4, 'score': 0.2} when=`dup_result == 1` {'runs': 23, 'n_runs': 276, 'in_failed': 0.108, 'in_success': 0.055}
+    [c4] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code acts on broadly detected string arguments and query similarity, not
+    [c4] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses query similarity rather than checking whether an earlier call returned 
+  [b4 mixed] round 1 c4: cover=0.247 shift={'n': 32, 'before': 0.0, 'after': 0.062, 'as_predicted': 0, 'opposite': 1, 'p': 1.0, 'shifted': False} outcome={'W': 2, 'L': 0, 'n': 32, 'p': 0.25} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c4] effects: steps: 5.312 -> 17.312 (higher in 30, lower in 0 of 32 branches); step_frac: 0.2 -> 0.677 (higher in 30, lower in 0 of 32 branches); loop_frac: 0.2 -> 0.677 (higher in 30, lower in 0 of 32 branches); llm_calls: 5.312 -> 21.406 (higher in 32, lower in 0 of 32 branches); n_actions: 4.312 -> 16.312 (higher in 30, lower in 0 of 32 branches); distinct_actions: 4.312 -> 16.125 (higher in 30, lower in 0 of 32 branches); distinct_tools: 1.312 -> 1.438 (higher in 4, lower in 0 of 32 branches); obs_chars: 41754.875 -> 164067.438 (higher in 30, lower in 0 of 32 branches); tokens: 22209.969 -> 334616.281 (higher in 32, lower in 0 of 32 branches); distinct_results: 4.312 -> 16.062 (higher in 30, lower in 0 of 32 branches); max_tool_streak: 3.844 -> 13.688 (higher in 26, lower in 0 of 32 branches); stale_streak: 0.0 -> 0.188 (higher in 5, lower in 0 of 32 branches)
+    [c4] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit did not deliver the predicted reduction in errors: n_errors increased from 0 to 0.062, with one branch worse and none better. The two success gains are too few to distinguish from run-to-run variation (p = 0.25), while tokens, steps, and tool-result volume rose sharply; no measured benefit justifies those costs.', 'claim': {'behaviour': 'n_errors', 'direction': 'down'}, 'votes': {'adopt': 1, 'reject': 2}} -> rejected
+  [b4 mixed] round 1 c5 agent_loop/restart_after_no_call: `answered` up obs={'mean_success': 0.422, 'mean_fail': 0.824, 'mixed_tasks': 22, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`no_call_replies >= 1` {'runs': 81, 'n_runs': 276, 'in_failed': 0.459, 'in_success': 0.102}
+    [c5] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c5] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger checks for no parsed actions, not specifically a reply containin
+    [c5] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Restart condition requires both no native tool calls and no parsed actions, 
+    [c5] attempt 3: the edit works but is too narrow: it changed 18 of 259 saved runs, while its precondition `no_call_replies >= 1` holds at 100 of 2852 executed calls, in 81 of 2
+    [c5] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Restarts on the first no-action reply, regardless of whether there was a pri
+    [c5] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger counts any reply with no parsed actions, including replies that 
+    [c5] attempt 2: the edit works but is too narrow: it changed 18 of 259 saved runs, while its precondition `no_call_replies >= 1` holds at 100 of 2852 executed calls, in 81 of 2
+    [c5] attempt 3: the edit works but is too narrow: it changed 18 of 259 saved runs, while its precondition `no_call_replies >= 1` holds at 100 of 2852 executed calls, in 81 of 2
+  [b4 mixed] round 1 c5: cover=0.069 shift={'n': 12, 'before': 1.0, 'after': 0.167, 'as_predicted': 0, 'opposite': 10, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 3, 'n': 12, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 mixed] round 1: [('c1', 'agent_loop', 'INCONCLUSIVE'), ('c2', 'context_mgmt', 'INCONCLUSIVE'), ('c3', 'tool_policy', 'HARMFUL ON SOLVED TASKS'), ('c4', 'tool_policy', 'SUPPORTED on training runs (behaviour did NOT change as predicted)'), ('c5', 'agent_loop', 'INEFFECTIVE')] -> no candidate admitted
+[budget] b4[mixed] round 2 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=971631
+  [b4 mixed] round 2 rehearsal agent_loop/answer_evidence_check: +0 {'none': 10}
+  [b4 mixed] round 2 rehearsal agent_loop/search_open_refine: +1 {'none': 9, 'help': 1}
+  [b4 mixed] round 2 rehearsal agent_loop/run_result_lookup: +4 {'none': 6, 'help': 4}
+  [b4 mixed] round 2 rehearsal verifier/verify_final_claims: -2 {'none': 9, 'harm': 1}
+  [b4 mixed] round 2 rehearsal tool_policy/enable_discovery_tools: +2 {'none': 8, 'help': 2}
+  [b4 mixed] round 2 rehearsal agent_loop/explore_then_verify: +4 {'help': 6, 'none': 3, 'harm': 1}
+  [b4 mixed] round 2 rehearsal agent_loop/recover_after_no_call: +0 {'none': 10}
+  [b4 mixed] round 2 rehearsal tool_policy/normalize_duplicate_call: +1 {'none': 9, 'help': 1}
+  [b4 mixed] round 2 c6 agent_loop/run_result_lookup: `distinct_results` up obs={'mean_success': 10.992, 'mean_fail': 8.169, 'mixed_tasks': 22, 'agree': 11, 'disagree': 9, 'score': 0.1} when=`step >= 2 and history_chars > 12000` {'runs': 237, 'n_runs': 276, 'in_failed': 0.865, 'in_success': 0.852}
+    [c6] attempt 0: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/mixed/runs/b4mix/mixed/roots/c6_a0/variants/agent_
+    [c6] attempt 1: generalisation gate: use of globals() is not allowed
+    [c6] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Lookup is offered from the first call instead of only when step >= 2 and his
+  [b4 mixed] round 2 c6: cover=0.874 shift={'n': 32, 'before': 14.438, 'after': 14.312, 'as_predicted': 11, 'opposite': 15, 'p': 0.8365, 'shifted': False} outcome={'W': 12, 'L': 3, 'n': 32, 'p': 0.0176} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c6] effects: (no feature changed clearly)
+    [c6] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'Training branches show a reliable net success benefit: 12 passed more hidden checks than their saved runs, versus 3 that passed fewer, with mean change +0.07 and one-sided sign-test p = 0.0176. The measured feature changes show no clear side effect, and the supported hypothesis plus the lower distinct_results prediction does not outweigh the observed success gain.', 'votes': {'adopt': 3}} -> admitted
+  [b4 mixed] round 2 c7 agent_loop/explore_then_verify: `distinct_tools` up obs={'mean_success': 1.125, 'mean_fail': 1.061, 'mixed_tasks': 22, 'agree': 2, 'disagree': 0, 'score': 1.0} when=`step >= 2 and new_so_far >= 2` {'runs': 276, 'n_runs': 276, 'in_failed': 1.0, 'in_success': 1.0}
+    [c7] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts distinct normalized result contents, not calls whose result was new i
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts only results with specific boolean fields in result.info as new, rath
+    [c7] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts distinct observation strings rather than calls that returned new info
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The phase switch can occur only once: after returning to explore on an error
+  [b4 mixed] round 2 c7: cover=0.635 shift={'n': 32, 'before': 1.156, 'after': 1.188, 'as_predicted': 1, 'opposite': 0, 'p': 0.5, 'shifted': False} outcome={'W': 6, 'L': 0, 'n': 32, 'p': 0.0156} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c7] effects: steps: 9.438 -> 84.562 (higher in 32, lower in 0 of 32 branches); step_frac: 0.124 -> 0.945 (higher in 32, lower in 0 of 32 branches); loop_frac: 0.124 -> 1.0 (higher in 32, lower in 0 of 32 branches); unexecuted_calls: 0.0 -> 1.375 (higher in 6, lower in 0 of 32 branches); llm_calls: 9.531 -> 147.094 (higher in 32, lower in 0 of 32 branches); n_actions: 8.438 -> 83.562 (higher in 32, lower in 0 of 32 branches); distinct_actions: 8.438 -> 73.062 (higher in 32, lower in 0 of 32 branches); repeat_ratio: 0.0 -> 0.137 (higher in 30, lower in 0 of 32 branches); n_errors: 1.125 -> 4.688 (higher in 22, lower in 0 of 32 branches); obs_chars: 42513.844 -> 173623.844 (higher in 29, lower in 3 of 32 branches); tokens: 56201.469 -> 1138298.312 (higher in 32, lower in 0 of 32 branches); distinct_results: 8.25 -> 64.031 (higher in 32, lower in 0 of 32 branches); max_tool_streak: 8.125 -> 81.219 (higher in 29, lower in 1 of 32 branches); stale_streak: 0.156 -> 3.594 (higher in 32, lower in 0 of 32 branches)
+    [c7] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'The edit produced a reliable success gain: six branches passed more hidden checks than their saved runs, none passed fewer, and the one-sided sign test gives p = 0.0156. The substantial increases in tokens, steps, and errors are acceptable given the measured improvement in success; held-out evaluation will test whether the gain generalizes.', 'votes': {'reject': 1, 'adopt': 2}} -> admitted
+  [b4 mixed] round 2 c8 tool_policy/enable_discovery_tools: `distinct_tools` up obs={'mean_success': 1.125, 'mean_fail': 1.061, 'mixed_tasks': 22, 'agree': 2, 'disagree': 0, 'score': 1.0} when=`step >= 2 and tools_so_far == 1` {'runs': 272, 'n_runs': 276, 'in_failed': 0.993, 'in_success': 0.977}
+    [c8] attempt 0: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/mixed/runs/b4mix/mixed/roots/c8_a0/variants/tool_p
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses state.step >= 1, which may not match the precondition's executed-call s
+    [c8] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Checks state.step >= 1 rather than step >= 2, so it can act on the first exe
+    [c8] attempt 3: the edit works but is too narrow: it changed 1 of 259 saved runs, while its precondition `step >= 2 and tools_so_far == 1` holds at 2349 of 2852 executed calls,
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not implement the required condition or expose additional untried tools
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The qualifying branch returns the normal task tools unchanged instead of der
+    [c8] attempt 2: the edit works but is too narrow: it changed 1 of 259 saved runs, while its precondition `step >= 2 and tools_so_far == 1` holds at 2349 of 2852 executed calls,
+    [c8] attempt 3: the edit works but is too narrow: it changed 1 of 259 saved runs, while its precondition `step >= 2 and tools_so_far == 1` holds at 2349 of 2852 executed calls,
+  [b4 mixed] round 2 c8: cover=0.004 shift={'n': 1, 'before': 1.0, 'after': 1.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 1, 'n': 1, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 mixed] round 2 c9 agent_loop/search_open_refine: `distinct_results` up obs={'mean_success': 10.992, 'mean_fail': 8.169, 'mixed_tasks': 22, 'agree': 11, 'disagree': 9, 'score': 0.1} when=`step >= 2 and calls_since_new >= 1 and new_tool == 0` {'runs': 23, 'n_runs': 276, 'in_failed': 0.108, 'in_success': 0.055}
+    [c9] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The composite tool is offered from the first step and without checking calls
+    [c9] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires the composite tool to be unused, so it acts at most once per run ->
+  [b4 mixed] round 2 c9: cover=1.0 shift={'n': 32, 'before': 14.344, 'after': 14.312, 'as_predicted': 15, 'opposite': 14, 'p': 0.5, 'shifted': False} outcome={'W': 10, 'L': 5, 'n': 32, 'p': 0.1509} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c9] effects: (no feature changed clearly)
+    [c9] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit did not produce the predicted increase in distinct results, and no other feature changed clearly. Success gains were not statistically reliable, while no measured cost reduction or other benefit supports adopting the added complexity.', 'claim': {'behaviour': 'distinct_results', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 mixed] round 2 c10 tool_policy/normalize_duplicate_call: `repeat_ratio` down obs={'mean_success': 0.005, 'mean_fail': 0.003, 'mixed_tasks': 22, 'agree': 2, 'disagree': 3, 'score': -0.2} when=`dup_result and calls_since_new >= 1` {'runs': 23, 'n_runs': 276, 'in_failed': 0.108, 'in_success': 0.055}
+    [c10] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Excludes finish-tool calls and only tries a variant when the repeated call i
+    [c10] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The duplicate check compares the latest result only against results already 
+    [c10] attempt 2: the edit works but is too narrow: it changed 1 of 259 saved runs, while its precondition `dup_result and calls_since_new >= 1` holds at 60 of 2852 executed call
+    [c10] attempt 3: the edit works but is too narrow: it changed 1 of 259 saved runs, while its precondition `dup_result and calls_since_new >= 1` holds at 60 of 2852 executed call
+    [c10] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The duplicate check is for repeated tool arguments, not whether this call's 
+    [c10] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires the incoming call's tool and arguments to repeat an earlier invocat
+    [c10] attempt 2: the edit works but is too narrow: it changed 1 of 259 saved runs, while its precondition `dup_result and calls_since_new >= 1` holds at 60 of 2852 executed call
+    [c10] attempt 3: the edit works but is too narrow: it changed 1 of 259 saved runs, while its precondition `dup_result and calls_since_new >= 1` holds at 60 of 2852 executed call
+  [b4 mixed] round 2 c10: cover=0.004 shift={'n': 1, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 1, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 mixed] round 2 c6 vs blind equal-steps rule: {'needed': False, 'cand_steps': 14.7, 'src_steps': 14.8}
+  [b4 mixed] round 2 c7 vs blind equal-steps rule: {'needed': True, 'min_step': 85, 'W': 2, 'L': 1, 'n': 28, 'p': 0.5, 'cand_steps': 84.6, 'src_steps': 9.4, 'ctrl_steps': 53.1, 'ctrl_W': 4, 'ctrl_L': 1, 'worse': False}
+  [b4 mixed] round 2: [('c6', 'agent_loop', 'NOT CONFIRMED'), ('c7', 'agent_loop', 'SUPPORTED and MERGED (held-out runs agree) (behaviour did NOT change as predicted)'), ('c8', 'tool_policy', 'INEFFECTIVE'), ('c9', 'agent_loop', 'INCONCLUSIVE'), ('c10', 'tool_policy', 'INEFFECTIVE')] -> merged c7 (agent_loop/explore_then_verify): train=0.493 val=0.514 (val over all 2 branches per touched run: 0.511)
+  [b4 mixed] lessons: 7 kept, 1 dropped (12 pairs, 6 never-solved)
+    [b4mix_mixed_c6_a3_bake0] resume: 70 cached, 0 to run
+    [b4mix_mixed_c6_a3_bake1] resume: 70 cached, 0 to run
+    [b4mix_mixed_c9_a2_bake0] resume: 70 cached, 0 to run
+    [b4mix_mixed_c9_a2_bake1] resume: 70 cached, 0 to run
+    [b4mix_mixed_bake_c4_on_c9a8dd72_bake0] resume: 70 cached, 0 to run
+    [b4mix_mixed_bake_c4_on_c9a8dd72_bake1] resume: 70 cached, 0 to run
+    [b4mix_mixed_bake_lessonsf894ef_on_c9a8dd72_bake0] resume: 69 cached, 1 to run
