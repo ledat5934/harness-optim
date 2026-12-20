@@ -227,6 +227,29 @@ Script: `scripts/i42_eb.py`, `scripts/i42g_weak.py`.
   - Chọn theo loại bài trên bộ trộn (I-42b; chờ B4 trộn chạy xong).
   - TB2: lỗi thường lộ ra (lệnh báo lỗi, test chạy được trong lượt), nên kiểu "leo thang khi có lỗi" có thể dùng được. Cần
     thêm dữ liệu nhánh rẽ (hiện chỉ có 10 trạng thái).
+- **Vòng 37: thêm hai phép kiểm, rồi đóng hướng AppWorld.**
+  - Bỏ phiếu đáp án giữa các candidate của pool trên BCP (30 bài val, 20 phiên bản; F có 5 lượt mỗi bài). So với bỏ phiếu
+    giữa K lượt của chính F, cùng ngân sách: K = 3 được 0,374 so với 0,372; K = 5 được 0,375 so với 0,372; khớp mờ cho
+    +0,002..+0,005. Lý do: hai lượt của F cho cùng đáp án (đã chuẩn hoá) chỉ 1% số lần, vì đáp án là câu tự do.
+  - So hành động của F và của sửa đổi chuyên ở bước mới đầu tiên sau điểm rẽ, có hướng (đọc / ghi / kết thúc):
+    - Ở mọi kiểu khác nhau, hiệu trung bình của sửa đổi chuyên đều âm (−0,29..−0,08).
+    - Không kiểu nào khoanh được chỗ F yếu.
+    - Ghi chú dữ liệu: ở đúng lần gọi rẽ, hành động được phát lại; hành động mới bắt đầu từ bước sau.
+  - Theo luật dừng của Gemini (lợi ích ngoài mẫu < +0,02): **đóng hướng chọn trong một benchmark ở AppWorld.**
+  - TB2: Gemini nhắc rằng không có sửa đổi nào đổi dấu (§42), nên có thấy lỗi cũng không có chuyên gia để chuyển sang.
+- **Hướng còn lại, theo vòng 37:** I-42c trên bộ trộn, gọi là "pool thành phần thân chung và nhánh có cổng".
+  - Pipeline giữ một thân chung cho mọi loại bài. Chỉ ở thành phần nào có tương tác âm giữa các loại bài (đã kiểm ghép cặp)
+    thì mới mở pool nhiều candidate.
+  - Chọn candidate từ chữ đề bài, không dùng nhãn benchmark.
+  - Ba đối chứng bắt buộc, cùng bộ test:
+    1. Thân F.
+    2. F cộng sửa đổi bật cho mọi bài.
+    3. I-42b (chọn cả harness theo nhóm), và nếu đủ ngân sách: ba lượt B4 riêng cho từng benchmark, tổng ngân sách bằng nhau.
+  - I-42c phải hơn cả 1 và 2. Nó hơn 3 thì mới không bị coi là "nhận diện benchmark rồi chọn harness".
+- **Cách viết kết quả âm:** pool có chuyên gia thật và chỗ F yếu ổn định, nhưng ở AppWorld F trượt im lặng, nên mọi tín
+  hiệu không cần nhãn đều không thấy chỗ yếu. Pool theo bài chỉ dùng được khi khác biệt quan sát được từ đầu (bộ trộn),
+  hoặc khi môi trường biến lỗi im lặng thành lỗi lộ ra. Gemini có nêu vài bài arXiv về "lỗi im lặng" của tác tử, nhưng
+  chưa kiểm là có thật, chưa được trích.
 - **Luật ghi trước cho mọi tín hiệu cấp bài sau này** (Gemini vòng 36):
   - Trên train, bỏ theo kịch bản, tương quan phải ≥ +0,25 thì mới được chạm val.
   - Chốt một ngưỡng duy nhất trên train.
