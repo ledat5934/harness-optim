@@ -3206,6 +3206,11 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
       Vì F = H0 + c7 và c6, c9 đều dựng trên H0, "F đổi sang c6" chính là harness c6 đã chạy ở bake-off. Dữ liệu đó (7
       ứng viên × 70 bài × 2 lượt) cho: tốt nhất một bản 0,571, trần chọn theo nhóm 0,579, chọn chéo nửa-nửa −0,021
       [−0,086, +0,029]. Trần chỉ +0,008 nên không đăng ký thêm bước kiểm nào cho dạng đổi biến thể.
+    - **I-42b chạy xong (2026-12-20, chỉ val):** thư viện = F + 6 ứng viên bake-off + 3 bản chuyên biệt theo nhóm; 3 nhóm
+      trùng 3 bộ bài (208/208 bài train+val khớp). Không nhóm nào đổi khỏi F (routes rỗng), nên I-42b = F. Val theo nhóm
+      (2 lượt): AppWorld F 0,683 giải được, các ứng viên 0,70..0,75 nhưng không qua cổng; terminal F 0,55; tìm kiếm F
+      0,317, c6/c9 0,217. Như vậy cả ba dạng chọn theo nhóm của ý tưởng (I-42b đổi cả harness, I-42c ghép thêm, tắt theo
+      nhóm) đều cho đúng F trên bộ trộn; nhóm "B4 + I-42b" và "B4 + I-42c" dùng chung lượt test của B4, không chạy riêng.
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
   học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
