@@ -256,6 +256,25 @@ Script: `scripts/i42_eb.py`, `scripts/i42g_weak.py`.
   - Kiểm trên lượt val mới của F: chỉ chạy các bài bị bật, R = 5, kiểm chính xác ghép cặp. Nhận khi p ≤ 0,05, số bài thắng
     ≥ 3, số bài thua ≤ 1, và router hơn cả F lẫn bản bật cho mọi bài.
 
+### I-42h. Pool theo nhóm trên bộ trộn: precondition đã tự định tuyến? (phản biện vòng 38, 2026-12-20)
+
+Ba kiểm offline, không gọi model, trên lượt B4 trộn đang chạy (chỉ train/val):
+
+| Kiểm | Dữ liệu | Kết quả |
+|---|---|---|
+| Xung đột giữa nhóm (bước 7a của I-42c) | 10 sửa đổi giữa lượt ở screen vòng 1–2; nhóm = cụm văn bản đề, k=3 trùng 3 benchmark | 1/10 xung đột theo luật cũ; nhưng sửa đổi đó chỉ thua 1 fork ở mỗi nhóm kia (dưới tung xu, xác suất ít nhất một ô 1-fork ra 0/1 là 75%). Không sửa đổi nào có W−L ≥ 2 ở một nhóm và ≤ −2 ở nhóm khác. 5/10 chỉ chạm 1 nhóm; 2 sửa đổi mạnh nhất chạm 2 nhóm và dương ở cả hai. |
+| Chọn candidate theo benchmark | bake-off val, 7 candidate × 70 bài chung, 1 lượt | tốt nhất một bản 0,557; trần theo nhóm 0,600; chọn trên nửa bài, chấm nửa kia: +0,014 [−0,057, +0,086]. |
+| Xung đột nhóm × candidate, tách thành phần bước 0 (bài học, quy trình) và giữa lượt | như trên; kiểm hoán vị nhãn nhóm (5.000 lần) | So với incumbent: mọi candidate đều âm ở nhóm tìm kiếm (−0,07..−0,20), p 0,03..0,30. So với trung bình các candidate khác: hết xung đột (p 0,09..0,79). Lượt incumbent duy nhất ở nhóm tìm kiếm cao bất thường (0,40, trong khi H0 trên cùng bài 0,20 qua 60 lượt, và một candidate khác 0,237 qua 240 lượt), nên "xung đột" là nhiễu của lượt tham chiếu, không phải tương tác thật. Bước 0 và giữa lượt không khác nhau. |
+| Chọn bản theo đặc trưng tĩnh bước 0 trong một benchmark (cây độ sâu 1: độ dài, số chữ số, số câu, dấu phẩy, dấu hỏi) | AppWorld giai đoạn A, 6 bản × 50 bài × 2 lượt; 5-fold theo bài, 200 lần chia | trong mẫu +0,020; ngoài mẫu −0,042 [−0,080, +0,010]. Script `scripts/i42h_static.py`. |
+
+Kết luận:
+- Luật dừng 1 của Gemini thoả: với sửa đổi giữa lượt, precondition đã làm việc định tuyến; router nhóm thừa.
+- Thành phần bước 0 cũng chưa thấy xung đột nhóm (cỡ mẫu nhỏ, 1 lượt/bài).
+- Định tuyến bước 0 bằng đặc trưng tĩnh trong một benchmark: đóng (ngoài mẫu < +0,02).
+- I-42c vẫn chạy khi có F (đã đăng ký trước, rẻ), nhưng thu hẹp theo vòng 38: chỉ xét sửa đổi KHÔNG vào F, qua `compose(e, F)`, dry-replay trên lượt lưu của F chạm ≥ max(3, ⌈0,1·n_g⌉) bài của nhóm g; chọn g* = argmax (W_g − 1,5·L_g) với sàn W−L ≥ 2 và W ≥ 3; tối đa 2 ứng viên/nhóm; nhận bằng cổng exact phân tầng (Bonferroni 0,033/M_g), kèm F + e* không cổng ở hai nhóm còn lại. Nếu không sửa đổi nào qua sàn thì dừng ở 0 lượt mới.
+- Control rẻ cho "3 lượt B4 riêng cùng tổng ngân sách": dùng harness trung gian ở khoảng 1/3 ngân sách của 3 lượt B4 riêng đã có, ghép theo benchmark, 1 lượt chấm. Không hiệu chỉnh bằng công thức.
+- Hệ quả cho ý tưởng gốc: "pool nhiều candidate cho một thành phần, chọn theo bài lúc infer" chỉ có giá trị khi khác biệt giữa bài quan sát được (trên bộ trộn: theo benchmark) VÀ precondition của sửa đổi chưa tự giới hạn phạm vi. Ở dữ liệu hiện có, cả hai điều kiện chưa cùng xảy ra.
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
