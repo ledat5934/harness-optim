@@ -302,6 +302,18 @@ precondition, không chọn theo bài.
   M ≤ 2).
 - Luật nhận: như mọi ứng viên trên thân F: fork ghép cặp trên val tươi (2+2 rồi 4+4), exact phân tầng một phía, Holm
   qua M ≤ 2, α 0,05; sign-flip theo bài p ≤ 0,10 khi chạm ≥ 6 bài; veto hại bài đã giải (p ≤ 0,10) và veto token I-61.
+- **Đã cài sau cờ `B4_SLOT_NEST` (mặc định tắt), 2026-12-20:**
+  - (a) Trong `trial`: ứng viên giai đoạn giả thuyết có `when` đo được và `GD.spec` dựng được thì dựng ở dạng GUARD
+    (chỉ khi B4_GUARD=1). Kiểm trên 10 ứng viên của lượt trộn: 8 dựng được (gồm c7, c1, c3, c4, c8, c10); c6 và c9
+    KHÔNG (chúng thêm công cụ, "harness tool"/"composite tool", mà GUARD không thêm công cụ được).
+  - (b) Trong `compose`: nếu vòng lặp của incumbent là các lớp GUARD bọc một vòng lặp mã tự do L, và ứng viên mã tự do
+    được dựng trên L, thì ứng viên thay chỗ L, các lớp GUARD giữ nguyên bên ngoài (`compose_under_guards`).
+  - Kiểm offline: với F hiện tại (c7 là vòng lặp mã tự do) ghép c6 vẫn trả None như cũ; với một incumbent có lớp GUARD
+    bọc vòng lặp gốc, ghép c6 cho ra harness GUARD(c6) và qua cổng tĩnh.
+  - Hệ quả cho lịch sử: nếu bật (a), c7 đã được dựng dạng GUARD, nên c6/c9 ghép được theo (b); các va chạm tool_policy
+    (c3, c4, c8) thành GUARD nên lồng được. Cả 5 va chạm đều có đường ghép. Lợi ích thật chưa đo: cần một lượt B4 đầy
+    đủ với cờ bật, so với lượt cùng cấu hình tắt cờ.
+  - Rủi ro: dựng c7 dạng GUARD làm nó chỉ hành động ở chỗ `when` bật, có thể khác hành vi bản mã tự do đã thắng.
 - Cách nói trung thực (Gemini): về thực thi đây là `compose` có cấu trúc cho nhiều biến thể cùng khe, không phải bộ
   định tuyến mới. Phần đóng góp là chỉ ra và gỡ nút "tranh khe" đã loại 5 ứng viên thắng fork.
 

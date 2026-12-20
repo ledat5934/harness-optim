@@ -196,6 +196,12 @@ WHEN_DISC = float(os.environ.get("B4_WHEN_DISC", "0.2"))  # in_failed - in_succe
 REACH_MIN = float(os.environ.get("B4_REACH_MIN", "0.5"))  # share of the runs where `when` holds that the code must change
 REACH_TRIES = int(os.environ.get("B4_REACH_TRIES", "2"))  # rewrites asked for an edit that reaches fewer (0: off)
 CONFINE = os.environ.get("B4_CONFINE", "0") == "1"  # I-14: a signature response acts only where its trigger holds
+# I-64 SLOT-NEST: two edits of one slot cannot both stay (compose needs the incumbent to still run the variant the
+# candidate was built on), so a candidate that wins on forks could only race alone, dropping the incumbent's edit.
+# With the flag: (a) a hypothesis-stage candidate with a measured precondition `when` is built as a guarded response
+# (I-18), which nests around whatever loop the incumbent has; (b) compose places a free-code agent loop under the
+# incumbent's guarded responses when the innermost loop is the one the candidate was built on.
+SLOT_NEST = os.environ.get("B4_SLOT_NEST", "0") == "1"
 CONFINE_PREC = float(os.environ.get("B4_CONFINE_PREC", "0.5"))  # least share of the runs it changes that are inside
 CONFINE_TRIES = int(os.environ.get("B4_CONFINE_TRIES", "2"))  # rewrites asked for an edit that acts beyond it
 # A-0034: a build that still acts beyond its trigger after its rewrites is dropped (default: kept, the most precise)
@@ -1995,6 +2001,10 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
           feats, r: int, facts: str = "", fb: str = "", suffix: str = "", history: str = "") -> dict:
     """Stages 1-3 for one candidate. Returns its ledger row (and private fields `_root`, `_recs`, `_touched`)."""
     code = compile_metric(cand["behaviour"])
+    if SLOT_NEST and GD.GUARD and not cand.get("guard"):  # I-64 (a): built as a guarded response when it can be
+        g = GD.spec(cand, {}, fin, None, ())
+        if g is not None:
+            cand["guard"], cand["slot"] = g, "agent_loop"
     row = {k: cand[k] for k in ("id", "name", "slot", "edit_type", "failure_mode", "hypothesis", "mechanism",
                                 "behaviour", "direction", "observational")}
     row.update({k: cand[k] for k in ("when", "when_obs") if cand.get(k)})
@@ -3483,6 +3493,10 @@ def compose(root: Path, row: dict, inc_root: Path, dest: Path) -> Path | None:
     if row.get("guard"):  # I-18: a guarded response wraps whatever agent loop the incumbent has
         return compose_guard(root, row, inc_root, dest)
     src = Path(root) / "variants" / slot / f"{vname}.py"
+    if SLOT_NEST and slot == "agent_loop" and src.exists():  # I-64 (b): under the incumbent's guarded responses
+        nested = compose_under_guards(src, row, inc_root, dest)
+        if nested is not False:
+            return nested
     if not src.exists() or root_bundle_raw(inc_root).get(slot) != root_bundle_raw(row["_parent"]).get(slot):
         return None
     if dest.exists():
@@ -3491,6 +3505,46 @@ def compose(root: Path, row: dict, inc_root: Path, dest: Path) -> Path | None:
     apply_files(dest, {f"variants/{slot}/{vname}.py": src.read_text(encoding="utf-8")})
     bundle = root_bundle_raw(inc_root)
     bundle[slot] = {"name": vname, "config": {}}
+    (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
+    return dest if C.static_gate(dest)[0] else None
+
+
+def _guard_chain(entry: dict | None) -> list[dict]:
+    """An agent_loop bundle entry as its layers, outermost first: guarded responses (I-18) carry the loop they wrap in
+    config["inner"] / config["inner_config"]; the last layer is a free-code loop."""
+    out, cur = [], dict(entry or {"name": "default", "config": {}})
+    while True:
+        out.append(cur)
+        cfg = cur.get("config") or {}
+        if "inner" not in cfg:
+            return out
+        cur = {"name": cfg["inner"], "config": cfg.get("inner_config") or {}}
+
+
+def compose_under_guards(src: Path, row: dict, inc_root: Path, dest: Path) -> Path | None | bool:
+    """I-64 (b): the incumbent's agent loop is guarded responses around a free-code loop L. A free-code candidate
+    built on L takes L's place; the guarded responses stay around it. False when this does not apply (no guarded
+    response, or the innermost loop is not the one the candidate was built on); None when the result fails the gate."""
+    chain = _guard_chain(root_bundle_raw(inc_root).get("agent_loop"))
+    if len(chain) < 2:
+        return False
+    base = chain[-1]
+    built_on = root_bundle_raw(row["_parent"]).get("agent_loop") or {"name": "default", "config": {}}
+    if base.get("name") != built_on.get("name") or (base.get("config") or {}) != (built_on.get("config") or {}):
+        return False
+    vname = row["variant"]
+    if dest.exists():
+        shutil.rmtree(dest)
+    C.new_candidate(dest, inc_root, {"method": "b4", "cand": row["id"], "slot": "agent_loop", "variant": vname,
+                                     "composed": True, "nested_under_guards": len(chain) - 1})
+    apply_files(dest, {f"variants/agent_loop/{vname}.py": src.read_text(encoding="utf-8")})
+    entry = {"name": vname, "config": {}}
+    for layer in reversed(chain[:-1]):  # rebuild the guards from the inside out
+        cfg = dict(layer.get("config") or {})
+        cfg["inner"], cfg["inner_config"] = entry["name"], entry.get("config") or {}
+        entry = {"name": layer["name"], "config": cfg}
+    bundle = root_bundle_raw(inc_root)
+    bundle["agent_loop"] = entry
     (dest / "bundle.json").write_text(json.dumps(bundle, indent=1), encoding="utf-8")
     return dest if C.static_gate(dest)[0] else None
 
