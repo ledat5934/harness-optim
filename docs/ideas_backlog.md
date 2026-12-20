@@ -314,6 +314,23 @@ precondition, không chọn theo bài.
     (c3, c4, c8) thành GUARD nên lồng được. Cả 5 va chạm đều có đường ghép. Lợi ích thật chưa đo: cần một lượt B4 đầy
     đủ với cờ bật, so với lượt cùng cấu hình tắt cờ.
   - Rủi ro: dựng c7 dạng GUARD làm nó chỉ hành động ở chỗ `when` bật, có thể khác hành vi bản mã tự do đã thắng.
+- **Vòng 42 (Gemini) và sửa cài đặt:** chuyển sang "lồng lười": không dựng GUARD mặc định (có thể làm yếu bản mã tự do
+  khi không va chạm), chỉ khi bake-off gặp va chạm cùng khe. Đã sửa: bỏ (a) ở `trial`; thêm `nest_as_guard` ở bake-off
+  (một lần gọi implementer GUARD của pipeline, không thử lại; hỏng thì về đường "đứng riêng" như cũ). Ghi `nested` vào
+  log bake-off. Nhánh 2 của Gemini (dựng lại sửa đổi của incumbent thành GUARD để bọc ứng viên thêm công cụ, kèm cổng
+  khớp hành vi ≥ 80%) CHƯA cài, nên c6/c9 của lượt trộn vẫn không cứu được.
+- Thử thật 1 lần gọi (9router): ứng viên c3 của TB2 b4tb2v8j được dựng lại thành GUARD bọc vòng lặp của incumbent
+  (c6_diagnostic_helper_call) và qua cổng tĩnh.
+- **Ghi trước giao thức "lượt cứu" (trước mọi số fork của nó):** áp cho MỌI ứng viên trong các lượt B4 cũ thỏa cả hai:
+  đã qua sàn screen của lượt đó và bị `compose = None` vì va chạm khe ở bake-off (danh sách `standalone` trong log):
+  BCP b4v8 c4; TB2 b4tb2v8j c3, c8 (b4v8 TB2 trùng cùng hai ứng viên, chỉ tính một lần); trộn c6, c9.
+  - Tầng 1 (0 fork): dựng lại bằng `nest_as_guard` trên incumbent đông lạnh; dry-replay trên lượt val lưu của incumbent:
+    chạm ≥ 3 bài, qua sàn I-58 (p_min ≤ α/M), chồng lấn trạng thái bật với lớp GUARD có sẵn ≤ 0,50. Dừng cả nhánh nếu
+    < 2 ứng viên qua.
+  - Tầng 2: fork ghép cặp trên val TƯƠI của incumbent (đối chứng lấy mẫu mới, không dùng kết quả lưu), cổng exact I-49c,
+    Holm qua M ứng viên cứu của từng lượt, α 0,05, veto hại 0,10, veto token I-61. Đóng nhánh nếu 0 ứng viên qua.
+  - Tầng 3: chỉ lượt nào có ứng viên qua Tầng 2 mới chạy test, đúng 1 lần, xen kẽ cùng F của lượt đó. Báo là kiểm hồi tố
+    (5 va chạm đã biết trước khi thiết kế I-64). Chỉ bật I-64 mặc định nếu test hơn F rõ và không vượt trần token.
 - Cách nói trung thực (Gemini): về thực thi đây là `compose` có cấu trúc cho nhiều biến thể cùng khe, không phải bộ
   định tuyến mới. Phần đóng góp là chỉ ra và gỡ nút "tranh khe" đã loại 5 ứng viên thắng fork.
 

@@ -198,9 +198,11 @@ REACH_TRIES = int(os.environ.get("B4_REACH_TRIES", "2"))  # rewrites asked for a
 CONFINE = os.environ.get("B4_CONFINE", "0") == "1"  # I-14: a signature response acts only where its trigger holds
 # I-64 SLOT-NEST: two edits of one slot cannot both stay (compose needs the incumbent to still run the variant the
 # candidate was built on), so a candidate that wins on forks could only race alone, dropping the incumbent's edit.
-# With the flag: (a) a hypothesis-stage candidate with a measured precondition `when` is built as a guarded response
-# (I-18), which nests around whatever loop the incumbent has; (b) compose places a free-code agent loop under the
-# incumbent's guarded responses when the innermost loop is the one the candidate was built on.
+# With the flag, only when such a collision happens (lazy, Gemini round 42): (a) at the bake-off, a finalist whose slot
+# holds an adopted edit and that has a measured precondition `when` is rebuilt, by the pipeline's own guard
+# implementer (I-18), as a guarded response on the incumbent, which nests around whatever loop it has, instead of
+# racing alone; (b) compose places a free-code agent loop under the incumbent's guarded responses when the innermost
+# loop is the one the candidate was built on.
 SLOT_NEST = os.environ.get("B4_SLOT_NEST", "0") == "1"
 CONFINE_PREC = float(os.environ.get("B4_CONFINE_PREC", "0.5"))  # least share of the runs it changes that are inside
 CONFINE_TRIES = int(os.environ.get("B4_CONFINE_TRIES", "2"))  # rewrites asked for an edit that acts beyond it
@@ -2001,10 +2003,6 @@ def trial(client, bench, split, cand, inc_root: Path, cur: list[dict], ws: Path,
           feats, r: int, facts: str = "", fb: str = "", suffix: str = "", history: str = "") -> dict:
     """Stages 1-3 for one candidate. Returns its ledger row (and private fields `_root`, `_recs`, `_touched`)."""
     code = compile_metric(cand["behaviour"])
-    if SLOT_NEST and GD.GUARD and not cand.get("guard"):  # I-64 (a): built as a guarded response when it can be
-        g = GD.spec(cand, {}, fin, None, ())
-        if g is not None:
-            cand["guard"], cand["slot"] = g, "agent_loop"
     row = {k: cand[k] for k in ("id", "name", "slot", "edit_type", "failure_mode", "hypothesis", "mechanism",
                                 "behaviour", "direction", "observational")}
     row.update({k: cand[k] for k in ("when", "when_obs") if cand.get(k)})
@@ -3509,6 +3507,26 @@ def compose(root: Path, row: dict, inc_root: Path, dest: Path) -> Path | None:
     return dest if C.static_gate(dest)[0] else None
 
 
+def nest_as_guard(client, bench: str, row: dict, inc_root: Path, dest: Path) -> Path | None:
+    """I-64 (a): a finalist that cannot be composed (its slot holds an adopted edit), rebuilt by the guard implementer
+    (I-18) as a guarded response around the incumbent's loop. None when it has no measured precondition, adds a tool
+    (a reaction cannot), or the build fails; one implementer call, no retry (a failure leaves the old behaviour)."""
+    cand = {k: row.get(k) for k in ("id", "name", "edit_type", "failure_mode", "hypothesis", "mechanism", "when",
+                                    "when_obs")}
+    g = GD.spec(cand, {}, None, None, ())
+    if g is None or not row.get("variant"):
+        return None
+    cand.update(guard=g, slot="agent_loop", vname=f"{row['variant']}_nest"[:60])
+    try:
+        ok, why = implement_guard(client, bench, cand, Path(inc_root), dest)
+    except Exception as e:  # noqa: BLE001 - a failed rebuild keeps the old (standalone) path
+        ok, why = False, f"{type(e).__name__}: {e}"
+    if not ok:
+        print(f"    [I-64] {row.get('id')}: guard rebuild failed: {str(why)[:160]}", flush=True)
+        return None
+    return dest
+
+
 def _guard_chain(entry: dict | None) -> list[dict]:
     """An agent_loop bundle entry as its layers, outermost first: guarded responses (I-18) carry the loop they wrap in
     config["inner"] / config["inner_config"]; the last layer is a free-code loop."""
@@ -3955,6 +3973,11 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
             row = f["row"]
             root = row["_root"] if Path(row["_parent"]) == Path(inc_root) else compose(
                 row["_root"], row, inc_root, ws / "roots" / f"bake_{f['id']}_on_{C.tree_hash(Path(inc_root))[:8]}")
+            if root is None and SLOT_NEST and GD.GUARD:  # I-64 (a): rebuilt as a guarded response on the incumbent
+                root = nest_as_guard(client, bench, row, inc_root,
+                                     ws / "roots" / f"bake_{f['id']}_nest_on_{C.tree_hash(Path(inc_root))[:8]}")
+                if root is not None:
+                    res.setdefault("nested", []).append(f["id"])
             if root is None:  # its slot holds an adopted edit: it competes as the harness it was built on instead
                 root = row["_root"]
                 res.setdefault("standalone", []).append(f["id"])
