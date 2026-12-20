@@ -331,6 +331,14 @@ precondition, không chọn theo bài.
     Holm qua M ứng viên cứu của từng lượt, α 0,05, veto hại 0,10, veto token I-61. Đóng nhánh nếu 0 ứng viên qua.
   - Tầng 3: chỉ lượt nào có ứng viên qua Tầng 2 mới chạy test, đúng 1 lần, xen kẽ cùng F của lượt đó. Báo là kiểm hồi tố
     (5 va chạm đã biết trước khi thiết kế I-64). Chỉ bật I-64 mặc định nếu test hơn F rõ và không vượt trần token.
+- **Kết quả Tầng 1 (2026-12-20, `scripts/i64_rescue.py`, `results/i64/tier1.json`, 0 fork):** 2/5 qua, nhánh tiếp tục.
+  - TB2 b4tb2v8j c8 và c3: dựng lại thành GUARD bọc vòng lặp của incumbent, qua cổng tĩnh; dry-replay trên 40 lượt val
+    lưu (33 tái hiện đúng): mỗi cái chạm 12 lượt / 5 bài, p_min 0,0002 ≤ 0,025. Hai cái chạm đúng cùng 12 lượt, nên gần
+    như cùng chỗ kích hoạt; ở Tầng 2 chúng gần trùng nhau.
+  - BCP b4v8 c4: dựng được nhưng chạm 0/150 lượt (điều kiện không bao giờ bật trên lượt của incumbent): trượt.
+  - Trộn c6, c9: không dựng được dạng GUARD (thêm công cụ; nhánh 2 chưa cài): trượt.
+  - Tầng 2 cần lượt val TƯƠI của incumbent TB2 (20 bài) và fork tại 5 bài chạm, tức phải kéo image val TB2 (đĩa còn
+    khoảng 7 GB, container TB2 hay phình). Chưa chạy.
 - Cách nói trung thực (Gemini): về thực thi đây là `compose` có cấu trúc cho nhiều biến thể cùng khe, không phải bộ
   định tuyến mới. Phần đóng góp là chỉ ra và gỡ nút "tranh khe" đã loại 5 ứng viên thắng fork.
 
