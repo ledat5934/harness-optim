@@ -280,6 +280,31 @@ Kết luận:
 - F đã đông lạnh (= H0 + c7 ở khe vòng lặp agent). I-42c `--plan`: 0 ứng viên vì c6, c9 cùng khe với c7 (không ghép được); I-42c = F theo luật. Dạng "đổi biến thể của khe theo nhóm" có trần +0,008 trên bake-off val. Câu hỏi mở cho vòng 41: cho nhiều biến thể cùng khe cùng tồn tại, mỗi biến thể chỉ chạy khi precondition của nó bật (điều phối theo trạng thái), thay vì chọn một biến thể cho cả bài.
 - Hệ quả cho ý tưởng gốc: "pool nhiều candidate cho một thành phần, chọn theo bài lúc infer" chỉ có giá trị khi khác biệt giữa bài quan sát được (trên bộ trộn: theo benchmark) VÀ precondition của sửa đổi chưa tự giới hạn phạm vi. Ở dữ liệu hiện có, cả hai điều kiện chưa cùng xảy ra.
 
+### I-64. SLOT-NEST: nhiều biến thể cùng khe cùng tồn tại, mỗi cái chỉ chạy khi precondition của nó bật (phản biện vòng 41, 2026-12-20)
+
+Dạng còn sống của ý tưởng "pool nhiều candidate cho một thành phần, chọn lúc infer": chọn theo TRẠNG THÁI bằng
+precondition, không chọn theo bài.
+
+- Vấn đề pipeline đo được: khi hai sửa đổi cùng khe (vd. cùng `agent_loop` hoặc cùng `tool_policy`), `compose` trả None,
+  nên ứng viên mới chỉ được so "đứng riêng" (H0 + e) với incumbent, tức phải bỏ sửa đổi incumbent đang có. Đếm trên log:
+  5 lần ở 4 lượt B4 (BCP b4v8: c4; TB2 b4v8, b4tb2v8j: c8, c3; bộ trộn: c6, c9). Cả 5 đều đã thắng ròng trên fork
+  (net_on_forks 2..9) và đều thua incumbent ở bake-off khi đứng riêng (vd. bộ trộn: c6 0,557 và c9 0,548 so với 0,595
+  điểm có trọng số).
+- Ở lượt trộn đã đông lạnh: c6, c7, c9 là cả vòng lặp hoàn chỉnh, precondition nằm lẫn trong code, không tách cơ học
+  được. Theo luật dừng 1 của Gemini: dừng, 0 lượt mới (không nhờ LLM viết lại, vì sẽ thành ứng viên khác).
+- Đề xuất cho lượt pipeline sau (thay đổi pipeline, không sửa harness): pipeline đã có dạng lồng được là GUARD (I-18:
+  model chỉ viết phản ứng, pipeline viết "ở đâu" quanh vòng lặp của incumbent, và `compose_guard` lồng được nhiều lớp),
+  nhưng hiện chỉ áp cho thiết kế ở giai đoạn chữ ký (l1*). Mở rộng: mọi ứng viên khe `agent_loop` ở giai đoạn giả thuyết
+  có precondition `when` đo được thì cũng dựng ở dạng GUARD; giữ dạng thay cả khe chỉ khi GUARD không biểu diễn được.
+  Thứ tự lồng: biến thể đã vào F ở trong cùng (ưu tiên giữ hành vi của F).
+- Kiểm offline trước khi chạy (0 lượt gọi), trên lượt val lưu của F: tỉ lệ chồng lấn trạng thái bật giữa biến thể mới
+  và biến thể của F (Jaccard); dừng nếu > 0,50, hoặc chạm < 3 bài mới, hoặc không qua sàn khả kiểm I-58 (p_min > α/M,
+  M ≤ 2).
+- Luật nhận: như mọi ứng viên trên thân F: fork ghép cặp trên val tươi (2+2 rồi 4+4), exact phân tầng một phía, Holm
+  qua M ≤ 2, α 0,05; sign-flip theo bài p ≤ 0,10 khi chạm ≥ 6 bài; veto hại bài đã giải (p ≤ 0,10) và veto token I-61.
+- Cách nói trung thực (Gemini): về thực thi đây là `compose` có cấu trúc cho nhiều biến thể cùng khe, không phải bộ
+  định tuyến mới. Phần đóng góp là chỉ ra và gỡ nút "tranh khe" đã loại 5 ứng viên thắng fork.
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
