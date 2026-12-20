@@ -3188,6 +3188,15 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
     (bake-off 2 lượt) và −0,092 (lượt val riêng; p 0,12), dù lúc screen chúng không chạm nhóm đó. Nếu Cổng 0 cho
     footprint ≈ 0 thì mức chênh này là nhiễu hoặc do khác biệt khác của harness, và gate-off không chạy.
   - Không chạy nhóm terminal cho cả hai hướng (không có sửa đổi đổi dấu; 10 bài val).
+  - **Áp dụng khi F đã đông lạnh (2026-12-20, trước mọi số test):** bake-off giữ incumbent, nên F = harness vòng 2
+    (đã gộp sửa đổi vòng lặp agent của vòng 2). c6 và c9 KHÔNG nằm trong F (bị loại ở bake-off), nên chúng là ứng viên
+    của hướng "ghép thêm", không phải "tắt theo nhóm".
+    - Tắt theo nhóm: dữ liệu "F bỏ một thành phần" duy nhất có sẵn là ứng viên tỉa của bake-off (F bỏ thành phần vòng
+      lặp agent), 2 lượt × 70 bài val. Hiệu so với F theo nhóm: AppWorld 0,000, tìm kiếm −0,050, terminal −0,150. Không
+      nhóm nào có lợi ≥ +0,05 khi bỏ, nên Cổng 1 không có cặp nào qua: dừng, 0 lượt mới. Các thành phần khác của F
+      không có dữ liệu bỏ-ra, nên cũng không qua Cổng 1.
+    - Ghép thêm: `scripts/i42c_graft.py` đã thêm sàn W ≥ 3 (I42C_MIN_W), M_BIG = 2, và loại sửa đổi F đã có (cây sau
+      khi ghép trùng cây F). Chạy chế độ `--plan` (chỉ Cổng 0, không gọi model) với F lấy từ bản ghi bake-off.
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
   học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;

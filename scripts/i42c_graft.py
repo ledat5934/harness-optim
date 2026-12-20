@@ -9,7 +9,8 @@ the task texts (as I-42b), edits come from B4's own screen, and B4's `compose` p
 Steps (per group g with >= MIN_VAL val tasks; R = R_BIG rolls if the group has >= BIG val tasks, else R_SMALL;
 M_g = M_BIG or M_SMALL contenders). Revised after Gemini's review of the statistics (round 3), before any I-42c number.
  1. Candidates: every edit B4 screened on train forks (any round), with its train fork W/L inside group g.
-    Kept if W - L >= MIN_NET and compose(e, F) passes the static gate.
+    Kept if W - L >= MIN_NET, W >= MIN_W, compose(e, F) passes the static gate, and F does not already hold e
+    (the graft's tree differs from F's). MIN_W and M_BIG = 2 are the rounds 38-40 amendment (section 41).
  2. Sources: R fresh full val runs of F per val task of g (phase i42c_src). F's earlier val runs are never used: they
     helped choose F (bake-off, prune), and a run picked for being lucky or unlucky biases d.
  3. Gate 0, no model calls: dry replay of F + e on every source. Kept if touched tasks >= max(3, ceil(0.1 n_g)) and
@@ -62,7 +63,8 @@ MIN_NET = int(os.environ.get("I42C_MIN_NET", "2"))
 MIN_VAL = int(os.environ.get("I42C_MIN_VAL", "5"))
 BIG = int(os.environ.get("I42C_BIG", "20"))
 R_BIG, R_SMALL = int(os.environ.get("I42C_R_BIG", "3")), int(os.environ.get("I42C_R_SMALL", "5"))
-M_BIG, M_SMALL = int(os.environ.get("I42C_M_BIG", "3")), int(os.environ.get("I42C_M_SMALL", "2"))
+M_BIG, M_SMALL = int(os.environ.get("I42C_M_BIG", "2")), int(os.environ.get("I42C_M_SMALL", "2"))
+MIN_W = int(os.environ.get("I42C_MIN_W", "3"))  # rounds 38-40 amendment: at least MIN_W train fork wins in the group
 ALPHA = float(os.environ.get("I42C_ALPHA", "0.033"))
 GAIN_BIG, GAIN_SMALL = float(os.environ.get("I42C_GAIN_BIG", "0.05")), float(os.environ.get("I42C_GAIN_SMALL", "0.12"))
 BREADTH_BIG, BREADTH_SMALL = int(os.environ.get("I42C_BREADTH_BIG", "3")), int(os.environ.get("I42C_BREADTH_SMALL", "2"))
@@ -151,7 +153,7 @@ def main() -> None:
     ws = C.RUNS / tag / "mixed"
     out = C.OUT / f"{tag}_mixed.jsonl"
     log = json.loads((ws / "log.json").read_text(encoding="utf-8"))
-    F = Path(log["final"]["root"])
+    F = Path(os.environ.get("I42C_F") or log["final"]["root"])  # I42C_F: the frozen final harness, before log.json has it
     tasks = C.protocol_tasks("mixed", cfg)
     tr_ids, val_ids = list(tasks["train"][1]), list(tasks["val"][1])
     texts = IB.instructions(IB.load(C.OUT / "h0_mixed.jsonl"))
@@ -237,8 +239,9 @@ def main() -> None:
             continue
         big = n >= BIG
         R, M_g = (R_BIG, M_BIG) if big else (R_SMALL, M_SMALL)
-        cands = [k for (k, jj), (w, l) in wl.items() if jj == j and w - l >= MIN_NET]
-        cands = [k for k in cands if graft(k) is not None]
+        cands = [k for (k, jj), (w, l) in wl.items() if jj == j and w - l >= MIN_NET and w >= MIN_W]
+        # rounds 38-40 amendment: only edits F does not already hold (grafting one gives back F's own tree)
+        cands = [k for k in cands if graft(k) is not None and C.tree_hash(graft(k)) != C.tree_hash(F)]
         row = {"val_tasks": n, "rolls": R, "candidates": len(cands)}
         # 2. sources: R fresh F val runs per task (a plan previews Gate 0 on F's saved val runs instead)
         srcs = ensure_src(vt, R)
