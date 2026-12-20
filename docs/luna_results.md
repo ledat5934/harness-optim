@@ -3197,6 +3197,15 @@ Bản thứ ba của ý tưởng I-42 (nhiều phiên bản, chọn theo bài). 
       không có dữ liệu bỏ-ra, nên cũng không qua Cổng 1.
     - Ghép thêm: `scripts/i42c_graft.py` đã thêm sàn W ≥ 3 (I42C_MIN_W), M_BIG = 2, và loại sửa đổi F đã có (cây sau
       khi ghép trùng cây F). Chạy chế độ `--plan` (chỉ Cổng 0, không gọi model) với F lấy từ bản ghi bake-off.
+    - **Kết quả `--plan`:** 0 ứng viên ở cả 3 nhóm, nên theo luật đã ghi (bước 8) I-42c = F, không chạy lượt mới nào.
+      Lý do: mọi sửa đổi qua sàn W − L ≥ 2 và W ≥ 3 ở một nhóm (c6, c9 ở AppWorld) đều là biến thể của khe vòng lặp
+      agent, mà F đã dùng khe đó cho sửa đổi c7. `compose` chỉ ghép được khi F còn chạy đúng biến thể mà ứng viên được
+      dựng lên trên (ở đây là bản gốc H0), nên trả về None: hai biến thể cùng một khe không xếp chồng được. Sửa đổi
+      tool_policy c4 chỉ có W = 2 ở nhóm tìm kiếm, dưới sàn.
+    - Hệ quả: dạng còn lại của ý tưởng gốc là ĐỔI biến thể của khe theo nhóm (F dùng c7, nhóm AppWorld dùng c6 hoặc c9).
+      Vì F = H0 + c7 và c6, c9 đều dựng trên H0, "F đổi sang c6" chính là harness c6 đã chạy ở bake-off. Dữ liệu đó (7
+      ứng viên × 70 bài × 2 lượt) cho: tốt nhất một bản 0,571, trần chọn theo nhóm 0,579, chọn chéo nửa-nửa −0,021
+      [−0,086, +0,029]. Trần chỉ +0,008 nên không đăng ký thêm bước kiểm nào cho dạng đổi biến thể.
 - **Cách nói cho trung thực:** trên dữ liệu này k = 3 trùng ba bộ bài, nên I-42c thực chất là "ghép theo loại bài,
   học tự động". Phần mới chính là cách kiểm từng sửa đổi bằng nhánh rẽ ghép cặp; việc gom nhóm không phải điểm mới.
 - **Giới hạn biết trước:** kiểm dấu đo may rủi giữa các lượt trên chính các bài val này, không đo may rủi chọn bài;
