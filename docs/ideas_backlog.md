@@ -753,3 +753,46 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 
 - Với nửa chi phí, độ nhạy chỉ ngang FEC hiện tại. Ngoài ra nó nhận nhầm sửa đổi có hại kiểu "giúp chỗ hay trượt, hại chỗ
   hay giải" tới 0,08–0,18. Chỉ xem lại nếu có cách giữ cả độ nhạy lẫn tỉ lệ nhận nhầm.
+
+### I-67: dừng theo yêu cầu người dùng (2026-12-21), không có kết luận
+
+- Dừng ở 336/588 lượt, 0 lỗi. Chưa đủ lượt để áp luật dừng đã ghi trước, nên không kết luận.
+- Người dùng dừng cả hướng "một thành phần có nhiều ứng viên, chọn lúc chạy" (I-64 đến I-67). `B4_SLOT_NEST` để tắt.
+
+### I-68 INVESTIGATOR: agent điều tra thay cho một lời gọi proposer (2026-12-21; vòng 49-51 với Gemini): **đề xuất, chưa cài**
+
+**Chỗ mất ứng viên** (đếm bằng code, 5 lượt pipeline riêng biệt; 69 ứng viên, thêm 28 giả thuyết bị loại sớm):
+- 32/69 (46%) không cho kết quả đo được: 8 lỗi kỹ thuật (không dựng được, code không đổi gì), 12 chạy được nhưng chạm
+  dưới 5% số lượt, 12 chạm đủ nhưng hành vi không nhích.
+- 37 ứng viên đo được: 27 (73%) có hành vi không đổi như proposer đoán. Đoán đúng hay sai không báo trước lợi ích
+  (thắng ròng ≥ 3 nhánh: 6/10 so với 12/27, Fisher một phía p = 0,32), nên không dùng nó làm số đo chính.
+- 5/69 (7%) được nhận.
+- Proposer là một lời gọi, không có công cụ. Ở lượt trộn nó đọc khoảng 53 nghìn ký tự bằng chứng trong 57,9 MB lượt train.
+
+**Kiểm lại trên dữ liệu có sẵn** (`scripts/i68_pairs_retro.py`, 0 lượt gọi): cho người thiết kế xem cặp "cùng trạng thái,
+hai tương lai" có giúp không?
+- Được xem: 25/29 dựng được, lọc nhỏ 49 thắng/23 thua. Không được xem: 47/70, 51/57.
+- So trong cùng lượt: lọc nhỏ +0,98 [+0,38; +1,79] thắng ròng mỗi thiết kế, nhưng đo lớn có đối chứng +0,07 đpt
+  [−2,16; +1,70] (7 lượt). Được nhận: 0 so với 2. Tương quan lọc nhỏ với đo lớn 0,19 (n = 28).
+- Giới hạn: không ngẫu nhiên hoá, đo lớn chỉ có ở thiết kế qua lọc. Đọc là "chưa thấy lợi ích", không phải "đã bác bỏ".
+- Hệ quả: bỏ phương án "chỉ đưa cặp vào prompt proposer", dù Gemini xếp nó số 1 ở vòng 50.
+
+**Đã có sẵn, không làm lại:** vòng sửa code bằng phát lại khô (tối đa 4 lần), thử hành vi trên 12-16 nhánh, kiểm hành động
+ra ngoài điểm kích hoạt (giai đoạn design), truy hồi code ngoài bằng BM25 (I-29, đoạn liên quan 3-7%).
+
+**Thiết kế:** agent chỉ đọc lượt TRAIN nửa bài A, tối đa 8 lần gọi công cụ mỗi ứng viên: tìm bước theo điều kiện, đọc một
+đoạn lượt chạy, so lượt đạt với lượt trượt, đo `when`. Nộp cơ chế, `when` và các bước thật nơi sửa đổi phải và không được
+hành động. Nửa B chấm một lần, không phản hồi. Mọi cổng phía sau giữ nguyên.
+Agent không viết luật cho harness ngoài những gì pipeline tự tìm ra; prompt của nó chỉ nói cách điều tra.
+
+**Điểm mới, nói trung thực:** agent đọc trace bằng công cụ đã có ở Meta-Harness (arXiv 2603.28052). Phần có thể khác là
+giả thuyết phải lặp lại trên nửa bài chưa thấy trước khi được viết code. Chưa kiểm kỹ tài liệu về phần này.
+
+**Thử trước khi tin (ghi trước):** ba nhánh cùng tổng token proposer + coder, cùng lượt H0 đã lưu:
+S = một lời gọi, nhiều mẫu; A = agent điều tra; H = một lời gọi, suy luận cao hơn (chỉ để chẩn đoán, không báo cáo).
+- Bước 0 (0 lượt agent chạy bài). "Dùng được" = dựng được, chạm ≥ 5% lượt trượt nửa B, tỉ lệ chạm ở lượt trượt ≥ ở lượt
+  đạt, và tập bước chạm không trùng ứng viên khác (Jaccard < 0,70). A đi tiếp khi tỉ lệ dùng được hơn S ≥ 20 đpt.
+- Bước 1: mỗi nhánh lấy 8 ứng viên đứng đầu theo cùng bộ lọc, đo có đối chứng trên nửa B. Chỉ là sàng lọc: với 8 ứng
+  viên mỗi nhánh, sai số khoảng 4,5 đpt (Gemini ước), không phân biệt được hiệu nhỏ. A trung bình kém S thì dừng.
+- Bước 2: pipeline đầy đủ từ H0 với nhánh thắng, so với pipeline hiện tại trên val.
+- Khác Gemini: Gemini chỉ cho làm A nếu H hơn S. Không theo, vì H đo thiếu khả năng suy luận còn A đo thiếu thông tin.
