@@ -109,3 +109,47 @@ bs = sorted(st.mean(tmean[rng.choice(tasks)] for _ in tasks) for _ in range(4000
 print(f"OOF gain over the better single variant (task-weighted): {st.mean(G):+.4f}  "
       f"repeat range [{min(G):+.4f}, {max(G):+.4f}]  95% task bootstrap [{bs[100]:+.4f}, {bs[3899]:+.4f}]")
 print("first feature of the chosen expression (counts over folds):", dict(picks.most_common(6)))
+
+# Gemini round 48: close the class with regularised and non-linear learners (same features + simple ratios)
+if "--ml" in sys.argv:
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.ensemble import GradientBoostingClassifier
+    from sklearn.metrics import roc_auc_score
+    keys = list(C.STEP_FEATURES)
+    M = np.array([[x[k] for k in keys] + [x["errors_so_far"] / max(x["step"], 1), x["new_so_far"] / max(x["step"], 1)]
+                  for x in X])
+    names = keys + ["errors_per_step", "new_per_step"]
+    lab = np.array([1 if a > b else (0 if a < b else -1) for a, b in zip(ya, yb)])
+    ya_, yb_ = np.array(ya), np.array(yb)
+    res = collections.defaultdict(list); aucs = collections.defaultdict(list)
+    for rep in range(20):
+        order = tasks[:]; rng.shuffle(order)
+        for k in range(5):
+            hold = set(order[k::5])
+            tr = np.array([t not in hold for t in tk]); te = ~tr
+            trl = tr & (lab >= 0)
+            if len(set(lab[trl])) < 2:
+                continue
+            base_a = ya_[tr].mean() >= yb_[tr].mean()
+            tel = te & (lab >= 0)
+            for j, nm in enumerate(names):  # single-feature OOF AUC, direction chosen on train
+                if len(set(lab[tel])) == 2:
+                    d = 1 if roc_auc_score(lab[trl], M[trl, j]) >= 0.5 else -1
+                    aucs[nm].append(roc_auc_score(lab[tel], d * M[tel, j]))
+            mu, sd = M[tr].mean(0), M[tr].std(0) + 1e-9
+            for nm, mdl in (("L1 logistic", LogisticRegression(l1_ratio=1.0, C=0.1, solver="saga", max_iter=5000)),
+                            ("GBDT depth 2", GradientBoostingClassifier(max_depth=2, n_estimators=50,
+                                                                        min_samples_leaf=10, random_state=rep))):
+                mdl.fit((M[trl] - mu) / sd, lab[trl])
+                pa = mdl.predict_proba((M[te] - mu) / sd)[:, 1] > 0.5
+                ch = np.where(pa, ya_[te], yb_[te]); bs_ = ya_[te] if base_a else yb_[te]
+                per = collections.defaultdict(list)
+                for t, g in zip(np.array(tk)[te], ch - bs_):
+                    per[t].append(g)
+                res[nm].append(np.mean([np.mean(v) for v in per.values()]))
+    top = sorted(((np.mean(v), nm) for nm, v in aucs.items()), reverse=True)[:5]
+    print("single-feature OOF AUC (top 5):", ", ".join(f"{nm} {a:.3f}" for a, nm in top),
+          f"| features with AUC >= 0.65: {sum(a >= 0.65 for a, _ in top)}")
+    for nm, v in res.items():
+        print(f"{nm}: OOF gain over the better single variant {np.mean(v):+.4f} (fold range {min(v):+.3f}..{max(v):+.3f})")

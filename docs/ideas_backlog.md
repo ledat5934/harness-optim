@@ -428,6 +428,14 @@ precondition, không chọn theo bài.
 - Tổng kết (A): có tương tác trạng thái × ứng viên trong một khe, nhưng nó chỉ là một ngoại lệ đã biết, và không lớp
   bộ chọn rẻ nào (ridge 22 đặc trưng: −0,007; mọi `when` ≤ 2 mệnh đề: −0,014) đoán được nó ngoài mẫu.
 
+- **Vòng 48 (Gemini):** hai lỗ hổng của "duyệt hết lớp" (quá khớp do duyệt nhiều; bỏ sót phi tuyến/tỉ số); đề xuất
+  bịt bằng AUC ngoài mẫu từng đặc trưng, logistic L1 và GBDT nông. Mở rộng `when` sang nội dung quan sát: không nên (đã
+  thử TF-IDF ở vòng 37: −0,003; chỉ 4 bài dương). Chỉ mở lại khi có cặp mới ≥ 8 bài mỗi phía trên train.
+- **Kiểm bịt (`i66_pairwise_when.py --ml`, 22 đặc trưng + 2 tỉ số, 5 fold theo bài × 20):** AUC ngoài mẫu tốt nhất
+  history_chars 0,72, reply_chars 0,70 (2 đặc trưng ≥ 0,65; chấm trên trạng thái nên còn giả lặp theo bài); nhưng lợi
+  ích chọn: logistic L1 +0,000 (luôn về bản tốt hơn), GBDT độ sâu 2 −0,026. Có tín hiệu xếp hạng yếu, nhưng không đủ để
+  bù việc chọn nhầm l1b (hại trung bình) ở 20 bài nghiêng l1b3. Giữ kết luận: I-66 đóng.
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
