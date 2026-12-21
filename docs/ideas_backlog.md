@@ -436,6 +436,21 @@ precondition, không chọn theo bài.
   ích chọn: logistic L1 +0,000 (luôn về bản tốt hơn), GBDT độ sâu 2 −0,026. Có tín hiệu xếp hạng yếu, nhưng không đủ để
   bù việc chọn nhầm l1b (hại trung bình) ở 20 bài nghiêng l1b3. Giữ kết luận: I-66 đóng.
 
+### I-67. Thí nghiệm chốt sổ cho ý tưởng pool: proposer nhắm độ phủ (bắt đầu 2026-12-21, ghi trước mọi số)
+
+- Lý do chạy: mục tiêu hiện tại của người dùng là tiếp tục cải tiến ý tưởng pool; đây là bước ghi trước duy nhất còn
+  lại (vòng 44–45). Chi phí $0 (cùng đường gọi model như các lượt gần đây), chỉ dùng train.
+- Thay đổi pipeline (không sửa harness): một vòng proposer của B4 từ F đông lạnh của lượt trộn, ngữ cảnh lấy từ 200 lượt
+  train của F ở nhóm tìm kiếm + AppWorld, digests/báo cáo lỗi từ các lượt của 42 bài F trượt 2/2 (tìm kiếm 35, AppWorld
+  7), kèm một dòng nói rõ tiêu chí: chỉ tính số bài trong 42 bài đó được giải, so với F chạy lại; bản mới dùng làm phương
+  án thay thế cho F, không thay F. Proposer viết precondition + mã như thường; K = 6 bản; mỗi bản tối đa IMPL_TRIES lần
+  qua cổng tĩnh. Không duyệt lại bằng tay. Phạm vi thu hẹp: bỏ nhóm terminal (theo vòng 45).
+- Chạy: F (chạy lại) và mọi bản dựng được, 2 lượt × 42 bài, xen kẽ thứ tự nhánh giữa hai lượt (`scripts/i67_cover.py`).
+- Luật dừng 1: mỗi bản, exact một phía phân tầng theo bài (bản vs F chạy lại), Holm qua K, α 0,05, VÀ hiệu tỉ lệ giải
+  ≥ +0,06, VÀ ≥ 4 bài bản giải 2/2 mà F chạy lại 0/2. Không bản nào qua thì đóng hướng pool (0 lượt val). Có bản qua:
+  tối đa M = 2 bản, 3 lượt val tươi × bài val của hai nhóm cùng F, cần D_cov val ≥ +0,04, cận dưới bootstrap 97,5% > 0,
+  token ≤ 1,15× F; chỉ khi qua mới dựng bộ chọn và so Pool-Bo2 với Self-Bo2.
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
