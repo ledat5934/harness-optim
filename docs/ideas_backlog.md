@@ -350,6 +350,27 @@ precondition, không chọn theo bài.
 - Cách nói trung thực (Gemini): về thực thi đây là `compose` có cấu trúc cho nhiều biến thể cùng khe, không phải bộ
   định tuyến mới. Phần đóng góp là chỉ ra và gỡ nút "tranh khe" đã loại 5 ứng viên thắng fork.
 
+### I-65. Trần độ phủ của pool: nhiễu hay chuyên môn hoá? (phản biện vòng 43, 2026-12-21, 0 lượt gọi)
+
+- Câu hỏi: biến thiên theo bài giữa các candidate là chuyên môn hoá thật hay nhiễu lấy mẫu? Và nếu chọn hoàn hảo giữa
+  F và một candidate v ở cùng 2 lần chạy, hơn được bao nhiêu so với chạy F hai lần rồi chọn?
+- Cách đo (`scripts/i65_cover.py`, dữ liệu val/train đã lưu, ≥ 2 lượt mỗi ô):
+  - ICC_spec = σ²(bài×phiên bản) / (σ²(bài×phiên bản) + σ²(lượt)), σ² tương tác lấy từ tích chéo phần dư lượt 1 × lượt 2.
+  - D_cov(v) = pass@2(F, v) − pass@2(F, F) trên giải được (0/1): trần của mọi bộ chọn giữa {F, v} ở 2× compute.
+- Luật ghi trước (Gemini vòng 43): nếu mọi v có D_cov < +0,03 thì chỉ được thử 1 vòng proposer nhắm bài F trượt; nếu
+  bản mới vẫn D_cov < +0,03 trên val tươi thì dừng hướng pool + bộ chọn.
+- Kết quả:
+
+| Dữ liệu | bài × bản | ICC_spec | ICC trên hiệu so với F | pass@1(F) → pass@2(F,F) | D_cov lớn nhất |
+|---|---|---|---|---|---|
+| Bộ trộn, bake-off val | 70 × 7 | 0,044 | 0,023 | 0,507 → 0,600 | +0,007 [−0,025, +0,039] |
+| AppWorld giai đoạn A (train) | 50 × 6 | 0,010 | 0,000 | 0,770 → 0,900 | +0,010 [−0,035, +0,065] |
+| TB2 b4tb2v8j, bake-off val | 10 × 11 | 0,000 | 0,000 | 0,500 → 0,700 | +0,025 [−0,050, +0,125] (1 bài lên, 1 xuống) |
+
+- Đọc: dưới 5% biến thiên theo bài là thật; chạy lại chính F một lần nữa đã mở trần +0,09..+0,20, còn thay lần chạy thứ
+  hai bằng candidate khác chỉ thêm tối đa +0,007..+0,025 (khoảng tin cậy chứa 0). Với pool hiện có, mọi bộ chọn theo
+  bài đều bị chặn bởi trần này: lợi ích của "chọn" gần như hoàn toàn là lợi ích của "chạy thêm lần nữa".
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
