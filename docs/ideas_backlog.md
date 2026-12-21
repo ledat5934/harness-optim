@@ -796,3 +796,18 @@ S = một lời gọi, nhiều mẫu; A = agent điều tra; H = một lời g�
   viên mỗi nhánh, sai số khoảng 4,5 đpt (Gemini ước), không phân biệt được hiệu nhỏ. A trung bình kém S thì dừng.
 - Bước 2: pipeline đầy đủ từ H0 với nhánh thắng, so với pipeline hiện tại trên val.
 - Khác Gemini: Gemini chỉ cho làm A nếu H hơn S. Không theo, vì H đo thiếu khả năng suy luận còn A đo thiếu thông tin.
+
+**Đã cài; chốt chi tiết bước 0 trước khi chạy thật (2026-12-21)** (`baselines/b4_investigate.py`, `scripts/i68_step0.py`,
+`scripts/i68_run.sh`). Mới chạy thử nhỏ để bắt lỗi và ước lượng token (4 lượt, 5 ứng viên, không dùng lại kết quả).
+- Dữ liệu: 150 lượt H0 train mỗi benchmark (AppWorld, tìm kiếm; 50 bài × 3), chia đôi theo bài, cân theo số lần giải được.
+  Nửa A: 76,0% và 16,0%; nửa B: 77,3% và 18,7%. Cả 300 lượt phát lại khớp hoàn toàn. Mọi nhánh chỉ đọc nửa A.
+- Ngân sách: 3 triệu token mỗi nhánh mỗi benchmark, đếm mọi token gửi và nhận của proposer và coder, kể cả phần lặp lại
+  (bất lợi cho A vì A gửi lại cả hội thoại). Phần đánh giá lượt chạy dùng chung không tính. Bản thử: A khoảng 190 nghìn
+  token mỗi ứng viên, S khoảng 43 nghìn, nên dự kiến khoảng 30 ứng viên A và 140 ứng viên S.
+- Mọi nhánh thấy danh sách ý đã đề xuất trong nhánh mình. Mọi giả thuyết hợp lệ đều được viết code (không xếp hạng trước).
+- Sửa luật: tỉ lệ dùng được tính TRƯỚC khi bỏ trùng, vì nhánh nhiều mẫu tự nhiên trùng nhiều hơn. Số ứng viên dùng được
+  không trùng báo riêng. **Đi tiếp khi A hơn S ≥ 20 đpt và A có ≥ 8 ứng viên dùng được không trùng (gộp 2 benchmark).**
+- Số này chỉ nói sửa đổi có chạm đúng chỗ, không nói nó giúp giải bài. S rẻ hơn mỗi ứng viên nên có thể vẫn có nhiều ứng
+  viên dùng được hơn với cùng token; báo cả hai.
+- Phần "bước phải/không được hành động": máy kiểm `when` ở các bước đó rồi đưa đặc trưng của bước (không kèm nội dung bài)
+  cho người viết code; chưa thành cổng loại code.
