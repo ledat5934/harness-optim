@@ -381,6 +381,16 @@ precondition, không chọn theo bài.
 - Ghi nhận phụ (cả Gemini và tôi đồng ý): "chạy lại chính F khi một bộ kiểm báo thất bại" có trần +0,09..+0,20 nhưng là
   ý tưởng khác (tăng compute lúc test cho một harness đơn), không gắn nhãn "pool chọn theo bài".
 
+- **Kiểm tiền đề cho thí nghiệm chốt sổ (vòng 45, 0 lượt):** F có 2 lượt train trên 138 bài; F trượt cả 2/2 ở 62 bài
+  (tìm kiếm 35, terminal 20, AppWorld 7). Chạy lại chính F trên các bài đó giải 7/108 lượt (6,5%: lượt incumbent 4/90,
+  lượt screen 3/18). Các ứng viên khác của cùng lượt B4 trên cùng tập bài giải 5/117 (4,3%). Tức ứng viên khác không
+  giải bài F trượt nhiều hơn F chạy lại. Luật dừng 1 ở vòng 44 thiếu nhánh đối chứng F chạy lại (bỏ qua hồi quy về trung
+  bình, nền ≈ +0,03 D_cov); Gemini nhận lỗi. Luật sửa (nếu chạy): thêm nhánh F chạy lại xen kẽ, exact theo bài ghép cặp,
+  Holm qua K = 6, hiệu tỉ lệ giải ≥ +0,06, ≥ 4 bài v giải 2/2 mà F chạy lại 0/2; bỏ nhóm terminal (588 lượt thay 868).
+- **Vòng 45 (Gemini): khuyến nghị đóng hướng ở 0 lượt** (xác suất tiên nghiệm qua luật mới ≈ 5%). Đoạn kết luận cho
+  báo cáo (số đã đối chiếu với tài liệu này) lưu ở phần ghi chú phiên; phạm vi: 3 benchmark, 1 mô hình nền mức suy luận
+  thấp, pool sinh bởi pipeline tối ưu trung bình.
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
