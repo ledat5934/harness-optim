@@ -411,6 +411,23 @@ precondition, không chọn theo bài.
   Nhưng I-42e (vòng 39) đã thử học bộ chọn này từ 22 đặc trưng bước không nhãn: −0,007 [−0,010, −0,004]. Vậy (A) sống
   ở dạng "có tương tác theo trạng thái", chết ở dạng "đoán được bằng đặc trưng bước rẻ".
 
+- **Vòng 47 (Gemini) và kiểm độ vững, 0 lượt:**
+  - Tính đều theo bài (27 bài AppWorld): chọn theo trạng thái hơn ứng viên tốt nhất +0,043 [−0,006, +0,108], hơn đối
+    chứng F +0,047 [−0,010, +0,118]. Ở mức trạng thái p < 0,001, nhưng ở mức bài khoảng tin cậy chứa 0 (giả lặp:
+    148 trạng thái chỉ từ 27 bài).
+  - Bỏ từng ứng viên: toàn bộ tín hiệu đến từ một cặp cùng khe, l1b (trung bình 0,611, tức hại so với đối chứng 0,794)
+    và l1b3 (0,797). l1b chỉ hợp ở 4 bài, l1b3 ở 20 bài. Đây đúng là "ngoại lệ đổi dấu" đã biết (một sửa đổi hại trung
+    bình nhưng giúp vài bài), không phải hai bản tốt bổ trợ nhau. Bộ trộn so với đối chứng F: −0,014.
+- **I-66 PAIRWISE-WHEN (pool {A, B} trong một khe, bộ chọn theo trạng thái là precondition `when` do pipeline viết):**
+  - Luật ghi trước (Gemini vòng 47): Cổng 0 (≥ 20 trạng thái bất đồng trên ≥ 10 bài, ≥ 4 bài mỗi phía, trần ≥ +0,03 so
+    với max(A, B) và F): cặp l1b/l1b3 qua sát nút (87 trạng thái bất đồng trên 25 bài, 4/20 bài). Cổng 1: cross-fit 5
+    fold theo bài, `when` ≤ 2 mệnh đề; đóng nếu lợi ích ngoài mẫu < +0,025 hoặc cận dưới ≤ 0.
+  - Thay vì hỏi proposer, `scripts/i66_pairwise_when.py` duyệt HẾT lớp `when` của pipeline (mọi ngưỡng một đặc trưng
+    bước, và and/or của 25 ngưỡng tốt nhất trên fold train), nên là cận trên cho proposer trong cùng lớp.
+  - Kết quả (5 fold theo bài × 50 lần): −0,014 [−0,035, +0,006] so với bản tốt hơn của cặp. **Đóng I-66 ở 0 fork.**
+- Tổng kết (A): có tương tác trạng thái × ứng viên trong một khe, nhưng nó chỉ là một ngoại lệ đã biết, và không lớp
+  bộ chọn rẻ nào (ridge 22 đặc trưng: −0,007; mọi `when` ≤ 2 mệnh đề: −0,014) đoán được nó ngoài mẫu.
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
