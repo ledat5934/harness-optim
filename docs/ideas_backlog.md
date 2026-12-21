@@ -371,6 +371,16 @@ precondition, không chọn theo bài.
   hai bằng candidate khác chỉ thêm tối đa +0,007..+0,025 (khoảng tin cậy chứa 0). Với pool hiện có, mọi bộ chọn theo
   bài đều bị chặn bởi trần này: lợi ích của "chọn" gần như hoàn toàn là lợi ích của "chạy thêm lần nữa".
 
+- **Vòng 44 (Gemini):** dữ liệu đủ để đóng hướng "pool nhiều candidate + bộ chọn theo bài" trên các benchmark này.
+  Lý do: muốn Pool-Bo2 thắng Self-Bo2 (F chạy 2 lần cùng bộ chọn) ≥ +0,03 sau sai số bộ chọn, cần một bản có trần
+  D_cov khoảng +0,05..+0,06, gấp 5–8 lần bản tốt nhất trong 24 bản đã có. Còn một thí nghiệm "chốt sổ" tuỳ chọn, ghi
+  trước nếu chạy: trên bộ trộn, proposer chỉ nhìn bài train F trượt 2/2 lượt, sinh K = 6 ứng viên (token ≤ 1,15× F);
+  Luật dừng 1: không bản nào có D_cov train ≥ +0,05 và ≥ 4 bài F-trượt giải được 2/2 thì dừng (0 lượt val); Luật dừng 2:
+  tối đa M = 2 bản, 3 lượt val tươi × 70 bài cùng F, cần D_cov val ≥ +0,04, cận dưới bootstrap 97,5% > 0, token ≤ 1,15×
+  F; chỉ khi qua mới dựng bộ chọn và so Pool-Bo2 với Self-Bo2.
+- Ghi nhận phụ (cả Gemini và tôi đồng ý): "chạy lại chính F khi một bộ kiểm báo thất bại" có trần +0,09..+0,20 nhưng là
+  ý tưởng khác (tăng compute lúc test cho một harness đơn), không gắn nhãn "pool chọn theo bài".
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
