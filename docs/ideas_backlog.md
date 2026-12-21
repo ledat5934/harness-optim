@@ -339,6 +339,14 @@ precondition, không chọn theo bài.
   - Trộn c6, c9: không dựng được dạng GUARD (thêm công cụ; nhánh 2 chưa cài): trượt.
   - Tầng 2 cần lượt val TƯƠI của incumbent TB2 (20 bài) và fork tại 5 bài chạm, tức phải kéo image val TB2 (đĩa còn
     khoảng 7 GB, container TB2 hay phình). Chưa chạy.
+- **Kết quả Tầng 2 (2026-12-21, `scripts/i64_tier2.py`, `results/i64/tier2.json`):** 0/2 qua, ĐÓNG nhánh cứu
+  theo luật ghi trước; Tầng 3 không chạy, `B4_SLOT_NEST` giữ tắt mặc định.
+  - Mỗi bài val TB2: 4 lượt F tươi; fork tại các lượt bị chạm (11 lượt / 11 tầng), đối chứng lấy mẫu mới từ cùng điểm.
+  - c8: fork 5/22 so với đối chứng 6/22, dừng sau lần nhìn 1; p 0,917, D −0,013, veto hại [1,3,0,875], token ×1,10.
+  - c3: qua lần nhìn 1, lần nhìn 2 fork 15/43 so với đối chứng 14/44; thắng/thua theo tầng 7/7; p 0,367, D +0,013,
+    token ×1,10. Không qua Holm (α 0,025).
+  - Đọc: hai ứng viên thắng fork lúc chạy B4 gốc, khi lồng dưới dạng GUARD trên F thì gần như trung tính. "Tranh khe"
+    là nút thật về cơ chế (đã gỡ được), nhưng trên dữ liệu hiện có nó không che giấu lợi ích đo được nào.
 - Cách nói trung thực (Gemini): về thực thi đây là `compose` có cấu trúc cho nhiều biến thể cùng khe, không phải bộ
   định tuyến mới. Phần đóng góp là chỉ ra và gỡ nút "tranh khe" đã loại 5 ứng viên thắng fork.
 
