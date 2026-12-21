@@ -391,6 +391,26 @@ precondition, không chọn theo bài.
   báo cáo (số đã đối chiếu với tài liệu này) lưu ở phần ghi chú phiên; phạm vi: 3 benchmark, 1 mô hình nền mức suy luận
   thấp, pool sinh bởi pipeline tối ưu trung bình.
 
+- **Vòng 46: phản biện ngược trước khi đóng.** Gemini: (B) sinh theo cụm lỗi rồi chọn ở bước 0 đã bị bác (đoán bài trượt
+  ở bước 0 còn thất bại); (C) còn kẽ hở ngoài phạm vi 3 benchmark; (A) "tương tác theo thành phần bị triệt tiêu khi gộp
+  cả harness" cần kiểm trong từng khe.
+- **Kiểm (A), 0 lượt (`scripts/i65_fork_icc.py`):** dùng fork FEC đã lưu, hai fork độc lập k0, k1 của cùng ứng viên tại
+  cùng trạng thái; nguồn được ≥ 2 ứng viên cùng khe vòng lặp agent fork; tích chéo phần dư giữa hai nửa, null hoán vị.
+
+| Lượt | trạng thái × ứng viên | σ² tương tác (p hoán vị) | ICC | chọn theo trạng thái bằng 1 fork, chấm fork kia, trừ ứng viên tốt nhất |
+|---|---|---|---|---|
+| Bộ trộn | 88 × 5 (195 ô) | +0,013 (0,030) | 0,24 | −0,006 |
+| AppWorld b4v8g (g2, g3 trùng dữ liệu) | 148 × 3 (315 ô) | +0,030 (< 0,001) | 0,21 | +0,041 |
+| AppWorld b4v8i | 154 × 4 (346 ô) | +0,026 (0,001) | 0,18 | +0,055 |
+| AppWorld b4v8 | 148 × 3 (444 ô) | +0,002 (0,26) | 0,10 | 0,000 |
+| TB2 b4tb2v8j / v9 | 19 × 4 / 39 × 9 | ≤ 0 (0,83) | 0 | − / −0,026 |
+
+- Đọc: khác với mức cả bài (ICC ≤ 0,044), ở mức TRẠNG THÁI trong một khe có tương tác thật trên AppWorld (và yếu ở bộ
+  trộn): ở cùng một điểm rẽ, ứng viên này hợp hơn ứng viên kia, lặp lại giữa hai fork độc lập. Trần chọn đúng theo trạng
+  thái (cần biết kết quả 1 fork ở chính trạng thái đó, nên chưa triển khai được) khoảng +0,04..+0,055 trên các điểm rẽ.
+  Nhưng I-42e (vòng 39) đã thử học bộ chọn này từ 22 đặc trưng bước không nhãn: −0,007 [−0,010, −0,004]. Vậy (A) sống
+  ở dạng "có tương tác theo trạng thái", chết ở dạng "đoán được bằng đặc trưng bước rẻ".
+
 ### I-26b. Nhận sửa đổi có tính chi phí, không tự đặt giá token (gợi ý của Gemini, vòng 9; cho vòng chạy sau)
 
 Điểm yếu đã biết (§37.10): B4 tốn khoảng 3,4 lần token so với baseline mạnh nhất ở AppWorld, vì các cổng nhận chỉ xét tỉ
