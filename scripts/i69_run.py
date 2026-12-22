@@ -31,6 +31,7 @@ ROUNDS = [tuple(map(int, r.split("-"))) for r in os.environ.get("I69_ROUNDS", "6
 N_TRAIN = int(os.environ.get("I69_NTRAIN", "50"))
 ROLLS, TOP = 3, 3
 N_CONFIRM, CONFIRM_ROLLS = 150, 2
+ARMS = ("R", "N", "M", "MR")
 CURRENT = {"browsecomp_plus": C.ROOT / "results/medium_luna6low/runs/b4v8/browsecomp_plus/final.json"}
 
 
@@ -98,7 +99,7 @@ class Search:
                     budget = max(budget, int(e.get("max_steps") or 0))
                 elif e["type"] == "step" and e.get("tool"):
                     tools.add(e["tool"])
-        if self.arm in ("M", "MR"):
+        if self.arm in ("M", "MR", "L"):
             self.ms = MS.for_training(self.bench, self.ids, self.train_ids, fin)
         self.linter = P.B.Linter(ins, sorted(set(self.ids)), tools)
         fmap = {x["trajectory_path"]: P.features(x["trajectory_path"], fin) for x in self.h0}
@@ -219,6 +220,18 @@ class Search:
             print(f"  {self.arm} {cid} {card['name']} parent={row['parent']} {s} (H0 {self.ctx['succ']}) "
                   f"used={self.client.used}", flush=True)
 
+    def plan(self, i, new, a, b, papers):
+        cards, why = [], ""
+        for t in range(3):
+            got = G.research(self.client, self.bench, self.ctx, new, self.tried(), papers, self.lint_text,
+                             self.d / f"research{i}_{t}.json")
+            if got["cards"]:
+                cards = got["cards"]
+                break
+            print(f"  {self.arm} round {i}: no cards ({got['why'][:200]})", flush=True)
+        top = [c["id"] for c in self.ranked()[0][:2]] if i > 1 else []
+        return {"cards": cards, "revise": top[:1] * a + top[1:2] * b, "calls": got["calls"]}
+
     def run(self):
         papers = None
         if self.arm in ("R", "MR"):
@@ -228,16 +241,7 @@ class Search:
             if f.exists():
                 plan = json.loads(f.read_text())
             else:
-                cards, why = [], ""
-                for t in range(3):
-                    got = G.research(self.client, self.bench, self.ctx, new, self.tried(), papers, self.lint_text,
-                                     self.d / f"research{i}_{t}.json")
-                    if got["cards"]:
-                        cards = got["cards"]
-                        break
-                    print(f"  {self.arm} round {i}: no cards ({got['why'][:200]})", flush=True)
-                top = [c["id"] for c in self.ranked()[0][:2]] if i > 1 else []
-                plan = {"cards": cards, "revise": top[:1] * a + top[1:2] * b, "calls": got["calls"]}
+                plan = self.plan(i, new, a, b, papers)
                 f.write_text(json.dumps(plan))
             print(f"{self.arm} round {i}: {[(c['name'], c['sources']) for c in plan['cards']]} "
                   f"paper calls {plan['calls']}, revise {plan['revise']}", flush=True)
@@ -245,7 +249,7 @@ class Search:
             for j, card in enumerate(plan["cards"], 1):
                 cid = f"{self.arm.lower()}{i}n{j}"
                 if cid not in done:
-                    self.make(cid, card, i)
+                    self.make(cid, card, i, outcome=card.get("handover", ""))
                 elif done[cid].get("root"):
                     self.roll(done[cid], 0)
             for j, pid in enumerate(plan["revise"], 1):
@@ -290,7 +294,7 @@ def confirm(bench):
     P.memo_search(bench)
     out = WS / bench / "confirm.jsonl"
     roots = {"H0": C.H0_ROOT, "current": json.loads(CURRENT[bench].read_text())["root"]}
-    roots |= {a: json.loads((WS / bench / a / "final.json").read_text())["root"] for a in ("R", "N", "M", "MR")
+    roots |= {a: json.loads((WS / bench / a / "final.json").read_text())["root"] for a in ARMS
               if (WS / bench / a / "final.json").exists()}
     client = Meter(MODEL)
     log = open(WS / bench / "confirm.log", "a")
@@ -307,7 +311,7 @@ def confirm(bench):
 
 
 def analyse(bench):
-    for a in ("R", "N", "M", "MR"):
+    for a in ARMS:
         d = WS / bench / a
         by = collections.defaultdict(list)
         for r in rows_of(d / "runs.jsonl"):
@@ -325,7 +329,8 @@ def analyse(bench):
         print(m, stats([r for r in rs if r["method"] == m]))
     rng = random.Random(0)
     for a, b in (("R", "current"), ("N", "current"), ("M", "current"), ("MR", "current"), ("R", "N"), ("M", "N"),
-                 ("MR", "R"), ("R", "H0"), ("N", "H0"), ("M", "H0"), ("MR", "H0"), ("current", "H0")):
+                 ("MR", "R"), ("R", "H0"), ("N", "H0"), ("M", "H0"), ("MR", "H0"), ("L", "current"), ("L", "H0"),
+                 ("current", "H0")):
         if a not in t or b not in t:
             continue
         d = [sum(t[a][x]) / len(t[a][x]) - sum(t[b][x]) / len(t[b][x]) for x in t[a] if x in t[b]]

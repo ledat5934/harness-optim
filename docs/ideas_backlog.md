@@ -918,3 +918,26 @@ R, M, MR còn chạy. Nhánh M được chạy lại với 16 luồng thay vì 8
 Chẩn đoán cho I-71 (chỉ train, câu lệnh chẩn đoán không vào harness): một lần gọi viết 20 truy vấn, khoảng 3 nghìn token, 94 lượt:
 đáp án có trong phần trích top 5 ở 21%, có trong toàn văn các tài liệu đó ở 37%. H0 cả lượt: 23% (tính trên những gì agent thấy).
 Vậy có một phần bài mà tài liệu đúng đã lên top 5 nhưng đáp án nằm ngoài phần trích; khớp chuỗi trên toàn văn cũng dễ trùng ngẫu nhiên hơn.
+
+### I-71 LAB: agent có phòng thí nghiệm cho đoạn trước mốc (2026-12-22 11:35 UTC): **ghi trước khi chạy**
+
+**Vì sao.** Chẩn đoán I-70 cho thấy đoạn trước mốc (chưa gặp được đáp án) là chỗ mất nhiều nhất. Các nhánh I-69/I-70 chỉ có 18 lần thử, mỗi lần
+50 lượt đầy đủ, và agent đề xuất không bao giờ được thử, xem kết quả rồi sửa trong cùng một phiên.
+Hai kiểu viết truy vấn chẩn đoán còn lại (chỉ train, 94 lượt mỗi kiểu, không vào harness): 20 truy vấn theo tên thực thể có thể đúng: 23% phần trích;
+4 vòng, mỗi vòng 8 truy vấn: 19 → 29 → 35 → 36% phần trích, 19 nghìn token. H0 23%. Vậy đoạn này còn chỗ để tăng với chi phí thấp.
+**Sửa một nhận định trước đó:** trên chính 50 bài train này, harness hiện tại đạt 25,3% (số lưu trong `final.json`), nên bản thắng của R và MR
+(khoảng 26%) đang ngang nó trên train.
+
+**Thay đổi pipeline** (`baselines/b4_lab.py`, `scripts/i71_run.py`, nhánh L):
+1. *Phòng thí nghiệm:* 3 phiên độc lập, mỗi phiên 20 lần thử. Agent viết `explore(task_text, act, ask, budget)`; code chạy nó trên 47 bài train đo được mốc,
+   trả về tỉ lệ tới mốc, đường cong theo số lần gọi công cụ, chi phí; agent xem được 2 lượt mỗi lần thử. Trần 25 lần gọi công cụ và 100 lần gọi mô hình.
+2. *Đo lại:* 3 chương trình dẫn đầu được đo đủ 3 lượt; giữ 2 chương trình tốt nhất.
+3. *Dựng harness đầy đủ từ H0:* mỗi chương trình 3 bản dựng độc lập, chạy cả lượt trên 50 bài train; sau đó 2 vòng chỉnh (3 + 1). Tổng 14 ứng viên.
+   Bản thắng: tỉ lệ đạt cao nhất trong các bản đủ 3 lượt.
+
+**Phần do tôi biết trước:** tôi đã thấy truy vấn theo lô có ích trước khi viết I-71. Câu lệnh cho agent không nêu cơ chế, ví dụ hay kết quả này; nó chỉ nói cách đo.
+**Dữ liệu:** cùng 50 bài train như các nhánh khác. Đáp án chỉ dùng để tính mốc.
+**Xác nhận, một lần:** 150 bài mới (hạt giống 71), không trùng train/val/test và không trùng 150 bài của I-69/I-70; 2 lượt cho H0, harness hiện tại, L.
+**GO** nếu L hơn harness hiện tại với p một phía < 0,025 (hoán vị theo bài). Báo token cạnh điểm. Không đạt thì STOP trên bộ này.
+**Rủi ro đã biết:** tối ưu "đáp án xuất hiện" có thể chỉ đổ thêm nhiều tài liệu mà mô hình không nhận ra đáp án; khớp chuỗi có thể trùng ngẫu nhiên.
+Bước chạy cả lượt là chỗ phát hiện việc này.
