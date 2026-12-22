@@ -912,3 +912,9 @@ Giữa chừng khi ghi mục này, R và N đã có một phần số train (8 �
   trùng ngẫu nhiên. Nó chỉ cho biết ở khoảng 13/23 bài kho dữ liệu và công cụ không phải là vật cản; vật cản là truy vấn agent viết.
 - **Ứng viên I-71 (chưa chạy, chưa có luật):** tối ưu riêng bước viết truy vấn trên bài train, điểm là "tài liệu chứa đáp án có lên top k",
   rẻ vì không cần chạy cả lượt. Chỉ viết luật sau khi có kết quả I-69/I-70, vì nhánh M/MR đã thử phiên bản đơn giản hơn của ý này.
+
+**Tiến độ I-69/I-70 (2026-12-22 11:05 UTC):** nhánh N xong, bản thắng `tool_choice_diversification` 19,3% trên train (150 lượt; H0 17,3%).
+R, M, MR còn chạy. Nhánh M được chạy lại với 16 luồng thay vì 8 (chỉ đổi tốc độ; kết quả đã lưu được giữ, các lượt đang dở chạy lại).
+Chẩn đoán cho I-71 (chỉ train, câu lệnh chẩn đoán không vào harness): một lần gọi viết 20 truy vấn, khoảng 3 nghìn token, 94 lượt:
+đáp án có trong phần trích top 5 ở 21%, có trong toàn văn các tài liệu đó ở 37%. H0 cả lượt: 23% (tính trên những gì agent thấy).
+Vậy có một phần bài mà tài liệu đúng đã lên top 5 nhưng đáp án nằm ngoài phần trích; khớp chuỗi trên toàn văn cũng dễ trùng ngẫu nhiên hơn.
