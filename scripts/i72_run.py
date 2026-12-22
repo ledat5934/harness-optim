@@ -29,6 +29,7 @@ BUDGET = (100, 200)  # tool calls, model calls of a run: for every harness compa
 SESSIONS, TRIALS = 3, int(os.environ.get("I72_TRIALS", "15"))
 LEADERS, ROLLS = 4, (3, 5)  # rolls of the leaders after round 1 / round 2
 CONFIRM_ROLLS, SEED = 3, 72
+CHECK, FIRST = 4, 20  # tasks of the check before a trial; tasks after which a trial that solved none stops
 WS = Path(os.environ.get("I72_WS", C.ROOT / "results" / "i72"))
 
 
@@ -38,18 +39,38 @@ class Whole(J.Lab):
         self.ctx |= {"max_calls": BUDGET[1], "old_steps": self.ctx["max_steps"], "max_steps": BUDGET[0],
                      "h0_line": "Its runs: " + S.line(S.measure(self.h0, self.ms))}
 
+    def check(self, code):
+        """A few runs before a trial: a program that raises or returns nothing is sent back and does not count."""
+        import hashlib
+        h = hashlib.sha256(code.encode()).hexdigest()[:12]
+        ids = random.Random(h).sample(self.ids, CHECK)
+        rs = G.evaluate(self.bench, self.split, ids, S.root_of(code, self.d / "roots" / f"check_{h}"), self.client,
+                        f"i72_check_{h}", self.d / "check_runs.jsonl", CHECK, {"phase": "check"}, BUDGET)
+        why = S.broken(rs)
+        if why:
+            raise ValueError(f"not tried on the training tasks (this does not count as a trial): {why}")
+
     def trial(self, s, i, code, k=0):
-        left = [t for t in self.ids if t not in {r["task_id"] for r in self.runs(s, i, k)}]
+        order = random.Random(SEED).sample(self.ids, len(self.ids))
+        for part in (order[:FIRST], order):
+            self.part(s, i, code, k, part)
+            rs = self.runs(s, i, k)
+            if not any(r["success"] for r in rs):
+                break
+        return rs
+
+    def part(self, s, i, code, k, ids):
+        left = [t for t in ids if t not in {r["task_id"] for r in self.runs(s, i, k)}]
         if left:
             G.evaluate(self.bench, self.split, left, S.root_of(code, self.d / "roots" / f"s{s}t{i}"), self.client,
                        f"i72_lab_s{s}_t{i}_k{k}", self.lab_f, I.WORKERS, {"phase": "lab", "s": s, "i": i, "k": k}, BUDGET)
-        return self.runs(s, i, k)
 
     def sessions(self, ss, extra):
         ctx = {**self.ctx, "extra": extra, "code": G.used_files(C.H0_ROOT)}
 
         def one(s):
             def run(i, name, idea, code):
+                self.check(code)
                 rs = self.trial(s, i, code)
                 m = S.measure(rs, self.ms)
                 sys.stderr.write(f"  W session {s} trial {i} {name[:50]}: {S.line(m)}\n")

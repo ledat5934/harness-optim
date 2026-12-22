@@ -996,3 +996,11 @@ B1, B2, B3, DiffFork) đo ở trần 25: nếu GO, phải đo lại mọi phươ
 đáp án nhiều hơn. Đề bài cho agent không nêu cơ chế, ví dụ hay kết quả nào của tôi; `chat_many` (gọi model song song) là giao diện
 để rút thời gian chờ. Chạy thử trước khi đăng ký: 6 task train, 2 chương trình, không dùng lại. Chưa bàn được với Gemini (hết hạn mức tới
 khoảng 25/12).
+
+**I-72, chạy lại từ đầu (15:02 UTC 2026-12-22), trước khi có lần thử nào hoàn tất.** Lần khởi chạy đầu (14:30) bị tôi dừng khi mới có
+43 lượt chạy của hai chương trình, chưa lần thử nào trả số liệu cho agent; dữ liệu để riêng ở `results/i72_aborted`, không dùng.
+- Lỗi cấu hình: `LLM_CONCURRENCY` mặc định 4 nên mỗi tiến trình chỉ gọi model 4 lượt cùng lúc, bất kể số luồng. Độ trễ thật là
+  1,5-3 giây. Đặt 20 cho I-72. Ghi chú cũ "nhánh M chậm do nhà cung cấp" là sai nguyên nhân. Chỉ ảnh hưởng tốc độ.
+- Thêm hai luật: (a) trước mỗi lần thử có 4 lượt kiểm tra; nếu ít nhất một nửa báo lỗi hoặc trả lời rỗng thì trả chương trình lại cho agent,
+  không tính là lần thử; (b) lần thử không giải được task nào trong 20 task đầu thì dừng ở đó và vẫn tính. Agent được báo cả hai.
+  Mọi luật khác giữ nguyên.

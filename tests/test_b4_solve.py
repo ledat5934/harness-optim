@@ -71,3 +71,9 @@ def test_check_and_measure_and_prompt(tmp_path):
     text = S.PROMPT.format(code="", old_steps=1, brief="", h0="", max_steps=1, max_calls=1, tools="", max_literal=1,
                            imports="", n_tasks=1, trials=1, shows=1, se=.1, extra="")
     assert '{"id": ..., "function": {"name": ..., "arguments": "<JSON text>"}}' in text
+
+
+def test_broken_check_runs():
+    ok, no = {"extra": {"eval_info": {"status": "completed"}}}, {"extra": {"eval_info": {"status": "no_answer"}}}
+    assert S.broken([ok, ok, ok, no]) == "" and "2 returned an empty" in S.broken([ok, ok, no, no])
+    assert "boom" in S.broken([ok, ok, no, {"error": "boom", "extra": {"eval_info": {}}}])

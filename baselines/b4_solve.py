@@ -112,7 +112,8 @@ def solve(messages, act, chat, chat_many, tools, budget):
 ## The laboratory
 - `run_trial(name, idea, code)`: runs the program once on each of {n_tasks} training tasks and returns the share of tasks it
   solved, and a measured milestone: how often, and after how many tool calls, the reference answer appeared in a tool
-  result. You have {trials} trials.
+  result. You have {trials} trials. A program that raises or returns an empty answer in a first check on a few tasks is sent
+  back and does not count; a trial that solved none of its first 20 tasks stops there and counts.
 - `show_run(trial, kind)`: the transcript of one run of a trial: "solved", "reached" (the reference answer was in a tool
   result and the run still failed) or "never" (it never appeared in one). At most {shows} per trial.
 The only goal is the share of solved tasks. Tokens, model calls and tool calls cost nothing; only the two limits above hold.
@@ -163,6 +164,15 @@ def pick(rs, a, ms):
     want = {"solved": lambda r: r["success"], "reached": lambda r: not r["success"] and ms.at(r),
             "never": lambda r: not r["success"] and ms.at(r) == 0}[a["kind"]]
     return [r for r in rs or [] if want(r)]
+
+
+def broken(rs: list[dict]) -> str:
+    """Of a few check runs: why at least half of them gave no answer at all, or ''."""
+    err = [r["error"] for r in rs if r.get("error")]
+    empty = sum(not r.get("error") and (r.get("extra") or {}).get("eval_info", {}).get("status") == "no_answer" for r in rs)
+    if 2 * (len(err) + empty) < len(rs):
+        return ""
+    return f"of {len(rs)} check runs {len(err)} raised and {empty} returned an empty answer" + (f"; {err[0]}" if err else "")
 
 
 class Solve:
