@@ -957,3 +957,12 @@ Bước chạy cả lượt là chỗ phát hiện việc này.
 - Phần lớn lần thử chỉ gọi model một lần; ít lần thử nhiều vòng (đọc kết quả rồi viết truy vấn mới), và các lần đó
   không hơn ở đây.
 - Bước dựng harness đầy đủ (14 bản, từ H0) đã tự chạy tiếp.
+
+**I-71, bản dựng đầu tiên l1n1 đúng 0/50 (13:05 UTC, chỉ train, chỉ đếm).** Không có lượt nào lỗi; bản dựng làm đúng chương trình s2t18.
+- 22/50 lượt hết 25 lần gọi công cụ trước khi nộp đáp án. 28/50 lượt có nộp nhưng cả 28 đều nói không đủ bằng chứng,
+  25 lượt trong đó nộp ngay ở lần gọi model đầu tiên sau khi tìm.
+- Đây là lỗ hổng trong thiết kế phòng thí nghiệm của tôi (pipeline): phần tìm được chấm với đủ 25 lần gọi, trong khi lượt chạy
+  đầy đủ cần chừa chỗ cho phần sau. Chương trình dùng hết ngân sách vì thế được chấm cao hơn mức dùng được.
+- Không sửa giữa chừng: luật, chương trình và số bản dựng của I-71 giữ nguyên. Hai vòng sửa nhận được số liệu này
+  (kiểu kết thúc, tỉ lệ gặp đáp án). Nếu làm phòng thí nghiệm lần nữa thì phải chấm phần tìm với ngân sách đã trừ phần sau,
+  và đăng ký luật mới trước khi chạy.
