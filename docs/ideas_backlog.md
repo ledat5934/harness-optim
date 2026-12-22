@@ -941,3 +941,19 @@ Hai kiểu viết truy vấn chẩn đoán còn lại (chỉ train, 94 lượt m
 **GO** nếu L hơn harness hiện tại với p một phía < 0,025 (hoán vị theo bài). Báo token cạnh điểm. Không đạt thì STOP trên bộ này.
 **Rủi ro đã biết:** tối ưu "đáp án xuất hiện" có thể chỉ đổ thêm nhiều tài liệu mà mô hình không nhận ra đáp án; khớp chuỗi có thể trùng ngẫu nhiên.
 Bước chạy cả lượt là chỗ phát hiện việc này.
+
+**I-71, kết quả phòng thí nghiệm (12:57 UTC 2026-12-22; chỉ train, không phải kết luận GO/STOP).** 60 lần thử xong,
+13,3 triệu token, luật không đổi. Ba chương trình được đo 3 lượt (141 lượt chạy mỗi cái):
+
+| Chương trình | Lượt gặp đáp án | Sau 4 / 8 lần gọi công cụ | Lần gọi công cụ | Lần gọi model | Token |
+|---|---|---|---|---|---|
+| s2t18 | 24,8% | 11% / 14% | 24,0 | 1 | 2.777 |
+| s2t5 | 23,4% | 14% / 21% | 11,4 | 1 | 2.703 |
+| s2t4 | 22,0% | 9% / 19% | 23,4 | 1 | 2.666 |
+
+- Mức gặp đáp án chỉ ngang H0 (23%, đo trên train+val nên không so chặt được), nhưng phần tìm kiếm rẻ. Phòng thí nghiệm
+  chưa tìm ra cách tìm tốt hơn, mới tìm ra cách tìm rẻ hơn.
+- Cả ba chương trình đều từ phiên 2. Điểm một lượt (47 task) dao động nhiều nên thứ hạng trong 60 lần thử không chắc.
+- Phần lớn lần thử chỉ gọi model một lần; ít lần thử nhiều vòng (đọc kết quả rồi viết truy vấn mới), và các lần đó
+  không hơn ở đây.
+- Bước dựng harness đầy đủ (14 bản, từ H0) đã tự chạy tiếp.
