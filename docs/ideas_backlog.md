@@ -967,6 +967,13 @@ Bước chạy cả lượt là chỗ phát hiện việc này.
   (kiểu kết thúc, tỉ lệ gặp đáp án). Nếu làm phòng thí nghiệm lần nữa thì phải chấm phần tìm với ngân sách đã trừ phần sau,
   và đăng ký luật mới trước khi chạy.
 
+**I-71, phần tìm kiếm xong (17:11 UTC 2026-12-22; chỉ train, không phải kết luận GO/STOP).** Bản thắng là l3v4 (tên do pipeline đặt:
+`two_queries`, sửa từ l2v3): 24,7% trên 150 lượt train, gặp mốc 31,9%. Để so trên cùng tập train: H0 17,3%, harness DiffFork hiện tại 25,3%.
+Bước xác nhận đã đăng ký (150 task mới, seed 71, 2 lượt cho H0, hiện tại, L) bắt đầu lúc 17:12 UTC.
+
+**Tạm dừng do hạn mức.** Mọi nhánh I-69 đến I-72 đứng chờ từ 15:29 đến 17:0x UTC vì cổng mô hình báo hết lượt dùng, và lại hết lúc
+17:11 UTC. Các tiến trình tự chờ rồi chạy tiếp; không lượt nào bị ghi là lỗi vì lý do này trong số liệu đã kiểm tra của I-72.
+
 ## I-72 PHÒNG THÍ NGHIỆM CẢ LƯỢT CHẠY (đăng ký 2026-12-22, trước lần thử đầu tiên)
 
 **Yêu cầu của người dùng (2026-12-22):** «Không quan tâm đến số token mỗi lượt, chỉ cần kết quả tốt hơn». Từ đây chi phí chỉ
