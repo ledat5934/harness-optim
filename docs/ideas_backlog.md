@@ -759,7 +759,7 @@ Kết luận: không bật I-48 ở lượt TB2 kế tiếp của A. Chờ số 
 - Dừng ở 336/588 lượt, 0 lỗi. Chưa đủ lượt để áp luật dừng đã ghi trước, nên không kết luận.
 - Người dùng dừng cả hướng "một thành phần có nhiều ứng viên, chọn lúc chạy" (I-64 đến I-67). `B4_SLOT_NEST` để tắt.
 
-### I-68 INVESTIGATOR: agent điều tra thay cho một lời gọi proposer (2026-12-21; vòng 49-51 với Gemini): **đề xuất, chưa cài**
+### I-68 INVESTIGATOR: agent điều tra thay cho một lời gọi proposer (2026-12-21; vòng 49-51 với Gemini): **dừng ở bước 0 (2026-12-22)**
 
 **Chỗ mất ứng viên** (đếm bằng code, 5 lượt pipeline riêng biệt; 69 ứng viên, thêm 28 giả thuyết bị loại sớm):
 - 32/69 (46%) không cho kết quả đo được: 8 lỗi kỹ thuật (không dựng được, code không đổi gì), 12 chạy được nhưng chạm
@@ -811,3 +811,28 @@ S = một lời gọi, nhiều mẫu; A = agent điều tra; H = một lời g�
   viên dùng được hơn với cùng token; báo cả hai.
 - Phần "bước phải/không được hành động": máy kiểm `when` ở các bước đó rồi đưa đặc trưng của bước (không kèm nội dung bài)
   cho người viết code; chưa thành cổng loại code.
+
+**Kết quả bước 0 (2026-12-22): DỪNG, theo đúng luật đã ghi trước.** A và S chạy hết ngân sách; mọi ứng viên dựng được đều
+phát lại đủ 75/75 lượt nửa B, 0 lỗi. A thêm 2 giả thuyết bị loại sớm (không tính vào mẫu số).
+
+| Nhánh | Token | Ứng viên | Dựng được | Dùng được | Tỉ lệ dùng được | Dùng được, không trùng |
+|---|---|---|---|---|---|---|
+| S (hiện tại) AppWorld | 3,02 tr | 64 | 54 | 47 | 73,4% | 17 |
+| A (điều tra) AppWorld | 3,04 tr | 16 | 10 | 6 | 37,5% | 4 |
+| S tìm kiếm | 3,02 tr | 62 | 54 | 52 | 83,9% | 6 |
+| A tìm kiếm | 3,09 tr | 19 | 17 | 17 | 89,5% | 7 |
+| **S gộp** | 6,04 tr | 126 | 108 | 99 | **78,6%** | **23** |
+| **A gộp** | 6,13 tr | 35 | 27 | 23 | **65,7%** | **11** |
+
+- A - S = -12,9 đpt (khoảng 95% xấp xỉ -30,1 đến +4,4, coi các ứng viên là độc lập; thực tế chúng trùng nhau nhiều nên
+  khoảng này còn hẹp hơn thật). Cần +20 đpt. Điều kiện ≥ 8 ứng viên không trùng thì A đạt (11).
+- Với cùng token, S cho gấp 4 lần ứng viên dùng được và gấp 2 lần ứng viên không trùng. Không làm bước 1.
+- Nhánh H (model mạnh hơn, chỉ chẩn đoán) chưa chạy xong khi ghi; nó không nằm trong luật quyết định.
+
+**Phân tích thêm sau khi đã thấy kết quả (không đổi quyết định, không dùng làm bằng chứng cho A):**
+- Thước "dùng được" quá dễ: 59/99 ứng viên dùng được của S chạm gần như mọi lượt, cả đạt lẫn trượt (A: 3/23).
+- Đếm ứng viên chạm lượt trượt nhiều hơn lượt đạt ≥ 10 đpt: S 20/126 (16%), A 20/35 (57%). Nhưng cùng token thì số lượng
+  bằng nhau (20 và 20), số không trùng cũng gần nhau (S 8, A 9). Nhiều ứng viên tìm kiếm của S dùng số bước làm điều kiện
+  (14/16), nên một phần chênh lệch có thể chỉ do lượt trượt dài hơn.
+- A cũng lặp ý: 16 ứng viên tìm kiếm trúng đích của A chỉ xoay quanh hai điều kiện (gọi lặp một công cụ, trả lời rào đón).
+- Chạm đúng chỗ chưa nói lên có giúp giải bài hay không; bước 0 không đo điều đó.
