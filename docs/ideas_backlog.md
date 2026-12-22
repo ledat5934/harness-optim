@@ -902,7 +902,7 @@ harness hiện tại, một phía, mức 0,05. M − N và MR − R chỉ báo c
 **Giới hạn:** cần đáp án dạng chuỗi ngắn; bộ khác cần mốc khác (số phép kiểm đạt đã có ở AppWorld và Terminal-Bench).
 Giữa chừng khi ghi mục này, R và N đã có một phần số train (8 đến 18%, gần H0); chưa bản nào vượt H0 rõ.
 
-**Ghi thêm cho I-70 (2026-12-22 09:40 UTC, chỉ bài train, chỉ đếm; các nhánh vẫn đang chạy):**
+**Ghi thêm cho I-70 (2026-12-22 09:25 UTC, chỉ bài train, chỉ đếm; các nhánh vẫn đang chạy):**
 - Gộp 2.131 lượt của H0 và mọi ứng viên I-69/I-70 trên 47 bài đo được: 24 bài từng có đáp án trong kết quả công cụ, 18 bài từng đạt.
   23 bài chưa lượt nào chạm tới, dù trung vị 42 lượt mỗi bài. Tỉ lệ chạm tới khi gộp k lượt bất kỳ: 23% (k=1), 31% (3), 37% (8), 41% (15).
   Chạy lặp thêm chỉ mở được một phần.
