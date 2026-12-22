@@ -840,3 +840,41 @@ phát lại đủ 75/75 lượt nửa B, 0 lỗi. A thêm 2 giả thuyết bị 
   (14/16), nên một phần chênh lệch có thể chỉ do lượt trượt dài hơn.
 - A cũng lặp ý: 16 ứng viên tìm kiếm trúng đích của A chỉ xoay quanh hai điều kiện (gọi lặp một công cụ, trả lời rào đón).
 - Chạm đúng chỗ chưa nói lên có giúp giải bài hay không; bước 0 không đo điều đó.
+
+### I-69 BIG-MOVE: agent tìm tài liệu + sửa đổi lớn nhiều thành phần, chấm bằng chạy cả lượt (2026-12-22): **ghi trước khi chạy thật**
+
+**Vì sao** (chỉ số liệu train/val):
+- Sửa đổi nhỏ tại một điểm gần như vô hiệu (27 sửa đổi, I² = 0 khi bỏ nhóm kéo dài lượt). Vài sửa đổi từng cho lợi lớn đều
+  tác động lên cả lượt (đi tiếp sau câu trả lời rào đón; bài học và quy trình).
+- Pipeline chưa bao giờ hỏi xin một cơ chế gồm nhiều thành phần, chưa nhìn ra ngoài lượt chạy của chính nó, và không chỉnh
+  tiếp một sửa đổi sau khi nhận.
+- Khoảng trống lớn nhất ở bộ tìm kiếm: H0 dừng ở trung vị 5/25 bước; 39/50 bài train trượt cả 3 lượt.
+- Chạy cả lượt giờ rẻ: khoảng 1 phút mỗi lượt, 16 lượt song song.
+
+**Các bước** (`baselines/b4_bigmove.py`, `scripts/i69_run.py`), tất cả từ H0:
+1. Code tóm tắt lượt train của H0 thành số liệu trung tính.
+2. Agent tìm tài liệu (nhánh R): tối đa 16 lần gọi `search_papers` / `read_paper` (arXiv, Hugging Face Papers), tối đa 3 lần
+   mỗi lượt trả lời. Mỗi thẻ cơ chế phải lấy từ một bài agent đã mở đọc. Tên benchmark bị chặn trong truy vấn và che trong kết quả.
+3. Dựng: một thẻ thành một harness đầy đủ, nhiều thành phần; qua cổng nạp, cổng lộ bài, 3 lượt chạy thật.
+4. Chấm bằng chạy cả lượt trên 50 bài train; ba ứng viên dẫn đầu được đo đủ 3 lần.
+5. Chỉnh tiếp: cơ chế dẫn đầu + kết quả đo + lượt trượt của nó → bản sửa của CHÍNH cơ chế đó.
+- 3 đợt: 6 thẻ mới; 3 mới + 3 bản sửa; 2 mới + 4 bản sửa (18 ứng viên mỗi nhánh). Bản thắng: trung bình train cao nhất
+  trong các ứng viên đủ 3 lần đo; hoà thì chọn ít token.
+- Nhánh N: y hệt, nhưng không có công cụ tìm, viết thẻ từ hiểu biết của model.
+- Luật môi trường do code giữ: tối đa số hành động của bài (25), tối đa 4 lần gọi model cho mỗi hành động (100). Harness chỉ
+  thấy `step` và `chat`, không thấy đáp án.
+- Lời nhắc chỉ nói cách điều tra và các mục phải điền, không nêu hay gợi ý cơ chế nào.
+
+**Đo xác nhận, một lần:** 150 bài tìm kiếm chưa nằm trong train/val/test của thí nghiệm nào (lấy ngẫu nhiên từ khoảng 650 bài,
+hạt giống 69), mỗi bài 2 lượt, cho H0, harness cuối của pipeline hiện tại, bản thắng R, bản thắng N. Không đụng bộ test.
+- **GO** cho một nhánh khi nó hơn harness hiện tại, hoán vị theo bài một phía p < 0,025 (Holm cho 2 nhánh). Không nhánh nào đạt: STOP.
+- R so với N chỉ báo cáo: mỗi bên là một lượt pipeline nên không kết luận chung được về "tìm tài liệu có ích".
+- Báo kèm token mỗi lượt. Các bản chạy thử 6 bài trước đó chỉ để bắt lỗi, không dùng lại.
+- Nếu GO: chạy AppWorld, rồi ghép vào pipeline đầy đủ và mới xét bộ test.
+
+**Tự phản biện (Gemini hết hạn mức tới khoảng 2026-12-25, chưa phản biện được vòng 52; bản hỏi đã soạn):**
+- Điểm train của bản thắng bị thổi phồng do chọn 1/18; chỉ số trên 150 bài mới có giá trị.
+- Bài báo tìm được có thể từng đo trên chính benchmark này. Tên bị che, nhưng cơ chế thì vẫn là kiến thức công khai; phải nói rõ
+  khi báo cáo.
+- Harness mới có thể thắng chỉ vì tốn nhiều lần gọi model hơn. Vì vậy phải báo token cạnh điểm.
+- Harness hiện tại được chọn từ nhiều lượt chạy cũ, có cả val; hai nhánh mới chỉ dùng train. Lệch này bất lợi cho nhánh mới.
