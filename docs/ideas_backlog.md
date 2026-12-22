@@ -827,7 +827,11 @@ phát lại đủ 75/75 lượt nửa B, 0 lỗi. A thêm 2 giả thuyết bị 
 - A - S = -12,9 đpt (khoảng 95% xấp xỉ -30,1 đến +4,4, coi các ứng viên là độc lập; thực tế chúng trùng nhau nhiều nên
   khoảng này còn hẹp hơn thật). Cần +20 đpt. Điều kiện ≥ 8 ứng viên không trùng thì A đạt (11).
 - Với cùng token, S cho gấp 4 lần ứng viên dùng được và gấp 2 lần ứng viên không trùng. Không làm bước 1.
-- Nhánh H (model mạnh hơn, chỉ chẩn đoán) chưa chạy xong khi ghi; nó không nằm trong luật quyết định.
+- Nhánh H (như S nhưng cho model suy luận nhiều hơn; chỉ chẩn đoán, không nằm trong luật quyết định; xong sau A và S, bị
+  ngắt một lần do container khởi động lại rồi chạy tiếp, phần token của ứng viên đang làm dở lúc đó không được tính):
+  6,03 triệu token, 118 ứng viên, 106 dựng được, 94 dùng được (79,7%; AppWorld 45/60, tìm kiếm 49/58), 27 không trùng.
+  Gần như bằng S (78,6%, 23). 52/94 vẫn chạm gần như mọi lượt; chạm lượt trượt nhiều hơn ≥ 10 đpt: 26/118 (22%).
+  Vậy suy luận nhiều hơn không giải quyết được chuyện trùng ý hay chạm tràn lan.
 
 **Phân tích thêm sau khi đã thấy kết quả (không đổi quyết định, không dùng làm bằng chứng cho A):**
 - Thước "dùng được" quá dễ: 59/99 ứng viên dùng được của S chạm gần như mọi lượt, cả đạt lẫn trượt (A: 3/23).
