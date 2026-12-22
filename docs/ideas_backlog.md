@@ -1011,3 +1011,12 @@ khoảng 25/12).
 - Thêm hai luật: (a) trước mỗi lần thử có 4 lượt kiểm tra; nếu ít nhất một nửa báo lỗi hoặc trả lời rỗng thì trả chương trình lại cho agent,
   không tính là lần thử; (b) lần thử không giải được task nào trong 20 task đầu thì dừng ở đó và vẫn tính. Agent được báo cả hai.
   Mọi luật khác giữ nguyên.
+
+**I-72, sửa mô tả giao diện giữa chừng (22:55 UTC 2026-12-22; 22/90 lần thử đã có dữ liệu).** Phiên 1 đúng 0/20 và 0/14 ở hai lần thử đầu.
+Đọc chương trình (do agent viết) thấy hai lỗ hổng của phần mô tả, không phải của khung chạy:
+- Không có câu nào nói công cụ nộp đáp án không nằm trong `tools`; hai chương trình đi tìm nó, không thấy, và lặp đến hết giới hạn.
+- Lịch sử tin nhắn sai định dạng làm cổng trả tin rỗng (không báo lỗi). Số liệu trả cho agent chỉ ghi "0 lượt lỗi".
+Sửa: thêm một câu "lượt chạy chỉ kết thúc khi `solve` trả về"; báo số lần gọi trả tin rỗng. Không thêm gợi ý cơ chế, không đổi luật
+chọn, ngưỡng, số lần thử hay giới hạn. Vòng 1 (ba phiên đang chạy) giữ nguyên mô tả cũ; chỉ vòng 2 dùng mô tả mới, nhờ khởi động lại tiến trình
+của tôi giữa hai vòng. Ngoài ra sửa một lỗi tiềm ẩn (chưa xảy ra; 938/938 lượt khớp chương trình): nếu tiến trình bị ngắt giữa một lần thử,
+lượt của chương trình cũ có thể bị gộp với chương trình mới; nay lần thử dở được chạy tiếp và chỉ tính lượt đúng chương trình.

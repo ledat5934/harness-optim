@@ -2,6 +2,8 @@
 import json
 import types
 
+import pytest
+
 from baselines import b4_lab as L
 from baselines import b4_milestone as M
 from benchmarks.common import Recorder, StepResult
@@ -59,3 +61,23 @@ def test_measure_and_session_resume(tmp_path):
     assert [t["i"] for t in done] == [1] and "does not define" in seen[1] and "never appeared" in seen[3]
     assert "harbor" not in seen[2].lower()  # the measured result never shows the reference
     assert L.session(*args, runs_of=lambda i: rs) == done and len(seen) == 4  # finished: nothing is asked again
+
+
+def test_interrupted_trial_is_continued_not_asked_again(tmp_path):
+    ms = M.Milestone({"t": "Blue Harbor"}, "finish")
+    rs = [_run(tmp_path, 0, ["x"])]
+    s = L.measure(rs, ms)
+    call = {"id": "1", "function": {"name": "run_trial", "arguments": json.dumps({"name": "a", "idea": "b", "code": SRC})}}
+    replies = [types.SimpleNamespace(content="", tool_calls=[call]), types.SimpleNamespace(content="learned", tool_calls=None)]
+    client = types.SimpleNamespace(chat=lambda msgs, **k: replies.pop(0))
+    ctx, ran = {"brief": "b", "h0_line": "h", "max_steps": 3, "tool_text": "t"}, []
+
+    def run(i, name, idea, code):
+        ran.append(code)
+        if len(ran) == 1:
+            raise RuntimeError("the machine went away")
+        return rs, s
+    args = (client, "b", ctx, 1, lambda src: None, run, ms, 2, {"re"}, tmp_path / "s.json")
+    with pytest.raises(RuntimeError):
+        L.session(*args, runs_of=lambda i: rs)
+    assert len(L.session(*args, runs_of=lambda i: rs)) == 1 and ran == [SRC, SRC] and not replies

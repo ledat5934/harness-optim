@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import types
 from pathlib import Path
 
 from baselines import b4_bigmove as G
@@ -193,8 +194,14 @@ def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: 
                                         default=str), encoding="utf-8")
 
     for _ in range(max_turns or trials * 6):
-        r = client.chat(msgs, tools=spec.tools, tag=f"b4:{bench}:lab", max_tokens=16000)
-        calls = r.tool_calls or []
+        last = msgs[-1]
+        if last["role"] == "assistant" and last.get("tool_calls"):  # interrupted while these ran: run them, do not ask again
+            calls = last["tool_calls"]
+            msgs.pop()
+            r = types.SimpleNamespace(content=last["content"])
+        else:
+            r = client.chat(msgs, tools=spec.tools, tag=f"b4:{bench}:lab", max_tokens=16000)
+            calls = r.tool_calls or []
         if not calls:
             if len(done) >= trials:
                 msgs.append({"role": "assistant", "content": r.content or ""})
@@ -203,6 +210,7 @@ def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: 
                      {"role": "user", "content": f"{trials - len(done)} trials are left. Continue."}]
             continue
         msgs.append({"role": "assistant", "content": r.content or "", "tool_calls": calls})
+        save(False)
         for tc in calls:
             try:
                 a = json.loads(tc["function"].get("arguments") or "{}")

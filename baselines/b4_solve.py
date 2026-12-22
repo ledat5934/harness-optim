@@ -101,7 +101,8 @@ def solve(messages, act, chat, chat_many, tools, budget):
 - `chat_many(batch, temperature=None, max_tokens=None)` does several `chat` calls without tools at the same time (a list of
   strings or message lists) and returns the list of their results.
 - At most {max_calls} model calls per run; one more makes the run fail. A reply is cut at `max_tokens` (default 2048).
-- `tools`: the schemas of the tools `act` accepts:
+- `tools`: the schemas of the tools `act` accepts. The tool that hands in the final answer is not among them and cannot be
+  called: a run ends only when `solve` returns.
 {tools}
 
 ## Rules
@@ -150,6 +151,7 @@ def measure(rs: list[dict], ms) -> dict:
     s = LB.measure(rs, ms, MARKS)
     t = ms.tally(rs)
     return {**s, "runs": len(rs), "judged": s["runs"], "success": round(sum(bool(r["success"]) for r in rs) / max(1, len(rs)), 4),
+            "empty": round(sum(LB.limits(r).get("empty", 0) for r in rs) / max(1, len(rs)), 1),
             "if_reached": t["success_if_reached"], "if_not": t["success_if_not"]}
 
 
@@ -157,7 +159,8 @@ def line(s: dict) -> str:
     return (f"solved {s['success']:.1%} of {s['runs']} runs; milestone reached in {s['reached']:.0%}; solved if reached "
             f"{s['if_reached']:.0%}, if not {s['if_not']:.0%}; reached within the first k tool calls: "
             + ", ".join(f"k={m}: {v:.0%}" for m, v in s["curve"].items())
-            + f"; per run {s['actions']} tool calls, {s['calls']} model calls; {s['errors']} runs raised")
+            + f"; per run {s['actions']} tool calls, {s['calls']} model calls"
+            + (f" ({s['empty']} of them came back with no text and no tool call)" if s.get("empty") else "") + f"; {s['errors']} runs raised")
 
 
 def pick(rs, a, ms):

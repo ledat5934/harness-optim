@@ -67,6 +67,8 @@ def _limits(env, llm, task, stats, calls=None):
             stats["calls"] += 1
             r = llm.chat(*a, **k)
             stats["tokens"] += r.prompt_tokens + r.completion_tokens
+            if not (getattr(r, "content", "x") or "").strip() and not getattr(r, "tool_calls", None):  # e.g. a history the provider does not accept
+                stats["empty"] = stats.get("empty", 0) + 1
             return r
     return Env(), Llm()
 

@@ -77,3 +77,16 @@ def test_broken_check_runs():
     ok, no = {"extra": {"eval_info": {"status": "completed"}}}, {"extra": {"eval_info": {"status": "no_answer"}}}
     assert S.broken([ok, ok, ok, no]) == "" and "2 returned an empty" in S.broken([ok, ok, no, no])
     assert "boom" in S.broken([ok, ok, no, {"error": "boom", "extra": {"eval_info": {}}}])
+
+
+def test_empty_replies_are_counted_and_reported(tmp_path):
+    class Silent(_Llm):
+        def chat(self, *a, **k):
+            return types.SimpleNamespace(content="", tool_calls=None, prompt_tokens=0, completion_tokens=0, cost=0.0)
+    stats = {"actions": 0, "refused": 0, "calls": 0, "tokens": 0}
+    _, llm = G._limits(_Env(), Silent(), types.SimpleNamespace(max_steps=5, finish_tool="finish"), stats)
+    llm.chat([])
+    assert stats["empty"] == 1
+    s = {"success": 0, "runs": 1, "reached": 0, "if_reached": 0, "if_not": 0, "curve": {}, "actions": 1, "calls": 3, "errors": 0}
+    assert "2.0 of them came back with no text" in S.line({**s, "empty": 2.0}) and "of them" not in S.line(s)
+    assert "a run ends only when `solve` returns" in S.PROMPT

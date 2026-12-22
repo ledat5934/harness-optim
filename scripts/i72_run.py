@@ -50,7 +50,14 @@ class Whole(J.Lab):
         if why:
             raise ValueError(f"not tried on the training tasks (this does not count as a trial): {why}")
 
+    def runs(self, s, i, k=None):
+        """Only runs of the program that is trial i now: an interrupted trial may have left runs of another one."""
+        d = self.d / "roots" / f"s{s}t{i}"
+        h = C.tree_hash(d) if d.is_dir() else None
+        return [r for r in super().runs(s, i, k) if r["root_hash"] == h]
+
     def trial(self, s, i, code, k=0):
+        S.root_of(code, self.d / "roots" / f"s{s}t{i}")
         order = random.Random(SEED).sample(self.ids, len(self.ids))
         for part in (order[:FIRST], order):
             self.part(s, i, code, k, part)
