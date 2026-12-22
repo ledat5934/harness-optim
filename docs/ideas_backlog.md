@@ -878,3 +878,26 @@ hạt giống 69), mỗi bài 2 lượt, cho H0, harness cuối của pipeline h
   khi báo cáo.
 - Harness mới có thể thắng chỉ vì tốn nhiều lần gọi model hơn. Vì vậy phải báo token cạnh điểm.
 - Harness hiện tại được chọn từ nhiều lượt chạy cũ, có cả val; hai nhánh mới chỉ dùng train. Lệch này bất lợi cho nhánh mới.
+
+### I-70 MILESTONE: đo lượt train trượt ở đoạn nào, bằng đáp án của bài train (2026-12-22): **ghi trước khi chạy, trước mọi số xác nhận**
+
+**Phát hiện** (chỉ đếm, train/val tìm kiếm; đáp án từ 4 ký tự trở lên xuất hiện nguyên văn trong một kết quả công cụ):
+
+| Harness | Lượt | Đáp án từng xuất hiện | Đạt nếu có xuất hiện | Đạt nếu không |
+|---|---|---|---|---|
+| H0 (train + val) | 169 | 23% | 69% | 4% |
+| Harness hiện tại (val) | 140 | 45% | 54% | 22% |
+
+- Lượt trượt của harness hiện tại: 73/94 là câu trả lời rào đón, trung vị 21 bước, 0 tài liệu được mở.
+- Chỗ nghẽn là **gặp được bằng chứng**. Pipeline chưa bao giờ biết điều này: nó chỉ thấy đạt hay trượt.
+
+**Thay đổi pipeline** (`baselines/b4_milestone.py`): với bài TRAIN, code dùng đáp án tham chiếu để đo mốc trung gian "đáp án đã từng
+xuất hiện trong kết quả công cụ chưa". Bước đề xuất và bước chỉnh nhận tỉ lệ đó; mỗi lượt trượt được gắn nhãn trượt trước hay sau
+mốc. Đáp án không được đưa cho model nào, không ghi ra file, không vào harness; code chặn mọi bài ngoài train.
+Chọn ứng viên để đo thêm và chỉnh tiếp theo tổng (tỉ lệ đạt + tỉ lệ tới mốc); bản thắng cuối vẫn chọn theo tỉ lệ đạt.
+
+**Nhánh thêm vào I-69:** M = N + mốc; MR = R + mốc. Cùng 18 ứng viên, cùng 50 bài train, cùng mọi luật khác.
+**Sửa bước xác nhận (chưa có số nào):** chạy một lần khi cả 4 nhánh xong, trên cùng 150 bài, 2 lượt. Holm cho 4 so sánh với
+harness hiện tại, một phía, mức 0,05. M − N và MR − R chỉ báo cáo.
+**Giới hạn:** cần đáp án dạng chuỗi ngắn; bộ khác cần mốc khác (số phép kiểm đạt đã có ở AppWorld và Terminal-Bench).
+Giữa chừng khi ghi mục này, R và N đã có một phần số train (8 đến 18%, gần H0); chưa bản nào vượt H0 rõ.

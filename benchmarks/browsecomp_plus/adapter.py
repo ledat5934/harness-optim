@@ -156,6 +156,12 @@ def list_tasks(split: str = "dev") -> list[str]:
             "subset": ids}[split]
 
 
+def references(ids: list[str]) -> dict[str, str]:
+    """Reference answers, for the pipeline's training-run analysis only (baselines/b4_milestone.py checks the ids)."""
+    want = set(ids)
+    return {r["query_id"]: r["answer"] for r in _subset() if r["query_id"] in want}
+
+
 class BCPEnv:
     def __init__(self, task_id: str, judge_llm):
         rows = {r["query_id"]: r for r in _subset()}

@@ -1,6 +1,7 @@
 """I-69 BIG-MOVE search (pre-registered in docs/ideas_backlog.md, I-69).
 
-  python scripts/i69_run.py search R|N BENCH     R: researcher with paper search; N: same prompt, no tools
+  python scripts/i69_run.py search R|N|M|MR BENCH   R: researcher with paper search; N: same prompt, no tools;
+                                                    M / MR (I-70): N / R + milestones measured with training references
   python scripts/i69_run.py confirm BENCH        winners, H0 and the current pipeline's harness on unused tasks
   python scripts/i69_run.py analyse BENCH
 env: I69_WS (default results/i69), I69_WORKERS (per process, default 8). Task ids and texts are never printed.
@@ -19,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import llm as llm_mod  # noqa: E402
 from baselines import b4_bigmove as G  # noqa: E402
 from baselines import b4_comp as P  # noqa: E402
+from baselines import b4_milestone as MS  # noqa: E402
 from baselines import common as C  # noqa: E402
 
 WS = Path(os.environ.get("I69_WS", C.ROOT / "results" / "i69"))
@@ -80,7 +82,7 @@ class Search:
         self.runs_f, self.cards_f = self.d / "runs.jsonl", self.d / "cands.jsonl"
         self.log = open(self.d / "episodes.log", "a")  # holds task ids: never printed
         self.split, ids = C.protocol_tasks(bench, C.MEDIUM)["train"]
-        self.ids = ids[:N_TRAIN]
+        self.ids, self.train_ids, self.ms = ids[:N_TRAIN], ids, None
         self.h0 = [r for r in rows_of(C.ROOT / "results/medium_luna6low" / f"h0_{bench}.jsonl")
                    if r.get("phase") == "train" and not r.get("error") and r["task_id"] in set(self.ids)]
         P.memo_search(bench)
@@ -96,6 +98,8 @@ class Search:
                     budget = max(budget, int(e.get("max_steps") or 0))
                 elif e["type"] == "step" and e.get("tool"):
                     tools.add(e["tool"])
+        if self.arm in ("M", "MR"):
+            self.ms = MS.for_training(self.bench, self.ids, self.train_ids, fin)
         self.linter = P.B.Linter(ins, sorted(set(self.ids)), tools)
         fmap = {x["trajectory_path"]: P.features(x["trajectory_path"], fin) for x in self.h0}
         by = collections.defaultdict(list)
@@ -104,7 +108,8 @@ class Search:
         share = collections.Counter("always" if all(v) else "never" if not any(v) else "sometimes" for v in by.values())
         brief = (P.run_facts(self.h0, fmap, budget) + f"\n  of {len(by)} tasks (3 runs each) the harness solves "
                  f"{share['always']} always, {share['sometimes']} sometimes, {share['never']} never\n"
-                 "  averages per run:\n" + P.feat_table(self.h0, fmap) + "\n  what the columns mean:\n"
+                 + (f"  {self.ms.text(self.h0)}\n" if self.ms else "")
+                 + "  averages per run:\n" + P.feat_table(self.h0, fmap) + "\n  what the columns mean:\n"
                  + "\n".join(f"  {k}: {v}" for k, v in P.FEATURES.items()))
         self.ctx = {"tree": C.tree_text(C.H0_ROOT, None), "n_runs": len(self.h0), "succ": f"{acc(self.h0):.1%}",
                     "brief": G.mask(brief), "max_steps": budget, "tools": sorted(tools)}
@@ -149,16 +154,25 @@ class Search:
             self.episodes(c["root"], ids, f"i69_{self.arm}_{c['id']}_k{k}", self.runs_f,
                           {"phase": "search", "cand": c["id"], "k": k})
 
-    def ranked(self):
+    def ranked(self, by_success=False):
         cs = [c for c in rows_of(self.cards_f) if c.get("root") and self.of(c["id"])]
         s = {c["id"]: stats(self.of(c["id"])) for c in cs}
+        if self.ms:  # who is measured again and revised: the milestone counts as much as success (less noisy)
+            for c in cs:
+                s[c["id"]]["milestone"] = self.ms.tally(self.of(c["id"]))
+            if by_success:
+                return sorted(cs, key=lambda c: (-s[c["id"]]["success"], s[c["id"]]["tokens_mean"])), s
+            return sorted(cs, key=lambda c: (-s[c["id"]]["success"] - s[c["id"]]["milestone"]["reached"],
+                                             s[c["id"]]["tokens_mean"])), s
         return sorted(cs, key=lambda c: (-s[c["id"]]["success"], s[c["id"]]["tokens_mean"])), s
 
     def tried(self):
         cs, s = self.ranked()
         built = {c["id"] for c in cs}
         t = [f"- {c['card']['name']}: {c['card']['mechanism'][:260]} -> success {s[c['id']]['success']:.1%}, "
-             f"median {s[c['id']]['actions_median']} tool calls, ends {s[c['id']]['ends']}" for c in cs]
+             f"median {s[c['id']]['actions_median']} tool calls, ends {s[c['id']]['ends']}"
+             + (f", reference answer in a tool result in {s[c['id']]['milestone']['reached']:.0%} of runs" if self.ms
+                else "") for c in cs]
         t += [f"- {c['card']['name']}: {c['card']['mechanism'][:160]} -> could not be programmed"
               for c in rows_of(self.cards_f) if c["id"] not in built and not c.get("root")]
         return "\n".join(t)
@@ -176,11 +190,13 @@ class Search:
                f"tasks, worse on {sum(x < -.3 for x in d)}. Median {s['actions_median']} tool calls of "
                f"{self.ctx['max_steps']}, {s['calls_mean']} model calls, {s['tokens_mean']} tokens per run. "
                f"Runs ended: {s['ends']}.")
+        if self.ms:
+            res += f"\nFor this version, {self.ms.text(rs)}.\nFor the starting harness, {self.ms.text(self.h0)}."
         fails = [r for r in rs if not r["success"]]
         ex = []
         for r in random.Random(f"{c['id']}{len(sibs)}").sample(fails, min(3, len(fails))):
             t = C.summarize_trajectory(r["trajectory_path"], max_events=26, max_chars=350, task_chars=500)
-            ex.append(t.replace(f"task={r['task_id']} ", ""))
+            ex.append((self.ms.label(r) + "\n" if self.ms else "") + t.replace(f"task={r['task_id']} ", ""))
         other = ("\nOther revisions of it already made (do something different):\n" + "\n".join(sibs)) if sibs else ""
         return G.REVISE.format(result=res, other=other, fails=G.mask("\n\n".join(ex)))
 
@@ -199,13 +215,13 @@ class Search:
               f"{(got.get('why') or '')[:160]!r}", flush=True)
         if got["root"]:
             self.roll(row, 0)
-            s = stats(self.of(cid))
+            s = stats(self.of(cid)) | ({"milestone": self.ms.tally(self.of(cid))} if self.ms else {})
             print(f"  {self.arm} {cid} {card['name']} parent={row['parent']} {s} (H0 {self.ctx['succ']}) "
                   f"used={self.client.used}", flush=True)
 
     def run(self):
         papers = None
-        if self.arm == "R":
+        if self.arm in ("R", "MR"):
             papers = G.Papers(WS / "papers", self.lint_text)
         for i, (new, a, b) in enumerate(ROUNDS, 1):
             f = self.d / f"round{i}.json"
@@ -252,7 +268,7 @@ class Search:
                 c, k = need[0]
                 self.roll(c, k)
                 print(f"  {self.arm} {c['id']} roll {k}: {stats(self.of(c['id']))}", flush=True)
-        cs, s = self.ranked()
+        cs, s = self.ranked(by_success=True)
         full = [c for c in cs if len({r["k"] for r in self.of(c["id"])}) >= ROLLS]
         win = full[0]
         (self.d / "final.json").write_text(json.dumps({"root": win["root"], "id": win["id"], "train": s[win["id"]],
@@ -274,7 +290,8 @@ def confirm(bench):
     P.memo_search(bench)
     out = WS / bench / "confirm.jsonl"
     roots = {"H0": C.H0_ROOT, "current": json.loads(CURRENT[bench].read_text())["root"]}
-    roots |= {a: json.loads((WS / bench / a / "final.json").read_text())["root"] for a in ("R", "N")}
+    roots |= {a: json.loads((WS / bench / a / "final.json").read_text())["root"] for a in ("R", "N", "M", "MR")
+              if (WS / bench / a / "final.json").exists()}
     client = Meter(MODEL)
     log = open(WS / bench / "confirm.log", "a")
     for k in range(CONFIRM_ROLLS):
@@ -290,7 +307,7 @@ def confirm(bench):
 
 
 def analyse(bench):
-    for a in ("R", "N"):
+    for a in ("R", "N", "M", "MR"):
         d = WS / bench / a
         by = collections.defaultdict(list)
         for r in rows_of(d / "runs.jsonl"):
@@ -307,7 +324,10 @@ def analyse(bench):
     for m in t:
         print(m, stats([r for r in rs if r["method"] == m]))
     rng = random.Random(0)
-    for a, b in (("R", "current"), ("N", "current"), ("R", "N"), ("R", "H0"), ("N", "H0"), ("current", "H0")):
+    for a, b in (("R", "current"), ("N", "current"), ("M", "current"), ("MR", "current"), ("R", "N"), ("M", "N"),
+                 ("MR", "R"), ("R", "H0"), ("N", "H0"), ("M", "H0"), ("MR", "H0"), ("current", "H0")):
+        if a not in t or b not in t:
+            continue
         d = [sum(t[a][x]) / len(t[a][x]) - sum(t[b][x]) / len(t[b][x]) for x in t[a] if x in t[b]]
         m = sum(d) / len(d)
         perm = [sum(x if rng.random() < .5 else -x for x in d) / len(d) for _ in range(20000)]
