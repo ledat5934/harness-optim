@@ -901,3 +901,14 @@ Chọn ứng viên để đo thêm và chỉnh tiếp theo tổng (tỉ lệ đ�
 harness hiện tại, một phía, mức 0,05. M − N và MR − R chỉ báo cáo.
 **Giới hạn:** cần đáp án dạng chuỗi ngắn; bộ khác cần mốc khác (số phép kiểm đạt đã có ở AppWorld và Terminal-Bench).
 Giữa chừng khi ghi mục này, R và N đã có một phần số train (8 đến 18%, gần H0); chưa bản nào vượt H0 rõ.
+
+**Ghi thêm cho I-70 (2026-12-22 09:40 UTC, chỉ bài train, chỉ đếm; các nhánh vẫn đang chạy):**
+- Gộp 2.131 lượt của H0 và mọi ứng viên I-69/I-70 trên 47 bài đo được: 24 bài từng có đáp án trong kết quả công cụ, 18 bài từng đạt.
+  23 bài chưa lượt nào chạm tới, dù trung vị 42 lượt mỗi bài. Tỉ lệ chạm tới khi gộp k lượt bất kỳ: 23% (k=1), 31% (3), 37% (8), 41% (15).
+  Chạy lặp thêm chỉ mở được một phần.
+- Đường tìm kiếm có tồn tại không? Truy vấn có sẵn đáp án + câu hỏi đưa tài liệu chứa đáp án vào top 5 ở 13/23 bài chưa chạm tới và
+  22/24 bài đã chạm tới. Dùng nguyên câu hỏi làm truy vấn: 1/23 và 5/24.
+- Đọc dè dặt: truy vấn chứa đáp án gần như chắc chắn tìm ra tài liệu nhắc tới đáp án, nên đây là chặn trên, và khớp chuỗi có thể
+  trùng ngẫu nhiên. Nó chỉ cho biết ở khoảng 13/23 bài kho dữ liệu và công cụ không phải là vật cản; vật cản là truy vấn agent viết.
+- **Ứng viên I-71 (chưa chạy, chưa có luật):** tối ưu riêng bước viết truy vấn trên bài train, điểm là "tài liệu chứa đáp án có lên top k",
+  rẻ vì không cần chạy cả lượt. Chỉ viết luật sau khi có kết quả I-69/I-70, vì nhánh M/MR đã thử phiên bản đơn giản hơn của ý này.
