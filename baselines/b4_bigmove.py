@@ -90,8 +90,10 @@ class Guarded:
 
 
 def evaluate(bench, split, ids, root, client, tag, out, workers, label):
-    return C.evaluate(bench, split, ids, root, client, tag, out, workers=workers, label=label,
-                      harness_factory=lambda: Guarded(root))
+    def factory():
+        return Guarded(root)
+    factory.proc_spec = {"guarded": True}
+    return C.evaluate(bench, split, ids, root, client, tag, out, workers=workers, label=label, harness_factory=factory)
 
 
 # ---------------------------------------------------------------- paper tools

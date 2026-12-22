@@ -241,11 +241,12 @@ def evaluate(bench: str, split: str, task_ids: list[str], root: Path | str, clie
         return record(tid, rd, time.time() - t0)
 
     procs = min(AW_PROCS, workers, len(task_ids))
-    if bench == "appworld" and procs > 1 and harness_factory is None and composer is None and memory is None:
+    spec = getattr(harness_factory, "proc_spec", None)  # a factory a child process can rebuild from a request
+    if bench == "appworld" and procs > 1 and (harness_factory is None or spec) and composer is None and memory is None:
         # AppWorld: one process per episode (its main thread), `procs` at a time (baselines/episode_proc.py)
         from baselines import episode_proc as P
         got = P.pmap([{"kind": "episode", "bench": bench, "split": split, "task_id": t, "root": str(root),
-                       "run_tag": run_tag, "client": P.client_spec(client)} for t in task_ids], procs)
+                       "run_tag": run_tag, "client": P.client_spec(client), **(spec or {})} for t in task_ids], procs)
         res = {}
         for t, rd in zip(task_ids, got):
             if rd is not None:

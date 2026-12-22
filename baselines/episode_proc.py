@@ -52,7 +52,11 @@ def main(path: str) -> None:
                          lookahead=int(f.get("lookahead") or 0))[0]
     else:
         ad = C.adapter(req["bench"])
-        h = C.LazyHarness(req["root"])
+        if req.get("guarded"):  # I-69: the environment's budgets are enforced outside the harness's code
+            from baselines.b4_bigmove import Guarded
+            h = Guarded(req["root"])
+        else:
+            h = C.LazyHarness(req["root"])
         r = ad.run_episode(req["task_id"], h, client, split=req["split"], run_tag=req["run_tag"])
         rec = dataclasses.asdict(r)
         if getattr(h, "last", None) is not None:
