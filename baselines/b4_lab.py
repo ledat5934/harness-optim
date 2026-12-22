@@ -69,14 +69,14 @@ def limits(r):
     return (r.get("composer_meta") or {}).get("limits") or {}
 
 
-def measure(rs: list[dict], ms) -> dict:
+def measure(rs: list[dict], ms, marks=MARKS) -> dict:
     """Shares over the runs the milestone can judge; a run that raised counts with what it had reached."""
     k = [(ms.at(r), r) for r in rs]
     k = [(a, r) for a, r in k if a is not None]
     n = max(1, len(k))
     mean = lambda f: round(sum(f(r) for _, r in k) / n, 1)
     return {"runs": len(k), "reached": round(sum(bool(a) for a, _ in k) / n, 4),
-            "curve": {str(m): round(sum(bool(a) and a <= m for a, _ in k) / n, 3) for m in MARKS},
+            "curve": {str(m): round(sum(bool(a) and a <= m for a, _ in k) / n, 3) for m in marks},
             "actions": mean(lambda r: limits(r).get("actions", r["steps"])), "calls": mean(lambda r: limits(r).get("calls", 0)),
             "tokens": int(mean(lambda r: limits(r).get("tokens", r["tokens"]))),
             "errors": sum(bool(r.get("error")) for _, r in k)}
@@ -134,7 +134,7 @@ TOOLS = [
 
 
 def transcript(r: dict, ms, max_chars=12000) -> str:
-    out, i = [ms.label(r) or ""], 0
+    out, i = ["[this run solved the task]" if r["success"] else ms.label(r) or ""], 0
     for e in json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))["events"]:
         if e["type"] == "task":
             out.append("TASK: " + str(e.get("instruction") or "")[:1500])
@@ -162,12 +162,22 @@ def check(src: str, lint) -> str:
     return "" if re.search(r"^def explore\(", src, re.M) else "the program does not define `explore`"
 
 
+def _pick(rs, a, ms):
+    return [x for x in rs or [] if ms.at(x) is not None and bool(ms.at(x)) == bool(a["reached"])]
+
+
+class Explore:
+    """What a laboratory asks for: here the part of a run before the milestone (b4_solve: a whole run)."""
+    prompt, tools, check, line, pick, chars = LAB, TOOLS, staticmethod(check), staticmethod(line), staticmethod(_pick), 12000
+
+
 def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: int, imports, log: Path,
-            max_turns: int | None = None, runs_of=None) -> list[dict]:
+            max_turns: int | None = None, runs_of=None, spec=Explore) -> list[dict]:
     """One laboratory session. run(i, name, idea, code) -> (runs, stats). Returns the trials that ran. `log` keeps the
     conversation, so a session that was interrupted continues where it stopped (runs_of(i) -> runs of trial i)."""
-    prompt = LAB.format(brief=ctx["brief"], h0=ctx["h0_line"], max_steps=ctx["max_steps"], tools=ctx["tool_text"],
-                        max_calls=G.CALLS_PER_STEP * ctx["max_steps"], max_literal=G.MAX_LITERAL,
+    prompt = spec.prompt.format(brief=ctx["brief"], h0=ctx["h0_line"], extra=ctx.get("extra", ""),
+                                code=ctx.get("code", ""), old_steps=ctx.get("old_steps", ""), max_steps=ctx["max_steps"], tools=ctx["tool_text"],
+                        max_calls=ctx.get("max_calls") or G.CALLS_PER_STEP * ctx["max_steps"], max_literal=G.MAX_LITERAL,
                         imports=", ".join(sorted(imports)), n_tasks=n_tasks, trials=trials, shows=SHOWS,
                         se=(0.25 * 0.75 / max(1, n_tasks)) ** 0.5)
     msgs, done, shown = [{"role": "user", "content": prompt}], [], {}
@@ -183,7 +193,7 @@ def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: 
                                         default=str), encoding="utf-8")
 
     for _ in range(max_turns or trials * 6):
-        r = client.chat(msgs, tools=TOOLS, tag=f"b4:{bench}:lab", max_tokens=16000)
+        r = client.chat(msgs, tools=spec.tools, tag=f"b4:{bench}:lab", max_tokens=16000)
         calls = r.tool_calls or []
         if not calls:
             if len(done) >= trials:
@@ -201,7 +211,7 @@ def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: 
                         res = "no trials left"
                     else:
                         code = re.sub(r"^```(?:python)?\n|\n```\s*$", "", str(a["code"]))
-                        why = check(code, lint)
+                        why = spec.check(code, lint)
                         if why:
                             res = f"not run (this does not count as a trial): {why}"
                         else:
@@ -210,19 +220,19 @@ def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: 
                             done.append({"i": i, "name": str(a["name"]), "idea": str(a["idea"]), "code": code, "stats": s})
                             shown[i] = [rs, 0]
                             err = next((str(x["error"])[:300] for x in rs if x.get("error")), "")
-                            res = f"trial {i}: {line(s)}" + (f"\nfirst error: {err}" if err else "") \
+                            res = f"trial {i}: {spec.line(s)}" + (f"\nfirst error: {err}" if err else "") \
                                 + f"\n({trials - i} trials left)"
                 elif tc["function"]["name"] == "show_run":
                     i = int(a["trial"])
                     rs, n = shown.get(i, (None, 0))
-                    pool = [x for x in rs or [] if ms.at(x) is not None and bool(ms.at(x)) == bool(a["reached"])]
+                    pool = spec.pick(rs, a, ms)
                     if rs is None or n >= SHOWS:
                         res = "no such trial" if rs is None else f"at most {SHOWS} transcripts per trial"
                     elif not pool:
                         res = "no such run in this trial"
                     else:
                         shown[i][1] += 1
-                        res = G.mask(transcript(pool[(7 * n + 3) % len(pool)], ms))
+                        res = G.mask(transcript(pool[(7 * n + 3) % len(pool)], ms, spec.chars))
                 else:
                     res = "unknown tool"
             except (KeyError, ValueError, TypeError) as e:  # a malformed call; a fault of ours stops the session

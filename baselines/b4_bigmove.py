@@ -43,10 +43,10 @@ class CallCap(RuntimeError):
     pass
 
 
-def _limits(env, llm, task, stats):
+def _limits(env, llm, task, stats, calls=None):
     """(env, llm) as a component may see them: the action budget holds whatever the loop does, the number of model
     calls is bounded, and nothing of the environment but `step` is reachable by name."""
-    cap = CALLS_PER_STEP * task.max_steps
+    cap = calls or CALLS_PER_STEP * task.max_steps
     fin = getattr(task, "finish_tool", "") or None
 
     class Env:
@@ -74,13 +74,16 @@ def _limits(env, llm, task, stats):
 class Guarded:
     """harness_factory for baselines.common.evaluate."""
 
-    def __init__(self, root):
+    def __init__(self, root, budget=None):  # budget = (tool calls, model calls) of a run instead of the benchmark's
         from h0.compose import LazyHarness
-        self.h, self.last = LazyHarness(root), None
+        self.h, self.last, self.budget = LazyHarness(root), None, budget
 
     def run(self, task, env, llm, rec):
         stats = {"actions": 0, "refused": 0, "calls": 0, "tokens": 0}
-        e, m = _limits(env, llm, task, stats)
+        if self.budget:
+            task.max_steps = self.budget[0]
+            rec.note("budget", tool_calls=self.budget[0], model_calls=self.budget[1])
+        e, m = _limits(env, llm, task, stats, self.budget and self.budget[1])
         try:
             return self.h.run(task, e, m, rec)
         finally:
@@ -89,10 +92,10 @@ class Guarded:
                 self.last.meta = {**(self.last.meta or {}), "limits": stats}
 
 
-def evaluate(bench, split, ids, root, client, tag, out, workers, label):
+def evaluate(bench, split, ids, root, client, tag, out, workers, label, budget=None):
     def factory():
-        return Guarded(root)
-    factory.proc_spec = {"guarded": True}
+        return Guarded(root, budget)
+    factory.proc_spec = {"guarded": True, "budget": budget}
     return C.evaluate(bench, split, ids, root, client, tag, out, workers=workers, label=label, harness_factory=factory)
 
 

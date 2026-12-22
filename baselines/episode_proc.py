@@ -54,7 +54,7 @@ def main(path: str) -> None:
         ad = C.adapter(req["bench"])
         if req.get("guarded"):  # I-69: the environment's budgets are enforced outside the harness's code
             from baselines.b4_bigmove import Guarded
-            h = Guarded(req["root"])
+            h = Guarded(req["root"], req.get("budget"))
         else:
             h = C.LazyHarness(req["root"])
         r = ad.run_episode(req["task_id"], h, client, split=req["split"], run_tag=req["run_tag"])

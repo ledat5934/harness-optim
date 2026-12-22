@@ -966,3 +966,33 @@ Bước chạy cả lượt là chỗ phát hiện việc này.
 - Không sửa giữa chừng: luật, chương trình và số bản dựng của I-71 giữ nguyên. Hai vòng sửa nhận được số liệu này
   (kiểu kết thúc, tỉ lệ gặp đáp án). Nếu làm phòng thí nghiệm lần nữa thì phải chấm phần tìm với ngân sách đã trừ phần sau,
   và đăng ký luật mới trước khi chạy.
+
+## I-72 PHÒNG THÍ NGHIỆM CẢ LƯỢT CHẠY (đăng ký 2026-12-22, trước lần thử đầu tiên)
+
+**Yêu cầu của người dùng (2026-12-22):** «Không quan tâm đến số token mỗi lượt, chỉ cần kết quả tốt hơn». Từ đây chi phí chỉ
+được báo cáo, không dùng để chọn hay loại bản nào. Ở I-69, I-70, I-71 token chỉ phân định khi điểm bằng nhau, nên giữ nguyên.
+
+**Vì sao.** (1) Số liệu train: một lượt H0 gặp đáp án 23%, gộp 15 lượt được 41%; tìm nhiều hơn thì gặp nhiều hơn, mà mỗi lượt
+chỉ được 25 lần gọi công cụ. (2) I-71 chấm riêng phần tìm nên chương trình tốt nhất dùng hết ngân sách, và phải dựng lại
+harness từ đầu (2/3 bản dựng từ s2t18 đúng 0%).
+
+**Pipeline đổi gì** (`baselines/b4_solve.py`, `scripts/i72_run.py`):
+- Mỗi lần thử là một lượt chạy hoàn chỉnh `solve(...) -> đáp án`. Code ghép nó vào H0 làm agent loop, phần còn lại là H0. Cái
+  được đo chính là harness cuối, không dựng lại.
+- Agent thấy tỉ lệ giải được, tỉ lệ gặp đáp án, và tối đa 2 lượt chạy mẫu mỗi lần thử. Đề bài nói rõ chi phí không tính.
+- Hai vòng: 3 phiên độc lập x 15 lần thử; 4 bản đầu được đo đủ 3 lượt; 3 phiên mới x 15 lần thử được đọc code và số liệu của
+  vòng một; 4 bản đầu toàn cục được đo đủ 5 lượt. Bản thắng: tỉ lệ giải được cao nhất trong các bản đủ 5 lượt.
+- Giới hạn mỗi lượt chạy: **100 lần gọi công cụ, 200 lần gọi model, như nhau cho mọi harness được so** (trước: 25 và 100).
+- 50 task train như mọi pipeline khác, bắt đầu từ H0. Không dùng val, test.
+
+**Xác nhận, một lần:** 150 task mới (seed 72, ngoài train/val/test và ngoài hai tập xác nhận của I-69, I-71), 3 lượt cho H0,
+harness hiện tại, bản thắng, cùng giới hạn 100/200. **GO** nếu bản thắng hơn harness hiện tại với p một phía < 0,025 (hoán vị
+theo task); ngược lại STOP.
+
+**Giới hạn khi đọc kết quả:** harness hiện tại được tìm ra dưới trần 25 nên có thể chưa tận dụng trần 100. Bảng test cũ (H0,
+B1, B2, B3, DiffFork) đo ở trần 25: nếu GO, phải đo lại mọi phương pháp ở trần mới trước khi đặt cạnh nhau.
+
+**Công khai:** trước khi viết I-72 tôi đã biết từ các phép chẩn đoán trên train rằng viết nhiều truy vấn và nhiều vòng tìm giúp gặp
+đáp án nhiều hơn. Đề bài cho agent không nêu cơ chế, ví dụ hay kết quả nào của tôi; `chat_many` (gọi model song song) là giao diện
+để rút thời gian chờ. Chạy thử trước khi đăng ký: 6 task train, 2 chương trình, không dùng lại. Chưa bàn được với Gemini (hết hạn mức tới
+khoảng 25/12).
