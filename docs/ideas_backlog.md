@@ -974,6 +974,20 @@ Bước xác nhận đã đăng ký (150 task mới, seed 71, 2 lượt cho H0, 
 **Tạm dừng do hạn mức.** Mọi nhánh I-69 đến I-72 đứng chờ từ 15:29 đến 17:0x UTC vì cổng mô hình báo hết lượt dùng, và lại hết lúc
 17:11 UTC. Các tiến trình tự chờ rồi chạy tiếp; không lượt nào bị ghi là lỗi vì lý do này trong số liệu đã kiểm tra của I-72.
 
+**I-71, xác nhận xong (23:45 UTC 2026-12-22): STOP.** 150 task mới (seed 71), 2 lượt mỗi harness, 900 lượt, không lượt nào lỗi.
+
+| Harness | Đúng | So với hiện tại (khoảng tin 95%) |
+|---|---|---|
+| H0 | 20,0% | |
+| DiffFork hiện tại | 27,7% | |
+| L (I-71, l3v4) | 19,0% | -8,7 điểm [-13,3; -4,0], p một phía 1,00 |
+
+- L không hơn H0 (-1,0 điểm [-5,0; +3,0]). Theo luật, dừng hướng I-71 trên benchmark này.
+- Chỉ mô tả, không nằm trong luật: harness hiện tại hơn H0 +7,7 điểm [+3,7; +12,0], p một phía 0,0005, trên task chưa từng dùng.
+- L đạt 24,7% trên train nhưng 19,0% trên task mới; H0 đi ngược lại (17,3% lên 20,0%). Điểm train của bản thắng được chọn từ nhiều
+  bản nên bị thổi lên. I-72 chọn từ 90 lần thử trên cùng 50 task nên cũng có nguy cơ này: con số trên train của I-72 không được coi là
+  mức tăng, chỉ bước xác nhận mới tính.
+
 ## I-72 PHÒNG THÍ NGHIỆM CẢ LƯỢT CHẠY (đăng ký 2026-12-22, trước lần thử đầu tiên)
 
 **Yêu cầu của người dùng (2026-12-22):** «Không quan tâm đến số token mỗi lượt, chỉ cần kết quả tốt hơn». Từ đây chi phí chỉ
