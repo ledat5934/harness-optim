@@ -1047,3 +1047,32 @@ vì đợi đủ 90 lần thử. Luật:
 
 **I-69/I-70, bắt đầu xác nhận trước khi MR xong (cùng thời điểm).** Bản cuối của R, N, M đã cố định, nên H0, harness hiện tại, R, N, M được chạy trước
 trên đúng 150 task đã đăng ký; MR nối vào khi xong. Vẫn chỉ phân tích một lần, khi đủ cả bốn nhánh, luật Holm giữ nguyên.
+
+## I-73 ĐỘI (đăng ký 2026-12-23, trước lần thử đầu tiên): agent viết cách ghép nhiều chương trình đã đo
+
+**Vì sao (số liệu train, 0 token mới).** I-72 giữ một chương trình và bỏ các bản còn lại. 20 bản đã đo đủ 50 task giải được những câu khác nhau:
+bản cao nhất 40%, trung bình 24%, gộp lại 52%. Chọn n bản tốt nhất trên một nửa số task rồi chấm trên nửa kia: 5 bản có ít nhất một bản đúng ở 45,9%
+số câu, bản tốt nhất một mình 37,4%, **bỏ phiếu theo đáp án 37,5%**. Đáp án đúng thường là thiểu số, nên đếm phiếu không dùng được phần chênh.
+
+**Pipeline đổi gì** (`baselines/b4_team.py`, `scripts/i73_run.py`):
+- Agent viết `solve(messages, programs, act, chat, chat_many, tools, budget)`. `programs[tên]()` chạy một chương trình có sẵn trên chính task
+  đó và trả đáp án cùng mọi lần gọi công cụ của nó. Dùng bản nào, khi nào, và ghép ra sao là do agent tìm; đề bài không gợi ý cách ghép.
+- Trong phòng thí nghiệm, chương trình được gọi không chạy lại mà lấy một lượt đã lưu của nó trên task đó (mỗi lượt đo lấy lượt lưu khác). Một lần
+  thử chỉ tốn phần gọi model của đoạn mới. Bản giao đi chạy thật các chương trình, mỗi bản trong giới hạn đã đo (100 / 200).
+- Agent thấy tỉ lệ giải được, và tỉ lệ lượt mà một chương trình nó đã gọi giải đúng.
+- Điều kiện dùng: công cụ chỉ đọc. Không áp dụng nguyên dạng cho AppWorld hay TB2, nơi hai lượt chạy trên cùng môi trường ảnh hưởng nhau.
+
+**Luật.** Bắt đầu sau vòng một của I-72. Nhóm được chọn: 8 bản cao nhất vòng một, đo đủ 3 lượt mỗi bản. Tối đa 5 bản mỗi lượt chạy. 3 phiên x 15 lần thử; 4 bản đầu
+đo đủ 6 lượt; bản thắng là bản giải được nhiều nhất. **Xác nhận một lần** trên 100 task cuối cùng chưa ai dùng, 2 lượt cho H0, harness hiện tại, đội (L), và
+chương trình đơn tốt nhất trong nhóm (S). **GO** nếu đội hơn harness hiện tại, p một phía < 0,025. Đội so với S được báo cáo kèm: chỉ khi đội hơn S mới được nói rằng bước ghép có ích.
+**Giới hạn khi đọc:** đội được dùng tới 6 lần giới hạn của một lượt chạy; các harness khác không dùng nhiều đến thế. Phải nói rõ khi so.
+**Gần nhất trong tài liệu:** AggAgent (arXiv 2604.11753) dùng một agent do người viết để đọc nhiều lượt chạy song song. Khác: ở đây chương trình thành viên và cách ghép đều do
+pipeline tìm, và cách ghép được thử bằng lượt đã lưu. Chưa đọc toàn văn, chưa bàn với Gemini.
+
+## I-74 TRUY VẤN NHÌN LẠI (ý tưởng, chưa đăng ký)
+
+**Số liệu train** (91 chương trình, 6.961 lượt, nhãn tài liệu bằng chứng của 50 task train, chỉ tính tổng hợp): 61% lượt không gặp tài liệu bằng chứng nào và giải đúng 0,00;
+gặp dưới một phần tư: 28%; từ nửa trở lên: 68-72%. Trong 20 câu chưa bản nào giải được, 80% lượt không gặp tài liệu nào. Nút thắt là **chỗ bám đầu tiên**.
+Dùng tỉ lệ này để CHỌN bản thay cho tỉ lệ giải được thì không tốt hơn (tương quan với nửa task còn lại 0,56 so với 0,70).
+**Ý tưởng:** trên train, code biết thứ hạng của tài liệu bằng chứng với mọi truy vấn mà không tốn model. Cho agent một công cụ trả thứ hạng đó, để nó học kiểu truy vấn nào tới được tài liệu, rồi viết
+thành luật chung trong chương trình; lint chặn nội dung task. Rủi ro: học thuộc 50 câu như I-71; nhãn bằng chứng là thông tin mà baseline không dùng, phải công khai.

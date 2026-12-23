@@ -147,6 +147,8 @@ def transcript(r: dict, ms, max_chars=12000) -> str:
                        f"RESULT: {str(e.get('observation'))[:700]}")
         elif e["type"] == "lab_notes":
             out.append("RETURNED: " + str(e.get("text"))[:1200])
+        elif e["type"] == "program":
+            out.append(f"PROGRAM {e['name']} WAS RUN ({e['tool_calls']} tool calls). ITS ANSWER: {str(e['answer'])[:1200]}")
         elif e["type"] == "exception":
             out.append("RAISED: " + str(e.get("tb") or e)[-1200:])
     t = "\n".join(x for x in out if x)
