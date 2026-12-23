@@ -1052,6 +1052,10 @@ trên đúng 150 task đã đăng ký; MR nối vào khi xong. Vẫn chỉ phân
 lượt) tạm dừng để bước xác nhận I-69/I-70 (377 lượt, tốn ít hơn nhiều mỗi lượt) chạy xong trước, rồi test sớm chạy tiếp từ chỗ dừng. Chỉ đổi thứ
 tự: bộ task, số lượt, ngưỡng và luật phân tích giữ nguyên, và chưa ai xem tỉ lệ giải đúng của hai phép đo.
 
+**Lượt hỏng do cổng gọi (ghi 10:1x UTC 2026-12-23, trước khi phân tích).** Ở mọi phép đo xác nhận, lượt dừng vì cổng gọi mô hình từ chối
+(lỗi `LLMError` của cổng, không phải lỗi của harness) được chạy lại một lần nữa cho đủ số lượt, với mọi harness như nhau. Bản ghi cũ giữ ở tệp riêng.
+Tới lúc ghi có 2 lượt như vậy (đều của R, lượt 0). Lỗi do chính harness gây ra vẫn tính là trượt.
+
 ## I-73 ĐỘI (đăng ký 2026-12-23, trước lần thử đầu tiên): agent viết cách ghép nhiều chương trình đã đo
 
 **Vì sao (số liệu train, 0 token mới).** I-72 giữ một chương trình và bỏ các bản còn lại. 20 bản đã đo đủ 50 task giải được những câu khác nhau:
