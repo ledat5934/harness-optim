@@ -1048,6 +1048,10 @@ vì đợi đủ 90 lần thử. Luật:
 **I-69/I-70, bắt đầu xác nhận trước khi MR xong (cùng thời điểm).** Bản cuối của R, N, M đã cố định, nên H0, harness hiện tại, R, N, M được chạy trước
 trên đúng 150 task đã đăng ký; MR nối vào khi xong. Vẫn chỉ phân tích một lần, khi đủ cả bốn nhánh, luật Holm giữ nguyên.
 
+**Đổi thứ tự chạy vì thiếu hạn mức (06:1x UTC 2026-12-23).** Các tài khoản cổng gọi hết hạn mức từ 05:05 UTC. Test sớm I-72 (đang có 213/600
+lượt) tạm dừng để bước xác nhận I-69/I-70 (377 lượt, tốn ít hơn nhiều mỗi lượt) chạy xong trước, rồi test sớm chạy tiếp từ chỗ dừng. Chỉ đổi thứ
+tự: bộ task, số lượt, ngưỡng và luật phân tích giữ nguyên, và chưa ai xem tỉ lệ giải đúng của hai phép đo.
+
 ## I-73 ĐỘI (đăng ký 2026-12-23, trước lần thử đầu tiên): agent viết cách ghép nhiều chương trình đã đo
 
 **Vì sao (số liệu train, 0 token mới).** I-72 giữ một chương trình và bỏ các bản còn lại. 20 bản đã đo đủ 50 task giải được những câu khác nhau:
