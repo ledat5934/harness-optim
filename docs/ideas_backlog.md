@@ -1188,3 +1188,9 @@ harness: hơn Meta-Harness 4,0 điểm trung bình sáu bộ nhưng chỉ 0,3 đ
 
 Ước lượng dùng trung vị phương sai của 15 cặp harness ở trần 25; ở trần 100 có thể khác. Luật đã đăng ký giữ nguyên. Hệ quả: một bản hơn thật 4-5 điểm thường sẽ trượt test sớm, nên "không đạt" ở đó không có nghĩa là
 không có ích. Bài 2609.19799 (40 lần tìm x 200 vòng) cũng cho thấy so các cách tìm bằng một lần chạy có thể xếp sai thứ hạng: ủng hộ việc I-75 lặp lại tầng đầu với 3 hạt giống.
+
+**I-76, đã dựng phần không phụ thuộc quyết định thiết kế (2026-12-23):** bộ chấm tầng 1 (`baselines/b4_tool.py`, `scripts/i76_replay_set.py`, 4 kiểm thử). Công cụ chạy trong tiến trình riêng, chỉ nhận mã và truy vấn;
+nhãn, đáp án, mã task ở lại phía bộ chấm. Mỗi lần gọi hiện tối đa 10.000 ký tự như công cụ gốc, và tài liệu phải hiện ít nhất 200 ký tự (hoặc trọn vẹn) mới tính, để không ăn điểm bằng cách in hàng loạt.
+Chấm công cụ gốc khớp 698/698 lượt đã lưu, mất 76 giây; duyệt hết 100.195 tài liệu mất 21 giây.
+Chia theo task (hạt giống 76): 35 task để học đạt 46%, 15 task để chọn đạt 25%. Hai phần khó khác nhau và 15 task cho sai số khoảng 5-6 điểm, nên có thể cần chia chéo thay vì một lần chia. Hỏi Gemini.
+Chưa có: đề bài cho agent, nối công cụ vào harness, luật chọn và luật xác nhận. Các phần này chờ buổi bàn.
