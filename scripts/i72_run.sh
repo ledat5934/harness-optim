@@ -1,5 +1,5 @@
 #!/bin/bash
-# I-72. usage: i72_run.sh lab|confirm|analyse BENCH
+# I-72. usage: i72_run.sh lab|confirm|analyse|early|early-analyse BENCH
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 export APPWORLD_ROOT=${APPWORLD_ROOT:-/root/appworld_root} RESULTS_SUFFIX=luna6low APPWORLD_EXPERIMENT="i72"

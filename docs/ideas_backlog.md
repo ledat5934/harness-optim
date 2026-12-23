@@ -1034,3 +1034,16 @@ Sửa: thêm một câu "lượt chạy chỉ kết thúc khi `solve` trả về
 chọn, ngưỡng, số lần thử hay giới hạn. Vòng 1 (ba phiên đang chạy) giữ nguyên mô tả cũ; chỉ vòng 2 dùng mô tả mới, nhờ khởi động lại tiến trình
 của tôi giữa hai vòng. Ngoài ra sửa một lỗi tiềm ẩn (chưa xảy ra; 938/938 lượt khớp chương trình): nếu tiến trình bị ngắt giữa một lần thử,
 lượt của chương trình cũ có thể bị gộp với chương trình mới; nay lần thử dở được chạy tiếp và chỉ tính lượt đúng chương trình.
+
+**I-72, test sớm theo yêu cầu người dùng (đăng ký 01:1x UTC 2026-12-23, trước lượt chạy đầu tiên).** Người dùng muốn chạy test ngay thay
+vì đợi đủ 90 lần thử. Luật:
+- Bản được test: s2t1, bản cao nhất trên train lúc yêu cầu (40%, 1 lượt x 50 task; 24/90 lần thử đã có dữ liệu). Mã băm `56aa9988facf`.
+- 100 task mới (seed 721), ngoài train/val/test, ngoài ba tập xác nhận của I-69, I-71, I-72. 2 lượt cho H0, harness hiện tại, s2t1, cùng
+  giới hạn 100/200. Chỉ phân tích khi đủ 600 lượt.
+- Vì nay có hai lần test cho cùng hướng, mức 0,025 được chia đôi: test sớm đạt nếu p một phía < 0,0125, và **ngưỡng của bước xác nhận
+  cuối I-72 cũng siết từ 0,025 xuống 0,0125**. Tập 150 task của bước cuối không bị đụng tới.
+- Kết quả không được đưa lại cho agent, không dùng để chọn bản, và I-72 chạy tiếp theo luật cũ dù kết quả ra sao.
+- Phòng thí nghiệm I-72 tạm dừng trong lúc test để nhường hạn mức, rồi chạy tiếp.
+
+**I-69/I-70, bắt đầu xác nhận trước khi MR xong (cùng thời điểm).** Bản cuối của R, N, M đã cố định, nên H0, harness hiện tại, R, N, M được chạy trước
+trên đúng 150 task đã đăng ký; MR nối vào khi xong. Vẫn chỉ phân tích một lần, khi đủ cả bốn nhánh, luật Holm giữ nguyên.

@@ -3,6 +3,8 @@
   python scripts/i72_run.py lab BENCH        two rounds of laboratory sessions; the winner is a complete harness
   python scripts/i72_run.py confirm BENCH    winner, current harness and H0 under the same limits, on 150 unused tasks
   python scripts/i72_run.py analyse BENCH
+  python scripts/i72_run.py early|early-analyse BENCH   the best trial when the user asked for a test (EARLY), on 100 other
+                                                        unused tasks; nothing of it goes back to the laboratory
 env: I72_WS (default results/i72), I69_WORKERS (per session). Task ids and texts are never printed.
 """
 from __future__ import annotations
@@ -30,6 +32,7 @@ SESSIONS, TRIALS = 3, int(os.environ.get("I72_TRIALS", "15"))
 LEADERS, ROLLS = 4, (3, 5)  # rolls of the leaders after round 1 / round 2
 CONFIRM_ROLLS, SEED = 3, 72
 CHECK, FIRST = 4, 20  # tasks of the check before a trial; tasks after which a trial that solved none stops
+EARLY, EARLY_N, EARLY_ROLLS, EARLY_SEED = "s2t1", 100, 2, 721
 WS = Path(os.environ.get("I72_WS", C.ROOT / "results" / "i72"))
 
 
@@ -134,6 +137,15 @@ def confirm_ids(bench):
     return split, sorted(random.Random(SEED).sample(pool, I.N_CONFIRM))
 
 
+def early_ids(bench):
+    """Outside every set above and outside the tasks kept for this experiment's own confirmation."""
+    split, kept = confirm_ids(bench)
+    used = {t for f in (J.confirm_ids, I.confirm_ids) for t in f(bench)[1]}
+    out = used | set(kept) | set(C.protocol_tasks(bench, C.MEDIUM)["test"][1])
+    pool = [t for t in C.adapter(bench).list_tasks("heldout") if t not in out]
+    return split, sorted(random.Random(EARLY_SEED).sample(pool, EARLY_N))
+
+
 if __name__ == "__main__":
     cmd, bench = sys.argv[1:3]
     ids = confirm_ids(bench)
@@ -143,8 +155,16 @@ if __name__ == "__main__":
         sys.stderr = open(WS / "lab.log", "a", buffering=1)
         Whole(bench).lab()
     else:
+        rolls = CONFIRM_ROLLS
+        if cmd.startswith("early"):
+            ids, rolls = early_ids(bench), EARLY_ROLLS
+            I.WS = WS / "early"
+            f = I.WS / bench / "L" / "final.json"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps({"root": str(WS / bench / "L" / "roots" / EARLY), "id": EARLY}))
+            cmd = {"early": "confirm", "early-analyse": "analyse"}[cmd]
         I.confirm_ids = lambda b: ids
-        I.ARMS, I.CONFIRM_ROLLS = ("L",), CONFIRM_ROLLS
+        I.ARMS, I.CONFIRM_ROLLS = ("L",), rolls
         run = G.evaluate
         G.evaluate = lambda *a, **k: run(*a, **{**k, "budget": BUDGET})
         {"confirm": I.confirm, "analyse": I.analyse}[cmd](bench)
