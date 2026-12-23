@@ -1098,3 +1098,21 @@ thành luật chung trong chương trình; lint chặn nội dung task. Rủi ro
 **Thiết kế nháp:** phòng thí nghiệm chấm từng quyết định viết truy vấn. Dừng ở một trạng thái đã lưu của lượt train, để chương trình của agent viết truy vấn tiếp theo, chấm bằng thứ hạng tài liệu
 bằng chứng. Mỗi trạng thái chỉ cần một vài lần gọi model thay cho cả lượt chạy (khoảng 60), và thứ hạng là tín hiệu dày hơn đúng/sai. Phần còn mở: ghép kết quả vào harness ra sao mà không lặp
 lại lỗi dựng lại của I-71. Bàn với Gemini, và xem I-72, I-73 ra sao, trước khi đăng ký.
+
+### Kết quả xác nhận I-69/I-70 (10:50 UTC 2026-12-23): không bản nào đạt → DỪNG theo luật
+150 task chưa từng dùng, 2 lượt mỗi harness, giới hạn 25 lần gọi công cụ, 1800 lượt, 0 lỗi (2 lượt cổng gọi từ chối đã chạy lại theo luật ghi trước).
+
+| Harness | Đúng | Token mỗi lượt | So với harness hiện tại | p một phía |
+|---|---|---|---|---|
+| H0 | 12,7% | 19k | | |
+| Hiện tại (DiffFork) | 22,3% | 240k | | |
+| N: sửa đổi nhỏ, không tài liệu | 12,3% | 28k | −10,0 điểm | 1,000 |
+| R: thêm agent tìm tài liệu | 22,3% | 164k | 0,0 điểm | 0,561 |
+| M: thêm sửa đổi lớn | 16,0% | 53k | −6,3 điểm | 0,994 |
+| MR: cả hai | 27,0% | 494k | +4,7 điểm (KTC 95%: −0,3 đến +10,0) | 0,046 |
+
+- Luật Holm với 4 phép so sánh cần p nhỏ nhất ≤ 0,0125; MR có 0,046 nên **không đạt**. Không thay harness hiện tại.
+- Mô tả (không phải kết luận xác nhận): R − N +10,0 điểm (KTC +6,0 đến +14,3); MR − R +4,7 (+0,3 đến +9,0); M − N +3,7 (+0,3 đến +7,3). Cả hai phần thêm
+  đều cùng chiều có lợi, phần tìm tài liệu lớn hơn. Mỗi cách mới chỉ chạy tìm kiếm một lần, nên đây là so sánh bốn harness cuối, chưa phải bốn cách tìm.
+- Điểm train của bản thắng lại cao hơn điểm trên task mới ở R (26,7 → 22,3), M (24,7 → 16,0), N (19,3 → 12,3); MR gần như giữ nguyên (26,7 → 27,0). H0 cũng
+  thấp hơn trên bộ mới (17,3 → 12,7), nên một phần chênh lệch là do bộ task khó hơn.
