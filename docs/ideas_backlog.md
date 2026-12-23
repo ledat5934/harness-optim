@@ -1076,3 +1076,17 @@ gặp dưới một phần tư: 28%; từ nửa trở lên: 68-72%. Trong 20 câ
 Dùng tỉ lệ này để CHỌN bản thay cho tỉ lệ giải được thì không tốt hơn (tương quan với nửa task còn lại 0,56 so với 0,70).
 **Ý tưởng:** trên train, code biết thứ hạng của tài liệu bằng chứng với mọi truy vấn mà không tốn model. Cho agent một công cụ trả thứ hạng đó, để nó học kiểu truy vấn nào tới được tài liệu, rồi viết
 thành luật chung trong chương trình; lint chặn nội dung task. Rủi ro: học thuộc 50 câu như I-71; nhãn bằng chứng là thông tin mà baseline không dùng, phải công khai.
+
+**I-74, đo thêm trên train (01:43 UTC 2026-12-23, không gọi model).** Với mỗi task lấy ngẫu nhiên 30 truy vấn mà các lượt đã viết, tra sâu 200 kết quả (công cụ chỉ cho agent thấy 5):
+
+| Task | Có truy vấn đưa tài liệu bằng chứng vào top 5 | top 20 | top 50 | top 200 | Tỉ lệ truy vấn có tài liệu trong top 5 / 50 / 200 |
+|---|---|---|---|---|---|
+| 18 câu chưa bản nào giải được | 4 | 8 | 12 | 16 | 0,06 / 0,20 / 0,41 |
+| 32 câu có bản giải được | 25 | 25 | 28 | 32 | 0,32 / 0,49 / 0,63 |
+
+- Câu chưa giải được phần lớn là **trượt gần**: tài liệu nằm ngay ngoài 5 kết quả agent thấy, không phải ở ngoài tầm công cụ.
+- Lấy nguyên đề bài làm truy vấn gần như không tới (top 5: 1/50 câu).
+- (18 ở đây so với 20 ở trên vì tính cả các lượt của chương trình chưa đủ 50 task.)
+**Thiết kế nháp:** phòng thí nghiệm chấm từng quyết định viết truy vấn. Dừng ở một trạng thái đã lưu của lượt train, để chương trình của agent viết truy vấn tiếp theo, chấm bằng thứ hạng tài liệu
+bằng chứng. Mỗi trạng thái chỉ cần một vài lần gọi model thay cho cả lượt chạy (khoảng 60), và thứ hạng là tín hiệu dày hơn đúng/sai. Phần còn mở: ghép kết quả vào harness ra sao mà không lặp
+lại lỗi dựng lại của I-71. Bàn với Gemini, và xem I-72, I-73 ra sao, trước khi đăng ký.
