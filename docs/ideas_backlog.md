@@ -1116,3 +1116,24 @@ lại lỗi dựng lại của I-71. Bàn với Gemini, và xem I-72, I-73 ra sa
   đều cùng chiều có lợi, phần tìm tài liệu lớn hơn. Mỗi cách mới chỉ chạy tìm kiếm một lần, nên đây là so sánh bốn harness cuối, chưa phải bốn cách tìm.
 - Điểm train của bản thắng lại cao hơn điểm trên task mới ở R (26,7 → 22,3), M (24,7 → 16,0), N (19,3 → 12,3); MR gần như giữ nguyên (26,7 → 27,0). H0 cũng
   thấp hơn trên bộ mới (17,3 → 12,7), nên một phần chênh lệch là do bộ task khó hơn.
+
+### I-74, phép thử loại sớm (17:3x UTC 2026-12-23, chỉ train, không gọi model): tín hiệu có nhưng yếu → hạ ưu tiên
+Câu hỏi: đặc điểm đo được nào của truy vấn dự đoán nó tới gần tài liệu bằng chứng, và có đúng trên task không dùng để học không? 50 task, khoảng 60 truy vấn mỗi
+task, 11 đặc điểm (độ dài, độ hiếm của từ, từ lấy từ đề hay từ kết quả đã xem, dấu ngoặc kép, số bước...), học trên 49 task và chấm trên task còn lại.
+
+| Truy vấn được xét | Xếp đúng cặp truy vấn trên task mới (đoán bừa = 0,50) | Trúng top 5: 10% được chấm cao nhất / tất cả |
+|---|---|---|
+| mọi truy vấn | 0,61 | 0,39 / 0,23 (t = 5,0) |
+| chỉ truy vấn viết trước khi lượt gặp tài liệu bằng chứng đầu tiên | 0,60 | 0,23 / 0,17 (t = 2,0) |
+
+- Dòng đầu bị thổi phồng: khi đã tìm thấy tài liệu, truy vấn sau lặp lại tên trong đó và trúng lại. Dòng sau mới là chỗ cần cải thiện.
+- Ở dòng sau, truy vấn ngắn hơn, từ hiếm hơn và có ngoặc kép thì tốt hơn một chút (tương quan trong task −0,12; +0,17; +0,11). Đây là mô tả, không được viết tay vào harness.
+- Kết luận: hình thức truy vấn chỉ giải thích một phần nhỏ. I-74 không hứa hẹn mức tăng lớn nếu chỉ học hình thức; phần còn lại là chọn đúng *nội dung* để hỏi, phép thử này không đo được.
+
+## I-75 TÀI LIỆU TRƯỚC, SỬA NHỎ SAU (nháp, chưa đăng ký, chờ bàn với Gemini)
+**Lý do:** ở I-69/I-70 agent tìm tài liệu là phần giúp nhiều nhất, và một vòng tìm đơn giản từ H0 (MR) đã ngang hoặc hơn cả pipeline hiện tại. Hai cách này chưa bao giờ được ghép.
+1. Giai đoạn 1, từ H0: agent tìm tài liệu + sửa đổi lớn, chọn bằng lượt chạy đủ trên train (như MR).
+2. Giai đoạn 2: pipeline hiện tại (định vị lỗi, sửa nhỏ, rẽ nhánh có đối chứng, xác nhận val) chạy tiếp trên bản thắng của giai đoạn 1.
+3. Bake-off trên val giữa bản sau giai đoạn 1, bản sau giai đoạn 2 và bản của pipeline hiện tại chạy thẳng từ H0.
+**Đo đúng cấp pipeline:** một lần tìm quá nhiễu để nói về cách tìm. Chạy giai đoạn 1 ba lần độc lập (hạt giống khác nhau) và báo cáo cả ba bản thắng, không chọn bản đẹp nhất.
+**Điểm phải giữ:** mọi nhánh từ H0; không đưa sẵn thiết kế của MR lần trước vào, agent phải tự tìm lại.
