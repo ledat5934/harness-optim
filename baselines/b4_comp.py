@@ -4013,6 +4013,12 @@ def bakeoff(bench, val_split, val_ids, tested: list[dict], inc_root: Path, curv:
 
 
 # ---------------------------------------------------------------- main loop
+def start_root() -> Path:
+    """The harness this run improves: H0, or (I-75, B4_START_ROOT) the winner of an earlier stage of the same pipeline,
+    which itself started from H0. `shared` must then hold that harness's own runs."""
+    return Path(os.environ.get("B4_START_ROOT") or C.H0_ROOT)
+
+
 def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     ws = C.RUNS / B.TAG / bench
     if ws.exists() and not B.RESUME:
@@ -4059,7 +4065,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     TOOLS_SEEN.update(tools)
     linter = B.Linter(instructions, sorted({x["task_id"] for x in cur}) + list(tasks["val"][1]), tools)
 
-    inc_root = Path(C.H0_ROOT)
+    inc_root = start_root()
     ledger: list[dict] = []
     merged_ids: list[str] = []
     registry: dict = {}
@@ -4523,7 +4529,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                         sigs.append(osg)
                 built, designs = [], {j: [] for j in range(len(sigs))}
                 held = (val_saved(out, inc_root, val_split, tasks["val"][1],  # I-24: where FEC would judge
-                                  curv if Path(inc_root) == Path(C.H0_ROOT) else ()) if WHEN_COST and FEC else None)
+                                  curv if Path(inc_root) == start_root() else ()) if WHEN_COST and FEC else None)
                 for d in range(max(1, SIG_DESIGNS)):  # one design per signature first: v16's saved calls replay
                     for j, sg in enumerate(sigs):
                         cid = f"{'l' if SIG_POOL else 's'}{sr}{chr(97 + j)}" + (str(d + 1) if d else "")
@@ -4565,7 +4571,7 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
                 fe, judged, drys, vsaved = None, [], {}, []
                 if built and (FP_GATE or FEC):  # what each design changes on the current harness's saved val runs
                     vsaved = val_saved(out, inc_root, val_split, tasks["val"][1],
-                                       curv if Path(inc_root) == Path(C.H0_ROOT) else ())
+                                       curv if Path(inc_root) == start_root() else ())
                 if built and FP_GATE:  # v19c: a design that changes no saved held-out run is not raced
                     built, rlog["fp_gate"] = fp_gate(bench, val_split, tasks["val"][1], built, inc_root, client,
                                                      out, cfg, srcs=vsaved, drys=drys)
@@ -4679,6 +4685,9 @@ def run(bench: str, shared: dict, client, cfg: dict = C.SMOKE) -> dict:
     # ---- freeze and test
     log["final"] = {"root": str(inc_root), "merged": merged_ids, "train": C.score(cur), "val": C.score(curv)}
     (ws / "final.json").write_text(json.dumps(log["final"], indent=1, default=str))
+    if os.environ.get("B4_NO_TEST") == "1":  # I-75: a stage of a longer pipeline; the test set is not touched here
+        (ws / "log.json").write_text(json.dumps(log, indent=1, default=str))
+        return {"log": log, "test": []}
     C.budget_check(f"b4[{bench}] test")
     h0_test = usable(shared.get("h0_test") or [])
     base = C.score(h0_test) if h0_test else 0.0

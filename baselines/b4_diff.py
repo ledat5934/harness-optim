@@ -95,12 +95,12 @@ def faithful_prefix(new: list[dict], old: list[dict]) -> int:
     return k
 
 
-def _saved(e: dict):
+def _saved(e: dict, tag: str = ""):
     """A saved response served again. It carries the tokens it cost when it was made (and no new cost): a branch
     is then a whole run, comparable with the saved run it forks on every feature."""
     return SimpleNamespace(content=e.get("content") or "", tool_calls=e.get("tool_calls") or [], message={},
                            prompt_tokens=int(e.get("pt") or 0), completion_tokens=int(e.get("ct") or 0), cost=0.0,
-                           latency_s=0.0, raw={})
+                           latency_s=0.0, raw={}, tag=str(tag))
 
 
 class DiffLLM:
@@ -140,22 +140,22 @@ class DiffLLM:
                     self.check_hashes.append(req_hash(msgs, tools, kw) if have else None)
                     self.j += 1
                     if have:
-                        return _saved(self.saved_checks[self.j - 1])
+                        return _saved(self.saved_checks[self.j - 1], tag)
                 return SimpleNamespace(content="", tool_calls=[], message={}, prompt_tokens=0, completion_tokens=0,
-                                       cost=0.0, latency_s=0.0, raw={})
+                                       cost=0.0, latency_s=0.0, raw={}, tag=str(tag))
             if self.i >= len(self.saved):
                 self.overrun = True
                 raise RuntimeError("replay overrun: the source harness asks for more responses than were saved")
             self.hashes.append(req_hash(msgs, tools, kw))
             self.i += 1
-            return _saved(self.saved[self.i - 1])
+            return _saved(self.saved[self.i - 1], tag)
         if agent and not self.live:
             if self.force_at is not None and self.i >= self.force_at:  # the state of the saved run at this call
                 self.view = request_view(msgs, tools, self.i)
                 self._go_live()
             elif self.i < len(self.saved) and self.i < len(self.ref) and req_hash(msgs, tools, kw) == self.ref[self.i]:
                 self.i += 1
-                return _saved(self.saved[self.i - 1])
+                return _saved(self.saved[self.i - 1], tag)
             self.view = request_view(msgs, tools, self.i)
             self._go_live()
         if self.dry and self.live:
@@ -168,7 +168,7 @@ class DiffLLM:
                 self.j < min(len(self.ref_checks), len(self.saved_checks)) and self.ref_checks[self.j] and \
                 req_hash(msgs, tools, kw) == self.ref_checks[self.j]:  # I-27: the source harness made this call too
             self.j += 1
-            return _saved(self.saved_checks[self.j - 1])
+            return _saved(self.saved_checks[self.j - 1], tag)
         if not agent and not self.live:
             if not judge:  # an auxiliary model call the source harness never made (or made with another request)
                 self.view = f"an extra model call ({tag}) before agent call {self.i}:\n" + request_view(msgs, tools, self.i)

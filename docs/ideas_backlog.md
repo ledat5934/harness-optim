@@ -1137,3 +1137,11 @@ task, 11 đặc điểm (độ dài, độ hiếm của từ, từ lấy từ đ
 3. Bake-off trên val giữa bản sau giai đoạn 1, bản sau giai đoạn 2 và bản của pipeline hiện tại chạy thẳng từ H0.
 **Đo đúng cấp pipeline:** một lần tìm quá nhiễu để nói về cách tìm. Chạy giai đoạn 1 ba lần độc lập (hạt giống khác nhau) và báo cáo cả ba bản thắng, không chọn bản đẹp nhất.
 **Điểm phải giữ:** mọi nhánh từ H0; không đưa sẵn thiết kế của MR lần trước vào, agent phải tự tìm lại.
+
+**I-75, phần nối đã viết và kiểm tra (23/12/2026, không gọi model).** `scripts/i75_stage2.py` cho pipeline chính chạy tiếp từ bản thắng của giai đoạn 1 (`B4_START_ROOT`), chạy mới lại
+train và val của bản đó, và không chạm tập test (`B4_NO_TEST=1`).
+- **Lỗi tìm ra:** vòng điều khiển do pipeline tự viết ghi lần gọi kiểm tra phụ như một lượt của agent. Khi phát lại, câu trả lời kiểm tra bị đưa cho agent: MR và R phát lại trên chính nó mà 16/16 lượt bị
+  tính là rẽ nhánh. Nếu ghép luôn thì mọi phép rẽ nhánh ở giai đoạn 2 đều sai.
+- **Sửa ở phần ghi nhật ký, không ở harness:** câu trả lời mang nhãn của lần gọi, bản ghi tự tách lần gọi phụ. Sau khi gán đúng nhãn cho lượt cũ: 64/64 lượt (MR, R, M, N, mỗi bản 16) phát lại không đổi.
+- Giai đoạn 2 tự dừng nếu dưới 90% lượt của harness gốc phát lại không đổi.
+- Lỗi này không ảnh hưởng kết quả I-69/I-70 (đo bằng lượt chạy đủ, không rẽ nhánh). Ở pipeline chính, đề bài cho coder đã yêu cầu ghi nhãn từ trước.

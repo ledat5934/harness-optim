@@ -64,6 +64,11 @@ class Env(Protocol):
     def close(self) -> None: ...
 
 
+def agent_call(tag) -> bool:
+    """Whether a model call with this tag is a turn of the agent (its reply can act), not an auxiliary call."""
+    return str(tag).startswith("h:") and not str(tag).endswith(":check")
+
+
 class Recorder:
     """Collects a JSON trajectory for one episode; also accumulates token/cost from LLM responses."""
 
@@ -77,6 +82,11 @@ class Recorder:
         self.t0 = time.time()
 
     def llm(self, resp, **kw):
+        # an auxiliary call the harness recorded like an agent turn: marked by the tag its request carried, else a
+        # replay would serve its answer to the agent
+        tag = getattr(resp, "tag", "") or ""
+        if tag and "check" not in kw and not agent_call(tag):
+            kw["check"] = tag
         self.tokens += resp.prompt_tokens + resp.completion_tokens
         self.cost += resp.cost
         self.llm_calls += 1

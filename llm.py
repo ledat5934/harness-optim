@@ -159,6 +159,7 @@ class LLMResponse:
     cost: float
     latency_s: float
     raw: dict = field(repr=False, default_factory=dict)
+    tag: str = ""  # what the caller said this call is for; the recorder tells auxiliary calls from agent turns by it
 
 
 class LLM:
@@ -314,7 +315,7 @@ class LLM:
             print(f"      [llm {tag}] pt={pt} ct={ct} ${cost:.5f} finish={data['choices'][0].get('finish_reason')} "
                   f"calls={calls} content={(msg.get('content') or '')[:160]!r}", flush=True)
         return LLMResponse(content=msg.get("content") or "", tool_calls=msg.get("tool_calls") or [], message=msg,
-                           prompt_tokens=pt, completion_tokens=ct, cost=cost, latency_s=latency, raw=data)
+                           prompt_tokens=pt, completion_tokens=ct, cost=cost, latency_s=latency, raw=data, tag=str(tag))
 
     def _lookup_generation_cost(self, gen_id: str | None) -> float | None:
         if not gen_id:
