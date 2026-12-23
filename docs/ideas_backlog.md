@@ -1145,3 +1145,46 @@ train và val của bản đó, và không chạm tập test (`B4_NO_TEST=1`).
 - **Sửa ở phần ghi nhật ký, không ở harness:** câu trả lời mang nhãn của lần gọi, bản ghi tự tách lần gọi phụ. Sau khi gán đúng nhãn cho lượt cũ: 64/64 lượt (MR, R, M, N, mỗi bản 16) phát lại không đổi.
 - Giai đoạn 2 tự dừng nếu dưới 90% lượt của harness gốc phát lại không đổi.
 - Lỗi này không ảnh hưởng kết quả I-69/I-70 (đo bằng lượt chạy đủ, không rẽ nhánh). Ở pipeline chính, đề bài cho coder đã yêu cầu ghi nhãn từ trước.
+
+## I-76 AGENT XÂY CÔNG CỤ TÌM KIẾM (nháp 2026-12-23, chưa đăng ký, chờ bàn với Gemini)
+
+**Chỗ pipeline chưa làm được.** Mọi bản tới nay chỉ sửa vòng lặp, lời nhắc và cách gọi công cụ. Công cụ tìm kiếm luôn là BM25 trả 5 tài liệu, mỗi tài liệu 2000 ký tự đầu. Không agent nào được
+đọc kho tài liệu trước, dựng dữ liệu phụ, hay viết công cụ mới.
+
+**Phép thử loại sớm** (`scripts/i76_tool_headroom.py`, chỉ train, không gọi model): 698 lượt đã lưu, 50 task, 4.930 truy vấn. Mỗi lượt lấy các truy vấn tới khi gặp tài liệu bằng chứng đầu tiên, giữ nguyên
+câu chữ, chỉ đổi công cụ. Tỉ lệ tính trung bình theo task.
+
+| Công cụ trả về | Lượt gặp tài liệu bằng chứng | Chênh (sai số chuẩn) | Trong các lượt vốn không gặp |
+|---|---|---|---|
+| BM25, 5 kết quả (hiện nay) | 40% | | 0% |
+| BM25, 10 / 20 / 50 kết quả | 48 / 54 / 65% | +8 (2) / +14 (3) / +25 (4) | 13 / 24 / 42% |
+| 5 kết quả, xếp lại theo đoạn khớp nhất trong 100 tài liệu đầu | 52% | +12 (4) | 32% |
+| 5 kết quả, bỏ tài liệu đã thấy | 44% | +4 (2) | 7% |
+| 5 kết quả, bỏ tài liệu đã thấy + trộn hai cách xếp hạng | 53% | +13 (3) | 24% |
+| như trên, 20 kết quả | 66% | +26 (4) | 44% |
+
+- Trong các lần gặp tài liệu bằng chứng, 52% có đoạn khớp nhất nằm sau khoảng 300 từ đầu, tức nhiều khả năng ngoài phần 2000 ký tự agent thấy (quy đổi từ sang ký tự là ước lượng).
+- Lượt bị cắt ở lần gặp đầu tiên của công cụ cũ, nên phép so nghiêng về phía công cụ cũ. Ngược lại, gặp tài liệu chưa phải là giải được, và truy vấn sau đó sẽ đổi theo kết quả mới: phải đo bằng lượt chạy thật.
+- **Các biến thể trên do tôi viết để đo khoảng trống. Không đưa chúng, số liệu này hay cách làm của chúng vào harness hay vào đề bài của agent.**
+
+**Thiết kế nháp.** Bắt đầu từ H0. Một agent được đọc kho tài liệu, công cụ gốc và các lượt train; nó viết dữ liệu phụ dựng một lần, công cụ và mô tả công cụ. Chấm hai tầng: (1) chạy lại truy vấn đã lưu trên công cụ
+mới, không tốn model, nên thử được rất nhiều bản; (2) lượt chạy thật trên train cho vài bản đầu. Công cụ chạy trong tiến trình không thấy nhãn, đáp án hay đề của task khác; lint chặn nội dung task. Tầng 1 học trên
+35 task, chọn trên 15 task còn lại, vì I-71 cho thấy điểm chấm riêng phần tìm dễ bị học thuộc.
+
+**Phải công khai:** tầng 1 dùng nhãn tài liệu bằng chứng của train, baseline không dùng; quyền viết công cụ là quyền mà B1, B2, B3 không có. Cần một nhánh đối chứng có cùng quyền viết công cụ nhưng không có tầng 1.
+**Phạm vi:** kho tài liệu cố định. AppWorld và TB2 cần dạng khác (hàm phụ trợ), chưa thiết kế.
+
+**Gần nhất trong tài liệu:** SearchWeaver (arXiv 2610.29250) để agent viết dữ liệu phụ, công cụ và hướng dẫn: BrowseComp-Plus 71,6 → 78,4 (800 câu test, 30 câu tối ưu, 10 bản, không có khoảng tin cậy); chỉ tối ưu lời nhắc: 75,6;
+chuyển sang model khác 60,9 → 73,9. Vậy ý "agent viết công cụ" không còn mới. Phần có thể mới: chấm công cụ bằng truy vấn đã lưu trước khi chạy thật, và nối với pipeline chính. HarnessFlow (2611.06254) tìm trên cả
+harness: hơn Meta-Harness 4,0 điểm trung bình sáu bộ nhưng chỉ 0,3 điểm trên BrowseComp-Plus (76,9 so với 76,6, trong sai số). Đọc bản HTML; phần phụ lục chưa kiểm chứng.
+
+### Các phép xác nhận sắp tới phát hiện được mức tăng bao nhiêu (tính từ phương sai của I-69, `scripts/i69_min_effect.py`)
+
+| Phép đo | Sai số chuẩn | Phải quan sát thấy ít nhất | Mức tăng thật để có 80% cơ hội đạt |
+|---|---|---|---|
+| Test sớm I-72 (100 task x 2, p < 0,0125) | 2,8 | 6,3 | 8,7 điểm |
+| Xác nhận I-72 (150 x 3, p < 0,0125) | 2,0 | 4,4 | 6,1 điểm |
+| Xác nhận I-73 (100 x 2, p < 0,025) | 2,8 | 5,5 | 7,9 điểm |
+
+Ước lượng dùng trung vị phương sai của 15 cặp harness ở trần 25; ở trần 100 có thể khác. Luật đã đăng ký giữ nguyên. Hệ quả: một bản hơn thật 4-5 điểm thường sẽ trượt test sớm, nên "không đạt" ở đó không có nghĩa là
+không có ích. Bài 2609.19799 (40 lần tìm x 200 vòng) cũng cho thấy so các cách tìm bằng một lần chạy có thể xếp sai thứ hạng: ủng hộ việc I-75 lặp lại tầng đầu với 3 hạt giống.
