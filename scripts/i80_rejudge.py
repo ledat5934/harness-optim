@@ -38,12 +38,16 @@ def commits(client, text):
     return m[-1] if m else "?"
 
 
-def measure(bench, host, have, out, lock, client):
+def runs_of(bench, host):
+    """The host's valid runs, so that rows judged on files another run had overwritten are left out of the report."""
+    return M.table_runs(bench).get(host, []) + [r for (m, _, _), r in M.clean(M.I.rows_of(M.WS / bench / "runs.jsonl")).items() if m == host]
+
+
+def measure(bench, host, have, out, lock, client, runs):
     ad = M.C.adapter(bench)
     src = M.stage(bench)
     h = hashlib.sha256(src.encode()).hexdigest()[:12]
     new = {r["key"]: r for r in M.I.rows_of(M.WS / bench / "answer.jsonl") if r["code"] == h and r["host"] == host}
-    runs = M.table_runs(bench).get(host, []) + [r for (m, _, _), r in M.clean(M.I.rows_of(M.WS / bench / "runs.jsonl")).items() if m == host]
     todo = []
     for r in runs:
         c = M.A.case(r, "finish")
@@ -68,10 +72,10 @@ def measure(bench, host, have, out, lock, client):
         list(ex.map(one, todo))
 
 
-def report(host, have):
+def report(host, have, paths=None):
     rows = collections.defaultdict(dict)
     for (h, path, side, i), r in have.items():
-        if h == host:
+        if h == host and (paths is None or path in paths):
             rows[path][side, i] = r
     n = len(rows)
     share = lambda f: sum(f(r) for r in rows.values()) / n
@@ -103,6 +107,7 @@ if __name__ == "__main__":
     out, lock, client = M.WS / bench / "rejudge.jsonl", threading.Lock(), M.I.Meter(M.I.MODEL)
     have = {tuple(r["k"]): r for r in M.I.rows_of(out)}
     for h in hosts:
-        measure(bench, h, have, out, lock, client)
-        report(h, have)
+        runs = runs_of(bench, h)
+        measure(bench, h, have, out, lock, client, runs)
+        report(h, have, {r["trajectory_path"] for r in runs})
     print("DONE rejudge", flush=True)

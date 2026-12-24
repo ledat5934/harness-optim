@@ -43,3 +43,8 @@ def test_the_last_named_verdict_is_read(J):
     client = lambda s: SimpleNamespace(chat=lambda *a, **k: SimpleNamespace(content=s))
     assert J.commits(client("Not NONE, so ONE"), "x") == "ONE"
     assert J.commits(client(""), "x") == "?"
+
+
+def test_rows_of_runs_that_are_no_longer_valid_are_left_out(J, capsys):
+    J.report("h", rows(J, False, True), {f"p{t}" for t in range(4)})
+    assert "h: 4 runs" in capsys.readouterr().out
