@@ -1357,6 +1357,8 @@ Số trên là số giữa chừng, chưa phải kết luận: chờ đủ bốn
 
 **18:14 UTC.** Bốn bản mới xong lượt đầu, mỗi bản 100 câu, chỉ để mô tả: H0 19, H0 + công cụ 29, DiffFork sau bước tỉa (`current`) 29, bản đó + công cụ 32. Chưa kết luận.
 
+**18:50 UTC.** Hai lượt mỗi bản (200 lượt chạy), chỉ để mô tả: H0 21,0%, H0 + công cụ 27,0%, `current` 29,5%, `current` + công cụ 35,0%. Khâu chốt mới có trên lượt đầu (100 lượt chạy): H0 + công cụ 32, `current` 31, `current` + công cụ 36. Còn lượt 3 và bản MR.
+
 ### I-76, điểm của phòng thí nghiệm có đoán được câu mới không (09:55 UTC 2026-12-24, chỉ train, không gọi mô hình; `scripts/i76_transfer.py`)
 Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 bản chậm hơn 1 giây mỗi lần gọi). Agent không được thấy các số này, luật I-76 không đổi.
 | Chỉ số | Công cụ gốc | 9 bản cuối của phiên 2 (t3–t11), câu đã học | cùng 9 bản, câu chưa thấy | Tương quan hạng đã học / chưa thấy (12 bản) |
