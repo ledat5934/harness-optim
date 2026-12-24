@@ -44,6 +44,18 @@ def search(query, state, corpus, data):
     assert T.Tool(src.replace("len(list(corpus.ids()))", "0"), CORPUS, f).data == {"n": 3}  # the stored data is read
 
 
+def test_a_tool_that_must_end_too_slow_is_given_up_early():
+    n, end = [0], lambda run: None
+
+    def ask(run, q):
+        n[0] += 1
+        return {"hits": [], "s": 2 * T.MEAN_S}
+    with pytest.raises(T.Dead, match="per call on average"):
+        T.replay(ask, end, [["q"] * 5] * 2, most=T.MEAN_S * 10)
+    assert n[0] == 6  # after 5 of 10 calls the average can still end at the limit
+    assert len(T.replay(lambda r, q: {"hits": [], "s": T.MEAN_S}, end, [["q"] * 5] * 2, most=T.MEAN_S * 10)) == 2
+
+
 def test_only_what_the_model_can_read_counts():
     mid = 'def search(query, state, corpus, data):\n    return [{"docid": d, "snippet": x * 3300} for d, x in zip("abc", "pqr")]\n'
     s, out = _score(mid)

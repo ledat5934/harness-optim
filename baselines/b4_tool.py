@@ -285,22 +285,29 @@ def render(hits) -> str:
     return json.dumps(hits, ensure_ascii=False, indent=1)
 
 
-def replay(ask, end, runs: list[list[str]], tag="") -> list[list[dict]]:
-    out = []
+def replay(ask, end, runs: list[list[str]], tag="", spent=None, most=float("inf")) -> list[list[dict]]:
+    """`spent`: seconds used so far, one number per call, shared by the processes; above `most` the tool is given up."""
+    out, spent = [], [] if spent is None else spent
     for i, qs in enumerate(runs):
-        out.append([ask(f"{tag}{i}", q) for q in qs])
+        out.append([])
+        for q in qs:
+            out[-1].append(ask(f"{tag}{i}", q))
+            spent.append(out[-1][-1].get("s", 0))
+            if sum(spent) > most:
+                raise Dead(f"more than {MEAN_S} s per call on average")
         end(f"{tag}{i}")
     return out
 
 
 def replay_procs(src: str, runs: list[list[str]], n=2, cache=True) -> list[list[dict]]:
-    """`replay` in `n` processes; the first one prepares, the others read what it stored."""
+    """`replay` in `n` processes; the first one prepares, the others read what it stored. Stops as soon as the time already used means
+    that the average over all calls must end above MEAN_S."""
     first = Proc(src, cache)
-    procs = [first]
+    procs, spent, most = [first], [], MEAN_S * sum(map(len, runs))
     try:
         procs += [Proc(src, cache) for _ in range(min(n, len(runs)) - 1)]
         with ThreadPoolExecutor(len(procs)) as ex:
-            parts = list(ex.map(lambda j: replay(procs[j].ask, procs[j].end, runs[j::len(procs)], f"{j}_"), range(len(procs))))
+            parts = list(ex.map(lambda j: replay(procs[j].ask, procs[j].end, runs[j::len(procs)], f"{j}_", spent, most), range(len(procs))))
     finally:
         for p in procs:
             p.close()
