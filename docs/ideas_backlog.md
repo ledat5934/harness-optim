@@ -1473,3 +1473,14 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 
 **Dựng lại lượt cũ (20:17 UTC, 535 lượt train AppWorld, 31 phút, không gọi mô hình).** Điểm chấm khớp ở cả 535 lượt. Có 516 lượt khớp cả từng kết quả công cụ và được dùng, trong đó 66 lượt trượt: H0 149/150 (35 trượt), harness cuối 94/100 (6 trượt), các bản trên đường đi 273/285 (25 trượt). Task cho agent: 35 (20 task có lượt trượt); giấu: 15 (8 task có lượt trượt).
 **Sửa luật trước phiên đầu (20:2x UTC):** nâng số lượt đúng mỗi lần thử từ 24 lên 60. Lượt đúng chiếm 85% nên làm hỏng 1 trên 24 lượt đã trừ 3,6 điểm, còn sửa được 1 trên 40 lượt trượt chỉ cộng 0,4 điểm; với 24 lượt thì sai số át hết tín hiệu.
+
+**Kiểm tra máy đo (20:26 UTC, không gọi mô hình).** Chạy trọn một lần thử với khâu "giả dược" chỉ in số 1: 100/100 lượt không đổi kết quả, 5,9 phút. Vậy mọi thay đổi đo được về sau là do khâu cuối.
+
+### I-83 trên Terminal-Bench 2 (đăng ký 20:5x UTC 2026-12-24, trước phiên agent đầu tiên trên TB2)
+- **Dựng lại được:** 58 lượt train của 13 task có sẵn image: 57 lượt đúng điểm chấm cũ; 93% kết quả lệnh giống hệt (phần khác là thời gian chạy, kích thước tệp). Vì đây là máy thật nên trên TB2 chỉ đòi **đúng điểm chấm**, không đòi giống từng kết quả. Đồng hồ của task được đặt lại đúng thời gian mà lượt cũ đã dùng, nên khâu cuối không được thêm giờ.
+- **Vật liệu:** 32 trong 38 task train (6 task còn lại có image quá lớn so với ổ đĩa), 149 lượt đã lưu, 76 lượt trượt. Task và lượt đều là train.
+- **Mỗi lần thử:** 30 lượt trượt và 24 lượt đúng (trên TB2 hai nhóm gần bằng nhau). Còn lại như AppWorld: 3 phiên × 8 lần, 70/30 task, 2 bản mỗi phiên, chọn theo mức tăng trung bình ở cuối mọi lượt train của H0 và của harness cuối.
+- Người chấm của TB2 chỉ cho biết số kiểm tra đạt và trượt, không cho nội dung; agent cũng chỉ thấy vậy.
+- **Đo một lần:** TB2 chỉ còn 8 task chưa dùng nên không có bước xác nhận riêng. Bản thắng chạy ở cuối 8 lượt test đã lưu của harness cuối (lượt 2–9, 33 task, 264 lượt, trung bình 44,3%). **GO** nếu p một phía ≤ 0,025. Lượt 1 và 10 không dùng vì thiếu tệp lượt chạy.
+- AppWorld: lệnh `test` dùng 5 lượt test đã lưu (495 lượt, 83,8%) và chỉ chạy sau khi có kết luận của bước xác nhận.
+

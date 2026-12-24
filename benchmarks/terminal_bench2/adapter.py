@@ -295,6 +295,11 @@ class TB2Env:
         retries, concurrency slots: llm.provider_waited) in this thread since reset."""
         return time.time() - (self.t0 or time.time()) - (llm.provider_waited() - getattr(self, "w0", 0.0))
 
+    def set_elapsed(self, seconds: float) -> None:
+        """A stored run brought back by executing its commands again (no model call) goes on at the time the stored run had used."""
+        if self.elapsed() < seconds < self.agent_timeout:
+            self.t0 -= seconds - self.elapsed()
+
     def step(self, tool: str, args: dict) -> StepResult:
         elapsed = self.elapsed()
         if elapsed > self.agent_timeout:

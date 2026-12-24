@@ -157,12 +157,15 @@ class Reopen:
     def run(self, task, env, llm, rec):
         from baselines.b4_diff import volatile_norm
         from h0.protocols import LoopOutcome
-        old, same = saved_steps(json.loads(Path(self.path).read_text(encoding="utf-8"))["events"]), 0
+        traj = json.loads(Path(self.path).read_text(encoding="utf-8"))
+        old, same = saved_steps(traj["events"]), 0
         for s in old:
             r = env.step(s["tool"], s["args"])
             same += volatile_norm(str(r.observation)) == volatile_norm(s["text"])
             s["text"], s["ended"] = r.observation, bool(r.done)
             rec.step(s["tool"], s["args"], r.observation)
+        info = traj.get("eval_info") or {}
+        getattr(env, "set_elapsed", lambda s: None)(info.get("agent_s") or info.get("agent_wall_s") or 0)  # the clock of the stored run
         fin = getattr(task, "finish_tool", "") or None
         meta = {"steps": len(old), "same": same, "ended": bool(old and old[-1]["ended"])}
         if self.src:

@@ -162,3 +162,11 @@ def test_tasks_with_wrong_runs_are_on_both_sides():
     cases = {f"{t}{j}": {"task": t, "ok": not (t in "abc" and j == 0), "kind": "kept"} for t in "abcdefghij" for j in range(2)}
     d = M.divide(cases)
     assert len(d["fit"]) == 7 and not d["fit"] & d["select"] and len(d["fit"] & set("abc")) == 2
+
+
+def test_who_ended_a_run_and_what_counts_as_brought_back():
+    import i83_run as M
+    t = lambda how, fin: {"outcome": {"stopped": how}, "events": [{"type": "task", "finish_tool": fin}]}
+    assert [M.by_agent(t(*x)) for x in [("finish", "finish"), ("no_progress", "finish"), ("done", None), ("done", "finish"), ("max_steps", None)]] == [True, True, True, False, False]
+    r = {"same": 3, "steps": 4, "ok": True, "before": True}
+    assert not M.Lab.good(r) and M.Lab.good(r, False) and not M.Lab.good({**r, "ok": False}, False) and M.Lab.good({**r, "same": 4})
