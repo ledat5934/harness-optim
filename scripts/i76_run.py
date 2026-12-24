@@ -220,6 +220,26 @@ def confirm(bench):
     print("DONE confirm", flush=True)
 
 
+def earlier(bench, base):
+    """task -> how many of the two earlier runs of a harness (I-69 and I-71 confirmations, made before this search) solved it."""
+    n = collections.Counter({t: 0 for t in confirm_ids(bench)[1]})
+    for f in ("i69", "i71"):
+        for r in I.rows_of(C.ROOT / "results" / f / bench / "confirm.jsonl"):
+            if r["method"] == base:
+                n[r["task_id"]] += bool(r["success"])
+    return dict(n)
+
+
+def by_history(d: dict, solved: dict) -> list:
+    """Description only, no test: the mean gain where earlier runs of the base harness never / at least once solved the task.
+    The split uses earlier runs, not the runs being compared: those would put every lucky or unlucky run in the favourable group."""
+    out = []
+    for name, ok in (("never solved in the earlier runs", False), ("solved at least once", True)):
+        x = [v for t, v in d.items() if bool(solved[t]) == ok]
+        out.append((name, len(x), sum(x) / max(1, len(x)), sum(x) / max(1, len(d))))
+    return out
+
+
 def analyse(bench):
     """One-sided sign-flip test on the task means; Holm over the two registered comparisons."""
     rs, ids = I.rows_of(WS / bench / "confirm.jsonl"), confirm_ids(bench)[1]
@@ -237,6 +257,8 @@ def analyse(bench):
     rng, res = random.Random(0), []
     for a, b in (("current+tool", "current"), ("H0+tool", "H0")):
         d = [sum(t[a][i]) / CONFIRM_ROLLS - sum(t[b][i]) / CONFIRM_ROLLS for i in ids]
+        for name, n_, mean, part_ in by_history(dict(zip(ids, d)), earlier(bench, b)):
+            print(f"  {a} - {b}, tasks {name} ({n_}): {mean:+.1%} there, {part_:+.1%} of the whole difference")
         obs = sum(d)
         p = (1 + sum(sum(x if rng.random() < .5 else -x for x in d) >= obs - 1e-9 for _ in range(20000))) / 20001
         bs = sorted(sum(rng.choices(d, k=len(d))) / len(d) for _ in range(5000))

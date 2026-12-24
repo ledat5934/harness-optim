@@ -1221,6 +1221,10 @@ không nêu biến thể nào, kết quả nào hay cơ chế nào trong đó (c
 **Sửa cách chạy (05:20 UTC 2026-12-24, luật không đổi):** một công cụ chậm hơn mức 3 giây mỗi lần gọi vốn bị từ chối, nhưng chỉ sau khi chạy hết mọi truy vấn (một công cụ đã chạy 100 phút). Nay dừng ngay khi thời gian đã dùng cho thấy
 trung bình chắc chắn vượt mức. Phiên của agent chạy tiếp từ chỗ đã lưu.
 
+**Thêm một bảng mô tả khi phân tích (08:1x UTC 2026-12-24, trước mọi lượt chạy đầy đủ; không thêm phép kiểm định, không đổi luật GO):** mức tăng được tách theo task mà
+bản nền chưa bao giờ giải được và task đã từng giải được. Nhóm được chia bằng 2 lượt cũ của bản nền ở phép xác nhận I-69/I-71, không bằng các lượt đang so: chia bằng chính các lượt đang so thì nhóm
+"chưa bao giờ" luôn trông như có tăng. Cỡ nhóm: H0 236 chưa bao giờ, 64 đã từng; hiện tại 203 và 97. Mục đích: biết công cụ mở ra task mới hay chỉ làm chắc hơn các task vốn làm được lúc được lúc không.
+
 ## I-77 AGENT VIẾT KHÂU CHỐT ĐÁP ÁN (đăng ký 03:3x UTC 2026-12-24, trước phiên agent đầu tiên)
 **Vì sao.** I-76 nhắm vào lượt chưa từng gặp đáp án. Đếm trên lượt train cho thấy còn một chỗ mất khác: đáp án đúng đã nằm trong kết quả tìm kiếm mà lượt vẫn trả lời sai (12% lượt của H0, 19% lượt của harness hiện tại;
 số đúng tương ứng 17% và 24%). Pipeline hiện chưa có bước nào tách riêng hai chỗ mất này.

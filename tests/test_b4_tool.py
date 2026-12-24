@@ -149,3 +149,12 @@ def test_session_counts_only_measured_tools_and_resumes(tmp_path):
 @pytest.mark.parametrize("word", ["passage", "rerank", "chunk", "already seen", "embedding", "synonym", "stem", "expansion", "window"])
 def test_prompt_names_no_mechanism(word):
     assert word not in T.PROMPT.lower()
+
+
+def test_gain_is_split_by_earlier_runs_and_the_parts_add_up(monkeypatch):
+    monkeypatch.syspath_prepend(str(C.ROOT / "scripts"))
+    import i76_run as R
+    d, solved = {"a": 1.0, "b": 0.0, "c": -0.5, "d": 0.5}, {"a": 0, "b": 0, "c": 2, "d": 1}
+    never, once = R.by_history(d, solved)
+    assert never[1:] == (2, 0.5, 0.25) and once[1:] == (2, 0.0, 0.0)
+    assert abs(never[3] + once[3] - sum(d.values()) / 4) < 1e-9
