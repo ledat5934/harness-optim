@@ -1245,6 +1245,10 @@ khâu mới có thêm tối đa 20 lần gọi mô hình ngoài giới hạn c�
 **Sửa lỗi trong lúc chạy (03:41 UTC, trước lần chọn nào):** mã của agent có thể tự bắt lỗi, nên khi cổng gọi từ chối, lượt đó sẽ bị ghi thành "giữ nguyên bản nháp". Bộ chấm nay báo lỗi của cổng dù mã của agent đã nuốt nó, và lượt được
 chạy lại. Kiểm tra 649 dòng đã ghi: không dòng nào dính lỗi này. Phiên của agent chạy tiếp từ chỗ đã lưu, kết quả cũ giữ nguyên.
 
+**Sự cố vận hành (07:08 UTC 2026-12-24).** Trong lúc chờ phiên hạn mức mở lại, cổng thử sang hai tài khoản đã bị đăng xuất
+và trả lỗi 401; sau 30 lần chờ, tiến trình lab của I-77 dừng. Không có lượt đo nào bị ghi sai (vẫn 649 dòng). Cả lab I-76 và
+I-77 được chạy lại từ trạng thái đã lưu, với giới hạn chờ dài hơn (`LLM_AUTH_WAIT_MAX_N=900`). Luật và số lượt thử không đổi.
+
 ## I-78 AGENT LẬP BẢN ĐỒ CHỖ MẤT ĐIỂM (nháp 2026-12-24, chưa đăng ký, bàn với Gemini ở vòng 52)
 **Vấn đề.** Ở I-76 và I-77, chính tôi đếm lượt train rồi chọn nơi mở phòng thí nghiệm. Bước chọn đó là việc của pipeline mà pipeline chưa làm được, và phải ghi chú khi báo cáo. I-78 để pipeline tự làm.
 
