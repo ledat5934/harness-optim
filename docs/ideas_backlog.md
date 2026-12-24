@@ -1326,3 +1326,6 @@ phép xác nhận trên 300 câu.
 **Thứ tự hạn mức.** Phòng thí nghiệm I-77 và I-76 chạy nốt (rẻ), rồi tới I-80. `choose` của I-77, I-78, lượt chạy đầy đủ của I-76 và test sớm I-72 chờ I-80 xong.
 
 **Phải nói khi báo cáo:** như I-76 và I-77 (hướng do tôi chọn, có dùng nhãn train, B1–B3 không có quyền viết công cụ, khâu chốt thêm lần gọi mô hình).
+
+**Bản công cụ đã chốt (09:13 UTC 2026-12-24, trước mọi lượt test):** `s2t9`. Trên 35 câu học: gặp tài liệu bằng chứng 46,1% → 58,9%, đáp án có trong phần đọc được 26,4% → 30,0%. Trên 15 câu agent chưa thấy: gặp tài liệu 22,5% → 32,5%, nhưng đáp án
+trong phần đọc được **giảm** 10,8% → 2,5%. Tổng hai điểm (33,3 → 35,0) vẫn hơn công cụ gốc nên qua được bước kiểm đã đăng ký, chỉ qua sát nút.
