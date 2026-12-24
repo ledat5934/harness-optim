@@ -1272,3 +1272,20 @@ nên đây cũng là phép thử xem ý tưởng có ra khỏi được bài tì
 - **Luật:** một phiên "giữ được" nếu ít nhất nửa số mốc hợp lệ vẫn hợp lệ trên task giữ lại. Một benchmark "rõ" nếu 4/5 phiên giữ được và 4/5 phiên nêu cùng một phần đứng đầu. **GO** nếu ít nhất 2/3 benchmark rõ. Khi đó mới nối vào các phòng thí nghiệm.
 - **Hạn chế biết trước:** chỉ 8 (BrowseComp-Plus), 19 (AppWorld), 7 (TB2) task của agent có cả lượt đúng lẫn sai, nên phép kiểm yếu ở hai bài. Bản đồ rỗng dồn hết vào "bước cuối", nên đồng thuận về "bước cuối" chỉ có nghĩa khi phiên giữ được mốc.
   Tôi đã thử máy đo bằng một mốc tự viết trên BrowseComp-Plus (đáp án có trong kết quả tìm kiếm): hợp lệ ở cả hai tập. Mốc đó không có trong đề bài của agent.
+
+### Tài liệu gần nhất cho I-76, I-77, I-78 (đọc 05:4x UTC 2026-12-24)
+Bản HTML bị cắt khi đọc; chỗ ghi (*) đã được đối chiếu với toàn văn, còn lại lấy từ bản tóm của trình đọc và phải kiểm trước khi trích.
+- **Self-Index (2609.19656), gần I-76 nhất về kết quả** (*): chỉ viết lại khoá chỉ mục của tài liệu, giữ nguyên agent, trên BrowseComp-Plus đủ câu. Với BM25: GPT-5.4-nano 36,5 lên 64,9; GPT-OSS-120B 31,1 lên 58,9; Gemini-3.7-Flash 61,9 lên 76,0.
+  Làm giàu cả kho một lượt (SPIKE) chỉ lên 47,6 với GPT-5.4-nano. Nghĩa là phần tìm kiếm còn khoảng trống rất lớn, đúng chỗ I-76 nhắm. Khác I-76: LLM viết lại chỉ mục theo truy vấn tự sinh, không viết chương trình, không ghép với tối ưu harness;
+  không thấy lặp lại hay khoảng tin cậy cho BrowseComp-Plus.
+- **AT-AT (2610.34679)**: agent viết lại mã và mô tả công cụ từ lượt đã lưu, chấm bằng chạy lại. Telecom +7,3 (p 0,003), hai miền còn lại không rõ. Không có bài tìm kiếm, không ghép với sửa vòng lặp.
+- **2611.30243 (I-77)**: đoạn chứa đáp án đưa thẳng vào ngữ cảnh mà mô hình vẫn thường trả lời sai hoặc không trả lời. Bài đo hiện tượng, không thấy thử khâu sửa cuối lượt nào ngoài bước xin lại câu trả lời.
+- **2610.27889 (mọi thí nghiệm)**: tối ưu harness chủ yếu làm câu "lúc được lúc không" thành "luôn được", ít mở ra câu chưa từng giải. Nên báo thêm: phần tăng đến từ câu H0 từng giải được hay từ câu H0 chưa bao giờ giải.
+- **2610.37276 (I-78)**: chia ngân sách chấm giữa lúc tìm và lúc chọn, không chia theo phần của harness. Chưa thấy bài nào cho agent viết mốc rồi kiểm mốc bằng kết quả đúng/sai để chọn phần cần sửa. HarnessCompass (2608.01918) gán nguyên nhân bằng lời của LLM.
+
+## I-79 CÔNG CỤ ĐƯỢC PHÉP GỌI MÔ HÌNH (nháp 2026-12-24, chưa đăng ký, chỉ làm sau khi I-76 có kết quả)
+Ở I-76 công cụ chỉ là mã thuần. Self-Index cho thấy phần LLM làm trong khâu tìm có thể đáng nhiều điểm hơn. I-79 giữ nguyên phòng thí nghiệm I-76, chỉ thêm quyền: công cụ được gọi mô hình cố định, có giới hạn số lần mỗi truy vấn. Dùng quyền đó
+làm gì là việc của agent.
+- **Đối chứng:** bản thắng của I-76 (cùng phòng thí nghiệm, không có quyền gọi mô hình), để biết quyền này đáng bao nhiêu.
+- **Giới hạn thực tế:** kho có 100.195 tài liệu nên gọi mô hình cho cả kho là quá hạn mức; chỉ gọi lúc truy vấn. Chấm tầng 1 cũng tốn lượt gọi, nên phải dùng ít truy vấn hơn (khoảng 500) và ít lần chấm hơn (6). Con số chốt khi biết I-76 dùng bao nhiêu.
+- **Hỏi Gemini:** số lần gọi trong công cụ có làm so sánh "25 lần gọi công cụ" mất công bằng không, và phải báo thế nào.
