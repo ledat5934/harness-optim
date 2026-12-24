@@ -35,13 +35,14 @@ from baselines import common as C  # noqa: E402
 WS = Path(os.environ.get("I83_WS", C.ROOT / "results" / "i83"))
 WORKERS = int(os.environ.get("I83_WORKERS", "6"))  # of one session
 SESSIONS, TRIALS, SEED = 3, int(os.environ.get("I83_TRIALS", "8")), 83
-SAMPLE = {"failed": 40, "kept": 24}  # stored runs per trial
+SAMPLE = {"failed": 40, "kept": 60}  # stored runs per trial; right runs weigh about six times as much, so the error of their share matters more
 FIRST, PER_SESSION, ALPHA, CONFIRM_ROLLS, N_CONFIRM = 6, 2, 0.025, 2, 250
 MED = C.ROOT / "results/medium_luna6low"
 # the main pipeline: its final harness, and the files with complete training runs of the harnesses it held on the way there
 MAIN = {"appworld": (MED / "runs/b4v8i/appworld/final.json", MED / "b4v8i_appworld.jsonl")}
 BY_HAND = "end_giveup"  # runs of a harness with a rule written by a person (v13) are not material for the pipeline
 _lock = threading.Lock()
+SEATS = threading.BoundedSemaphore(int(os.environ.get("I83_SEATS", "6")))  # AppWorld processes of all sessions together (0.7 GB each)
 
 
 def current(bench) -> Path:
@@ -85,8 +86,9 @@ class Forks:
                 from baselines import episode_proc as EP
                 at = slots.get()
                 try:
-                    return k, EP.run({"kind": "episode", "bench": self.bench, "split": self.split, "task_id": task, "root": "", "run_tag": tag,
-                                      "client": EP.client_spec(self.client), "reopen": {"path": k, "src": src}}, at)
+                    with SEATS:
+                        return k, EP.run({"kind": "episode", "bench": self.bench, "split": self.split, "task_id": task, "root": "", "run_tag": tag,
+                                          "client": EP.client_spec(self.client), "reopen": {"path": k, "src": src}}, at)
                 finally:
                     slots.put(at)
             again = CL.Reopen(k, src)
@@ -211,7 +213,7 @@ class Lab:
         self.linter = P.B.Linter(sorted({c["task_text"] for c in self.pool.values()}), self.ids, names)
         limit = max(int(e.get("max_steps") or 0) for ev in events for e in ev if e["type"] == "task")
         fit = {k: c for k, c in self.pool.items() if c["task"] in self.part["fit"]}
-        self.ctx = {"tools": "\n".join(f"  {t['function']['name']}({', '.join(t['function']['parameters'].get('properties', {}))}): {t['function']['description']}" for t in ad.TOOLS),
+        self.ctx = {"tools": G.mask("\n".join(f"  {t['function']['name']}({', '.join(t['function']['parameters'].get('properties', {}))}): {t['function']['description']}" for t in ad.TOOLS)),
                     "guidance": G.mask(ad.GUIDANCE), "losses": CL.losses(fit, limit), "max_literal": G.MAX_LITERAL, "imports": ", ".join(sorted(P.IMPORTS)),
                     "n_fit": len(self.part["fit"]), "extra": ""}
         return self

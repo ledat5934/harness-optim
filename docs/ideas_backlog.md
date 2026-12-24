@@ -1462,7 +1462,7 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 
 **Luật, benchmark đầu tiên là AppWorld:**
 1. Vật liệu: lượt train của H0 và của các harness mà pipeline chính từng giữ (bỏ các lượt của `end_giveup`, vì luật đó do người viết). 70% task cho agent, 30% giấu, chia riêng nhóm task có lượt trượt.
-2. 3 phiên, mỗi phiên 8 lần thử, mỗi lần 40 lượt trượt và 24 lượt đúng. Điểm = tỉ lệ đúng khi hai nhóm có cỡ tự nhiên. Mỗi phiên đưa 2 bản đi tiếp nếu hơn "không làm gì" cả trên task đã học lẫn task giấu.
+2. 3 phiên, mỗi phiên 8 lần thử, mỗi lần 40 lượt trượt và 60 lượt đúng. Điểm = tỉ lệ đúng khi hai nhóm có cỡ tự nhiên. Mỗi phiên đưa 2 bản đi tiếp nếu hơn "không làm gì" cả trên task đã học lẫn task giấu.
 3. Chọn: chạy các bản còn lại ở cuối mọi lượt train của H0 và của harness cuối; bản có mức tăng trung bình lớn nhất thắng, phải trên 0.
 4. **Xác nhận một lần:** harness cuối của pipeline chính chạy mới trên 250 task chưa dùng (mọi task train, dev, test_normal ngoài các tập của dự án, thêm task test_challenge chọn ngẫu nhiên cho đủ 250), 2 lượt; khâu mới chạy ở cuối chính các lượt đó. Lượt không dựng lại được tính là không đổi. **GO** nếu p một phía ≤ 0,025.
 5. Nếu GO: chạy khâu mới ở cuối 5 lượt test đã lưu của DiffFork trên 99 task test chính thức (cách ghép cặp của I-80 phần 1), báo cáo dù ra sao. Nội dung task test không được in hay xem.
@@ -1470,3 +1470,6 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 **Phải nói khi báo cáo:** chỗ mở phòng thí nghiệm (cuối lượt) do tôi chọn sau khi đếm lượt train, chưa phải pipeline tự chọn (đó là việc của I-78). Agent được xem các kiểm tra bị trượt của **task train**; B1, B2, B3 chỉ được biết đúng/sai. Bản v12 cũ (end review) là luật viết tay và đã bị loại; ở đây nội dung do agent viết.
 **Đã kiểm tra trước khi chạy:** môi trường AppWorld vẫn dùng được sau khi nộp và lần nộp sau thay lần trước (thử trên một lượt train bằng đoạn mã thử, không đưa cho agent). 9 kiểm thử mới; toàn bộ 533 kiểm thử qua.
 **Hỏi Gemini (Q88).**
+
+**Dựng lại lượt cũ (20:17 UTC, 535 lượt train AppWorld, 31 phút, không gọi mô hình).** Điểm chấm khớp ở cả 535 lượt. Có 516 lượt khớp cả từng kết quả công cụ và được dùng, trong đó 66 lượt trượt: H0 149/150 (35 trượt), harness cuối 94/100 (6 trượt), các bản trên đường đi 273/285 (25 trượt). Task cho agent: 35 (20 task có lượt trượt); giấu: 15 (8 task có lượt trượt).
+**Sửa luật trước phiên đầu (20:2x UTC):** nâng số lượt đúng mỗi lần thử từ 24 lên 60. Lượt đúng chiếm 85% nên làm hỏng 1 trên 24 lượt đã trừ 3,6 điểm, còn sửa được 1 trên 40 lượt trượt chỉ cộng 0,4 điểm; với 24 lượt thì sai số át hết tín hiệu.
