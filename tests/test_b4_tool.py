@@ -1,24 +1,34 @@
-"""I-76 tier 1: a search tool scored on stored queries (baselines/b4_tool.py)."""
+"""I-76: a search tool written by an agent, scored on stored queries and run inside a harness (baselines/b4_tool.py)."""
+import json
+import types
+
+import pytest
+
+from baselines import b4_bigmove as G
 from baselines import b4_tool as T
+from baselines import common as C
+from benchmarks.common import StepResult, TaskSpec
 
 DOCS = {"a": "x" * 500, "b": "y" * 3000 + " blue whale", "c": "short"}
 CORPUS = T.Corpus(lambda q, k=5: [(d, 1.0) for d in q.split() if d in DOCS][:k], DOCS.get, lambda: iter(DOCS))
 RUNS = [{"task": "1", "queries": ["a", "a b"]}, {"task": "1", "queries": ["a"]}, {"task": "2", "queries": ["c"]}]
-EV = {"1": {"b"}, "2": {"c"}}
+EV, SHORT = {"1": ["b"], "2": ["c"]}, {"b": 3011, "c": 5}
+IMPORTS = {"re", "math", "collections"}
 
 
-def _score(src, **k):
-    shown = list(T.serve(src, CORPUS, [r["queries"] for r in RUNS]))
-    return T.score(RUNS, shown, EV, {"1": "Blue Whale", "2": "nothing here"}, **k), shown
+def _score(src, short=SHORT):
+    t = T.Tool(src, CORPUS)
+    out = T.replay(t.ask, t.end, [r["queries"] for r in RUNS])
+    return T.score(RUNS, out, EV, {"1": "Blue Whale", "2": "nothing here"}, short), out
 
 
 def test_original_tool_is_scored_by_task():
-    s, _ = _score(T.BASE, length=lambda d: len(DOCS[d]))
-    assert (s["met"], s["by_task"], s["answer_shown"], s["errors"]) == (0.75, {"1": 0.5, "2": 1.0}, 0.0, 0.0)
-    assert _score(T.BASE)[0]["by_task"]["2"] == 0  # a five-character snippet counts only when it is the whole document
+    s, _ = _score(T.BASE)
+    assert (s["met"], s["by_task"], s["answer"], s["errors"]) == (0.75, {"1": 0.5, "2": 1.0}, 0.0, 0.0)
+    assert _score(T.BASE, {})[0]["by_task"]["2"] == 0  # a five-character snippet counts only when it is the whole document
 
 
-def test_state_lives_for_one_run_and_prepare_runs_once():
+def test_state_lives_for_one_run_and_prepare_runs_once(tmp_path):
     src = '''def prepare(corpus):
     return {"n": len(list(corpus.ids()))}
 
@@ -26,23 +36,104 @@ def search(query, state, corpus, data):
     state["k"] = state.get("k", 0) + 1
     return [{"docid": "b", "snippet": f"{state['k']} {data['n']}" + corpus.text("b")[-300:]}]
 '''
-    s, shown = _score(src)
-    assert [[o["hits"][0]["snippet"][:3] for o in r] for r in shown] == [["1 3", "2 3"], ["1 3"], ["1 3"]]
-    assert s["answer_shown"] == 0.5 and s["met_in_3"] == 0.5
+    s, out = _score(src)
+    assert [[o["hits"][0]["snippet"][:3] for o in r] for r in out] == [["1 3", "2 3"], ["1 3"], ["1 3"]]
+    assert s["answer"] == 0.5 and s["met_in_3"] == 0.5
+    f = tmp_path / "d" / "x.pkl"
+    T.Tool(src, CORPUS, f)
+    assert T.Tool(src.replace("len(list(corpus.ids()))", "0"), CORPUS, f).data == {"n": 3}  # the stored data is read
 
 
-def test_output_is_bounded_and_errors_count_as_nothing_shown():
+def test_only_what_the_model_can_read_counts():
+    mid = 'def search(query, state, corpus, data):\n    return [{"docid": d, "snippet": x * 3300} for d, x in zip("abc", "pqr")]\n'
+    s, out = _score(mid)
+    ids, text = T.shown(out[0][0]["hits"])
+    assert [len(h["snippet"]) for h in out[0][0]["hits"]] == [3300, 3300, 3300] and ids == {"a", "b", "c"} and "truncated" in text
+    five = [{"docid": str(i), "score": 1.5, "snippet": f"{i}" * 2000} for i in range(1, 6)]  # the size of the original tool's results
+    assert T.shown(five)[0] == {"1", "2", "4", "5"}  # the third is cut out of the middle
     flood = 'def search(query, state, corpus, data):\n    return [{"docid": d, "snippet": "z" * 6000} for d in "acb"]\n'
-    s, shown = _score(flood)
-    assert [len(h["snippet"]) for h in shown[0][0]["hits"]] == [6000, 4000] and s["by_task"] == {"1": 0.0, "2": 1.0}
+    s, out = _score(flood)
+    assert [len(h["snippet"]) for h in out[0][0]["hits"]] == [6000, 4000] and s["by_task"] == {"1": 0.0, "2": 1.0}
+
+
+def test_errors_show_nothing():
     s, _ = _score("def search(query, state, corpus, data):\n    return 1 / 0\n")
-    assert s["errors"] == 1.0 and s["met"] == 0
+    assert s["errors"] == 1.0 and s["met"] == 0 and "ZeroDivision" in s["error"]
 
 
 def test_check():
-    assert T.check(T.BASE) == ""
-    assert "syntax" in T.check("def search(:")
-    assert "underscores" in T.check(T.BASE + "x = ().__class__\n")
-    assert "private" in T.check(T.BASE + "def f(c):\n    return c._s\n")
-    assert "define" in T.check("x = 1\n")
-    assert T.check(T.BASE, lambda s: "leak") == "leak"
+    ok = lambda src, **k: T.check(src, IMPORTS, **k)
+    assert ok(T.BASE) == ""
+    assert "syntax" in ok("def search(:")
+    assert "not allowed" in ok(T.BASE + "x = ().__class__\n")
+    assert "not allowed" in ok(T.BASE + "def f(c):\n    return c._s\n")
+    assert "not allowed" in ok("import os\n" + T.BASE)
+    assert "not allowed" in ok("def search(q, s, c, d):\n    return open('x')\n")
+    assert "define" in ok("x = 1\n")
+    assert ok(T.BASE, lint=lambda s: "leak") == "leak"
+    assert "document" in ok(T.BASE + "X = {'48121'}\n", docids=["48121"])
+    assert "800" in ok(T.BASE + f"DESCRIPTION = {'d' * 900!r}\n")
+    assert T.description("DESCRIPTION = ('a '\n 'b')\n" + T.BASE) == "a b"
+
+
+class _Env:
+    def __init__(self):
+        self.calls = []
+
+    def step(self, tool, args):
+        self.calls.append(tool)
+        return StepResult("original", done=tool == "finish")
+
+
+def test_harness_with_a_tool(tmp_path, monkeypatch):
+    src = 'DESCRIPTION = "new words"\ndef search(query, state, corpus, data):\n    state["n"] = 1 + state.get("n", 0)\n' \
+          '    return [{"docid": "a", "snippet": f"{state[\'n\']} {1 / (query != \'bad\')}"}]\n'
+    root = T.root_of(src, tmp_path / "r", C.H0_ROOT)
+    assert C.tree_hash(root) != C.tree_hash(C.H0_ROOT)
+    assert (C.new_candidate(tmp_path / "child", root) / T.FILE).read_text() == src  # a harness built from it keeps the tool
+    tool = T.Tool(src, CORPUS)
+    monkeypatch.setattr(T, "live", lambda s: types.SimpleNamespace(ask=tool.ask))
+    seen = []
+
+    class H:
+        last = types.SimpleNamespace(meta={})
+        def run(self, task, env, llm, rec):
+            seen.append(task.tools[0]["function"]["description"])
+            seen.extend(env.step(t, a).observation for t, a in (("search", {"query": "x"}), ("search", {"query": "bad"}), ("search", {"query": "y"}),
+                                                                ("get_document", {"docid": "a"}), ("search", {"query": "z"})))
+    g, env = G.Guarded(root), _Env()
+    g.h = types.SimpleNamespace(root=root, run=H().run, last=H.last)
+    fn = {"type": "function", "function": {"name": "search", "description": "old", "parameters": {}}}
+    task = TaskSpec(task_id="t", benchmark="b", instruction="i", initial_observation="", tools=[fn], guidance="", finish_tool="finish", max_steps=4)
+    g.run(task, env, types.SimpleNamespace(), None)
+    assert seen[0] == "new words" and fn["function"]["description"] == "old"
+    assert json.loads(seen[1]) == [{"docid": "a", "snippet": "1 1.0"}] and seen[2] == "original" and '"3 1.0"' in seen[3]
+    assert "budget" in seen[5] and env.calls == ["search", "get_document"]  # the raised call fell back; the fifth call was refused
+    assert g.last.meta["limits"] == {"actions": 4, "refused": 1, "calls": 0, "tokens": 0, "tool_calls": 3, "tool_errors": 1}
+
+
+def test_session_counts_only_measured_tools_and_resumes(tmp_path):
+    code = T.BASE
+    call = lambda i, n, **a: {"id": str(i), "function": {"name": n, "arguments": json.dumps(a)}}
+    replies = [[call(1, "run_code", code="print(1)")], [call(2, "score_tool", name="a", idea="b", code="x = 1")],
+               [call(3, "score_tool", name="a", idea="b", code=code)], None, [call(4, "score_tool", name="c", idea="d", code=code)], None]
+
+    class Client:
+        n = 0
+        def chat(self, msgs, **k):
+            r = replies[self.n]
+            Client.n += 1
+            return types.SimpleNamespace(content="done", tool_calls=r)
+    ctx = dict.fromkeys("tools base read brief n_docs n_chars prepare_min show call_s mean_s max_literal imports code_min n_fit base_line extra".split(), "")
+    stats = {"met": .5, "answer": .1, "error": ""}
+    run = lambda: T.session(Client(), "b", ctx, 2, 3, lambda c: (stats, "line"), lambda c: "1", lambda c: T.check(c, IMPORTS), lambda c: "", tmp_path / "l")
+    done = run()
+    assert [t["name"] for t in done] == ["a", "c"] and Client.n == 6
+    assert run() == done and Client.n == 6
+    text = [m["content"] for m in json.loads((tmp_path / "l").read_text())["msgs"] if m["role"] == "tool"]
+    assert "does not count" in text[1] and "(1 measurements left)" in text[2]
+
+
+@pytest.mark.parametrize("word", ["passage", "rerank", "chunk", "already seen", "embedding", "synonym", "stem", "expansion", "window"])
+def test_prompt_names_no_mechanism(word):
+    assert word not in T.PROMPT.lower()

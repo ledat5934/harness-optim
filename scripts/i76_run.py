@@ -1,0 +1,261 @@
+"""I-76: an agent that builds the search tool of the harness (baselines/b4_tool.py). Rules: docs/ideas_backlog.md.
+
+  python scripts/i76_run.py data BENCH       stored queries of training runs (H0 and the main pipeline), labels, score of the original tool
+  python scripts/i76_run.py lab BENCH        independent laboratory sessions (tier 1: no agent runs)
+  python scripts/i76_run.py full BENCH       tier 2: the best tools in complete training runs of H0; the winner -> final.json
+  python scripts/i76_run.py confirm BENCH    H0, H0 + tool, current harness, current harness + tool, once
+  python scripts/i76_run.py analyse BENCH
+env: I76_WS (default results/i76), I69_WORKERS. Task ids and texts are never printed.
+"""
+from __future__ import annotations
+
+import collections
+import contextlib
+import json
+import os
+import random
+import re
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+
+import i69_run as I  # noqa: E402
+import i71_run as J  # noqa: E402
+from baselines import b4_bigmove as G  # noqa: E402
+from baselines import b4_comp as P  # noqa: E402
+from baselines import b4_tool as T  # noqa: E402
+from baselines import common as C  # noqa: E402
+
+WS = Path(os.environ.get("I76_WS", C.ROOT / "results" / "i76"))
+SESSIONS, PARALLEL, TRIALS, CODES = 3, 2, int(os.environ.get("I76_TRIALS", "12")), int(os.environ.get("I76_CODES", "30"))
+SEED, N_FIT, OWN, OTHER = 76, 35, 3, 5  # stored runs per task: of H0 / of the main pipeline's search
+PER_SESSION, FIRST_ROLLS, LEADERS, ROLLS = 2, 2, 3, 5
+CONFIRM_ROLLS, ALPHA = 2, 0.025
+PROCS = int(os.environ.get("I76_PROCS", "2"))
+
+
+def stored(bench, ids):
+    """Training runs of H0 and of the main pipeline's own search from H0: nothing of any other experiment."""
+    d = C.ROOT / "results/medium_luna6low"
+    ok = lambda r: r["task_id"] in ids and not r.get("error") and Path(r["trajectory_path"]).exists()
+    h0 = [r for r in I.rows_of(d / f"h0_{bench}.jsonl") if r.get("phase") == "train" and ok(r)]
+    own = [r for r in I.rows_of(d / f"b4v8_{bench}.jsonl") if ok(r)]
+    return h0, own
+
+
+def data(bench):
+    split, ids = C.protocol_tasks(bench, C.MEDIUM)["train"]
+    ids = sorted(ids[:I.N_TRAIN])
+    ev = {t: a for t, (a, g) in json.loads((WS / "labels.json").read_text()).items()}
+    assert set(ev) == set(ids), "labels are read for the training tasks only"
+    ad, runs, ques = C.adapter(bench), [], {}
+    for name, rows, n in zip(("h0", "main"), stored(bench, set(ids)), (OWN, OTHER)):
+        by = collections.defaultdict(list)
+        for r in rows:
+            by[r["task_id"]].append(r)
+        for j, t in enumerate(ids):
+            for r in random.Random(f"{name}{j}").sample(by[t], min(n, len(by[t]))):
+                qs = []
+                for e in json.loads(Path(r["trajectory_path"]).read_text())["events"]:
+                    if e["type"] == "task":
+                        ques[t] = re.sub(r"^Question: ", "", e["instruction"])
+                    if e["type"] != "step":
+                        continue
+                    q = str((e.get("args") or {}).get("query") or "")
+                    if e["tool"] == "search" and q.strip():
+                        qs.append(q)
+                    if set(re.findall(r'"docid": "([^"]+)"', str(e.get("observation") or ""))) & set(ev[t]):
+                        break  # later queries know what was found
+                if qs:
+                    runs.append({"task": t, "queries": qs, "from": name})
+    ts = list(ids)
+    random.Random(SEED).shuffle(ts)
+    c = T.bcp_corpus()
+    n_docs, chars = 0, 0
+    for d in c.ids():
+        n_docs += 1
+        if n_docs % 50 == 0:
+            chars += len(c.text(d) or "")
+    d = {"runs": runs, "fit": ts[:N_FIT], "select": ts[N_FIT:], "evidence": ev, "answers": ad.references(ids), "question": ques,
+         "short": {x: len(c.text(x) or "") for v in ev.values() for x in v}, "n_docs": n_docs, "n_chars": round(chars / (n_docs // 50))}
+    out = T.replay_procs(T.BASE, [r["queries"] for r in runs], 4)
+    d["base"] = {k: part(d, out, k) for k in ("fit", "select")}
+    (WS / "data.json").write_text(json.dumps(d))
+    print("runs", len(runs), "queries", sum(len(r["queries"]) for r in runs), "documents", n_docs, "characters", d["n_chars"])
+    for k in ("fit", "select"):
+        print(k, T.line(d["base"][k]))
+
+
+def part(d, out, which):
+    keep = set(d[which])
+    ix = [i for i, r in enumerate(d["runs"]) if r["task"] in keep]
+    return T.score([d["runs"][i] for i in ix], [out[i] for i in ix], d["evidence"], d["answers"], d["short"])
+
+
+class Lab(J.Lab):
+    def __init__(self, bench):
+        super().__init__(bench)
+        self.D = json.loads((WS / "data.json").read_text())
+        self.docids = {x for v in self.D["evidence"].values() for x in v}
+        fit = set(self.D["fit"])
+        self.fit_runs = [r for r in self.D["runs"] if r["task"] in fit]
+        self.examples = [{"question": self.D["question"][t], "runs": [r["queries"] for r in self.fit_runs if r["task"] == t],
+                          "evidence": self.D["evidence"][t]} for t in self.D["fit"]]
+        self.gate = threading.Semaphore(PARALLEL)
+        d = self.D
+        self.pctx = {"tools": self.ctx["tool_text"], "base": T.BASE, "read": T.READ, "brief": self.ctx["brief"] + "\n" + self.ctx["h0_line"],
+                     "n_docs": d["n_docs"], "n_chars": d["n_chars"], "prepare_min": T.PREPARE_S // 60, "show": T.SHOW, "call_s": T.CALL_S,
+                     "mean_s": T.MEAN_S, "max_literal": G.MAX_LITERAL, "imports": ", ".join(sorted(P.IMPORTS)), "code_min": T.CODE_S // 60,
+                     "n_fit": len(d["fit"]), "base_line": T.line(d["base"]["fit"]), "extra": ""}
+
+    def check_tool(self, code):
+        return T.check(code, P.IMPORTS, self.lint, self.docids)
+
+    def tier1(self, code, which="fit"):
+        keep = set(self.D[which])
+        rs = [r for r in self.D["runs"] if r["task"] in keep]
+        out = T.replay_procs(code, [r["queries"] for r in rs], PROCS)
+        return T.score(rs, out, self.D["evidence"], self.D["answers"], self.D["short"])
+
+    def one(self, s):
+        def score_it(code):
+            r = self.tier1(code)
+            if r["s"] > T.MEAN_S:
+                raise T.Dead(f"{r['s']} s per call on average; at most {T.MEAN_S}")
+            text = T.line(r, self.D["base"]["fit"])
+            sys.stderr.write(f"  T session {s}: {text}\n")
+            return r, text
+        with self.gate:
+            return T.session(self.client, self.bench, self.pctx, TRIALS, CODES, score_it, lambda c: T.analyse(c, self.examples),
+                             self.check_tool, lambda c: T.safe(c, P.IMPORTS), self.d / f"tool_session{s}.json")
+
+    def lab(self):
+        with ThreadPoolExecutor(SESSIONS) as ex:
+            got = list(ex.map(self.one, range(1, SESSIONS + 1)))
+        ts, base = [{**t, "id": f"s{s}t{t['i']}"} for s, d in enumerate(got, 1) for t in d], self.D["base"]
+        key = lambda t: -(t["stats"]["met"] + t["stats"]["answer"])
+        final = []
+        for s in range(1, SESSIONS + 1):
+            n = 0
+            for t in sorted((t for t in ts if t["id"].startswith(f"s{s}t")), key=key):
+                if n == PER_SESSION or key(t) >= key({"stats": base["fit"]}):
+                    break
+                t["select"] = self.tier1(t["code"], "select")
+                t["kept"] = key({"stats": t["select"]}) < key({"stats": base["select"]})
+                print(f"  {t['id']} {t['name']}\n    fit    {T.line(t['stats'], base['fit'])}\n    select {T.line(t['select'], base['select'])}\n"
+                      f"    kept {t['kept']}", flush=True)
+                if t["kept"]:
+                    final.append(t)
+                n += 1
+        (self.d / "lab.json").write_text(json.dumps({"final": final, "all": ts}, ensure_ascii=False, indent=1))
+        print(f"DONE lab, {len(ts)} tools measured, {len(final)} go to full runs, tokens {self.client.used}", flush=True)
+
+    # ------------------------------------------------------------ tier 2
+    def full(self):
+        """H0 and the finalists on every training task, side by side; the winner is chosen by the share of solved tasks only."""
+        arms = {"H0": C.H0_ROOT}
+        tools = {t["id"]: t for t in json.loads((self.d / "lab.json").read_text())["final"]}
+        for i, t in tools.items():
+            arms[i] = T.root_of(t["code"], self.d / "roots" / i, C.H0_ROOT)
+        for i in arms:
+            f = Path(arms[i]) / T.FILE
+            if f.exists():
+                T.live(f.read_text(encoding="utf-8"))  # prepared before the clock of a run starts
+        rs = lambda i: [r for r in I.rows_of(self.runs_f) if r["cand"] == i]
+        acc = lambda i: I.acc(rs(i))
+
+        def roll(i, k):
+            left = [t for t in self.ids if t not in {r["task_id"] for r in rs(i) if r["k"] == k}]
+            if left:
+                self.episodes(arms[i], left, f"i76_{i}_k{k}", self.runs_f, {"phase": "search", "cand": i, "k": k})
+            print(f"  {i} roll {k}: {I.stats(rs(i))}; {self.ms.text(rs(i))[104:240]}", flush=True)
+        for k in range(FIRST_ROLLS):
+            for i in arms:
+                roll(i, k)
+        lead = ["H0", *sorted(tools, key=lambda i: -acc(i))[:LEADERS]]
+        for k in range(FIRST_ROLLS, ROLLS):
+            for i in lead:
+                roll(i, k)
+        win = max(lead[1:], key=acc, default=None)
+        sel = set(self.D["select"])
+        for i in lead:
+            print(f"  {i} solved {acc(i):.1%}; on the questions the agent never saw {I.acc([r for r in rs(i) if r['task_id'] in sel]):.1%}; "
+                  f"tool errors {sum(I.limits(r).get('tool_errors', 0) for r in rs(i))}", flush=True)
+        if win is None or acc(win) <= acc("H0"):
+            print("DONE full: no tool beats the original one", flush=True)
+            return
+        (self.d / "final.json").write_text(json.dumps({"root": str(arms[win]), "id": win, "train": I.stats(rs(win)), "h0": I.stats(rs("H0"))}))
+        print(f"DONE full, winner {win}, tokens {self.client.used}", flush=True)
+
+
+def confirm_ids(bench):
+    """300 tasks outside train / validation / test. I-69 and I-71 measured other harnesses on them; nothing of that reached this search."""
+    split, a = I.confirm_ids(bench)
+    return split, sorted(set(a) | set(J.confirm_ids(bench)[1]))
+
+
+def roots(bench):
+    cur = Path(json.loads(I.CURRENT[bench].read_text())["root"])
+    src = (Path(json.loads((WS / bench / "L" / "final.json").read_text())["root"]) / T.FILE).read_text(encoding="utf-8")
+    d = WS / bench / "confirm_roots"
+    return {"H0": C.H0_ROOT, "H0+tool": T.root_of(src, d / "h0", C.H0_ROOT), "current": cur, "current+tool": T.root_of(src, d / "current", cur)}
+
+
+def confirm(bench):
+    split, ids = confirm_ids(bench)
+    P.memo_search(bench)
+    out, client = WS / bench / "confirm.jsonl", I.Meter(I.MODEL)
+    log, rt = open(WS / bench / "confirm.log", "a"), roots(bench)
+    T.live((Path(rt["H0+tool"]) / T.FILE).read_text(encoding="utf-8"))
+    for k in range(CONFIRM_ROLLS):
+        for m, root in rt.items():
+            left = [t for t in ids if t not in {r["task_id"] for r in I.rows_of(out) if r["method"] == m and r["k"] == k}]
+            if left:
+                with contextlib.redirect_stdout(log):
+                    G.evaluate(bench, split, left, root, client, f"i76_confirm_{m}_k{k}", out, I.WORKERS, {"phase": "confirm", "method": m, "k": k})
+            print(f"  confirm {m} k{k} done", flush=True)
+    print("DONE confirm", flush=True)
+
+
+def analyse(bench):
+    """One-sided sign-flip test on the task means; Holm over the two registered comparisons."""
+    rs, ids = I.rows_of(WS / bench / "confirm.jsonl"), confirm_ids(bench)[1]
+    bad = [r for r in rs if "LLMError: the gateway" in (r.get("error") or "")]
+    n = collections.Counter(r["method"] for r in rs)
+    if bad or any(n[m] != len(ids) * CONFIRM_ROLLS for m in ("H0", "H0+tool", "current", "current+tool")):
+        print("not complete:", dict(n), "runs the gateway refused:", len(bad))
+        return
+    t = collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in rs:
+        t[r["method"]][r["task_id"]].append(bool(r["success"]))
+    for m in t:
+        x = [r for r in rs if r["method"] == m]
+        print(m, I.stats(x), "tool errors", sum(I.limits(r).get("tool_errors", 0) for r in x))
+    rng, res = random.Random(0), []
+    for a, b in (("current+tool", "current"), ("H0+tool", "H0")):
+        d = [sum(t[a][i]) / CONFIRM_ROLLS - sum(t[b][i]) / CONFIRM_ROLLS for i in ids]
+        obs = sum(d)
+        p = (1 + sum(sum(x if rng.random() < .5 else -x for x in d) >= obs - 1e-9 for _ in range(20000))) / 20001
+        bs = sorted(sum(rng.choices(d, k=len(d))) / len(d) for _ in range(5000))
+        res.append((p, a, b, obs / len(d), bs[125], bs[4874]))
+    ok = True
+    for j, (p, a, b, m, lo, hi) in enumerate(sorted(res)):
+        ok = ok and p <= ALPHA / (len(res) - j)
+        print(f"{a} - {b}: {m:+.1%} (95% {lo:+.1%} to {hi:+.1%}), one-sided p {p:.4f}, threshold {ALPHA / (len(res) - j):.4f}: {'pass' if ok else 'no'}")
+
+
+if __name__ == "__main__":
+    cmd, bench = sys.argv[1:3]
+    ids = confirm_ids(bench)
+    confirm_ids = lambda b: ids  # fixed before anything below changes the other scripts' settings  # noqa: E731
+    I.WS = J.WS = WS
+    WS.mkdir(parents=True, exist_ok=True)
+    if cmd in ("lab", "full"):
+        sys.stderr = open(WS / "lab.log", "a", buffering=1)
+        getattr(Lab(bench), cmd)()
+    else:
+        {"data": data, "confirm": confirm, "analyse": analyse}[cmd](bench)
+    os._exit(0)  # the tool processes end with this one

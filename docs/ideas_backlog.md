@@ -1194,3 +1194,26 @@ nhãn, đáp án, mã task ở lại phía bộ chấm. Mỗi lần gọi hiện
 Chấm công cụ gốc khớp 698/698 lượt đã lưu, mất 76 giây; duyệt hết 100.195 tài liệu mất 21 giây.
 Chia theo task (hạt giống 76): 35 task để học đạt 46%, 15 task để chọn đạt 25%. Hai phần khó khác nhau và 15 task cho sai số khoảng 5-6 điểm, nên có thể cần chia chéo thay vì một lần chia. Hỏi Gemini.
 Chưa có: đề bài cho agent, nối công cụ vào harness, luật chọn và luật xác nhận. Các phần này chờ buổi bàn.
+
+### I-76, ĐĂNG KÝ (03:1x UTC 2026-12-24, trước phiên agent đầu tiên)
+Người dùng yêu cầu tiếp tục nghĩ và chạy thực nghiệm; Gemini hết hạn mức tới 25/12 nên chưa bàn trước được. Thay các phần nháp ở trên khi có khác biệt.
+
+**Thay đổi so với bản nháp**
+- Truy vấn đã lưu chỉ lấy từ lượt train của H0 (3 lượt mỗi task) và của chính pipeline chính (5 lượt mỗi task), không lấy từ thí nghiệm khác: 400 lượt, 2.942 truy vấn.
+- Chấm theo phần mô hình **thật sự đọc được**: H0 cắt mỗi kết quả còn 8.000 ký tự và bỏ phần giữa, nên tài liệu thứ 3 trong 5 kết quả của công cụ gốc gần như biến mất. Công cụ gốc: 46,1% lượt gặp
+  tài liệu bằng chứng trên 35 task học, 22,5% trên 15 task chọn; đáp án có trong phần đọc được: 26,4% và 10,8%.
+- Agent được chạy chương trình phân tích trên kho tài liệu và truy vấn đã lưu (không thấy đáp án, chỉ thấy tài liệu bằng chứng của 35 task học).
+- Khi công cụ mới báo lỗi, lần gọi đó do công cụ gốc trả lời; số lần như vậy được báo cáo.
+
+**Luật** (`baselines/b4_tool.py`, `scripts/i76_run.py`)
+1. Phòng thí nghiệm: 3 phiên độc lập, mỗi phiên tối đa 30 chương trình phân tích và 12 lần chấm công cụ. Cùng model và mức suy nghĩ như mọi pipeline khác.
+2. Mỗi phiên lấy 2 công cụ cao nhất theo (gặp tài liệu bằng chứng + thấy đáp án) trên 35 task, bản nào không hơn công cụ gốc trên 15 task còn lại thì bỏ.
+3. Lượt chạy thật trên 50 task train: H0 và mọi bản còn lại, 2 lượt; H0 và 3 bản đầu, đủ 5 lượt. Bản thắng: tỉ lệ giải đúng cao nhất, và phải hơn H0 đo cùng lúc. Không có thì DỪNG.
+4. Xác nhận một lần: 300 task ngoài train/val/test (hai tập xác nhận của I-69 và I-71; chúng từng dùng để đo harness khác, không có gì được đưa lại cho tìm kiếm này), 2 lượt, giới hạn 25 lần gọi công cụ như bảng chính,
+   bốn harness đo cùng đợt: H0, H0 + công cụ, hiện tại, hiện tại + công cụ. Hai phép so đăng ký, Holm ở mức một phía 0,025: (a) hiện tại + công cụ > hiện tại; (b) H0 + công cụ > H0. **GO** nếu (a) đạt. Lượt bị cổng gọi từ chối được chạy lại như luật cũ.
+5. Ghép công cụ vào harness hiện tại là chép tệp công cụ, không sửa gì khác. Cả hai phần đều do pipeline tự tìm từ H0.
+
+**Phải nói khi báo cáo:** B1, B2, B3 không có quyền viết công cụ; tầng 1 dùng nhãn tài liệu bằng chứng của task train. Hướng này do tôi chọn sau khi đo khoảng trống trên train bằng các biến thể tôi tự viết; đề bài của agent
+không nêu biến thể nào, kết quả nào hay cơ chế nào trong đó (có kiểm thử chặn từ khoá). Chỉ dùng được khi kho tài liệu cố định.
+
+**Thứ tự chạy:** phòng thí nghiệm I-72 và I-73 chờ I-76 xong để nhường hạn mức; test sớm I-72 vẫn chạy song song. Luật của chúng không đổi.
