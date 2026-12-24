@@ -142,6 +142,9 @@ def _interleave_types(ids: list[str]) -> list[str]:
     return out
 
 
+PARTS = ("search_tool.py", "answer_stage.py", "closing_part.py")  # parts a harness may own besides its slots (I-76, I-77, I-83)
+
+
 def adapter(bench: str):
     return importlib.import_module(f"benchmarks.{bench}.adapter")
 
@@ -153,7 +156,7 @@ def new_candidate(dest: Path, parent: Path = H0_ROOT, meta: dict | None = None) 
     dest.mkdir(parents=True)
     shutil.copytree(parent / "variants", dest / "variants",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    for f in ("bundle.json", "system_prompt.txt", "search_tool.py", "answer_stage.py"):  # parts a harness owns (I-76, I-77)
+    for f in ("bundle.json", "system_prompt.txt", *PARTS):
         if (parent / f).exists():
             shutil.copy2(parent / f, dest / f)
     (dest / "meta.json").write_text(json.dumps({"parent": str(parent), **(meta or {})}, indent=1))
@@ -175,7 +178,7 @@ def tree_hash(root: Path) -> str:
     for f in sorted((root / "variants").rglob("*.py")):
         h.update(f.relative_to(root).as_posix().encode())
         h.update(f.read_bytes())
-    for f in ("bundle.json", "system_prompt.txt", "router.json", "search_tool.py", "answer_stage.py"):  # router.json names its routes' hashes (I-42b)
+    for f in ("bundle.json", "system_prompt.txt", "router.json", *PARTS):  # router.json names its routes' hashes (I-42b)
         if (root / f).exists():
             h.update(f.encode())
             h.update((root / f).read_bytes())

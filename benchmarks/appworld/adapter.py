@@ -143,6 +143,8 @@ class AppWorldEnv:
         info = {"success": success, "num_tests": d.get("num_tests"),
                 "passes": len(d.get("passes", []) or []), "failures": len(d.get("failures", []) or []),
                 "task_completed": self.world.task_completed()}
+        if self.split == "train" and os.environ.get("APPWORLD_TRAIN_CHECKS") == "1":  # I-83's laboratory; never for another split
+            info["failed_checks"] = [str(x.get("requirement") if isinstance(x, dict) else x)[:600] for x in d.get("failures") or []]
         return success, info
 
     def close(self) -> None:

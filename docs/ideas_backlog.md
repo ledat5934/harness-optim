@@ -1378,6 +1378,15 @@ Số trên là số giữa chừng, chưa phải kết luận: chờ đủ bốn
 
 Dự đoán ghi trước ("`s2t9` nhiều khả năng không tăng") hiện không đúng. H0 chạy cùng đợt 23,0%, sát 23,7% của bảng chính, nên hai đợt so được với nhau. I-82 giữ nguyên thiết kế đã commit ở `303535e`, trước khi có các số này; không sửa theo số test.
 
+**Phần tăng đến từ đâu** (chỉ để mô tả, không đưa lại cho agent hay bước chọn nào; xếp loại câu bằng 3 lượt H0 cũ của bảng chính, đo bằng lượt mới nên không bị lệch do chọn):
+| Loại câu | Số câu | H0 | `current` | `current` + công cụ | thêm khâu chốt |
+|---|---|---|---|---|---|
+| H0 chưa từng đúng (0/3) | 67 | 2,5% | 7,0% | 14,9% | 19,9% |
+| lúc được lúc không | 19 | 38,6% | 64,9% | 64,9% | 73,7% |
+| luôn đúng (3/3) | 14 | 100% | 90,5% | 95,2% | 97,6% |
+
+Khoảng hai phần ba mức tăng của bản ghép đến từ câu H0 chưa từng đúng (11,7 trên 18,0 điểm), khác nhận xét chung của 2610.27889 rằng tối ưu harness chủ yếu làm ổn định câu đã từng giải được. Trong 62 câu mà H0 sai cả 6 lượt, bản ghép đủ giải được 19 câu ít nhất một lần, `current` 5 câu.
+
 ### I-76, điểm của phòng thí nghiệm có đoán được câu mới không (09:55 UTC 2026-12-24, chỉ train, không gọi mô hình; `scripts/i76_transfer.py`)
 Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 bản chậm hơn 1 giây mỗi lần gọi). Agent không được thấy các số này, luật I-76 không đổi.
 | Chỉ số | Công cụ gốc | 9 bản cuối của phiên 2 (t3–t11), câu đã học | cùng 9 bản, câu chưa thấy | Tương quan hạng đã học / chưa thấy (12 bản) |
@@ -1435,3 +1444,29 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - **2605.05716:** thử đủ 32 cách ghép của 5 phần có sẵn: ở mọi thiết lập, có một tập con bằng hoặc hơn bản ghép hết (HotpotQA, Llama-8B, 10 seed: 0,233 so với 0,177; các model khác chỉ có một seed). Không có khâu tìm, chọn trên chính tập đo.
 - **2609.02889 (ALFWorld, WebShop):** tối ưu riêng bốn phần của lời nhắc: tổng mức tăng riêng lẻ +0,164 nhưng bản đủ bốn phần chỉ +0,015. Phần tốt nhất được nhận ra bằng số đo trên test.
 - **Điều rút ra:** ghép hết thường không phải cách tốt nhất, nên I-82 đáng làm. Phần có thể mới của I-82 hẹp: các phần **khác loại** (vòng lặp, công cụ tìm kiếm, khâu chốt) do các phiên tìm riêng viết ra từ cùng H0; đo **mọi** cách ghép trên câu train; khâu chốt đo miễn phí trên cùng lượt chạy; một lần xác nhận trên câu khác. Không được nói "bài đầu tiên ghép harness".
+
+## I-83 AGENT VIẾT KHÂU CUỐI CÓ CÔNG CỤ (ý tưởng và đăng ký 19:5x UTC 2026-12-24, trước phiên agent đầu tiên; `baselines/b4_close.py`, `scripts/i83_run.py`)
+**Vì sao.** I-77 chỉ làm được ở bài kết thúc bằng một câu trả lời (chữ vào, chữ ra). Đếm lượt **train** đã lưu trên cả ba benchmark cho thấy lượt trượt nào cũng đi qua một chỗ chung: chính agent tự kết thúc, khi còn rất nhiều lượt gọi công cụ.
+| Lượt train | Số lượt trượt | Do agent tự kết thúc | Số bước trung vị của lượt trượt / giới hạn |
+|---|---|---|---|
+| AppWorld, H0 | 35/150 | 35 | 13/40 |
+| AppWorld, pipeline chính | 34/312 | 34 | 15/40 |
+| TB2, H0 | 41/76 | 41 | 9/100 |
+| BrowseComp-Plus, H0 | 124/150 | 124 | 5/25 |
+| BrowseComp-Plus, pipeline chính | 224/273 | 224 | 21/25 |
+
+**Cách làm.** Agent phòng thí nghiệm viết `close(task, steps, act, chat, chat_many, tools, left)`, chạy sau khi vòng lặp của harness kết thúc, trong môi trường còn mở; được gọi tiếp công cụ trong phần giới hạn còn lại, được nộp lại, hoặc không làm gì. Đề bài không nêu cơ chế nào.
+- **Đo rẻ và ghép cặp:** một lượt đã lưu được dựng lại bằng cách thực hiện lại đúng các lệnh gọi công cụ của nó (không gọi mô hình), rồi khâu mới chạy tiếp từ đó. Đối chứng là kết quả đã lưu của chính lượt ấy. Lượt nào môi trường không dựng lại đúng thì bỏ từ đầu (`base`).
+- **Giới hạn giữ nguyên:** tổng số lần gọi công cụ của cả lượt không vượt giới hạn của benchmark. Khâu mới có tối đa 60 lần gọi mô hình.
+- Bản giao ra là harness của pipeline chính cộng tệp `closing_part.py`.
+
+**Luật, benchmark đầu tiên là AppWorld:**
+1. Vật liệu: lượt train của H0 và của các harness mà pipeline chính từng giữ (bỏ các lượt của `end_giveup`, vì luật đó do người viết). 70% task cho agent, 30% giấu, chia riêng nhóm task có lượt trượt.
+2. 3 phiên, mỗi phiên 8 lần thử, mỗi lần 40 lượt trượt và 24 lượt đúng. Điểm = tỉ lệ đúng khi hai nhóm có cỡ tự nhiên. Mỗi phiên đưa 2 bản đi tiếp nếu hơn "không làm gì" cả trên task đã học lẫn task giấu.
+3. Chọn: chạy các bản còn lại ở cuối mọi lượt train của H0 và của harness cuối; bản có mức tăng trung bình lớn nhất thắng, phải trên 0.
+4. **Xác nhận một lần:** harness cuối của pipeline chính chạy mới trên 250 task chưa dùng (mọi task train, dev, test_normal ngoài các tập của dự án, thêm task test_challenge chọn ngẫu nhiên cho đủ 250), 2 lượt; khâu mới chạy ở cuối chính các lượt đó. Lượt không dựng lại được tính là không đổi. **GO** nếu p một phía ≤ 0,025.
+5. Nếu GO: chạy khâu mới ở cuối 5 lượt test đã lưu của DiffFork trên 99 task test chính thức (cách ghép cặp của I-80 phần 1), báo cáo dù ra sao. Nội dung task test không được in hay xem.
+
+**Phải nói khi báo cáo:** chỗ mở phòng thí nghiệm (cuối lượt) do tôi chọn sau khi đếm lượt train, chưa phải pipeline tự chọn (đó là việc của I-78). Agent được xem các kiểm tra bị trượt của **task train**; B1, B2, B3 chỉ được biết đúng/sai. Bản v12 cũ (end review) là luật viết tay và đã bị loại; ở đây nội dung do agent viết.
+**Đã kiểm tra trước khi chạy:** môi trường AppWorld vẫn dùng được sau khi nộp và lần nộp sau thay lần trước (thử trên một lượt train bằng đoạn mã thử, không đưa cho agent). 9 kiểm thử mới; toàn bộ 533 kiểm thử qua.
+**Hỏi Gemini (Q88).**

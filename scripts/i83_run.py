@@ -1,0 +1,342 @@
+"""I-83: an agent that writes the last part of a run with the tools still open (baselines/b4_close.py). Rules: docs/ideas_backlog.md.
+
+  python scripts/i83_run.py base BENCH        stored training runs brought back to their end; which of them does the environment reproduce? no model call
+  python scripts/i83_run.py lab BENCH         the laboratory sessions
+  python scripts/i83_run.py choose BENCH      the leaders at the end of every stored run of the two host harnesses -> final.json
+  python scripts/i83_run.py confirm BENCH     complete runs of the main pipeline's harness on unused tasks, then the winner at the end of the same runs
+  python scripts/i83_run.py analyse BENCH
+env: I83_WS (default results/i83), I83_WORKERS. Task ids and texts are never printed.
+"""
+from __future__ import annotations
+
+import collections
+import contextlib
+import dataclasses
+import hashlib
+import json
+import os
+import queue
+import random
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+
+import i69_run as I  # noqa: E402
+from baselines import b4_answer as A  # noqa: E402
+from baselines import b4_bigmove as G  # noqa: E402
+from baselines import b4_close as CL  # noqa: E402
+from baselines import b4_comp as P  # noqa: E402
+from baselines import common as C  # noqa: E402
+
+WS = Path(os.environ.get("I83_WS", C.ROOT / "results" / "i83"))
+WORKERS = int(os.environ.get("I83_WORKERS", "6"))  # of one session
+SESSIONS, TRIALS, SEED = 3, int(os.environ.get("I83_TRIALS", "8")), 83
+SAMPLE = {"failed": 40, "kept": 24}  # stored runs per trial
+FIRST, PER_SESSION, ALPHA, CONFIRM_ROLLS, N_CONFIRM = 6, 2, 0.025, 2, 250
+MED = C.ROOT / "results/medium_luna6low"
+# the main pipeline: its final harness, and the files with complete training runs of the harnesses it held on the way there
+MAIN = {"appworld": (MED / "runs/b4v8i/appworld/final.json", MED / "b4v8i_appworld.jsonl")}
+BY_HAND = "end_giveup"  # runs of a harness with a rule written by a person (v13) are not material for the pipeline
+_lock = threading.Lock()
+
+
+def current(bench) -> Path:
+    return Path(json.loads(MAIN[bench][0].read_text())["root"])
+
+
+def stored(bench, ids):
+    """Complete training runs whose file still belongs to the row: [(host, row)]; host "" for harnesses on the way."""
+    out, cur, seen = [], str(current(bench)), set()
+    ok = lambda r: (not r.get("error") and r["task_id"] in ids and Path(r.get("trajectory_path") or "/none").is_file() and r["trajectory_path"] not in seen
+                    and A.own(r, json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))))
+    for r in I.rows_of(MED / f"h0_{bench}.jsonl"):
+        if r.get("phase") == "train" and ok(r):
+            seen.add(r["trajectory_path"])
+            out.append(("H0", r))
+    for r in I.rows_of(MAIN[bench][1]):
+        if r.get("phase") in ("sig_train", "inc_train") and BY_HAND not in str(r.get("root")) and ok(r):
+            seen.add(r["trajectory_path"])
+            out.append(("current" if str(r["root"]) == cur else "", r))
+    return out
+
+
+class Forks:
+    """Stored runs brought back to their end, with a part (or none). One row per part and stored run; finished rows are never made again."""
+
+    def __init__(self, bench, split, client, out: Path):
+        self.bench, self.split, self.client, self.out = bench, split, client, out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        self.have = {(r["code"], r["key"]): r for r in I.rows_of(out)}
+
+    def raw(self, src, todo: dict, slot: int, workers: int):
+        """(key, record) as the runs finish. AppWorld: a process per run, each on an experiment folder of its own."""
+        h = hashlib.sha256((src or "").encode()).hexdigest()[:12]
+        slots: queue.Queue = queue.Queue()
+        for i in range(workers):
+            slots.put(100 * slot + i)
+
+        def one(k):
+            tag, task = f"i83_{h}_{hashlib.sha1(k.encode()).hexdigest()[:10]}", todo[k]["task"]
+            if self.bench == "appworld":
+                from baselines import episode_proc as EP
+                at = slots.get()
+                try:
+                    return k, EP.run({"kind": "episode", "bench": self.bench, "split": self.split, "task_id": task, "root": "", "run_tag": tag,
+                                      "client": EP.client_spec(self.client), "reopen": {"path": k, "src": src}}, at)
+                finally:
+                    slots.put(at)
+            again = CL.Reopen(k, src)
+            r = dataclasses.asdict(C.adapter(self.bench).run_episode(task, again, self.client, split=self.split, run_tag=tag))
+            return k, {**r, "composer_meta": again.last.meta if again.last else {}}
+        with ThreadPoolExecutor(workers) as ex:
+            for f in as_completed([ex.submit(one, k) for k in todo]):
+                yield f.result()
+
+    def all(self, src, cases: dict, label: dict, slot=0, workers=WORKERS) -> list[dict]:
+        h = hashlib.sha256((src or "").encode()).hexdigest()[:12]
+        for _ in range(5):  # what the gateway or a dead child process spoiled is run again
+            todo = {k: c for k, c in cases.items() if (h, k) not in self.have}
+            if not todo:
+                break
+            for k, r in self.raw(src, todo, slot, workers):
+                if r is None:
+                    continue
+                c, m, err = cases[k], CL.closing(r), str(r.get("error") or "")
+                if err.startswith(("LLMError", "BudgetExceeded")):
+                    continue
+                info = (r.get("extra") or {}).get("eval_info") or {}
+                n = {x: m.get(x, 0) for x in ("calls", "tokens", "actions")}
+                idle = not err and src is not None and not n["actions"] and not self.handed(r)
+                row = {"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"] if idle else bool(r["success"]), "path": r["trajectory_path"],
+                       "objects": "; ".join(info.get("failed_checks") or []), "steps": m.get("steps"), "same": m.get("same"), "ended": m.get("ended"), **n, **label}
+                if err or m.get("error"):
+                    row["error"] = (m.get("error") or err)[:300]
+                with _lock:
+                    self.have[h, k] = row
+                    with open(self.out, "a") as f:
+                        f.write(json.dumps(row) + "\n")
+        miss = [k for k in cases if (h, k) not in self.have]
+        if miss:
+            raise RuntimeError(f"{len(miss)} of {len(cases)} runs could not be made")
+        return [self.have[h, k] for k in cases]
+
+    @staticmethod
+    def handed(r):
+        return any(e.get("by") == "closing_part" for e in json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))["events"])
+
+
+def cases_of(rows):
+    """{path: case} of stored runs; `used`: executed tool calls."""
+    out = {}
+    for host, r in rows:
+        t = json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))
+        ev = t["events"]
+        out[r["trajectory_path"]] = {
+            "task": r["task_id"], "path": r["trajectory_path"], "host": host, "ok": bool(r["success"]), "kind": "kept" if r["success"] else "failed",
+            "task_text": next((str(e.get("instruction") or "") for e in ev if e["type"] == "task"), ""), "used": sum(e["type"] == "step" for e in ev),
+            "ended": (t.get("outcome") or {}).get("stopped") in ("done", "finish"), "objects": ""}
+    return out
+
+
+def spread(cases, tasks, seed):
+    """SAMPLE runs of each kind, spread over the tasks."""
+    out = {}
+    for k, n in SAMPLE.items():
+        rng, by = random.Random(f"{seed}{k}"), collections.defaultdict(list)
+        for key, c in sorted(cases.items()):
+            if c["kind"] == k and c["task"] in tasks:
+                by[c["task"]].append(key)
+        order = sorted((j, rng.random(), key) for v in by.values() for j, key in enumerate(rng.sample(v, len(v))))
+        out |= {key: cases[key] for _, _, key in order[:n]}
+    return out
+
+
+def shares(cases):
+    by = collections.defaultdict(list)
+    for c in cases.values():
+        by[c["task"]].append(c["kind"])
+    return {k: sum(v.count(k) / len(v) for v in by.values()) / max(1, len(by)) for k in CL.KINDS}
+
+
+def divide(cases):
+    """70% of the tasks for the agent, 30% hidden from it; tasks with a wrong run are divided separately, so both sides have them."""
+    wrong = {c["task"] for c in cases.values() if not c["ok"]}
+    fit, hid = set(), set()
+    for ts in (sorted(wrong), sorted({c["task"] for c in cases.values()} - wrong)):
+        random.Random(SEED).shuffle(ts)
+        n = round(0.7 * len(ts))
+        fit |= set(ts[:n])
+        hid |= set(ts[n:])
+    return {"fit": fit, "select": hid}
+
+
+class Lab:
+    def __init__(self, bench):
+        self.bench, self.d = bench, WS / bench
+        self.d.mkdir(parents=True, exist_ok=True)
+        self.client = I.Meter(I.MODEL)
+        self.split, ids = C.protocol_tasks(bench, C.MEDIUM)["train"]
+        self.ids = sorted(ids[:I.N_TRAIN])
+        P.memo_search(bench)
+        self.rows = stored(bench, set(self.ids))
+        self.cases = cases_of(self.rows)
+        self.base = Forks(bench, self.split, self.client, self.d / "base.jsonl")
+        self.forks = Forks(bench, self.split, self.client, self.d / "trials.jsonl")
+
+    def run_base(self):
+        rows = self.base.all(None, self.cases, {"set": "base"})
+        for h in ("H0", "current", ""):
+            mine = [r for r in rows if self.cases[r["key"]]["host"] == h]
+            good = [r for r in mine if self.good(r)]
+            print(f"  {h or 'on the way'}: {len(mine)} runs, brought back {len(good)}; observations differ in {sum(r['same'] != r['steps'] for r in mine)}, the verdict "
+                  f"in {sum(r['ok'] != r['before'] for r in mine)}; wrong runs among those kept {sum(not r['before'] for r in good)}", flush=True)
+        print("DONE base", flush=True)
+
+    @staticmethod
+    def good(r):
+        return not r.get("error") and r["same"] == r["steps"] and r["ok"] == r["before"]
+
+    def prepare(self):
+        base = {r["key"]: r for r in self.base.all(None, self.cases, {"set": "base"})}
+        self.pool = {k: {**c, "objects": "The grader objects: " + base[k]["objects"] if base[k]["objects"] else ""} for k, c in self.cases.items() if self.good(base[k])}
+        self.part = divide(self.pool)
+        self.sets = {w: spread(self.pool, ts, SEED) for w, ts in self.part.items()}
+        self.weight = {w: shares({k: c for k, c in self.pool.items() if c["task"] in ts}) for w, ts in self.part.items()}
+        ad, events = C.adapter(self.bench), [json.loads(Path(k).read_text(encoding="utf-8"))["events"] for k in list(self.pool)[:150]]
+        names = {e["tool"] for ev in events for e in ev if e["type"] == "step"}
+        self.linter = P.B.Linter(sorted({c["task_text"] for c in self.pool.values()}), self.ids, names)
+        limit = max(int(e.get("max_steps") or 0) for ev in events for e in ev if e["type"] == "task")
+        fit = {k: c for k, c in self.pool.items() if c["task"] in self.part["fit"]}
+        self.ctx = {"tools": "\n".join(f"  {t['function']['name']}({', '.join(t['function']['parameters'].get('properties', {}))}): {t['function']['description']}" for t in ad.TOOLS),
+                    "guidance": G.mask(ad.GUIDANCE), "losses": CL.losses(fit, limit), "max_literal": G.MAX_LITERAL, "imports": ", ".join(sorted(P.IMPORTS)),
+                    "n_fit": len(self.part["fit"]), "extra": ""}
+        return self
+
+    def lint(self, src):
+        P.MAX_LITERAL = G.MAX_LITERAL
+        return P.lint_code(src, self.linter, [self.bench, self.bench.split("_")[0]])
+
+    def measure(self, src, which, label, slot):
+        cs = self.sets[which]
+        first = random.Random(SEED).sample(list(cs), min(FIRST, len(cs)))
+        rows = self.forks.all(src, {k: cs[k] for k in first}, label, slot)
+        if not all(r.get("error") for r in rows):
+            rows = self.forks.all(src, cs, label, slot)
+        return rows, CL.estimate(rows, self.weight[which])
+
+    def one(self, s):
+        def run(code, i):
+            rows, m = self.measure(code, "fit", {"set": "fit", "s": s, "i": i}, s)
+            sys.stderr.write(f"  C session {s} trial {i}: {CL.line(m)}\n")
+            return rows, m
+        return CL.session(self.client, self.bench, self.ctx, TRIALS, run, self.sets["fit"], lambda c: CL.check(c, P.IMPORTS, self.lint), self.d / f"session{s}.json")
+
+    def lab(self):
+        self.prepare()
+        with ThreadPoolExecutor(SESSIONS) as ex:
+            got = list(ex.map(self.one, range(1, SESSIONS + 1)))
+        ts, final = [{**t, "id": f"s{s}t{t['i']}"} for s, d in enumerate(got, 1) for t in d], []
+        for s in range(1, SESSIONS + 1):
+            for t in sorted((t for t in ts if t["id"].startswith(f"s{s}t")), key=lambda t: -t["stats"]["solved"])[:PER_SESSION]:
+                if t["stats"]["solved"] <= t["stats"]["before"]:
+                    continue
+                _, t["select"] = self.measure(t["code"], "select", {"set": "select", "s": s, "i": t["i"]}, s)
+                t["kept"] = t["select"]["solved"] > t["select"]["before"]
+                print(f"  {t['id']}\n    fit    {CL.line(t['stats'])}\n    select {CL.line(t['select'])}\n    kept {t['kept']}", flush=True)
+                final += [t] * t["kept"]
+        (self.d / "lab.json").write_text(json.dumps({"final": final, "all": ts}, ensure_ascii=False, indent=1))
+        print(f"DONE lab, {len(ts)} parts measured, {len(final)} go on, tokens {self.client.used}", flush=True)
+
+    def choose(self):
+        """Every stored run of the two host harnesses that the environment reproduces, with and without the part: the mean gain decides."""
+        self.prepare()
+        final, g = json.loads((self.d / "lab.json").read_text())["final"], {}
+        for t in final:
+            for h in ("H0", "current"):
+                rows = self.forks.all(t["code"], {k: c for k, c in self.pool.items() if c["host"] == h}, {"set": f"host_{h}"}, 0, 2 * WORKERS)
+                g[t["id"], h] = d = gain(rows)
+                new = gain([r for r in rows if r["task"] in self.part["select"]])
+                print(f"  {t['id']} on {h}: {d['before']:.1%} -> {d['after']:.1%} ({len(rows)} runs); on tasks its session never saw {new['before']:.1%} -> "
+                      f"{new['after']:.1%}; raised {sum('error' in r for r in rows)}", flush=True)
+        key = lambda t: sum(g[t["id"], h]["after"] - g[t["id"], h]["before"] for h in ("H0", "current"))
+        win = max(final, key=key, default=None)
+        if win is None or key(win) <= 0:
+            print("DONE choose: no part beats doing nothing", flush=True)
+            return
+        root = CL.root_of(win["code"], self.d / "roots" / "final", current(self.bench))
+        (self.d / "final.json").write_text(json.dumps({"id": win["id"], "root": str(root)}))
+        print(f"DONE choose, winner {win['id']}, mean gain {key(win) / 2:+.1%}, tokens {self.client.used}", flush=True)
+
+
+def gain(rows):
+    by = collections.defaultdict(list)
+    for r in rows:
+        by[r["task"]].append((r["before"], r["ok"]))
+    m = lambda j: sum(sum(x[j] for x in v) / len(v) for v in by.values()) / max(1, len(by))
+    return {"before": m(0), "after": m(1), "d": {t: sum(b - a for a, b in v) / len(v) for t, v in by.items()}}
+
+
+def confirm_tasks(bench) -> dict:
+    """{split: ids} outside every train / validation / test set of this project."""
+    used = {t for _, ids in C.protocol_tasks(bench, C.MEDIUM).values() for t in ids}
+    free = {s: sorted(set(C.adapter(bench).list_tasks(s)) - used) for s in ("train", "dev", "test_normal", "test_challenge")}
+    n = N_CONFIRM - sum(len(free[s]) for s in ("train", "dev", "test_normal"))
+    return {**free, "test_challenge": sorted(random.Random(SEED).sample(free["test_challenge"], n))}
+
+
+def confirm(bench):
+    """Complete runs of the main pipeline's harness, then the part at the end of these very runs."""
+    client, out, d = I.Meter(I.MODEL), WS / bench / "confirm.jsonl", WS / bench
+    src = CL.source(json.loads((d / "final.json").read_text())["root"])
+    os.environ.pop("APPWORLD_TRAIN_CHECKS", None)
+    for split, ids in confirm_tasks(bench).items():
+        for k in range(CONFIRM_ROLLS):
+            for _ in range(5):
+                have = {(r["split"], r["k"], r["task_id"]) for r in I.rows_of(out) if not r.get("error")}
+                left = [t for t in ids if (split, k, t) not in have]
+                if not left:
+                    break
+                with open(d / "confirm.log", "a") as log, contextlib.redirect_stdout(log):
+                    G.evaluate(bench, split, left, current(bench), client, f"i83c_{split}_k{k}", out, 2 * WORKERS, {"phase": "confirm", "method": "current", "k": k})
+        cs = cases_of([("current", r) for r in I.rows_of(out) if r["split"] == split and not r.get("error")])
+        Forks(bench, split, client, d / "confirm_base.jsonl").all(None, cs, {"set": split}, 0, 2 * WORKERS)
+        Forks(bench, split, client, d / "confirm_part.jsonl").all(src, cs, {"set": split}, 0, 2 * WORKERS)
+        print(f"  confirm {split}: {len(cs)} runs", flush=True)
+    print(f"DONE confirm, tokens {client.used}", flush=True)
+
+
+def analyse(bench):
+    """One registered comparison: the same runs with and without the part; runs the environment does not bring back count as they were."""
+    d, want = WS / bench, {s: len(ids) for s, ids in confirm_tasks(bench).items()}
+    base, part = ({r["key"]: r for r in I.rows_of(d / f)} for f in ("confirm_base.jsonl", "confirm_part.jsonl"))
+    if len(part) != CONFIRM_ROLLS * sum(want.values()) or set(part) != set(base):
+        print("not complete: no verdict")
+        return
+    good = {k: Lab.good(base[k]) for k in part}
+    g = gain([{**r, "ok": r["ok"] if good[k] else r["before"]} for k, r in part.items()])
+    v, rng = [g["d"][t] for t in sorted(g["d"])], random.Random(0)
+    obs = sum(v)
+    p = (1 + sum(sum(x if rng.random() < .5 else -x for x in v) >= obs - 1e-9 for _ in range(20000))) / 20001
+    bs = sorted(sum(rng.choices(v, k=len(v))) / len(v) for _ in range(5000))
+    rs = list(part.values())
+    print(f"{len(rs)} runs of {len(v)} tasks, brought back {sum(good.values())}: {g['before']:.1%} -> {g['after']:.1%}, {obs / len(v):+.1%} (95% {bs[125]:+.1%} to "
+          f"{bs[4874]:+.1%}), better on {sum(x > 0 for x in v)} tasks, worse on {sum(x < 0 for x in v)}, one-sided p {p:.4f}, threshold {ALPHA}: "
+          f"{'pass' if p <= ALPHA else 'no'}; tool calls {sum(r['actions'] for r in rs) / len(rs):.1f}, model calls {sum(r['calls'] for r in rs) / len(rs):.1f}, raised {sum('error' in r for r in rs)}")
+
+
+if __name__ == "__main__":
+    cmd, bench = sys.argv[1:3]
+    WS.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    if cmd in ("base", "lab", "choose"):
+        sys.stderr = open(WS / f"{cmd}.log", "a", buffering=1)
+        lab = Lab(bench)
+        {"base": lab.run_base, "lab": lab.lab, "choose": lab.choose}[cmd]()
+    else:
+        {"confirm": confirm, "analyse": analyse}[cmd](bench)
+    print(f"  {(time.time() - t0) / 60:.0f} min", flush=True)
+    os._exit(0)

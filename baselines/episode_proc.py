@@ -55,6 +55,9 @@ def main(path: str) -> None:
         if req.get("guarded"):  # I-69: the environment's budgets are enforced outside the harness's code
             from baselines.b4_bigmove import Guarded
             h = Guarded(req["root"], req.get("budget"))
+        elif req.get("reopen"):  # I-83: a stored run brought back to its end, then the part under test
+            from baselines.b4_close import Reopen
+            h = Reopen(req["reopen"]["path"], req["reopen"]["src"])
         else:
             h = C.LazyHarness(req["root"])
         r = ad.run_episode(req["task_id"], h, client, split=req["split"], run_tag=req["run_tag"])

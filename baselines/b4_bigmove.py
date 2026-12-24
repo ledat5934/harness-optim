@@ -86,16 +86,24 @@ class Guarded:
             task.max_steps = self.budget[0]
             rec.note("budget", tool_calls=self.budget[0], model_calls=self.budget[1])
         from baselines import b4_answer as A
+        from baselines import b4_close as CL
         from baselines import b4_tool as T
         env, own = T.attach(self.h.root, task, env)  # a harness with its own search tool (I-76)
         env = part = A.attach(self.h.root, task, env, llm, rec)  # ... and its own last part (I-77), with its own call limit
         e, m = _limits(env, llm, task, stats, self.budget and self.budget[1])
+        src = CL.source(self.h.root)
+        w = src and CL.Watch(e, m)  # ... and a part that goes on, with the tools, where the loop ended (I-83)
+        closing = {}
         try:
-            return self.h.run(task, e, m, rec)
+            out = self.h.run(task, w.env if w else e, w.llm if w else m, rec)
+            if w:
+                closing = CL.apply(src, task, w.steps, env, llm, rec, max(0, task.max_steps - stats["actions"]))
+            return out
         finally:
             self.last = self.h.last
             if self.last is not None:
-                self.last.meta = {**(self.last.meta or {}), "limits": {**stats, **(own or {}), **getattr(part, "n", {})}}
+                self.last.meta = {**(self.last.meta or {}), "limits": {**stats, **(own or {}), **getattr(part, "n", {}),
+                                                                             **{"closing_" + k: v for k, v in closing.items()}}}
 
 
 def evaluate(bench, split, ids, root, client, tag, out, workers, label, budget=None):

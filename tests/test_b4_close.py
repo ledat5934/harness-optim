@@ -1,0 +1,164 @@
+"""I-83: the part that goes on, with the tools, where a run ended."""
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "scripts")]
+
+from baselines import b4_bigmove as G  # noqa: E402
+from baselines import b4_close as CL  # noqa: E402
+from baselines import common as C  # noqa: E402
+from benchmarks.common import StepResult, TaskSpec, run_with_env  # noqa: E402
+
+TOOLS = [{"type": "function", "function": {"name": n, "description": n, "parameters": {"type": "object", "properties": {"x": {"type": "string"}}}}} for n in ("add", "finish")]
+
+
+class Env:
+    """Solved when the last hand-in equals the number of `add` calls."""
+
+    def __init__(self):
+        self.count, self.said = 0, None
+
+    def reset(self):
+        return TaskSpec(task_id="t", benchmark="toy", instruction="count", initial_observation="", tools=TOOLS, guidance="", finish_tool="finish", max_steps=5)
+
+    def step(self, tool, args):
+        if tool == "finish":
+            self.said = args.get("x")
+            return StepResult("handed in", done=True)
+        self.count += 1
+        return StepResult(f"now {self.count}")
+
+    def evaluate(self):
+        return self.said == str(self.count), {}
+
+    def close(self):
+        pass
+
+
+class Model:
+    """Adds twice, then hands in a wrong count; what comes after is the part's."""
+    model = "toy"
+
+    def __init__(self):
+        self.seen = []
+
+    def chat(self, msgs, tools=None, tag="", **kw):
+        self.seen.append(tag)
+        i = len(self.seen)
+        name, x = ("add", "") if i < 3 else ("finish", "7")
+        calls = [{"id": str(i), "type": "function", "function": {"name": name, "arguments": json.dumps({"x": x})}}] if i <= 3 else []
+        return NS(content=f"turn {i}", tool_calls=calls, message={}, prompt_tokens=1, completion_tokens=1, cost=0.0, latency_s=0.0, raw={}, tag=tag)
+
+
+FIX = '''
+def close(task, steps, act, chat, chat_many, tools, left):
+    assert [s["tool"] for s in steps] == ["add", "add", "finish"] and steps[-1]["ended"] and steps[0]["said"] == "turn 1"
+    seen = [act("add", {}) for _ in range(left + 1)]
+    assert "limit" in seen[-1] and "limit" not in seen[-2]
+    chat("why")
+    chat_many(["a", "b"])
+    act("finish", {"x": str(2 + left)})
+'''
+
+
+@pytest.fixture(autouse=True)
+def out(tmp_path, monkeypatch):
+    import benchmarks.common as bc
+    monkeypatch.setattr(bc, "TRAJ_DIR", tmp_path / "traj")
+
+
+def whole(tmp_path, src):
+    root = CL.root_of(src, tmp_path / "r", C.H0_ROOT) if src else C.H0_ROOT
+    h, m = G.Guarded(root), Model()
+    return run_with_env("toy", "t", Env, h, m, run_tag="whole" + ("p" if src else "")), h, m
+
+
+def test_a_complete_run_with_the_part(tmp_path):
+    r, h, m = whole(tmp_path, FIX)
+    lim = h.last.meta["limits"]
+    assert r.error is None and r.success and "closing_error" not in lim
+    assert lim["closing_actions"] == 3 and lim["closing_calls"] == 3 and lim["actions"] == 2
+
+
+def test_without_the_file_nothing_changes(tmp_path):
+    r, h, m = whole(tmp_path, None)
+    assert not r.success and len(m.seen) == 3 and not any(k.startswith("closing") for k in h.last.meta["limits"])
+
+
+def test_a_stored_run_is_brought_back_and_the_part_gives_the_same_result(tmp_path):
+    r, _, _ = whole(tmp_path, None)
+    h = CL.Reopen(r.trajectory_path, None)
+    b = run_with_env("toy", "t", Env, h, None, run_tag="base")
+    rec = {"composer_meta": h.last.meta, "error": b.error, "success": b.success}
+    assert CL.reproduced(rec, False) and not CL.reproduced(rec, True)
+    m = Model()
+    m.seen = [""] * 3
+    h = CL.Reopen(r.trajectory_path, FIX)
+    p = run_with_env("toy", "t", Env, h, m, run_tag="part")
+    c = h.last.meta["closing"]
+    assert p.success and "error" not in c and c["actions"] == 3 and c["calls"] == 3
+    # the part's own calls are marked, so a later replay does not take them for turns of the agent
+    ev = json.loads(Path(p.trajectory_path).read_text())["events"]
+    assert all(e.get("check") == "closing_part" for e in ev if e["type"] == "llm") and sum(e.get("by") == "closing_part" for e in ev) == 4
+
+
+def test_a_part_that_raises_leaves_what_it_reached_and_a_gateway_fault_is_not_its_result(tmp_path):
+    r, h, _ = whole(tmp_path, 'def close(task, steps, act, chat, chat_many, tools, left):\n    act("finish", {"x": "2"})\n    raise ValueError("x")\n')
+    assert r.success and h.last.meta["limits"]["closing_error"].startswith("ValueError")
+
+    class LLMError(RuntimeError):
+        pass
+
+    class Down(Model):
+        def chat(self, *a, **k):
+            if len(self.seen) >= 3:
+                raise LLMError("refused")
+            return super().chat(*a, **k)
+    h = G.Guarded(CL.root_of('def close(task, steps, act, chat, chat_many, tools, left):\n    try:\n        chat("a")\n    except Exception:\n        pass\n', tmp_path / "d", C.H0_ROOT))
+    assert run_with_env("toy", "t", Env, h, Down(), run_tag="down").error.startswith("LLMError")
+
+
+def test_the_part_is_a_part_of_the_harness(tmp_path):
+    a, b = CL.root_of(FIX, tmp_path / "a", C.H0_ROOT), CL.root_of(FIX + "\n", tmp_path / "b", C.H0_ROOT)
+    assert C.tree_hash(a) != C.tree_hash(b) != C.tree_hash(C.H0_ROOT)
+    assert CL.source(C.new_candidate(tmp_path / "c", a)) == FIX
+
+
+def test_check_and_prompt_name_no_benchmark():
+    assert "close" in CL.check("x = 1", {"json"}) and not CL.check(FIX, {"json"}) and CL.check("import os\n" + FIX, {"json"})
+    t = CL.PROMPT.lower()
+    assert not any(w in t for w in ("appworld", "browsecomp", "terminal", "verify", "review", "double-check", "supervisor", "docker"))
+
+
+def test_estimate_weighs_the_groups_by_their_natural_size():
+    rows = [{"kind": k, "ok": ok, "calls": 1, "actions": 2, "tokens": 3} for k, ok in [("failed", True), ("failed", False), ("kept", True), ("kept", True)]]
+    s = CL.estimate(rows, {"failed": 0.2, "kept": 0.8})
+    assert s["solved"] == 0.9 and s["before"] == 0.8 and "50% are now right" in CL.line(s)
+
+
+def test_session_counts_trials_and_shows_cases(tmp_path):
+    r, _, _ = whole(tmp_path, None)
+    case = {"task": "t", "path": r.trajectory_path, "ok": False, "kind": "failed", "task_text": "count", "objects": "The grader objects: 2"}
+    turns = iter([("run_trial", {"name": "a", "idea": "b", "code": "x = 1"}), ("run_trial", {"name": "a", "idea": "b", "code": FIX}),
+                  ("show_case", {"trial": 0, "kind": "still_failed"}), ("show_case", {"trial": 1, "kind": "kept"}), None])
+
+    class Client:
+        def chat(self, msgs, **k):
+            t = next(turns)
+            return NS(content="ok", tool_calls=[{"id": "1", "function": {"name": t[0], "arguments": json.dumps(t[1])}}] if t else None)
+    row = {"key": "k", "kind": "failed", "ok": True, "path": r.trajectory_path, "calls": 0, "actions": 0, "tokens": 0}
+    ctx = {"tools": "", "guidance": "", "losses": CL.losses({"k": {**case, "used": 3, "ended": True}}, 5), "max_literal": 1, "imports": "json", "n_fit": 1, "extra": ""}
+    done = CL.session(Client(), "toy", ctx, 1, lambda c, i: ([row], CL.estimate([row], {"failed": 1, "kept": 0})), {"k": case}, lambda c: CL.check(c, {"json"}), tmp_path / "s.json")
+    said = [m["content"] for m in json.loads((tmp_path / "s.json").read_text())["msgs"] if m["role"] == "tool"]
+    assert len(done) == 1 and "does not count" in said[0] and said[1].startswith("trial 1") and "it was wrong] The grader objects: 2" in said[2] and said[3] == "no such case"
+
+
+def test_tasks_with_wrong_runs_are_on_both_sides():
+    import i83_run as M
+    cases = {f"{t}{j}": {"task": t, "ok": not (t in "abc" and j == 0), "kind": "kept"} for t in "abcdefghij" for j in range(2)}
+    d = M.divide(cases)
+    assert len(d["fit"]) == 7 and not d["fit"] & d["select"] and len(d["fit"] & set("abc")) == 2
