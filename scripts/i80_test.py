@@ -2,6 +2,7 @@
 
   python scripts/i80_test.py freeze BENCH          copies the versions to be measured; they do not change afterwards
   python scripts/i80_test.py answer BENCH          the last step (I-77) on the stored test runs of the main table: each run with and without it
+  python scripts/i80_test.py replace BENCH         one new roll of the table's DiffFork harness for the roll whose stored files were overwritten
   python scripts/i80_test.py runs BENCH ARM...     complete test runs, roll by roll, then the last step on each of them
   python scripts/i80_test.py analyse BENCH
 Nothing measured here goes back to any search, and no version is chosen by it. Task ids and texts are never printed.
@@ -114,7 +115,25 @@ def table_runs(bench):
     root = next(r["root"] for r in I.rows_of(MAIN / f"rerun_{bench}.jsonl") if r.get("run_tag") == f"b4_{bench}_test_r2")
     m = runs_of(MAIN, bench, root)
     b4 = next(k for k in m if k.startswith("B4"))
-    return {"table:H0": [r for x in m["H0"][:ROLLS] for r in x], "table:DiffFork": [r for x in m[b4][:ROLLS] for r in x]}
+    mine = lambda x: all(A.own(r, json.loads(Path(r["trajectory_path"]).read_text())) for r in x)
+    return {"table:" + n: [r for x in m[k][:ROLLS] if mine(x) for r in x] for n, k in (("H0", "H0"), ("DiffFork", b4))}
+
+
+def replace(bench):
+    """One new run per task of the main table's DiffFork harness, in place of the roll whose files a later run overwrote (see table_runs)."""
+    root = table_runs(bench)["table:DiffFork"][0]["root"]
+    split, ids = test_ids(bench)
+    P.memo_search(bench)
+    client, out, a = I.Meter(I.MODEL), WS / bench / "runs.jsonl", "table:DiffFork"
+    mine = lambda: {t: r for (m, _, t), r in clean(I.rows_of(out)).items() if m == a}
+    with open(WS / bench / "replace.log", "a") as log, contextlib.redirect_stdout(log):
+        for _ in range(5):
+            left = [t for t in ids if t not in mine()]
+            if not left:
+                break
+            G.evaluate(bench, split, left, root, client, "i80_table_DiffFork_k0", out, I.WORKERS, {"phase": "test", "method": a, "k": 0})
+    finish_runs(bench, client, list(mine().values()), a)
+    print("DONE replace", flush=True)
 
 
 def answer(bench):
@@ -202,5 +221,5 @@ def analyse(bench):
 if __name__ == "__main__":
     cmd, bench = sys.argv[1:3]
     (WS / bench).mkdir(parents=True, exist_ok=True)
-    {"freeze": freeze, "answer": answer, "analyse": analyse}[cmd](bench) if cmd != "runs" else runs(bench, sys.argv[3:])
+    {"freeze": freeze, "answer": answer, "analyse": analyse, "replace": replace}[cmd](bench) if cmd != "runs" else runs(bench, sys.argv[3:])
     os._exit(0)  # the tool processes end with this one

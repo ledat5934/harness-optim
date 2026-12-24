@@ -1,6 +1,8 @@
 """I-77: the last part of a run, written by an agent and measured on stored runs (baselines/b4_answer.py)."""
 import json
 import types
+from pathlib import Path
+
 
 import pytest
 
@@ -115,3 +117,13 @@ def test_session(tmp_path):
 @pytest.mark.parametrize("word", ["re-read", "reread", "candidate", "verif", "vote", "majority", "condition", "compare each", "best guess", "unknown", "hedg"])
 def test_prompt_names_no_mechanism(word):
     assert word not in A.PROMPT.lower()
+
+
+def test_a_file_overwritten_by_a_later_run_is_refused(tmp_path):
+    r = _stored(tmp_path, "0", "x", True, "y")
+    f = Path(r["trajectory_path"])
+    f.write_text(json.dumps({**json.loads(f.read_text()), "tokens": 7, "success": True}))
+    assert A.case({**r, "tokens": 7}, "finish")["ok"]
+    for other in ({"tokens": 8}, {"tokens": 7, "success": False}):
+        with pytest.raises(ValueError):
+            A.case({**r, **other}, "finish")

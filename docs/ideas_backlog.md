@@ -1330,6 +1330,27 @@ phép xác nhận trên 300 câu.
 **Bản công cụ đã chốt (09:13 UTC 2026-12-24, trước mọi lượt test):** `s2t9`. Trên 35 câu học: gặp tài liệu bằng chứng 46,1% → 58,9%, đáp án có trong phần đọc được 26,4% → 30,0%. Trên 15 câu agent chưa thấy: gặp tài liệu 22,5% → 32,5%, nhưng đáp án
 trong phần đọc được **giảm** 10,8% → 2,5%. Tổng hai điểm (33,3 → 35,0) vẫn hơn công cụ gốc nên qua được bước kiểm đã đăng ký, chỉ qua sát nút.
 
+### I-80, phần 1: khâu chốt đáp án trên các lượt test đã lưu (13:10–14:05 UTC 2026-12-24)
+**Bản đã chốt lúc 13:10:** `s3t3` (I-77). Trên 35 câu học 27,8% → 34,2%, trên 15 câu agent chưa thấy 13,0% → 19,6%. Đó là một lần gọi mô hình: đọc lại mọi kết quả đã tìm cùng câu trả lời nháp rồi viết lại câu trả lời, được phép suy đoán khi bằng chứng
+không nói thẳng.
+
+**Lỗi ghép dữ liệu, tìm ra và sửa sau khi đã thấy số đầu tiên.** File quá trình chạy của lượt 1 hàng DiffFork (nhãn `b4v8_browsecomp_plus_test`) đã bị ghi đè ngày 12-10 bởi lượt test của harness sau bước tỉa, vì trùng nhãn. Điểm "trước" là của lượt cũ, còn khâu
+chốt chạy trên lượt mới, nên số in ra đầu tiên (32,0% → 36,3%, tốt hơn 14 câu, kém hơn 6 câu) **không dùng được**. Phát hiện nhờ chấm lại cả hai phía (`scripts/i80_rejudge.py`): câu trả lời nháp của riêng nhóm này lệch điểm đã lưu 5,3% số lượt, các nhóm khác 0–0,2%.
+- Mọi dữ liệu khác khớp: 300 lượt H0, lượt 2 và 3 của DiffFork, 1.200 lượt dành cho phép xác nhận I-77, 1.400 lượt train của phòng thí nghiệm I-77. Điểm 32,0% của bảng chính không đổi (lấy từ dòng kết quả, không lấy từ file bị ghi đè).
+- `b4_answer.case` nay từ chối file không cùng lượt với dòng kết quả.
+- **Sửa phép so sánh (1):** lượt hỏng được thay bằng một lượt chạy mới của đúng harness đó (`i80_test.py replace`). Quyết định này có sau khi thấy số của hai lượt hợp lệ, nhưng lượt mới là ngẫu nhiên và được dùng dù ra sao.
+
+| Lượt chạy | Trước | Có khâu chốt | Chênh (khoảng 95%) | Sai thành đúng / đúng thành sai |
+|---|---|---|---|---|
+| H0, 3 lượt | 23,7% | 27,3% | +3,7 (+1,7 đến +5,7) | 11 / 0 |
+| DiffFork, 2 lượt hợp lệ | 31,5% | 37,0% | +5,5 (+2,5 đến +8,5) | 11 / 0 |
+| DiffFork sau bước tỉa, lượt test duy nhất đã lưu | 33/100 | 35/100 | +2,0 (0 đến +5,0) | 2 / 0 |
+
+**Bộ chấm có tạo ra chênh lệch này không.** Không: chấm lại hai lần nữa cho H0 ra +3,5 (+1,5 đến +5,7). Coi câu trả lời nêu nhiều đáp án là sai thì H0 còn +2,8 (+0,3 đến +5,3).
+
+**Phải nói khi báo cáo.** Khâu này làm agent chịu đoán hơn, và bộ chấm của BrowseComp-Plus không phạt đoán sai. H0: số lượt không đưa ra đáp án giảm 215 → 151, số lượt đưa đáp án sai tăng 14 → 67, số lượt đúng tăng 71 → 82. DiffFork (200 lượt): 116 → 78, 21 → 48, 63 → 74.
+Số trên là số giữa chừng, chưa phải kết luận: chờ đủ bốn phép so sánh.
+
 ### I-76, điểm của phòng thí nghiệm có đoán được câu mới không (09:55 UTC 2026-12-24, chỉ train, không gọi mô hình; `scripts/i76_transfer.py`)
 Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 bản chậm hơn 1 giây mỗi lần gọi). Agent không được thấy các số này, luật I-76 không đổi.
 | Chỉ số | Công cụ gốc | 9 bản cuối của phiên 2 (t3–t11), câu đã học | cùng 9 bản, câu chưa thấy | Tương quan hạng đã học / chưa thấy (12 bản) |

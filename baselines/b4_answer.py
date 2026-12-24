@@ -74,10 +74,17 @@ def apply(src: str, question: str, results: list[dict], draft: str, chat, tag=No
 
 
 # ---------------------------------------------------------------- stored runs
+def own(r: dict, t: dict) -> bool:
+    """A later run with the same tag overwrites the file: then row and file belong to different runs."""
+    return all(t.get(k, r.get(k)) == r.get(k) for k in ("tokens", "success"))
+
+
 def case(r: dict, finish: str) -> dict | None:
     """What the part would have received in a stored run, or None if the run handed in no answer."""
-    q, res, draft = "", [], None
-    for e in json.loads(Path(r["trajectory_path"]).read_text())["events"]:
+    q, res, draft, t = "", [], None, json.loads(Path(r["trajectory_path"]).read_text())
+    if not own(r, t):
+        raise ValueError(f"the trajectory file of {r.get('run_tag')} was written by another run than this row")
+    for e in t["events"]:
         if e["type"] == "task":
             q = str(e.get("instruction") or "")
         elif e["type"] == "step" and e.get("tool") == finish:
