@@ -1378,3 +1378,27 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - **Cách so:** rút lại 2.000 lần các câu học và câu giấu, mỗi lần cho hai luật chọn, lấy mức hơn bản gốc trung bình trên 300 câu xác nhận của bản được chọn.
 - **Đi tiếp nếu** B hơn A ít nhất 1 điểm ở một chỉ số và không kém quá 1 điểm ở chỉ số kia. Nếu không thì bỏ I-81.
 - **Giới hạn:** ba phiên I-76 dùng chung một cách chia 35/15, nên phép thử chỉ kiểm phần chọn (3), chưa kiểm phần chia riêng (1) và phần báo cho agent (2). Tôi đã biết trước từ `i76_transfer.py` rằng tổng hai điểm trên câu đã thấy không đoán được 15 câu giấu.
+
+## I-82 BƯỚC GHÉP CỦA PIPELINE (nháp 16:06 UTC 2026-12-24; đăng ký sau vòng 52 với Gemini, trước lượt chạy đầu tiên; `scripts/i82_merge.py`)
+**Vấn đề.** Các phần được tìm riêng, đều bắt đầu từ H0: harness (pipeline chính, I-69), công cụ tìm kiếm (I-76), khâu chốt đáp án (I-77). Chưa có bước nào quyết định phần nào ở chung được với phần nào. Trong I-80, chính tôi chọn cách ghép. Bước này để pipeline tự chọn bằng số đo.
+**Cách làm** (chỉ dùng 50 câu train):
+1. Ba harness nền: H0, DiffFork sau bước tỉa, MR. Mỗi nền chạy có và không có công cụ của I-76: 6 bản, 3 lượt mỗi câu, chạy xen kẽ. Phần nào chưa có bản thắng thì bỏ khỏi bảng.
+2. Khâu chốt của I-77 chạy sau lần gọi công cụ cuối, nên đo ngay trên các lượt đó: tổng cộng 12 cách ghép.
+3. Ba bản đứng đầu chạy thêm 3 lượt. Cách ghép giải đúng nhiều nhất thắng; bằng nhau thì lấy bản ít phần hơn. H0 cũng nằm trong bảng, nên bước này có thể trả về H0.
+4. **Xác nhận một lần:** bản thắng và DiffFork sau bước tỉa, chạy mới xen kẽ trên 300 câu xác nhận, 2 lượt mỗi câu. **GO** nếu p một phía ≤ 0,025.
+5. Nếu GO: đo một lần trên 100 câu test chính thức, 3 lượt, và báo cáo dù kết quả ra sao.
+
+**Phải nói khi báo cáo:** 50 câu train đã được mọi khâu tìm trước dùng, nên điểm train của mọi bản đều cao hơn thật; chỉ số xác nhận mới tính. 300 câu xác nhận đã dùng để đo I-69, I-71, I-76, I-77, nhưng không kết quả nào ở đó quyết định phần nào được vào bảng ghép. B1, B2, B3 không có quyền viết công cụ hay khâu chốt.
+**Chưa gồm:** chương trình cả lượt của I-72, vì nó được viết cho 100 lần gọi công cụ, còn mọi bản ở đây chỉ có 25.
+**Hỏi Gemini (Q86):** chọn trong 12 cách ghép bằng 50 câu có quá nhiễu không; có nên cho một agent tìm tiếp trên bản đã ghép thay vì chỉ chọn.
+
+**Mô phỏng trước khi chạy** (`scripts/i82_sim.py`, 300 lần mỗi dòng, độ lớn tác dụng là số giả định, không phải số đo; 3 lượt rồi thêm 3 lượt cho 3 bản đầu):
+| Tình huống giả định | Bản được chọn | Bản tốt nhất có thể | Ghép hết mọi phần | Nền tốt nhất, không ghép |
+|---|---|---|---|---|
+| phần nào cũng giúp | 44,4% | 45,3% | 45,3% | 34,5% |
+| công cụ gây hại | 39,3% | 40,3% | 36,3% | 34,5% |
+| công cụ chỉ gây hại khi đi với MR | 40,4% | 40,8% | 34,2% | 34,5% |
+| chỉ nền có tác dụng | 34,5% | 35,2% | 35,2% | 34,5% |
+
+- Chọn bằng 50 câu mất khoảng 1 điểm so với chọn đúng tuyệt đối. Khi có phần gây hại, nó hơn cách "ghép hết" 3–6 điểm. Tăng lên 5 + 5 lượt chỉ thêm khoảng 0,4 điểm, nên giữ 3 + 3.
+- **Mô phỏng chưa tính:** công cụ và khâu chốt đã được viết khi nhìn 35 trong 50 câu này, nên bước chọn sẽ hơi thiên về việc giữ chúng. Vì vậy vẫn cần bước xác nhận trên 300 câu khác.
