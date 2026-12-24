@@ -1238,3 +1238,6 @@ lượt đã lưu cho đúng kết quả của một lượt chạy trọn có n
 
 **Phải nói khi báo cáo:** hướng này do tôi chọn sau phép thử ở trên; phòng thí nghiệm dùng đáp án của task train để chia ba nhóm; 300 task này cũng dùng cho I-76, nên hai kết quả không độc lập và là hai họ kiểm định riêng, mỗi họ 0,025;
 khâu mới có thêm tối đa 20 lần gọi mô hình ngoài giới hạn của vòng lặp (số lần gọi công cụ không đổi).
+
+**Sửa lỗi trong lúc chạy (03:41 UTC, trước lần chọn nào):** mã của agent có thể tự bắt lỗi, nên khi cổng gọi từ chối, lượt đó sẽ bị ghi thành "giữ nguyên bản nháp". Bộ chấm nay báo lỗi của cổng dù mã của agent đã nuốt nó, và lượt được
+chạy lại. Kiểm tra 649 dòng đã ghi: không dòng nào dính lỗi này. Phiên của agent chạy tiếp từ chỗ đã lưu, kết quả cũ giữ nguyên.

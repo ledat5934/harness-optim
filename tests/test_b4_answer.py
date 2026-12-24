@@ -34,8 +34,10 @@ def test_apply_and_its_limits():
 
     def refused(*a, **k):
         raise LLMError("the gateway")
-    with pytest.raises(LLMError):  # not a result of the part: the run is made again
-        A.apply(SRC, "q", res, "d", refused)
+    hides = "def answer(q, r, d, chat, many):\n    try:\n        return chat('x').content\n    except Exception:\n        return d\n"
+    for src in (SRC, hides):
+        with pytest.raises(LLMError):  # not a result of the part: the run is made again
+            A.apply(src, "q", res, "d", refused)
 
 
 def test_check():

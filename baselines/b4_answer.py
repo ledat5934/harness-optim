@@ -38,7 +38,7 @@ def check(src: str, imports, lint=lambda s: None) -> str:
 
 def apply(src: str, question: str, results: list[dict], draft: str, chat, tag=None, log=None) -> tuple[str, dict]:
     """(the answer to submit, statistics). `chat(messages, **k)` is the client's; a part that raises or returns nothing leaves the draft."""
-    n = {"calls": 0, "tokens": 0}
+    n, fault = {"calls": 0, "tokens": 0}, []
 
     def one(messages, temperature=None, max_tokens=None):
         if n["calls"] >= CALLS:
@@ -46,7 +46,11 @@ def apply(src: str, question: str, results: list[dict], draft: str, chat, tag=No
         n["calls"] += 1
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
-        r = chat(messages, tag=tag, temperature=temperature, max_tokens=max_tokens)
+        try:
+            r = chat(messages, tag=tag, temperature=temperature, max_tokens=max_tokens)
+        except Exception as e:
+            fault.append(e)
+            raise
         n["tokens"] += r.prompt_tokens + r.completion_tokens
         if log is not None:
             log(messages, r)
@@ -60,11 +64,13 @@ def apply(src: str, question: str, results: list[dict], draft: str, chat, tag=No
         exec(compile(src, "answer", "exec"), ns)
         out = ns["answer"](question, [dict(r) for r in results], draft, one, many)
         out = str(out or "").strip()
-        return (out or draft), {**n, **({} if out else {"error": "returned nothing"})}
+        got = (out or draft), {**n, **({} if out else {"error": "returned nothing"})}
     except Exception as e:
+        got = draft, {**n, "error": f"{type(e).__name__}: {e}"[:300]}
+    for e in fault:  # a fault of the gateway is not a result of the part, also when the part itself caught it
         if type(e).__name__ in ("LLMError", "BudgetExceeded"):
-            raise  # a fault of the gateway is not a result of the part
-        return draft, {**n, "error": f"{type(e).__name__}: {e}"[:300]}
+            raise e
+    return got
 
 
 # ---------------------------------------------------------------- stored runs
