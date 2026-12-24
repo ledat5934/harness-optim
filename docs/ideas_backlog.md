@@ -1244,3 +1244,19 @@ khâu mới có thêm tối đa 20 lần gọi mô hình ngoài giới hạn c�
 
 **Sửa lỗi trong lúc chạy (03:41 UTC, trước lần chọn nào):** mã của agent có thể tự bắt lỗi, nên khi cổng gọi từ chối, lượt đó sẽ bị ghi thành "giữ nguyên bản nháp". Bộ chấm nay báo lỗi của cổng dù mã của agent đã nuốt nó, và lượt được
 chạy lại. Kiểm tra 649 dòng đã ghi: không dòng nào dính lỗi này. Phiên của agent chạy tiếp từ chỗ đã lưu, kết quả cũ giữ nguyên.
+
+## I-78 AGENT LẬP BẢN ĐỒ CHỖ MẤT ĐIỂM (nháp 2026-12-24, chưa đăng ký, bàn với Gemini ở vòng 52)
+**Vấn đề.** Ở I-76 và I-77, chính tôi đếm lượt train rồi chọn nơi mở phòng thí nghiệm. Bước chọn đó là việc của pipeline mà pipeline chưa làm được, và phải ghi chú khi báo cáo. I-78 để pipeline tự làm.
+
+**Cách làm**
+1. Một agent được chạy chương trình phân tích trên lượt train đã lưu của harness gốc (bước, lệnh gọi, kết quả, đúng/sai, đáp án hoặc kiểm tra của task train). Nó viết hàm `checkpoints(run)`: một dãy mốc theo thứ tự mà lượt đúng phải đi qua,
+   tính được bằng mã. Mỗi lượt sai được gán vào mốc đầu tiên không qua.
+2. Pipeline kiểm từng mốc bằng máy, không tin lời agent: lượt đúng phải qua mốc (ít nhất 90%); trong cùng một task, lượt qua mốc phải đúng nhiều hơn lượt không qua (khoảng tin cậy trên 0); mốc phải tính được trên task mà agent chưa thấy.
+3. Trần của mỗi chỗ mất = tỉ lệ lượt mất ở đó x tỉ lệ đúng của lượt đã qua mốc.
+4. Mở phòng thí nghiệm cho phần của harness nằm giữa hai mốc: công cụ (I-76), chương trình vòng lặp (I-72), khâu cuối (I-77). Số lần thử chia theo trần. Phần nào chấm được trên lượt đã lưu thì chấm ở đó, phần còn lại chạy thật.
+5. Ghép bằng cách chép tệp, xác nhận một lần.
+
+**Phép thử rẻ để quyết định đi tiếp:** 5 lần chạy bước 1-3 trên mỗi benchmark (chỉ lượt train của H0). Đi tiếp nếu ít nhất 4/5 lần cho cùng một thứ tự chỗ mất và các mốc qua được phép kiểm ở bước 2. AppWorld và TB2 không có "đáp án nằm trong kết quả"
+nên đây cũng là phép thử xem ý tưởng có ra khỏi được bài tìm kiếm hay không.
+
+**Điểm phải cẩn thận:** agent này chạy sau khi tôi đã biết câu trả lời trên BrowseComp-Plus, nên đề bài không được gợi ý hai chỗ mất đó (kiểm thử chặn từ khoá), và bằng chứng mạnh hơn phải đến từ AppWorld và TB2.
