@@ -1351,7 +1351,11 @@ chốt chạy trên lượt mới, nên số in ra đầu tiên (32,0% → 36,3%
 **Phải nói khi báo cáo.** Khâu này làm agent chịu đoán hơn, và bộ chấm của BrowseComp-Plus không phạt đoán sai. H0: số lượt không đưa ra đáp án giảm 215 → 151, số lượt đưa đáp án sai tăng 14 → 67, số lượt đúng tăng 71 → 82. DiffFork (200 lượt): 116 → 78, 21 → 48, 63 → 74.
 Số trên là số giữa chừng, chưa phải kết luận: chờ đủ bốn phép so sánh.
 
+**DiffFork đủ 3 lượt (18:14 UTC, gồm lượt chạy thay; thay cho dòng "2 lượt hợp lệ" ở bảng trên).** 32,0% → 36,7%, +4,7 (+2,0 đến +7,7); lượt sai thành đúng 15, đúng thành sai 1; theo câu: hơn ở 13, kém ở 1. Chấm lại hai lần nữa cho cả hai phía: +4,8 (+2,3 đến +7,8); coi nêu nhiều đáp án là sai: +5,5 (+2,5 đến +8,8). Không đưa ra đáp án 173 → 115, đưa đáp án sai 32 → 75, đúng 96 → 110 (một lượt đúng nằm trong nhóm không cam kết đáp án, nên ba số trước cộng dư 1).
+
 **Phần 2 và lượt thay thế, số giữa chừng lúc 16:00 UTC (hết hạn mức từ 14:43, 18:00 mở lại).** Lượt mới thay lượt hỏng của DiffFork: 33/100 (lượt cũ 33/100), chưa chạy khâu chốt. Mỗi bản mới một lượt, chỉ để mô tả: H0 19/100, H0 + công cụ tìm kiếm 29/100, DiffFork sau bước tỉa 29/100, bản đó + công cụ đang ở câu 62/100. Mỗi bản còn hai lượt nữa.
+
+**18:14 UTC.** Bốn bản mới xong lượt đầu, mỗi bản 100 câu, chỉ để mô tả: H0 19, H0 + công cụ 29, DiffFork sau bước tỉa (`current`) 29, bản đó + công cụ 32. Chưa kết luận.
 
 ### I-76, điểm của phòng thí nghiệm có đoán được câu mới không (09:55 UTC 2026-12-24, chỉ train, không gọi mô hình; `scripts/i76_transfer.py`)
 Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 bản chậm hơn 1 giây mỗi lần gọi). Agent không được thấy các số này, luật I-76 không đổi.
