@@ -1260,3 +1260,15 @@ chạy lại. Kiểm tra 649 dòng đã ghi: không dòng nào dính lỗi này.
 nên đây cũng là phép thử xem ý tưởng có ra khỏi được bài tìm kiếm hay không.
 
 **Điểm phải cẩn thận:** agent này chạy sau khi tôi đã biết câu trả lời trên BrowseComp-Plus, nên đề bài không được gợi ý hai chỗ mất đó (kiểm thử chặn từ khoá), và bằng chứng mạnh hơn phải đến từ AppWorld và TB2.
+
+### I-78, ĐĂNG KÝ PHÉP THỬ ĐẦU (05:4x UTC 2026-12-24, trước phiên agent đầu tiên; thay các phần nháp khi có khác biệt)
+Đã dựng: `baselines/b4_lossmap.py`, `scripts/i78_run.py`, 15 kiểm thử.
+- **Dữ liệu:** lượt train trọn vẹn của H0 (tối đa 3 mỗi task) và của chính pipeline chính (tối đa 5 mỗi task). 70% task cho agent, 30% giữ lại:
+  BrowseComp-Plus 270/112 lượt, AppWorld 275/117, TB2 174/73. Hàm `checkpoints(run, others)` không thấy đúng/sai và không thấy câu trả lời đã nộp; `others` là các lượt khác của cùng task, có đúng/sai.
+- **Mốc hợp lệ** trên task của agent: ít nhất 90% lượt đúng đi qua, và trong cùng một task lượt đi qua đúng nhiều hơn (cận dưới 5% theo task trên 0, ít nhất 3 task). Trên task giữ lại: ít nhất 80% và chênh lệch dương. Mốc không hợp lệ thì không
+  định vị gì.
+- **Trần của mỗi phần** (công cụ, vòng lặp, bước cuối) = tỉ lệ lượt mất ở đó x tỉ lệ đúng của lượt đã qua mốc đó.
+- **Phiên:** 5 phiên độc lập mỗi benchmark, 20 chương trình tìm hiểu, 8 lần đo bản đồ; lấy bản đồ định vị được nhiều lượt sai nhất.
+- **Luật:** một phiên "giữ được" nếu ít nhất nửa số mốc hợp lệ vẫn hợp lệ trên task giữ lại. Một benchmark "rõ" nếu 4/5 phiên giữ được và 4/5 phiên nêu cùng một phần đứng đầu. **GO** nếu ít nhất 2/3 benchmark rõ. Khi đó mới nối vào các phòng thí nghiệm.
+- **Hạn chế biết trước:** chỉ 8 (BrowseComp-Plus), 19 (AppWorld), 7 (TB2) task của agent có cả lượt đúng lẫn sai, nên phép kiểm yếu ở hai bài. Bản đồ rỗng dồn hết vào "bước cuối", nên đồng thuận về "bước cuối" chỉ có nghĩa khi phiên giữ được mốc.
+  Tôi đã thử máy đo bằng một mốc tự viết trên BrowseComp-Plus (đáp án có trong kết quả tìm kiếm): hợp lệ ở cả hai tập. Mốc đó không có trong đề bài của agent.
