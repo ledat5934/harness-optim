@@ -1485,3 +1485,12 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - AppWorld: lệnh `test` dùng 5 lượt test đã lưu (495 lượt, 83,8%) và chỉ chạy sau khi có kết luận của bước xác nhận.
 - **Dựng lại đủ (21:38 UTC):** 149 lượt train, dùng được 140 lượt của 31 task, trong đó 74 lượt trượt. Trong 9 lượt bị bỏ, 7 lượt do hết ổ đĩa (bài ghi ra hơn 2 GB) và 2 lượt máy thật cho điểm khác. 94% kết quả lệnh giống hệt lượt cũ.
 
+**Công trình gần nhất với I-83 (đã đọc tóm tắt gốc 21:5x UTC).**
+- [HarnessFix 2606.06324](https://arxiv.org/abs/2606.06324) và [AutoSaddler 2608.23041](https://arxiv.org/abs/2608.23041): tìm lỗi trong lượt trượt rồi vá harness; AutoSaddler báo tăng 10,0 điểm trên TB2 so với harness gốc của họ (mô hình khác, không so trực tiếp được).
+- [Mixture of Self-Improving Branches 2609.37834](https://arxiv.org/abs/2609.37834): nhiều nhánh cải tiến, mỗi nhánh giữ một phần tập phát triển, có bộ chọn harness theo task.
+- [CreditBench 2612.35807](https://arxiv.org/abs/2612.35807), [Counterfactual Rollout Replay 2609.33875](https://arxiv.org/abs/2609.33875): rẽ nhánh từ một điểm của lượt cũ, để chấm công từng bước hoặc để huấn luyện mô hình, không phải để viết một khâu của harness.
+- [Termination Lag 2611.14960](https://arxiv.org/abs/2611.14960): agent viết mã làm tiếp sau khi đã đúng thì 1–8% số lượt tự phá kết quả. Nhóm "lượt đúng" trong mỗi lần thử đo đúng rủi ro này.
+- Chưa thấy bài nào cho agent viết một khâu chạy **sau** khi nộp, môi trường còn mở, đo ghép cặp trên lượt cũ. Hỏi lại Gemini (Q89).
+
+**Độ nhạy của phép đo (mô phỏng trên lượt đã lưu).** AppWorld, 250 task × 2 lượt: sửa 20% lượt trượt và làm hỏng 1% lượt đúng (+2,4 điểm) thì phát hiện được với xác suất 71%; hỏng 2% (+1,6 điểm) chỉ còn 24%. TB2, 33 task × 8 lượt: +7,7 điểm được 74%, +3,6 điểm được 40%. Vậy một kết quả "không đạt" không chứng minh rằng khâu cuối vô ích.
+

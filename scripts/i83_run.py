@@ -48,7 +48,7 @@ MAIN = {"appworld": (MED / "runs/b4v8i/appworld/final.json", MED / "b4v8i_appwor
 CFG = collections.defaultdict(lambda: C.MEDIUM, terminal_bench2=C.TB2MID)
 BY_HAND = "end_giveup"  # runs of a harness with a rule written by a person (v13) are not material for the pipeline
 _lock = threading.Lock()
-SEATS = threading.BoundedSemaphore(int(os.environ.get("I83_SEATS", "6")))  # AppWorld processes of all sessions together (0.7 GB each)
+SEATS = threading.BoundedSemaphore(int(os.environ.get("I83_SEATS", "6")))  # runs of all sessions at the same time (AppWorld: 0.7 GB of memory each; TB2: disk)
 
 
 def current(bench) -> Path:
@@ -69,6 +69,16 @@ def stored(bench, ids):
             seen.add(r["trajectory_path"])
             out.append(("current" if str(r["root"]) == cur else "", r))
     return out
+
+
+def objections(info: dict) -> str:
+    """What the grader says about a run: the failed checks (AppWorld, training tasks only) or how many of its hidden tests failed (TB2)."""
+    n = {k: v for k, v in (info.get("tests") or {}).items() if k in ("passed", "failed", "error", "errors")}
+    return "; ".join(info.get("failed_checks") or []) or (", ".join(f"{v} hidden tests {k}" for k, v in sorted(n.items())) if n and info.get("reward") != 1 else "")
+
+
+# a fact about the environment that the agent of the laboratory cannot see in the tools
+FACTS = {"terminal_bench2": "A task also has a limit of real time, for the agent and your part together; when it is used up, every tool call is refused and the state is graded.\n"}
 
 
 class Forks:
@@ -98,7 +108,8 @@ class Forks:
                 finally:
                     slots.put(at)
             again = CL.Reopen(k, src)
-            r = dataclasses.asdict(C.adapter(self.bench).run_episode(task, again, self.client, split=self.split, run_tag=tag))
+            with SEATS:
+                r = dataclasses.asdict(C.adapter(self.bench).run_episode(task, again, self.client, split=self.split, run_tag=tag))
             return k, {**r, "composer_meta": again.last.meta if again.last else {}}
         with ThreadPoolExecutor(workers) as ex:
             for f in as_completed([ex.submit(one, k) for k in todo]):
@@ -120,7 +131,7 @@ class Forks:
                 n = {x: m.get(x, 0) for x in ("calls", "tokens", "actions")}
                 idle = not err and src is not None and not n["actions"] and not self.handed(r)
                 row = {"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"] if idle else bool(r["success"]), "path": r["trajectory_path"],
-                       "objects": "; ".join(info.get("failed_checks") or []), "steps": m.get("steps"), "same": m.get("same"), "ended": m.get("ended"), **n, **label}
+                       "objects": objections(info), "steps": m.get("steps"), "same": m.get("same"), "ended": m.get("ended"), **n, **label}
                 if err or m.get("error"):
                     row["error"] = (m.get("error") or err)[:300]
                 with _lock:
@@ -218,7 +229,10 @@ class Lab:
         return not r.get("error") and (r["same"] == r["steps"] or not exact) and r["ok"] == r["before"]
 
     def prepare(self):
-        base = {r["key"]: r for r in self.base.all(None, self.cases, {"set": "base"})}
+        base = {r["key"]: dict(r) for r in self.base.all(None, self.cases, {"set": "base"})}
+        for r in base.values():
+            if not r["objects"] and not r["ok"]:
+                r["objects"] = objections(json.loads(Path(r["path"]).read_text(encoding="utf-8")).get("eval_info") or {})
         self.pool = {k: {**c, "objects": "The grader objects: " + base[k]["objects"] if base[k]["objects"] else ""} for k, c in self.cases.items() if self.good(base[k], self.exact)}
         self.part = divide(self.pool)
         self.sets = {w: spread(self.pool, ts, SEED, SAMPLES.get(self.bench, SAMPLE)) for w, ts in self.part.items()}
@@ -230,7 +244,7 @@ class Lab:
         fit = {k: c for k, c in self.pool.items() if c["task"] in self.part["fit"]}
         self.ctx = {"tools": G.mask("\n".join(f"  {t['function']['name']}({', '.join(t['function']['parameters'].get('properties', {}))}): {t['function']['description']}" for t in ad.TOOLS)),
                     "guidance": G.mask(ad.GUIDANCE), "losses": CL.losses(fit, limit), "max_literal": G.MAX_LITERAL, "imports": ", ".join(sorted(P.IMPORTS)),
-                    "n_fit": len(self.part["fit"]), "extra": ""}
+                    "n_fit": len(self.part["fit"]), "extra": FACTS.get(self.bench, "")}
         return self
 
     def lint(self, src):

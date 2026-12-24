@@ -170,3 +170,9 @@ def test_who_ended_a_run_and_what_counts_as_brought_back():
     assert [M.by_agent(t(*x)) for x in [("finish", "finish"), ("no_progress", "finish"), ("done", None), ("done", "finish"), ("max_steps", None)]] == [True, True, True, False, False]
     r = {"same": 3, "steps": 4, "ok": True, "before": True}
     assert not M.Lab.good(r) and M.Lab.good(r, False) and not M.Lab.good({**r, "ok": False}, False) and M.Lab.good({**r, "same": 4})
+
+
+def test_what_the_grader_says():
+    import i83_run as M
+    assert M.objections({"failed_checks": ["a", "b"]}) == "a; b" and M.objections({}) == "" and M.objections({"tests": {"passed": 3}, "reward": 1.0}) == ""
+    assert M.objections({"tests": {"passed": 3, "failed": 1}, "reward": 0.0}) == "1 hidden tests failed, 3 hidden tests passed"
