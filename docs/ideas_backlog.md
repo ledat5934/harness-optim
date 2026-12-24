@@ -1483,4 +1483,5 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - Người chấm của TB2 chỉ cho biết số kiểm tra đạt và trượt, không cho nội dung; agent cũng chỉ thấy vậy.
 - **Đo một lần:** TB2 chỉ còn 8 task chưa dùng nên không có bước xác nhận riêng. Bản thắng chạy ở cuối 8 lượt test đã lưu của harness cuối (lượt 2–9, 33 task, 264 lượt, trung bình 44,3%). **GO** nếu p một phía ≤ 0,025. Lượt 1 và 10 không dùng vì thiếu tệp lượt chạy.
 - AppWorld: lệnh `test` dùng 5 lượt test đã lưu (495 lượt, 83,8%) và chỉ chạy sau khi có kết luận của bước xác nhận.
+- **Dựng lại đủ (21:38 UTC):** 149 lượt train, dùng được 140 lượt của 31 task, trong đó 74 lượt trượt. Trong 9 lượt bị bỏ, 7 lượt do hết ổ đĩa (bài ghi ra hơn 2 GB) và 2 lượt máy thật cho điểm khác. 94% kết quả lệnh giống hệt lượt cũ.
 
