@@ -1329,3 +1329,23 @@ phép xác nhận trên 300 câu.
 
 **Bản công cụ đã chốt (09:13 UTC 2026-12-24, trước mọi lượt test):** `s2t9`. Trên 35 câu học: gặp tài liệu bằng chứng 46,1% → 58,9%, đáp án có trong phần đọc được 26,4% → 30,0%. Trên 15 câu agent chưa thấy: gặp tài liệu 22,5% → 32,5%, nhưng đáp án
 trong phần đọc được **giảm** 10,8% → 2,5%. Tổng hai điểm (33,3 → 35,0) vẫn hơn công cụ gốc nên qua được bước kiểm đã đăng ký, chỉ qua sát nút.
+
+### I-76, điểm của phòng thí nghiệm có đoán được câu mới không (09:55 UTC 2026-12-24, chỉ train, không gọi mô hình; `scripts/i76_transfer.py`)
+Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 bản chậm hơn 1 giây mỗi lần gọi). Agent không được thấy các số này, luật I-76 không đổi.
+| Chỉ số | Công cụ gốc | 9 bản cuối của phiên 2 (t3–t11), câu đã học | cùng 9 bản, câu chưa thấy | Tương quan hạng đã học / chưa thấy (12 bản) |
+|---|---|---|---|---|
+| gặp tài liệu bằng chứng | 46,1% / 22,5% | 50,7–60,4% | 32,5–36,7% (cả 9 bản đều tăng) | +0,47 |
+| đáp án có trong phần đọc được | 26,4% / 10,8% | 20,0–30,0% | 2,5–11,7% (8/9 bản giảm) | −0,58 |
+| tổng hai điểm (điểm dùng để chọn) | | | | −0,15 |
+
+- **Tìm đúng tài liệu thì chuyển được sang câu mới; chọn đoạn nào để hiện ra thì không.** Điểm tổng đang dùng để chọn gần như không đoán được câu mới.
+- **Giới hạn:** ở 15 câu này công cụ gốc chỉ hiện đáp án ở 4 câu, nên cột thứ hai dựa trên rất ít câu. Bản `s2t9` giảm ở cả 4 câu đó. Đây là dấu hiệu, chưa phải kết luận.
+- **Dự đoán ghi trước I-80:** `s2t9` nhiều khả năng không tăng, có thể giảm tỉ lệ trả lời đúng trên test.
+
+## I-81 PHÒNG THÍ NGHIỆM TỰ BIẾT KHI ĐANG HỌC THUỘC (nháp 2026-12-24, chưa đăng ký, bàn với Gemini ở vòng 52)
+**Vấn đề.** Trong mọi phòng thí nghiệm (I-72, I-76, I-77), agent thử nhiều lần trên cùng một nhóm câu và nhìn điểm sau mỗi lần. Câu chưa thấy chỉ được dùng một lần, ở cuối, để loại. Tới lúc đó cả phiên có thể đã đi theo tín hiệu chỉ đúng với nhóm câu đã học.
+**Thay đổi ở pipeline** (không nói cho agent nên làm công cụ kiểu gì):
+1. Mỗi phiên có cách chia câu học / câu giấu riêng, sao cho mỗi câu train là câu giấu của ít nhất một phiên.
+2. Mỗi lần chấm đều chấm cả nhóm giấu. Agent chỉ được báo khi hai nhóm lệch nhau quá một ngưỡng có nhiễu, theo kiểu "holdout dùng lại được" (Dwork và cộng sự, Science 2015), nên nhóm giấu không bị học theo.
+3. Chọn bản thắng bằng mức hơn bản gốc theo từng câu trên nhóm giấu, gộp mọi phiên, và từng chỉ số phải không giảm rõ rệt. Không cộng hai chỉ số thành một.
+**Phép thử loại sớm, không gọi mô hình:** sau khi phép xác nhận I-76 xong, chấm mọi công cụ đã lưu trên truy vấn H0 cũ của 300 câu xác nhận. Nếu cách chọn (3) không lấy được bản tốt hơn cách chọn hiện tại thì bỏ I-81.
