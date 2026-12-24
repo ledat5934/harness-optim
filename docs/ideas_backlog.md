@@ -1359,6 +1359,25 @@ Số trên là số giữa chừng, chưa phải kết luận: chờ đủ bốn
 
 **18:50 UTC.** Hai lượt mỗi bản (200 lượt chạy), chỉ để mô tả: H0 21,0%, H0 + công cụ 27,0%, `current` 29,5%, `current` + công cụ 35,0%. Khâu chốt mới có trên lượt đầu (100 lượt chạy): H0 + công cụ 32, `current` 31, `current` + công cụ 36. Còn lượt 3 và bản MR.
 
+**19:36 UTC, đủ 3 lượt cho bốn bản mới (300 lượt chạy mỗi bản), còn thiếu MR.** Chưa kết luận: phép so sánh thứ ba phụ thuộc vào MR qua phép sửa Holm.
+| Bản | Không khâu chốt | Có khâu chốt |
+|---|---|---|
+| H0 | 23,0% | 27,7% |
+| H0 + công cụ | 26,0% | 29,0% |
+| DiffFork sau bước tỉa (`current`) | 29,7% | 33,3% |
+| `current` + công cụ | 35,7% | 41,0% |
+
+| So sánh | Chênh (khoảng 95%) | Câu hơn / kém | p một phía |
+|---|---|---|---|
+| `current` + công cụ + khâu chốt, so với `current` (đăng ký) | +11,3 (+6,3 đến +16,7) | 29 / 4 | < 0,0001 |
+| DiffFork bảng chính + khâu chốt, so với không có (đăng ký) | +4,7 (+2,0 đến +7,7) | 13 / 1 | 0,0008 |
+| `current` + công cụ, so với `current` (đăng ký) | +6,0 (+0,7 đến +11,7) | 21 / 10 | 0,0227 |
+| `current` + khâu chốt, so với `current` (mô tả) | +3,7 (+1,3 đến +6,3) | 10 / 1 | |
+| H0 + công cụ, so với H0 (mô tả) | +3,0 (−1,7 đến +8,0) | 14 / 10 | |
+| H0 + cả hai, so với H0 (mô tả) | +6,0 (+1,3 đến +11,0) | 18 / 8 | |
+
+Dự đoán ghi trước ("`s2t9` nhiều khả năng không tăng") hiện không đúng. H0 chạy cùng đợt 23,0%, sát 23,7% của bảng chính, nên hai đợt so được với nhau. I-82 giữ nguyên thiết kế đã commit ở `303535e`, trước khi có các số này; không sửa theo số test.
+
 ### I-76, điểm của phòng thí nghiệm có đoán được câu mới không (09:55 UTC 2026-12-24, chỉ train, không gọi mô hình; `scripts/i76_transfer.py`)
 Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 bản chậm hơn 1 giây mỗi lần gọi). Agent không được thấy các số này, luật I-76 không đổi.
 | Chỉ số | Công cụ gốc | 9 bản cuối của phiên 2 (t3–t11), câu đã học | cùng 9 bản, câu chưa thấy | Tương quan hạng đã học / chưa thấy (12 bản) |
