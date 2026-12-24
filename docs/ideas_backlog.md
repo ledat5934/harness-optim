@@ -1371,4 +1371,10 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 1. Mỗi phiên có cách chia câu học / câu giấu riêng, sao cho mỗi câu train là câu giấu của ít nhất một phiên.
 2. Mỗi lần chấm đều chấm cả nhóm giấu. Agent chỉ được báo khi hai nhóm lệch nhau quá một ngưỡng có nhiễu, theo kiểu "holdout dùng lại được" (Dwork và cộng sự, Science 2015), nên nhóm giấu không bị học theo.
 3. Chọn bản thắng bằng mức hơn bản gốc theo từng câu trên nhóm giấu, gộp mọi phiên, và từng chỉ số phải không giảm rõ rệt. Không cộng hai chỉ số thành một.
-**Phép thử loại sớm, không gọi mô hình:** sau khi phép xác nhận I-76 xong, chấm mọi công cụ đã lưu trên truy vấn H0 cũ của 300 câu xác nhận. Nếu cách chọn (3) không lấy được bản tốt hơn cách chọn hiện tại thì bỏ I-81.
+**Phép thử loại sớm, không gọi mô hình** (`scripts/i81_choice.py`, chốt luật 16:0x UTC 2026-12-24, trước khi chấm bất kỳ công cụ nào trên câu xác nhận; script từ chối chạy khi phép xác nhận I-76 chưa xong, nên không ảnh hưởng tới I-76):
+- **Dữ liệu:** mọi công cụ mà ba phiên I-76 đã đo, chạy lại trên truy vấn cũ của H0 ở 300 câu xác nhận (600 lượt của I-69 và I-71). Lần đầu đọc nhãn tài liệu bằng chứng của 300 câu này, chỉ để chấm, không agent nào được thấy.
+- **Luật A (I-76 đang dùng):** hai bản tốt nhất mỗi phiên theo tổng hai điểm trên câu đã thấy, bỏ nếu tổng trên câu giấu không hơn bản gốc, rồi lấy tổng cao nhất. I-76 còn chọn tiếp bằng lượt chạy đủ; phép thử này không mô phỏng bước đó.
+- **Luật B (I-81):** chỉ nhìn câu giấu, không cộng điểm. Với mỗi công cụ, lấy chỉ số kém hơn trong hai chỉ số (mức hơn bản gốc chia cho sai số chuẩn), rồi chọn công cụ có số này cao nhất, nếu trên 0.
+- **Cách so:** rút lại 2.000 lần các câu học và câu giấu, mỗi lần cho hai luật chọn, lấy mức hơn bản gốc trung bình trên 300 câu xác nhận của bản được chọn.
+- **Đi tiếp nếu** B hơn A ít nhất 1 điểm ở một chỉ số và không kém quá 1 điểm ở chỉ số kia. Nếu không thì bỏ I-81.
+- **Giới hạn:** ba phiên I-76 dùng chung một cách chia 35/15, nên phép thử chỉ kiểm phần chọn (3), chưa kiểm phần chia riêng (1) và phần báo cho agent (2). Tôi đã biết trước từ `i76_transfer.py` rằng tổng hai điểm trên câu đã thấy không đoán được 15 câu giấu.

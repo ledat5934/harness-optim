@@ -46,6 +46,22 @@ def stored(bench, ids):
     return h0, own
 
 
+def queries(path, evidence):
+    """(question, search queries of a run up to the first result that names an evidence document: later ones know what was found)"""
+    ques, qs = None, []
+    for e in json.loads(Path(path).read_text())["events"]:
+        if e["type"] == "task":
+            ques = re.sub(r"^Question: ", "", e["instruction"])
+        if e["type"] != "step":
+            continue
+        q = str((e.get("args") or {}).get("query") or "")
+        if e["tool"] == "search" and q.strip():
+            qs.append(q)
+        if set(re.findall(r'"docid": "([^"]+)"', str(e.get("observation") or ""))) & set(evidence):
+            break
+    return ques, qs
+
+
 def data(bench):
     split, ids = C.protocol_tasks(bench, C.MEDIUM)["train"]
     ids = sorted(ids[:I.N_TRAIN])
@@ -58,17 +74,7 @@ def data(bench):
             by[r["task_id"]].append(r)
         for j, t in enumerate(ids):
             for r in random.Random(f"{name}{j}").sample(by[t], min(n, len(by[t]))):
-                qs = []
-                for e in json.loads(Path(r["trajectory_path"]).read_text())["events"]:
-                    if e["type"] == "task":
-                        ques[t] = re.sub(r"^Question: ", "", e["instruction"])
-                    if e["type"] != "step":
-                        continue
-                    q = str((e.get("args") or {}).get("query") or "")
-                    if e["tool"] == "search" and q.strip():
-                        qs.append(q)
-                    if set(re.findall(r'"docid": "([^"]+)"', str(e.get("observation") or ""))) & set(ev[t]):
-                        break  # later queries know what was found
+                ques[t], qs = queries(r["trajectory_path"], ev[t])
                 if qs:
                     runs.append({"task": t, "queries": qs, "from": name})
     ts = list(ids)
