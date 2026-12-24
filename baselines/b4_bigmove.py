@@ -85,15 +85,17 @@ class Guarded:
         if self.budget:
             task.max_steps = self.budget[0]
             rec.note("budget", tool_calls=self.budget[0], model_calls=self.budget[1])
+        from baselines import b4_answer as A
         from baselines import b4_tool as T
         env, own = T.attach(self.h.root, task, env)  # a harness with its own search tool (I-76)
+        env = part = A.attach(self.h.root, task, env, llm, rec)  # ... and its own last part (I-77), with its own call limit
         e, m = _limits(env, llm, task, stats, self.budget and self.budget[1])
         try:
             return self.h.run(task, e, m, rec)
         finally:
             self.last = self.h.last
             if self.last is not None:
-                self.last.meta = {**(self.last.meta or {}), "limits": {**stats, **(own or {})}}
+                self.last.meta = {**(self.last.meta or {}), "limits": {**stats, **(own or {}), **getattr(part, "n", {})}}
 
 
 def evaluate(bench, split, ids, root, client, tag, out, workers, label, budget=None):

@@ -1217,3 +1217,24 @@ Người dùng yêu cầu tiếp tục nghĩ và chạy thực nghiệm; Gemini 
 không nêu biến thể nào, kết quả nào hay cơ chế nào trong đó (có kiểm thử chặn từ khoá). Chỉ dùng được khi kho tài liệu cố định.
 
 **Thứ tự chạy:** phòng thí nghiệm I-72 và I-73 chờ I-76 xong để nhường hạn mức; test sớm I-72 vẫn chạy song song. Luật của chúng không đổi.
+
+## I-77 AGENT VIẾT KHÂU CHỐT ĐÁP ÁN (đăng ký 03:3x UTC 2026-12-24, trước phiên agent đầu tiên)
+**Vì sao.** I-76 nhắm vào lượt chưa từng gặp đáp án. Đếm trên lượt train cho thấy còn một chỗ mất khác: đáp án đúng đã nằm trong kết quả tìm kiếm mà lượt vẫn trả lời sai (12% lượt của H0, 19% lượt của harness hiện tại;
+số đúng tương ứng 17% và 24%). Pipeline hiện chưa có bước nào tách riêng hai chỗ mất này.
+
+**Phép thử trước của tôi (chỉ trên train).** Một lần gọi mô hình đọc lại toàn bộ những gì lượt đã đọc rồi trả lời: 45% lượt mất đáp án trở thành đúng (60 lượt), 97% lượt đúng vẫn đúng (60 lượt), 7% lượt chưa gặp đáp án
+thành đúng (15 lượt). Đây là lý do mở hướng này. Biến thể đó, các con số đó và cơ chế đó **không** được đưa cho agent, không được đưa vào harness; có kiểm thử chặn từ khoá trong đề bài.
+
+**Cách làm** (`baselines/b4_answer.py`, `scripts/i77_run.py`). Agent viết hàm `answer(question, results, draft, chat, chat_many)`, chạy sau lần gọi công cụ cuối, tối đa 20 lần gọi mô hình. Vì phần này không gọi công cụ, áp nó lên
+lượt đã lưu cho đúng kết quả của một lượt chạy trọn có nó, nên so được có và không có trên **cùng một lượt**, sai số nhỏ hơn nhiều so với chạy lại.
+
+**Luật**
+1. 3 phiên độc lập, mỗi phiên 10 lần thử. Mỗi lần thử: 80 lượt đã lưu của 35 task học (40 mất đáp án, 24 đúng, 16 chưa gặp), quy về tỉ lệ tự nhiên của ba nhóm. Chia task như I-76. Cùng model và mức suy nghĩ như mọi pipeline khác.
+2. Mỗi phiên lấy 2 bản cao nhất, bỏ bản không hơn "giữ nguyên bản nháp" trên 80 lượt của 15 task chọn.
+3. Các bản còn lại chạy trên mọi lượt train đã lưu của H0 (150) và của harness hiện tại (100). Bản thắng: mức tăng trung bình trên hai harness lớn nhất và phải dương. Không có thì DỪNG.
+4. Xác nhận một lần trên lượt **đã lưu** của 300 task xác nhận I-69 và I-71 (2 lượt mỗi harness, chạy trước khi có ý tưởng này): mỗi lượt có và không có khâu mới. Kiểm định đổi dấu theo task, một phía 0,025, lần lượt: harness hiện tại
+   (quyết định **GO**), rồi H0. Lượt không nộp đáp án giữ nguyên kết quả.
+5. Nếu GO: đo lại bằng lượt chạy trọn, vì con số ở bước 4 bỏ qua khác biệt ngẫu nhiên giữa hai lần chạy.
+
+**Phải nói khi báo cáo:** hướng này do tôi chọn sau phép thử ở trên; phòng thí nghiệm dùng đáp án của task train để chia ba nhóm; 300 task này cũng dùng cho I-76, nên hai kết quả không độc lập và là hai họ kiểm định riêng, mỗi họ 0,025;
+khâu mới có thêm tối đa 20 lần gọi mô hình ngoài giới hạn của vòng lặp (số lần gọi công cụ không đổi).
