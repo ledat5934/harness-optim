@@ -1484,6 +1484,7 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - **Đo một lần:** TB2 chỉ còn 8 task chưa dùng nên không có bước xác nhận riêng. Bản thắng chạy ở cuối 8 lượt test đã lưu của harness cuối (lượt 2–9, 33 task, 264 lượt, trung bình 44,3%). **GO** nếu p một phía ≤ 0,025. Lượt 1 và 10 không dùng vì thiếu tệp lượt chạy.
 - AppWorld: lệnh `test` dùng 5 lượt test đã lưu (495 lượt, 83,8%) và chỉ chạy sau khi có kết luận của bước xác nhận.
 - **Dựng lại đủ (21:38 UTC):** 149 lượt train, dùng được 140 lượt của 31 task, trong đó 74 lượt trượt. Trong 9 lượt bị bỏ, 7 lượt do hết ổ đĩa (bài ghi ra hơn 2 GB) và 2 lượt máy thật cho điểm khác. 94% kết quả lệnh giống hệt lượt cũ.
+- **Giả dược trên TB2 (22:13 UTC):** 0/54 lượt đổi kết quả, 32 phút với 2 lượt chạy cùng lúc. Máy thật không tự gây nhiễu trên các lượt đã chọn. Một phòng thí nghiệm 24 lần thử sẽ mất khoảng 8–9 giờ riêng phần dựng lại.
 
 **Công trình gần nhất với I-83 (đã đọc tóm tắt gốc 21:40 UTC).**
 - [HarnessFix 2606.06324](https://arxiv.org/abs/2606.06324) và [AutoSaddler 2608.23041](https://arxiv.org/abs/2608.23041): tìm lỗi trong lượt trượt rồi vá harness; AutoSaddler báo tăng 10,0 điểm trên TB2 so với harness gốc của họ (mô hình khác, không so trực tiếp được).
