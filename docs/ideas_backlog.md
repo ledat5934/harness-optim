@@ -1297,3 +1297,32 @@ làm gì là việc của agent.
 - **Đối chứng:** bản thắng của I-76 (cùng phòng thí nghiệm, không có quyền gọi mô hình), để biết quyền này đáng bao nhiêu.
 - **Giới hạn thực tế:** kho có 100.195 tài liệu nên gọi mô hình cho cả kho là quá hạn mức; chỉ gọi lúc truy vấn. Chấm tầng 1 cũng tốn lượt gọi, nên phải dùng ít truy vấn hơn (khoảng 500) và ít lần chấm hơn (6). Con số chốt khi biết I-76 dùng bao nhiêu.
 - **Hỏi Gemini:** số lần gọi trong công cụ có làm so sánh "25 lần gọi công cụ" mất công bằng không, và phải báo thế nào.
+
+## I-80 ĐO CÁC PHIÊN BẢN TIỀM NĂNG TRÊN TEST CHÍNH THỨC (đăng ký 09:2x UTC 2026-12-24, trước mọi lượt test)
+**Vì sao.** Người dùng yêu cầu: «Chạy các phiên bản tiềm năng trên tập test đi». Đây là phép đo thêm; luật và phép xác nhận trên 300 câu của I-76 và I-77 giữ nguyên.
+
+**Đo cái gì.** BrowseComp-Plus, đúng 100 câu test của bảng chính, 3 lượt mỗi câu, giới hạn 25 lần gọi công cụ, cùng model và mức suy nghĩ (`scripts/i80_test.py`).
+| Phần | Phiên bản | Lượt chạy |
+|---|---|---|
+| 1 | khâu chốt đáp án (I-77) gắn sau H0 và sau DiffFork | 600 lượt test đã lưu của bảng chính, mỗi lượt có và không có khâu này |
+| 2 | H0; H0 + công cụ (I-76); hiện tại; hiện tại + công cụ | chạy mới, xen kẽ theo từng lượt |
+| 3 | MR (I-70, bản cao nhất ở phép xác nhận I-69/I-70) | chạy mới, sau phần 2 |
+
+Khâu chốt đáp án cũng được gắn lên mọi lượt chạy mới, nên có luôn bản ghép cả hai (hiện tại + công cụ + khâu chốt).
+
+**Bản nào được đo.** Lấy theo điểm mà mỗi phòng thí nghiệm đã đăng ký, không chọn bằng tay:
+- Công cụ: điểm (gặp tài liệu bằng chứng + thấy đáp án) cao nhất tính đến lúc này và hơn công cụ gốc trên 15 câu agent chưa thấy. Phòng thí nghiệm I-76 **chưa xong** (phiên 2 được 11/12 lần chấm, phiên 3 chưa bắt đầu), nên đây là bản tạm.
+- Khâu chốt: bản có điểm cao nhất trong các bản qua được bước kiểm của phòng thí nghiệm I-77, lấy ngay khi phòng thí nghiệm xong. Bước `choose` chưa chạy, nên đây cũng là bản tạm.
+Hai bản này được chép ra và không đổi nữa. Nếu sau này pipeline chọn bản khác thì phải nói rõ và báo cả hai.
+
+**So sánh đăng ký** (đảo dấu theo task, một phía, Holm ở mức 0,025 trên cả bốn): (1) DiffFork + khâu chốt > DiffFork trên lượt của bảng chính; (2) hiện tại + công cụ > hiện tại; (3) hiện tại + công cụ + khâu chốt > hiện tại;
+(4) MR > hiện tại. Chỉ kết luận khi đủ cả bốn; số giữa chừng chỉ là mô tả. Các so sánh với H0 là mô tả. "Hiện tại" là harness DiffFork sau bước tỉa; hàng DiffFork 32,0% của bảng chính là bản trước bước tỉa.
+
+**Không được làm.** Không đưa kết quả test cho agent nào, không dùng để chọn, sửa hay dừng một phiên bản, không bỏ phiên bản thua khỏi báo cáo. Vì nhiều phiên bản cùng được đo trên test, con số cao nhất ở đây bị lệch lên; kết luận chính vẫn dựa vào
+phép xác nhận trên 300 câu.
+
+**Không đo ở đây: bản chạy dài s2t1 (I-72).** Nó dùng gần 100 bước mỗi lượt, tức không cùng giới hạn 25 lần gọi, và một lượt test 100 câu tốn khoảng 400 triệu token. Test sớm của nó trên 100 câu mới đã có 523/600 lượt và sẽ chạy nốt.
+
+**Thứ tự hạn mức.** Phòng thí nghiệm I-77 và I-76 chạy nốt (rẻ), rồi tới I-80. `choose` của I-77, I-78, lượt chạy đầy đủ của I-76 và test sớm I-72 chờ I-80 xong.
+
+**Phải nói khi báo cáo:** như I-76 và I-77 (hướng do tôi chọn, có dùng nhãn train, B1–B3 không có quyền viết công cụ, khâu chốt thêm lần gọi mô hình).
