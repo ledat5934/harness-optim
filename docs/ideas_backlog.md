@@ -1485,7 +1485,7 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - AppWorld: lệnh `test` dùng 5 lượt test đã lưu (495 lượt, 83,8%) và chỉ chạy sau khi có kết luận của bước xác nhận.
 - **Dựng lại đủ (21:38 UTC):** 149 lượt train, dùng được 140 lượt của 31 task, trong đó 74 lượt trượt. Trong 9 lượt bị bỏ, 7 lượt do hết ổ đĩa (bài ghi ra hơn 2 GB) và 2 lượt máy thật cho điểm khác. 94% kết quả lệnh giống hệt lượt cũ.
 
-**Công trình gần nhất với I-83 (đã đọc tóm tắt gốc 21:5x UTC).**
+**Công trình gần nhất với I-83 (đã đọc tóm tắt gốc 21:40 UTC).**
 - [HarnessFix 2606.06324](https://arxiv.org/abs/2606.06324) và [AutoSaddler 2608.23041](https://arxiv.org/abs/2608.23041): tìm lỗi trong lượt trượt rồi vá harness; AutoSaddler báo tăng 10,0 điểm trên TB2 so với harness gốc của họ (mô hình khác, không so trực tiếp được).
 - [Mixture of Self-Improving Branches 2609.37834](https://arxiv.org/abs/2609.37834): nhiều nhánh cải tiến, mỗi nhánh giữ một phần tập phát triển, có bộ chọn harness theo task.
 - [CreditBench 2612.35807](https://arxiv.org/abs/2612.35807), [Counterfactual Rollout Replay 2609.33875](https://arxiv.org/abs/2609.33875): rẽ nhánh từ một điểm của lượt cũ, để chấm công từng bước hoặc để huấn luyện mô hình, không phải để viết một khâu của harness.
@@ -1493,4 +1493,11 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - Chưa thấy bài nào cho agent viết một khâu chạy **sau** khi nộp, môi trường còn mở, đo ghép cặp trên lượt cũ. Hỏi lại Gemini (Q89).
 
 **Độ nhạy của phép đo (mô phỏng trên lượt đã lưu).** AppWorld, 250 task × 2 lượt: sửa 20% lượt trượt và làm hỏng 1% lượt đúng (+2,4 điểm) thì phát hiện được với xác suất 71%; hỏng 2% (+1,6 điểm) chỉ còn 24%. TB2, 33 task × 8 lượt: +7,7 điểm được 74%, +3,6 điểm được 40%. Vậy một kết quả "không đạt" không chứng minh rằng khâu cuối vô ích.
+
+**Công trình liên quan tới hướng "mỗi chỗ một phòng thí nghiệm" (I-76, I-77, I-83; đọc bản gốc 21:41 UTC, đưa vào phần liên quan của báo cáo nếu được yêu cầu cập nhật).**
+- [MultiLoop 2611.15754](https://arxiv.org/abs/2611.15754): một vòng tối ưu harness chung cho bài tìm kiếm. Bản tốt nhất giảm lỗi soạn đáp án, nhưng lỗi điều phối và lỗi dùng công cụ "không giảm", và tác giả cho rằng cần "cách tối ưu chuyên biệt hơn". Đây là lý do tốt nhất từ bên ngoài cho một phòng thí nghiệm riêng về công cụ (I-76). Số tạm của I-80 (chỉ mô tả, chưa kết luận): thêm công cụ +6,0 điểm, thêm khâu chốt +3,7 điểm, cả hai +11,3 điểm.
+- [HARDE 2609.38291](https://arxiv.org/abs/2609.38291): thử riêng từng mô-đun trước rồi mới tối ưu chung; bài toán là an toàn, không phải tỉ lệ giải đúng. Gần nhất về cách tổ chức.
+- [RiseHarness 2610.27435](https://arxiv.org/abs/2610.27435): tìm cách làm trong mã của harness khác rồi chuyển về, gần với nhánh MR/MH của ta; chỉ dùng task lúc đúng lúc sai.
+- [DarwinX 2608.07545](https://arxiv.org/abs/2608.07545), [AHE 2604.25850](https://arxiv.org/abs/2604.25850), [JIT-Agent 2608.25593](https://arxiv.org/abs/2608.25593): sửa toàn harness, chấm bằng lượt chạy trọn.
+- Khác biệt của ta cần nêu: mỗi phòng thí nghiệm có **thước đo rẻ riêng cho chỗ đó** (bằng chứng tìm được; đáp án từ kết quả đã lưu; làm tiếp từ lượt đã lưu), nên một phiên thử được hàng chục bản mà không chạy trọn lượt nào.
 
