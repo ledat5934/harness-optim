@@ -2037,3 +2037,21 @@ chỗ quá chậm. Không số nào về đúng/sai của một khâu cuối đ�
 - **Chỉnh ngân sách đĩa (22:53 UTC):** giữ theo thứ tự chậm nhất trước là chọn kém: 6 trạng thái chiếm 474 MB mà chỉ bớt 0,22 giờ, và đĩa đầy làm bộ canh
   đĩa dừng 22 lượt test nặng đang phát lại trong 9 phút (các lượt này tự chạy lại). Đã bỏ 6 trạng thái đó. 25 trạng thái ≤ 5 MB bị loại vì hết ngân sách được giữ bù sau
   khi `testbase` xong (bớt thêm 0,34 giờ). Việc này chỉ đổi tốc độ: lượt không có ảnh vẫn được phát lại bằng lệnh cũ.
+
+### I-91, bản thứ nhất đủ 300 lượt test: H0 + công cụ của phòng thí nghiệm chỉ mục (22:56 UTC 2026-12-25)
+Hạn mức GPT mở lại sớm (khoảng 22:50 UTC). Tỉ lệ đúng trên 100 câu test chính thức của BrowseComp-Plus, 3 lượt mỗi câu:
+
+| | Không có khâu chốt | Có khâu chốt (đóng băng ở I-80) |
+|---|---|---|
+| H0 | 23,0 | 27,7 |
+| H0 + công cụ I-76 | 26,0 | 29,0 |
+| Pipeline chính | 29,7 | 33,3 |
+| Pipeline chính + công cụ I-76 | 35,7 | 41,0 |
+| **H0 + công cụ I-89 (chỉ mục)** | **35,7** | **42,7** |
+| Pipeline chính + công cụ I-89 | đang chạy | đang chạy |
+
+- So với H0 cùng đợt: +12,7 điểm khi chỉ thay công cụ, +19,7 điểm khi thêm khâu chốt. Mức tăng của riêng công cụ gần với +15,2 đo trên 45 câu chưa thấy (con số đó thiên cao vì đo sau khi chọn).
+- Kết luận theo luật đã đăng ký (ba phép so, Holm) chỉ có khi đủ lượt của "pipeline chính + công cụ I-89".
+- **Phải nói khi báo cáo:** quyền sửa công cụ và dựng lại chỉ mục do tôi mở cho phòng thí nghiệm, B1–B3 không có quyền này (I-89b đo B1 có cùng quyền); việc gắn khâu chốt vào H0 do tôi chỉ
+  định; nhiều phiên bản đã đo trên cùng 100 câu nên con số cao nhất bị lệch lên.
+- I-83 chạy ngay từ 22:59 UTC 25/12 thay vì 22:00 UTC 26/12, vì điều kiện "khi hạn mức mở lại" đã đến. Không gì khác đổi.
