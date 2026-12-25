@@ -1784,6 +1784,15 @@ Không dấu hiệu nào tách được lượt trượt khỏi lượt đúng. 
 - **Quy tắc quay lại, chỉ dựa vào đồng hồ, không dựa vào điểm:** phiên nào từng nhận câu trả lời do đồng hồ gây ra thì quay về ngay trước câu đó và chạy lại đúng lời gọi đó. Phiên 1 lùi một lượt trao đổi, phiên 4 lùi hai lượt; không mất lần đo nào. Phiên 2, 3 giữ nguyên. Bản trước khi lùi lưu ở `results/i89/browsecomp_plus/L/before_slot/`.
 - **I-76 không sửa lại:** phiên 1 của nó có 6 lần bị trả lại vì quá chậm, không biết bao nhiêu lần là oan; phiên 2, 3 không có lần nào. Phiên này đã đo 9/12 công cụ nên chạy tiếp, không quay lại. Khi so công cụ I-89 với công cụ I-76 phải nói điều này.
 
+### I-91 ĐO TEST SỚM (người dùng yêu cầu; đăng ký 10:27 UTC 2026-12-25, khi I-89 mới có 4/48 lần đo và chưa bản nào được chọn)
+**Đổi gì.** Trước đây test chính thức chỉ đo sau các phép xác nhận. Giờ đo ngay khi bước chọn đã có bản thắng; các phép xác nhận vẫn chạy sau, luật không đổi.
+1. **BrowseComp-Plus** (`scripts/i91_test.py`): bản thắng ở bước 3 của I-89 được gắn vào H0 và vào harness của pipeline chính; mỗi bản 3 lượt × 100 câu test, cộng khâu chốt đã đóng băng ở I-80. So với các lượt I-80 đo ngày 24–25/12 (không đo lại). Nếu không công cụ nào hơn H0 ở bước 3, hoặc bản thắng trùng công cụ của I-80, thì không đo.
+   - Ba phép so (đảo dấu theo câu, một phía, Holm 0,025): pipeline chính + chỉ mục + khâu chốt > H0; H0 + chỉ mục > H0; pipeline chính + chỉ mục + khâu chốt > pipeline chính + công cụ I-76 + khâu chốt (41,0%).
+   - Chỉ kết luận khi đủ mọi lượt. Tỉ lệ đúng của bản đã đủ lượt được xem trước.
+2. **AppWorld, Terminal-Bench 2** (I-83): `test` chạy ngay sau `choose`, trước phép xác nhận trên AppWorld. Cách đo và ngưỡng như đã đăng ký. I-83 bắt đầu khi hạn mức mở lại (22:00 UTC 26/12), không chờ bước ghép I-82.
+3. **Luật giữ nguyên từ I-80:** kết quả test không quay lại bất kỳ agent nào, không dùng để chọn, sửa hay dừng bản nào; bản thua vẫn phải báo.
+**Phải nói khi báo cáo.** Đây là lần thứ hai nhiều phiên bản được đo trên cùng 100 câu test, nên con số cao nhất trong nhiều phiên bản bị lệch lên. H0 của phép so được đo trước khoảng 1–2 ngày. Kết luận chính vẫn dựa vào phép xác nhận trên câu chưa dùng.
+
 ### I-89b, HAI PHÉP SO SÁNH ĐỂ BIẾT CÁI GÌ TẠO RA MỨC TĂNG, ĐĂNG KÝ (06:4x UTC 2026-12-25, trước mọi kết quả của I-89)
 **Vì sao.** Nếu I-89 thắng lớn, câu hỏi đầu tiên sẽ là "mức tăng đến từ quyền mới hay từ pipeline?". Có hai cách trả lời, cả hai dùng đúng giao diện và giới hạn của I-89.
 
