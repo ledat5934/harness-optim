@@ -1589,3 +1589,11 @@ Gemini đề nghị bỏ hẳn phép xác nhận I-76 vì đắt; tôi không b�
 **Loại ngay (02:50 UTC): tự chỉnh hằng số trong phần đã được nhận.** 32 công cụ đã đo chỉ có 1–4 hằng số mỗi bản; không có gì để chỉnh.
 
 **Baseline nên thêm: HarnessBank (2607.13683).** Cùng ba benchmark với ta. Gemini coi đây là điều kiện để bài được nhận. Việc cần làm: xem mã có công khai không; nếu không thì viết lại từ mô tả, cùng H0, cùng mô hình, cùng cách chia câu và cùng ngân sách lượt chạy.
+
+### Đặc tả để viết lại HarnessBank (đọc bản đầy đủ trên arXiv 02:53 UTC 2026-12-25; không thấy liên kết mã trong bài)
+- **Ngân hàng:** bảng theo ô (sửa ở đâu: lời nhắc / kiến thức / lúc chạy / cấu hình) × (sửa vì sao: loại lỗi do mô hình đặt tên). Mỗi ô giữ một harness, bản mới phải có tỉ lệ đúng trên train cao hơn.
+- **Mỗi vòng:** cha = bản có tỉ lệ đúng trên train cao nhất trong H0 và ngân hàng. Agent tiến hoá đọc kết quả, lượt chạy của cha và cả ngân hàng, rồi đưa ra một loạt bản con: mới, hoặc ghép từ nhiều ô.
+- **Lọc:** chạy trên một tập con ngẫu nhiên của train, 3 lượt mỗi câu; phải chạy hợp lệ, phần sửa phải thực sự kích hoạt ít nhất một lần, và z theo cặp so với cha ≥ 1,96. N bản đầu tiên qua cổng được chạy trên toàn bộ train rồi vào ngân hàng.
+- **Dừng:** tối đa R vòng hoặc P vòng liền không ô nào đổi. Kết quả = bản cao nhất trên train.
+- **Bài không cho biết:** số bản con mỗi vòng, cỡ tập con, N, P. Bài nêu 780–2.310 lượt chạy mỗi benchmark, trần 20 vòng, dừng sớm nhất ở vòng 10. Mô hình tiến hoá của họ là một mô hình mạnh hơn mô hình đang chạy; ở ta mọi baseline dùng cùng một mô hình.
+- **Chi phí ước tính ở ta:** khoảng 1.500 lượt chạy mỗi benchmark, tức khoảng 40–150 triệu token trên BrowseComp-Plus và nhiều hơn trên hai benchmark kia. Chưa làm; đây là quyết định của người dùng vì nó thêm một dòng vào bảng chính.
