@@ -1819,6 +1819,29 @@ Số dưới đây là trên 35 câu mà các phiên được chấm điểm khi
 3. **Luật giữ nguyên từ I-80:** kết quả test không quay lại bất kỳ agent nào, không dùng để chọn, sửa hay dừng bản nào; bản thua vẫn phải báo.
 **Phải nói khi báo cáo.** Đây là lần thứ hai nhiều phiên bản được đo trên cùng 100 câu test, nên con số cao nhất trong nhiều phiên bản bị lệch lên. H0 của phép so được đo trước khoảng 1–2 ngày. Kết luận chính vẫn dựa vào phép xác nhận trên câu chưa dùng.
 
+### I-89, bước 2 xong (18:02 UTC 2026-12-25): 53/53 công cụ, 45 câu không phiên nào thấy
+Phát lại câu tìm đã lưu, chưa phải lượt chạy trọn. "Bằng chứng" là tỉ lệ lượt có gặp tài liệu bằng chứng, "đáp án" là tỉ lệ lượt mà đáp án nằm trong phần chữ hiện ra.
+
+| | Bằng chứng | Đáp án |
+|---|---|---|
+| Công cụ gốc | 38,4 | 22,2 |
+| Phiên 1, bản tốt nhất (s1t8, có dựng chỉ mục) | 60,0 | 31,3 |
+| Phiên 2, bản tốt nhất (s2t1) | 47,1 | 17,2 |
+| Phiên 3, bản tốt nhất (s3t8, có dựng chỉ mục) | 57,9 | 36,7 |
+| Phiên 4, bản tốt nhất (s4t5) | 39,9 | 22,1 |
+| Trung bình bốn bản trên | 51,2 | 26,8 |
+| Viết một lần: o1 / o2 / o3 | 35,3 / 38,4 / 34,2 | 12,3 / 18,8 / 11,7 |
+| Viết một lần: o4 (không dựng được, tính bằng công cụ gốc) | 38,4 | 22,2 |
+| Trung bình bốn bản viết một lần | 36,6 | 16,3 |
+| Công cụ I-76 đi tiếp (s3t7, không có chỉ mục) | 64,6 | 24,9 |
+
+- **Phép so đã đăng ký** (bản đi tiếp so với trung bình bốn bản viết một lần): cả bốn bản đi tiếp đều hơn về tổng hai điểm. Theo thước đo rẻ này, phòng thí nghiệm có ích. Kết luận bằng lượt chạy thật nằm ở I-89b.
+- **Giới hạn của phép so:** mỗi bản đi tiếp là bản tốt nhất trong 12 bản của phiên, chọn trên chính 45 câu này, nên điểm của nó thiên cao. Bản viết một lần không được chọn.
+- **Chỉ hai trong bốn phiên tìm ra hướng dựng chỉ mục.** Hai phiên kia chỉ quanh mức công cụ gốc.
+- **So với công cụ I-76 không có chỉ mục:** chỉ mục không giúp gặp thêm tài liệu bằng chứng (57,9 so với 64,6), nhưng phần chữ hiện ra chứa đáp án nhiều hơn (36,7 so với 24,9). Phiên 1 của I-76 từng có 6 lần bị báo "quá chậm" oan và không làm lại, nên phía I-76 có thể thấp hơn thực lực.
+- **o4 chết là lỗi của chính nó, không phải của máy:** nó giữ mọi đoạn văn bản trong một danh sách trước khi dựng chỉ mục. Ước từ 2.004 tài liệu: khoảng 5,9 GB trên cả kho, giới hạn là 5 GB. Bước nhận chỉ thử trên một phần kho và ước thời gian, số mục, dung lượng đĩa, không ước bộ nhớ nên để lọt. Trong phòng thí nghiệm, agent thấy lỗi kiểu này và sửa được; bản viết một lần thì không. o4 là bản viết một lần duy nhất có dựng chỉ mục, nên điểm của nhóm này có thể cao hơn nếu o4 dựng được.
+- **Đi tiếp vào lượt chạy trọn:** s1t8, s2t1, s3t8, s4t5, cộng I-76 s3t7 và H0 (bắt đầu 18:03 UTC).
+
 ### I-89b, HAI PHÉP SO SÁNH ĐỂ BIẾT CÁI GÌ TẠO RA MỨC TĂNG, ĐĂNG KÝ (06:4x UTC 2026-12-25, trước mọi kết quả của I-89)
 **Vì sao.** Nếu I-89 thắng lớn, câu hỏi đầu tiên sẽ là "mức tăng đến từ quyền mới hay từ pipeline?". Có hai cách trả lời, cả hai dùng đúng giao diện và giới hạn của I-89.
 
