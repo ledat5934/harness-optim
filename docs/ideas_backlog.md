@@ -1653,3 +1653,37 @@ Mã: `baselines/b4_seeker.py`, `scripts/i85_run.py` (`base`, `lab`, `choose`, `c
 **I-86 (ý, chưa làm):** cho mô-đun tự khai báo thêm công cụ của nó (tên, đối số, mô tả), để pipeline quyết định agent có những thao tác nào. Chỉ xét khi I-85 có kết quả.
 
 **I-83, thay đổi nhỏ trước khi phòng thí nghiệm bắt đầu (03:40 UTC 2026-12-25):** lỗi của phần do agent viết nay kèm số dòng. Không đổi luật chọn, số lần thử hay phép xác nhận.
+
+## I-87 GỘP NHIỀU LƯỢT LÀM BÀI (ý tưởng, đo trần 05:0x UTC 2026-12-25, vòng 55 với Gemini): HOÃN
+**Ý tưởng.** Agent viết `combine(question, runs, chat, chat_many)`: nhận k lượt làm bài trọn vẹn của cùng một câu, trả một câu trả lời. Chấm được trên lượt đã lưu. Chỉ dùng khi mọi công cụ chỉ đọc.
+
+**Đo trần, không gọi mô hình** (`i87_headroom.py`, `i87_union.py`, `i87_mixed.py`; 30 câu val, harness hiện tại, 5 lượt mỗi câu):
+| Số lượt gộp | Ít nhất một lượt đúng | Đáp án có trong phần đã đọc | Phần tài liệu bằng chứng đã gặp |
+|---|---|---|---|
+| 1 | 37,3% | 45,3% | 18,6% |
+| 2 | 41,7% | 53,0% | 23,6% |
+| 3 | 43,7% | 56,0% | 27,1% |
+| 5 | 46,7% | 56,7% | 31,8% |
+
+- Chọn hoàn hảo trong 3 lượt chỉ thêm 6 điểm. Đọc gộp 3 lượt thêm tối đa khoảng 11 điểm so với đọc một lượt. Quá 3 lượt gần như không thêm gì: hơn 40% số câu không lượt nào gặp đáp án.
+- **Thành viên khác nhau không hơn bản sao.** 29 harness của pipeline chính và baseline có lượt val. Chọn 3 thành viên trên nửa số câu, chấm trên nửa còn lại (200 lần chia): đáp án có trong phần đã đọc 57,0%, so với 55,9% của ba lượt cùng một harness; ít nhất một lượt đúng 44,5% so với 44,5%.
+  Trên nửa dùng để chọn thì trông rất tốt (63,5% và 53,7%), tức là phần hơn đó chỉ do chọn. Gemini nêu ngưỡng +4 điểm trước khi đo; mức đo được là +1,1 và 0,0.
+
+**Quyết định.**
+- Hoãn I-87 tới sau I-85. Chỗ kẹt là khâu tìm kiếm; nếu khâu này đổi thì các lượt đã lưu cũng đổi.
+- **Thêm điều kiện cho I-73 (đội), trước khi phòng thí nghiệm đó bắt đầu:** chỉ mở nếu, trên câu không dùng để chọn thành viên, ba chương trình khác nhau có ít nhất một bản đúng nhiều hơn ba lượt của bản tốt nhất ít nhất 4 điểm. Con số 45,9% so với 37,4% trong phần đăng ký I-73 so năm bản khác nhau với **một** lượt của bản tốt nhất, chưa so với năm lượt của nó, nên chưa chứng minh được "đội" có ích.
+- Lượt sau dùng tiếp tài liệu của lượt trước (nối tiếp): không đo được trên lượt đã lưu. Test sớm I-72 (chương trình chạy khoảng 100 bước) và nhánh "thêm số lần gọi" của I-85 trả lời câu gần giống, nên chưa mở thí nghiệm riêng.
+
+**Góp ý khác của Gemini, nhận:** nếu làm I-87 thì k = 3 cố định; so trên đúng các lượt đó; đối chứng là một lượt có gấp ba số lần gọi công cụ, không phải bỏ phiếu; báo trong bảng riêng "nhiều lượt". Không dùng lại 45 câu chưa thấy cho bước chọn thứ tư mà không có mức hơn tối thiểu.
+**Áp dụng cho I-85:** I-85 cũng chọn trên 45 câu đó sau I-76, I-77, I-82; phép xác nhận trên 250 câu mới là thứ quyết định, nên giữ luật "phải hơn bản ghép" và ghi rõ số lần 45 câu đã được dùng.
+
+**I-77, bước chọn, số tạm lúc 04:50 UTC (câu chưa phiên nào thấy; H0 75 lượt, hiện tại 180 lượt; còn `s3t5` chưa chấm):**
+| Bản | H0 15,6% → | Hiện tại 29,3% → | Tăng trung bình |
+|---|---|---|---|
+| s1t7 | 19,3 | 29,3 | +1,9 |
+| s1t2 | 19,3 | 31,1 | +2,8 |
+| s2t2 | 23,7 | 34,2 | +6,5 |
+| s2t10 | 21,5 | 31,1 | +3,9 |
+| s3t3 (bản đã đo ở I-80) | 19,3 | 36,0 | +5,2 |
+
+Nếu `s2t2` thắng, bản được xác nhận khác bản đã đo trên test; khi đó báo cáo cả hai như đã hẹn ở I-80.
