@@ -134,12 +134,12 @@ def check(src: str, lint) -> str:
     return "" if re.search(r"^def solve\(", src, re.M) else "the program does not define `solve`"
 
 
-def root_of(src: str, dest: Path) -> Path:
-    """The starting harness with the program as its agent loop: the object that is measured, confirmed and delivered."""
+def root_of(src: str, dest: Path, start: Path | None = None) -> Path:
+    """The starting harness (H0, or `start`) with the program as its agent loop: the object that is measured, confirmed and delivered."""
     f = dest / "variants" / "agent_loop" / f"{NAME}.py"
     text = src.rstrip() + "\n" + GLUE
     if not (f.exists() and f.read_text(encoding="utf-8") == text):
-        C.new_candidate(dest, C.H0_ROOT, {"method": "solve"})
+        C.new_candidate(dest, start or C.H0_ROOT, {"method": "solve"})
         f.write_text(text, encoding="utf-8")
         b = dest / "bundle.json"
         old = json.loads(b.read_text()) if b.exists() else {}
@@ -160,7 +160,8 @@ def line(s: dict) -> str:
             f"{s['if_reached']:.0%}, if not {s['if_not']:.0%}; reached within the first k tool calls: "
             + ", ".join(f"k={m}: {v:.0%}" for m, v in s["curve"].items())
             + f"; per run {s['actions']} tool calls, {s['calls']} model calls"
-            + (f" ({s['empty']} of them came back with no text and no tool call)" if s.get("empty") else "") + f"; {s['errors']} runs raised")
+            + (f" ({s['empty']} of them came back with no text and no tool call)" if s.get("empty") else "") + f"; {s['errors']} runs raised"
+            + (f"; {s['tokens'] / 1e3:.0f} thousand tokens per run, {s['left'] / 1e6:.1f} million are left for this session" if "left" in s else ""))
 
 
 def pick(rs, a, ms):

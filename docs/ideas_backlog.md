@@ -1903,3 +1903,34 @@ Các mục trước (I-77, I-80) ghi "B1–B3 không có quyền viết khâu ch
 - **Quyền mới thật sự chỉ có ở công cụ và chỉ mục** (I-76, I-85, I-89). Vì vậy chỉ các kết quả có công cụ mới cần bảng riêng và cần B1 cùng quyền (I-89b).
 
 **"Dừng sớm / quay lại" trên TB2 (07:37 UTC 2026-12-25, cùng phép đo).** 23 lượt trượt, mỗi bài một lượt: **0** lượt từng đúng ở bước trước; 2 lượt từng đạt nhiều kiểm tra hơn lúc kết thúc; 1 lượt hết giờ chấm nên có bước bị bỏ qua. Với 0/23, tỉ lệ thật vẫn có thể tới khoảng 12% (cận trên 95%); với 0/66 của AppWorld là khoảng 4%. Kết luận: không mở quyền "chụp trạng thái và quay lại" (một trong các quyền dự kiến của I-90 cho TB2). Trong các lượt đo được, chưa lượt trượt nào đi qua trạng thái đúng, nên cái thiếu là việc làm tiếp hoặc làm khác đi, đúng chỗ I-83 mở. Lưu ý: ở 1 trong 23 container, một tiến trình trình duyệt bị dừng vì chạm giới hạn bộ nhớ của chính container (5 lần, 06:57–07:04 UTC), nên kết quả chấm lại của bài đó kém chắc hơn.
+
+## I-92 VÒNG HAI: TÌM LẠI VÒNG LẶP SAU KHI ĐÃ THAY CÔNG CỤ (đăng ký 20:1x UTC 2026-12-25, trước lượt chạy đầu tiên; `scripts/i92_run.py`)
+
+**Bản thắng của I-89 còn trượt ở đâu** (`scripts/i89_where.py`, 45 câu chưa thấy, 270 lượt mỗi bản, không dùng test):
+
+| Nhóm lượt | H0: tỉ lệ lượt / đúng | H0 + công cụ mới: tỉ lệ lượt / đúng |
+|---|---|---|
+| Không gặp tài liệu bằng chứng | 65% / 0,6% | 45% / 0% |
+| Gặp, nhưng đáp án không nằm trong chữ đã đọc | 12% / 26% | 16% / 28% |
+| Có cả hai | 23% / 52% | 39% / 68% |
+
+Trung bình 4 lần tìm trên 25 lần được phép. 24/45 câu đúng ít nhất một trong 6 lượt (H0: 11/45), 7 câu đúng cả 6 lượt.
+
+**Ý tưởng.** Vòng lặp của pipeline chính được tìm khi công cụ còn yếu. Đổi công cụ thì chỗ trượt đã dời đi, nên thay vì chỉ ghép hai phần (I-82), pipeline tìm lại vòng lặp từ H0 + công cụ mà chính nó đã tìm ra. Gemini (vòng 61) xếp hướng này đầu bảng, trên việc cho cả hai benchmark kia quyền sửa giao diện, chia sẻ phát hiện giữa các phiên, thế hệ hai của phòng công cụ và tự chọn phòng.
+
+**Cách làm.** Phòng thí nghiệm I-72 (agent viết trọn `solve`), chỉ đổi:
+1. Điểm xuất phát: H0 + công cụ thắng của I-89. Mọi thứ agent được nghe (mã, số liệu) là của điểm xuất phát này, trên 35 câu dành cho phòng thí nghiệm (`base`: 3 lượt mỗi câu).
+2. Trần mỗi lượt như mọi bản khác trong bảng: 25 lần gọi công cụ, 100 lần gọi mô hình (I-72 dùng 100/200).
+3. 4 phiên độc lập × 10 lần thử, mỗi lần 35 câu × 1 lượt, một vòng. Đề bài không nói các số trong bảng trên, không gợi ý cơ chế.
+4. Sức chứa: 40 triệu token mỗi phiên cho mọi lần thử. Đây là giới hạn vật lý do hạn mức, agent được báo rõ; không bản nào bị chấm theo token. Bản cần nhiều hơn phần còn lại thì bị trả về sau 4 lượt kiểm tra.
+5. `choose`: bản đúng nhiều nhất của mỗi phiên và điểm xuất phát, 45 câu chưa thấy × 3 lượt, chạy xen kẽ. Không bản nào hơn điểm xuất phát thì I-92 dừng ở đây.
+
+**Sửa I-82 trước lượt chạy đầu tiên của nó:** bản thắng của I-92 thành một nền nữa của bước ghép (`lap2`, chỉ có dạng kèm công cụ). Mọi luật khác của I-82 giữ nguyên. Bước ghép chờ I-92 xong.
+
+**Phép so đăng ký (một phép, một phía 0,025).** Chỉ khi bước ghép giao ra bản dựa trên `lap2`: `lap2` + công cụ − pipeline chính + công cụ, cùng có hoặc cùng không có khâu chốt như bản được giao, trên 300 câu xác nhận của lần chạy chung. Đạt: tìm lại vòng lặp hơn ghép với vòng lặp cũ. Bước ghép không chọn `lap2`: nói thẳng vòng hai không thêm được gì.
+
+**Nếu đạt, trước khi nói "nhờ tìm lại":** chạy đúng phòng này (cùng số phiên, lần thử, sức chứa) từ H0 với công cụ cũ, rồi gắn công cụ mới vào bản thắng. Vòng lặp của pipeline chính do một cách tìm khác tạo ra, nên so với nó chưa tách được "tìm lại" khỏi "cách tìm khác".
+
+**Giới hạn đã biết.** 45 câu chọn đã dùng để chọn công cụ nên điểm của điểm xuất phát trên đó thiên cao, và điều này làm vòng hai khó thắng hơn. Tôi đã thấy bảng ở trên khi đặt luật. I-85 (công cụ được gọi mô hình) có thể đạt cùng mức tăng bằng đường khác; bản cuối do bước ghép quyết định, không phải tôi.
+
+**Vòng 61 với Gemini, điều nhận và không nhận.** Nhận: đối chứng cùng cách tìm từ công cụ cũ; chỉ mở sau khi biết công cụ thắng. Không nhận: chờ kết quả ghép rồi mới mở (hai việc chạy song song, bước ghép vẫn là nơi quyết định). Gemini đoán hai kiểu tiện ích cụ thể cho AppWorld và Terminal-Bench 2; tôi không đưa vào đề bài nào vì đó là cơ chế, phải do agent tự tìm. Điểm người phản biện sẽ hỏi đầu tiên là quyền dựng lại chỉ mục mà baseline không có và 45 câu dùng lại nhiều lần; I-89b và 300 câu xác nhận trả lời việc đó.

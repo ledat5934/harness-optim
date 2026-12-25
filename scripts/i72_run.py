@@ -37,21 +37,33 @@ WS = Path(os.environ.get("I72_WS", C.ROOT / "results" / "i72"))
 
 
 class Whole(J.Lab):
+    name, budget, start = "i72", BUDGET, C.H0_ROOT  # (tool calls, model calls) of a run, None: the benchmark's own; the harness a program is put into
+
     def __init__(self, bench):
         super().__init__(bench)
-        self.ctx |= {"max_calls": BUDGET[1], "old_steps": self.ctx["max_steps"], "max_steps": BUDGET[0],
+        steps = self.ctx["max_steps"]
+        b = self.budget or (steps, G.CALLS_PER_STEP * steps)
+        self.ctx |= {"max_calls": b[1], "old_steps": steps, "max_steps": b[0], "code": G.used_files(self.start),
                      "h0_line": "Its runs: " + S.line(S.measure(self.h0, self.ms))}
 
-    def check(self, code):
+    def full(self, s):
+        """May session s start no further trial, whatever its number?"""
+        return False
+
+    def stats(self, s, rs):
+        return S.measure(rs, self.ms)
+
+    def check(self, code, s):
         """A few runs before a trial: a program that raises or returns nothing is sent back and does not count."""
         import hashlib
         h = hashlib.sha256(code.encode()).hexdigest()[:12]
         ids = random.Random(h).sample(self.ids, CHECK)
-        rs = G.evaluate(self.bench, self.split, ids, S.root_of(code, self.d / "roots" / f"check_{h}"), self.client,
-                        f"i72_check_{h}", self.d / "check_runs.jsonl", CHECK, {"phase": "check"}, BUDGET)
+        rs = G.evaluate(self.bench, self.split, ids, S.root_of(code, self.d / "roots" / f"check_s{s}_{h}", self.start), self.client,
+                        f"{self.name}_check_s{s}_{h}", self.d / "check_runs.jsonl", CHECK, {"phase": "check", "s": s}, self.budget)
         why = S.broken(rs)
         if why:
             raise ValueError(f"not tried on the training tasks (this does not count as a trial): {why}")
+        return rs
 
     def runs(self, s, i, k=None):
         """Only runs of the program that is trial i now: an interrupted trial may have left runs of another one."""
@@ -60,7 +72,7 @@ class Whole(J.Lab):
         return [r for r in super().runs(s, i, k) if r["root_hash"] == h]
 
     def trial(self, s, i, code, k=0):
-        S.root_of(code, self.d / "roots" / f"s{s}t{i}")
+        S.root_of(code, self.d / "roots" / f"s{s}t{i}", self.start)
         order = random.Random(SEED).sample(self.ids, len(self.ids))
         for part in (order[:FIRST], order):
             self.part(s, i, code, k, part)
@@ -72,22 +84,23 @@ class Whole(J.Lab):
     def part(self, s, i, code, k, ids):
         left = [t for t in ids if t not in {r["task_id"] for r in self.runs(s, i, k)}]
         if left:
-            G.evaluate(self.bench, self.split, left, S.root_of(code, self.d / "roots" / f"s{s}t{i}"), self.client,
-                       f"i72_lab_s{s}_t{i}_k{k}", self.lab_f, I.WORKERS, {"phase": "lab", "s": s, "i": i, "k": k}, BUDGET)
+            G.evaluate(self.bench, self.split, left, S.root_of(code, self.d / "roots" / f"s{s}t{i}", self.start), self.client,
+                       f"{self.name}_lab_s{s}_t{i}_k{k}", self.lab_f, I.WORKERS, {"phase": "lab", "s": s, "i": i, "k": k}, self.budget)
 
     def sessions(self, ss, extra):
-        ctx = {**self.ctx, "extra": extra, "code": G.used_files(C.H0_ROOT)}
+        ctx = {**self.ctx, "extra": extra}
 
         def one(s):
             def run(i, name, idea, code):
-                self.check(code)
+                self.check(code, s)
                 rs = self.trial(s, i, code)
-                m = S.measure(rs, self.ms)
+                m = self.stats(s, rs)
                 sys.stderr.write(f"  W session {s} trial {i} {name[:50]}: {S.line(m)}\n")
                 return rs, m
             return LB.session(self.client, self.bench, ctx, TRIALS, self.lint, run, self.ms, len(self.ids), P.IMPORTS,
-                              self.d / f"session{s}.json", runs_of=lambda i: self.runs(s, i, 0), spec=S.Solve)
-        with ThreadPoolExecutor(SESSIONS) as ex:
+                              self.d / f"session{s}.json", runs_of=lambda i: self.runs(s, i, 0), spec=S.Solve,
+                              enough=lambda: self.full(s))
+        with ThreadPoolExecutor(len(ss)) as ex:
             done = list(ex.map(one, ss))
         return [{**t, "s": s} for s, d in zip(ss, done) for t in d]
 

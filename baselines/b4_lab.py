@@ -175,9 +175,10 @@ class Explore:
 
 
 def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: int, imports, log: Path,
-            max_turns: int | None = None, runs_of=None, spec=Explore) -> list[dict]:
+            max_turns: int | None = None, runs_of=None, spec=Explore, enough=lambda: False) -> list[dict]:
     """One laboratory session. run(i, name, idea, code) -> (runs, stats). Returns the trials that ran. `log` keeps the
-    conversation, so a session that was interrupted continues where it stopped (runs_of(i) -> runs of trial i)."""
+    conversation, so a session that was interrupted continues where it stopped (runs_of(i) -> runs of trial i). enough() -> True ends the
+    trials before their number is reached."""
     prompt = spec.prompt.format(brief=ctx["brief"], h0=ctx["h0_line"], extra=ctx.get("extra", ""),
                                 code=ctx.get("code", ""), old_steps=ctx.get("old_steps", ""), max_steps=ctx["max_steps"], tools=ctx["tool_text"],
                         max_calls=ctx.get("max_calls") or G.CALLS_PER_STEP * ctx["max_steps"], max_literal=G.MAX_LITERAL,
@@ -205,7 +206,7 @@ def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: 
             r = client.chat(msgs, tools=spec.tools, tag=f"b4:{bench}:lab", max_tokens=16000)
             calls = r.tool_calls or []
         if not calls:
-            if len(done) >= trials:
+            if len(done) >= trials or enough():
                 msgs.append({"role": "assistant", "content": r.content or ""})
                 break
             msgs += [{"role": "assistant", "content": r.content or "(no text)"},
@@ -217,7 +218,7 @@ def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: 
             try:
                 a = json.loads(tc["function"].get("arguments") or "{}")
                 if tc["function"]["name"] == "run_trial":
-                    if len(done) >= trials:
+                    if len(done) >= trials or enough():
                         res = "no trials left"
                     else:
                         code = re.sub(r"^```(?:python)?\n|\n```\s*$", "", str(a["code"]))

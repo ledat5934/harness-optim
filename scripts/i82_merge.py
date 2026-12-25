@@ -1,9 +1,9 @@
 """I-82, the pipeline's merge step: which of the parts that separate searches found from H0 belong in ONE harness? Rules: docs/ideas_backlog.md.
 
-A part is a harness found by a search (the base), a search tool (I-76), or a last step (I-77). Every base is run with and without the tool on the
-45 questions that no laboratory session saw (15 hidden training questions, 30 validation questions); the last step acts after the last tool call,
-so it is measured on those same runs. The share of solved questions decides, the simpler harness wins a tie, and H0 itself is one of the arms. No
-person chooses a combination.
+A part is a harness found by a search (the base; I-92 gives one that only exists with the tool), a search tool (I-76, I-89), or a last step
+(I-77). Every base is run with and without the tool on the 45 questions that no laboratory session saw (15 hidden training questions, 30
+validation questions); the last step acts after the last tool call, so it is measured on those same runs. The share of solved questions decides,
+the simpler harness wins a tie, and H0 itself is one of the arms. No person chooses a combination.
 
   python scripts/i82_merge.py merge BENCH      runs, halving, the choice -> final.json
   python scripts/i82_merge.py confirm BENCH    one batch on the 300 confirmation tasks for I-76 (four arms) and I-82 (the chosen harness against the
@@ -27,7 +27,7 @@ I, R, K, A, G, P, T, C = M.I, M.R, M.K, M.A, M.G, M.P, M.T, M.C
 WS = Path(os.environ.get("I82_WS", C.ROOT / "results" / "i82"))
 FIRST, KEPT, MORE = 3, 3, 3      # rolls of every arm / arms that go on / their extra rolls
 CONFIRM_ROLLS, ALPHA, REF = 2, 0.025, "current"
-TOOL, STEP = "+tool", "+answer"
+TOOL, STEP, LAP = "+tool", "+answer", "lap2"
 
 
 def parts(bench):
@@ -37,6 +37,10 @@ def parts(bench):
     bases = {"H0": C.H0_ROOT, REF: json.loads(I.CURRENT[bench].read_text())["root"], 
              "MR": read(C.ROOT / "results/i69" / bench / "MR/final.json")["root"]}
     tool, step = read(R.WS / bench / "L" / "final.json"), K.WS / bench / "L" / "answer_stage.py"
+    lap = read(C.ROOT / "results/i92" / bench / "L/final.json")
+    if lap and tool:  # a loop written for the harness that already has this tool (I-92): it has no version without it
+        assert (Path(lap["root"]) / T.FILE).read_bytes() == (Path(tool["root"]) / T.FILE).read_bytes(), "the second lap was run with another tool"
+        bases[LAP] = lap["root"]
     return ({b: Path(r) for b, r in bases.items()}, (Path(tool["root"]) / T.FILE).read_text(encoding="utf-8") if tool else None,
             step.read_text(encoding="utf-8") if step.exists() else None)
 
@@ -45,6 +49,7 @@ def arms_of(bench, bases, tool):
     arms = dict(bases)
     if tool:
         arms |= {b + TOOL: T.root_of(tool, WS / bench / "roots" / f"{b}_tool", r) for b, r in bases.items()}
+    arms.pop(LAP, None)
     return arms
 
 
