@@ -1,11 +1,13 @@
 """I-82, the pipeline's merge step: which of the parts that separate searches found from H0 belong in ONE harness? Rules: docs/ideas_backlog.md.
 
-A part is a harness found by a search (the base), a search tool (I-76), or a last step (I-77). Every base is run on the training tasks with and
-without the tool; the last step acts after the last tool call, so it is measured on those same runs. The share of solved training tasks decides,
-the simpler harness wins a tie, and H0 itself is one of the arms. No person chooses a combination.
+A part is a harness found by a search (the base), a search tool (I-76), or a last step (I-77). Every base is run with and without the tool on the
+45 questions that no laboratory session saw (15 hidden training questions, 30 validation questions); the last step acts after the last tool call,
+so it is measured on those same runs. The share of solved questions decides, the simpler harness wins a tie, and H0 itself is one of the arms. No
+person chooses a combination.
 
-  python scripts/i82_merge.py merge BENCH      training runs, halving, the choice -> final.json
-  python scripts/i82_merge.py confirm BENCH    the chosen harness against the main pipeline's harness on the 300 confirmation tasks, side by side
+  python scripts/i82_merge.py merge BENCH      runs, halving, the choice -> final.json
+  python scripts/i82_merge.py confirm BENCH    one batch on the 300 confirmation tasks for I-76 (four arms) and I-82 (the chosen harness against the
+                                               main pipeline's harness), all arms side by side; `i76_run.py analyse` reads the same runs
   python scripts/i82_merge.py analyse BENCH
 """
 from __future__ import annotations
@@ -97,8 +99,7 @@ def leaders(v, n):
 
 
 def merge(bench):
-    split, ids = C.protocol_tasks(bench, C.MEDIUM)["train"]
-    ids, client, out = sorted(ids[:I.N_TRAIN]), I.Meter(I.MODEL), WS / bench / "train.jsonl"
+    split, ids, client, out = C.protocol_tasks(bench, C.MEDIUM)["train"][0], R.unseen_ids(bench), I.Meter(I.MODEL), WS / bench / "unseen.jsonl"
     bases, tool, step = parts(bench)
     arms = arms_of(bench, bases, tool)
     print(f"arms {list(arms)}; last step {'yes' if step else 'none found'}", flush=True)
@@ -110,7 +111,7 @@ def merge(bench):
     rolls(bench, split, ids, {a: arms[a] for a in kept}, range(FIRST, FIRST + MORE), out, "i82", client)
     v = verdicts(bench, out, step, client)
     for m in order(v, v):
-        print(f"  {m}: {solved(v[m]):.1%} ({sum(map(len, v[m].values()))} training runs)", flush=True)
+        print(f"  {m}: {solved(v[m]):.1%} ({sum(map(len, v[m].values()))} runs)", flush=True)
     win = order(v, [m for m in v if m.removesuffix(STEP) in kept])[0]
     root = arms[win.removesuffix(STEP)]
     if win.endswith(STEP):
@@ -119,11 +120,21 @@ def merge(bench):
     print(f"DONE merge, the pipeline delivers {win}, tokens {client.used}", flush=True)
 
 
+def joint(bench) -> bool:
+    """I-76 has a tool to confirm: its four arms and the arm of the merge step are run once, together."""
+    return (R.WS / bench / "L" / "final.json").exists()
+
+
+def confirm_file(bench) -> Path:
+    return (R.WS if joint(bench) else WS) / bench / "confirm.jsonl"
+
+
 def confirm(bench):
     split, ids = R.confirm_ids(bench)
     bases, _, step = parts(bench)
-    w, client, out = json.loads((WS / bench / "final.json").read_text()), I.Meter(I.MODEL), WS / bench / "confirm.jsonl"
-    arms = {REF: bases[REF], w["id"].removesuffix(STEP): Path(w["arm_root"])}
+    w, client, out = json.loads((WS / bench / "final.json").read_text()), I.Meter(I.MODEL), confirm_file(bench)
+    arms = R.roots(bench) if joint(bench) else {REF: bases[REF]}
+    arms.setdefault(w["id"].removesuffix(STEP), Path(w["arm_root"]))
     rolls(bench, split, ids, arms, range(CONFIRM_ROLLS), out, "i82c", client)
     verdicts(bench, out, step, client)
     print("DONE confirm", flush=True)
@@ -135,7 +146,7 @@ def analyse(bench):
     if w == REF:
         print("the merge step delivers the main pipeline's harness unchanged: nothing to compare")
         return
-    v = verdicts(bench, WS / bench / "confirm.jsonl", parts(bench)[2], I.Meter(I.MODEL))
+    v = verdicts(bench, confirm_file(bench), parts(bench)[2], I.Meter(I.MODEL))
     if any(len(v[m][t]) != CONFIRM_ROLLS for m in (w, REF) for t in ids):
         print("not complete: no verdict")
         return

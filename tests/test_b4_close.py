@@ -211,3 +211,30 @@ def test_the_part_is_not_charged_for_waiting():
     n = CL.apply("def close(task, steps, act, chat, chat_many, tools, left):\n    chat_many(['a'])\n    chat('b')\n", task, [], Env(), Slow(), rec, 3)
     assert n["calls"] == 2 and "error" not in n
     assert llm.provider_waited() - t0 == pytest.approx(2000)
+
+
+def test_the_choice_is_made_on_tasks_no_session_saw(tmp_path, monkeypatch):
+    import collections
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import i83_run as X
+    rows = [(h, {"task_id": t, "trajectory_path": f"{h}{t}{k}"}) for h in ("H0", "current", "") for t in ("v1", "v2") for k in range(5)]
+    monkeypatch.setattr(X, "stored", lambda bench, ids, h0, main: rows if (h0, main) == ("val", ("bakeoff",)) else [])
+    val = X.stored_val("appworld", {"v1", "v2"})
+    assert collections.Counter((h, r["task_id"]) for h, r in val) == {(h, t): X.VAL_RUNS for h in ("H0", "current") for t in ("v1", "v2")}
+    monkeypatch.setattr(X, "cases_of", lambda rs: {r["trajectory_path"]: {"task": r["task_id"], "host": h} for h, r in rs})
+    monkeypatch.setattr(X.C, "protocol_tasks", lambda *a: {"val": ("dev", ["v1", "v2"])})
+
+    class Forks:
+        def __init__(self, bench, split, client, out):
+            self.split = split
+
+        def all(self, src, cs, label, slot, workers):
+            return [{"key": k, "same": 1, "steps": 1, "ok": True, "before": k != "H0v10"} for k in cs]
+    monkeypatch.setattr(X, "Forks", Forks)
+    lab = X.Lab.__new__(X.Lab)
+    lab.bench, lab.d, lab.exact, lab.client, lab.forks = "appworld", tmp_path, True, None, "train forks"
+    lab.pool = {"a": {"task": "seen", "host": "H0"}, "b": {"task": "hidden", "host": "H0"}, "c": {"task": "hidden", "host": ""}}
+    lab.part = {"fit": {"seen"}, "select": {"hidden"}}
+    (train, a), (f, b) = lab.places()
+    assert train == "train forks" and a == {"H0": {"b": lab.pool["b"]}, "current": {}}
+    assert f.split == "dev" and len(b["H0"]) == 2 * X.VAL_RUNS - 1 and len(b["current"]) == 2 * X.VAL_RUNS  # one run was not brought back

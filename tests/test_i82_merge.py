@@ -34,7 +34,8 @@ def test_an_arm_goes_on_by_its_better_version_and_is_counted_once(Z):
 def fake(Z, monkeypatch, tmp_path, good):
     """Every arm solves the tasks below its number; the last step adds one task."""
     n = []
-    monkeypatch.setattr(Z.C, "protocol_tasks", lambda *a: {"train": ("s", [str(t) for t in range(10)])})
+    monkeypatch.setattr(Z.C, "protocol_tasks", lambda *a: {"train": ("s", ["a training question"])})
+    monkeypatch.setattr(Z.R, "unseen_ids", lambda b: [str(t) for t in range(10)])
     monkeypatch.setattr(Z, "parts", lambda b: ({"H0": tmp_path / "H0", "current": tmp_path / "cur"}, "tool code", "step code"))
     monkeypatch.setattr(Z, "arms_of", lambda b, bases, tool: {a: tmp_path / a for a in good})
     monkeypatch.setattr(Z.P, "memo_search", lambda b: None)
@@ -82,3 +83,29 @@ def test_h0_is_delivered_when_no_part_helps(Z, monkeypatch, tmp_path):
     monkeypatch.setattr(Z, "parts", lambda b: ({"H0": tmp_path / "H0"}, "tool", None))
     Z.merge("b")
     assert json.loads((tmp_path / "b" / "final.json").read_text())["id"] == "H0"
+
+
+def test_one_confirmation_serves_the_tool_and_the_merge(Z, monkeypatch, tmp_path, capsys):
+    good = {"H0": 2, "H0+tool": 3, "current": 4, "current+tool": 6, "MR+tool": 9}
+    n = fake(Z, monkeypatch, tmp_path, good)
+    monkeypatch.setattr(Z.R, "WS", tmp_path / "i76")
+    monkeypatch.setattr(Z.R, "confirm_ids", lambda b: ("s", [str(t) for t in range(10)]))
+    monkeypatch.setattr(Z.R, "roots", lambda b: {a: tmp_path / a for a in good if a != "MR+tool"})
+    (tmp_path / "i76/b/L").mkdir(parents=True)
+    (tmp_path / "b/final.json").write_text(json.dumps({"id": "MR+tool", "root": "", "arm_root": str(tmp_path / "MR+tool")}))
+    assert Z.confirm_file("b") == tmp_path / "b/confirm.jsonl"  # I-76 has nothing to confirm
+    (tmp_path / "i76/b/L/final.json").write_text("{}")
+    Z.confirm("b")
+    assert {m for m, _, _ in n} == set(good) and {k for _, k, _ in n} == set(range(Z.CONFIRM_ROLLS))
+    Z.analyse("b")
+    assert "MR+tool - current: +50.0%" in capsys.readouterr().out
+    monkeypatch.setattr(Z.R, "earlier", lambda b, base: {str(t): 0 for t in range(10)})
+    monkeypatch.setattr(Z.R.I, "stats", lambda x: len(x))
+    monkeypatch.setattr(Z.R.I, "limits", lambda r: {})
+    Z.R.analyse("b")
+    assert "current+tool - current: +20.0%" in capsys.readouterr().out  # the refused run and the fifth arm do not get in the way
+
+
+def test_finalists_show_more_evidence_than_the_original_on_unseen_questions(Z):
+    have = {"original": {"met": .4}, "s1t1": {"met": .5}, "s1t2": {"met": .6}, "s1t10": {"met": .5}, "s1t3": {"met": .3}, "s2t1": {"met": .4}, "s3t4": {"met": .41}}
+    assert Z.R.finalists(have) == ["s1t2", "s1t1", "s3t4"]

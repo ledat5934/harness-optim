@@ -2,7 +2,7 @@
 
   python scripts/i83_run.py base BENCH        stored training runs brought back to their end; which of them does the environment reproduce? no model call
   python scripts/i83_run.py lab BENCH         the laboratory sessions
-  python scripts/i83_run.py choose BENCH      the leaders at the end of every stored run of the two host harnesses -> final.json
+  python scripts/i83_run.py choose BENCH      the leaders at the end of stored runs of the two host harnesses, on tasks no session saw (AppWorld) -> final.json
   python scripts/i83_run.py confirm BENCH     complete runs of the main pipeline's harness on unused tasks, then the winner at the end of the same runs
   python scripts/i83_run.py analyse BENCH
   python scripts/i83_run.py test BENCH        the winner at the end of the stored official test rolls of the main pipeline's harness; report
@@ -40,6 +40,7 @@ SESSIONS, TRIALS, SEED = 3, int(os.environ.get("I83_TRIALS", "8")), 83
 SAMPLES = {"terminal_bench2": {"failed": 30, "kept": 24}}
 SAMPLE = {"failed": 40, "kept": 60}
 FIRST, PER_SESSION, ALPHA, CONFIRM_ROLLS, N_CONFIRM = 6, 2, 0.025, 2, 250
+VAL_RUNS = 3
 MED = C.ROOT / "results/medium_luna6low"
 # the main pipeline: its final harness, and the files with complete training runs of the harnesses it held on the way there
 TB2 = C.ROOT / "results/tb2mid"
@@ -55,19 +56,29 @@ def current(bench) -> Path:
     return Path(json.loads(MAIN[bench][0].read_text())["root"])
 
 
-def stored(bench, ids):
-    """Complete training runs whose file still belongs to the row: [(host, row)]; host "" for harnesses on the way."""
+def stored(bench, ids, h0="train", main=("sig_train", "inc_train")):
+    """Complete runs whose file still belongs to the row: [(host, row)]; host "" for harnesses on the way."""
     out, cur, seen = [], str(current(bench)), set()
     ok = lambda r: (not r.get("error") and r["task_id"] in ids and Path(r.get("trajectory_path") or "/none").is_file() and r["trajectory_path"] not in seen
                     and A.own(r, json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))))
     for r in I.rows_of((TB2 if bench == "terminal_bench2" else MED) / f"h0_{bench}.jsonl"):
-        if r.get("phase") == "train" and ok(r):
+        if r.get("phase") == h0 and ok(r):
             seen.add(r["trajectory_path"])
             out.append(("H0", r))
     for r in I.rows_of(MAIN[bench][1]):
-        if r.get("phase") in ("sig_train", "inc_train") and BY_HAND not in str(r.get("root")) and ok(r):
+        if r.get("phase") in main and BY_HAND not in str(r.get("root")) and ok(r):
             seen.add(r["trajectory_path"])
             out.append(("current" if str(r["root"]) == cur else "", r))
+    return out
+
+
+def stored_val(bench, ids):
+    """The validation runs of H0 and of the final harness, VAL_RUNS per question and host: only `choose` uses them, no session sees them."""
+    n, out = collections.Counter(), []
+    for h, r in sorted(stored(bench, ids, "val", ("bakeoff",)), key=lambda x: x[1]["trajectory_path"]):
+        n[h, r["task_id"]] += 1
+        if h and n[h, r["task_id"]] <= VAL_RUNS:
+            out.append((h, r))
     return out
 
 
@@ -221,6 +232,7 @@ class Lab:
             good = [r for r in mine if self.good(r, self.exact)]
             print(f"  {h or 'on the way'}: {len(mine)} runs, brought back {len(good)}; observations differ in {sum(r['same'] != r['steps'] for r in mine)}, the verdict "
                   f"in {sum(r['ok'] != r['before'] for r in mine)}; wrong runs among those kept {sum(not r['before'] for r in good)}", flush=True)
+        self.prepare().places()
         print("DONE base", flush=True)
 
     @staticmethod
@@ -282,17 +294,32 @@ class Lab:
         (self.d / "lab.json").write_text(json.dumps({"final": final, "all": ts}, ensure_ascii=False, indent=1))
         print(f"DONE lab, {len(ts)} parts measured, {len(final)} go on, tokens {self.client.used}", flush=True)
 
+    def places(self):
+        """[(forks, {host: cases})] the choice is made on. AppWorld: only tasks no session saw, the hidden training tasks and the validation tasks.
+        Terminal-Bench 2: every training task, because the images of its validation tasks do not fit on this machine."""
+        hosts = lambda cs: {h: {k: c for k, c in cs.items() if c["host"] == h} for h in ("H0", "current")}
+        if self.bench == "terminal_bench2":
+            return [(self.forks, hosts(self.pool))]
+        split, ids = C.protocol_tasks(self.bench, CFG[self.bench])["val"]
+        cs = cases_of(stored_val(self.bench, set(ids)))
+        os.environ.pop("APPWORLD_TRAIN_CHECKS", None)
+        base = Forks(self.bench, split, self.client, self.d / "base_val.jsonl").all(None, cs, {"set": "base"}, 0, 2 * WORKERS)
+        good = {r["key"] for r in base if self.good(r, self.exact)}
+        print(f"  validation: {len(cs)} stored runs, brought back {len(good)}", flush=True)
+        return [(self.forks, hosts({k: c for k, c in self.pool.items() if c["task"] in self.part["select"]})),
+                (Forks(self.bench, split, self.client, self.d / "choose_val.jsonl"), hosts({k: c for k, c in cs.items() if k in good}))]
+
     def choose(self):
-        """Every stored run of the two host harnesses that the environment reproduces, with and without the part: the mean gain decides."""
+        """Stored runs of the two host harnesses that the environment reproduces, with and without the part: the mean gain decides."""
         self.prepare()
-        final, g = json.loads((self.d / "lab.json").read_text())["final"], {}
+        final, g, places = json.loads((self.d / "lab.json").read_text())["final"], {}, self.places()
         for t in final:
             for h in ("H0", "current"):
-                rows = self.forks.all(t["code"], {k: c for k, c in self.pool.items() if c["host"] == h}, {"set": f"host_{h}"}, 0, 2 * WORKERS)
+                rows = [r for f, cs in places for r in f.all(t["code"], cs[h], {"set": f"host_{h}"}, 0, 2 * WORKERS)]
                 g[t["id"], h] = d = gain(rows)
-                new = gain([r for r in rows if r["task"] in self.part["select"]])
-                print(f"  {t['id']} on {h}: {d['before']:.1%} -> {d['after']:.1%} ({len(rows)} runs); on tasks its session never saw {new['before']:.1%} -> "
-                      f"{new['after']:.1%}; raised {sum('error' in r for r in rows)}", flush=True)
+                new = gain([r for r in rows if r["task"] not in self.part["fit"]])
+                print(f"  {t['id']} on {h}: {d['before']:.1%} -> {d['after']:.1%} ({len(rows)} runs of {len(d['d'])} tasks); on tasks no session saw "
+                      f"{new['before']:.1%} -> {new['after']:.1%}; raised {sum('error' in r for r in rows)}", flush=True)
         key = lambda t: sum(g[t["id"], h]["after"] - g[t["id"], h]["before"] for h in ("H0", "current"))
         win = max(final, key=key, default=None)
         if win is None or key(win) <= 0:

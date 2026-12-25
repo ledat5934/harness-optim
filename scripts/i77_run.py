@@ -1,7 +1,7 @@
 """I-77: an agent that writes the last part of a run, from what was read to the final answer (baselines/b4_answer.py).
 
   python scripts/i77_run.py lab BENCH        three laboratory sessions on stored training runs
-  python scripts/i77_run.py choose BENCH     the leaders on every stored training run of the two host harnesses -> final.json
+  python scripts/i77_run.py choose BENCH     the leaders on stored runs of two host harnesses, on questions no session saw -> final.json
   python scripts/i77_run.py confirm BENCH    the winner on stored runs of 300 unused tasks: each run with and without it
   python scripts/i77_run.py analyse BENCH
   python scripts/i77_run.py control BENCH    after `analyse`: one plain re-reading call on the same stored runs, against the winner (measurement only)
@@ -157,23 +157,24 @@ class Lab(J.Lab):
         print(f"DONE lab, {len(ts)} parts measured, {len(final)} go on, tokens {self.client.used}", flush=True)
 
     def choose(self):
-        """Every stored training run of both hosts, with and without the part: the mean gain over the two hosts decides."""
+        """Stored runs of both hosts on questions no session saw (15 hidden training questions, 30 validation questions), each run with and without
+        the part: the mean gain over the two hosts decides."""
         final, g = json.loads((self.d / "lab.json").read_text())["final"], {}
+        hosts = {h: {c["path"]: {**c, "kind": "new"} for c in (A.case(r, "finish") for r in rs) if c} for h, rs in R.unseen_rows(self.bench).items()}
         for t in final:
-            for h, cs in self.hosts.items():
-                rows = self.judge.all(t["code"], cs, {"set": f"host_{h}"}, 2 * I.WORKERS)
+            for h, cs in hosts.items():
+                rows = self.judge.all(t["code"], cs, {"set": f"unseen_{h}"}, 2 * I.WORKERS)
                 g[t["id"], h] = d = gain(rows)
-                new = gain([r for r in rows if r["task"] in set(self.D["select"])])
-                print(f"  {t['id']} on {h}: {d['before']:.1%} -> {d['after']:.1%} ({len(rows)} runs); on the 15 questions its session never saw "
-                      f"{new['before']:.1%} -> {new['after']:.1%}; raised {sum('error' in r for r in rows)}", flush=True)
-        key = lambda t: sum(g[t["id"], h]["after"] - g[t["id"], h]["before"] for h in self.hosts)
+                print(f"  {t['id']} on {h}: {d['before']:.1%} -> {d['after']:.1%} ({len(rows)} runs of {len(d['d'])} questions no session saw); "
+                      f"raised {sum('error' in r for r in rows)}", flush=True)
+        key = lambda t: sum(g[t["id"], h]["after"] - g[t["id"], h]["before"] for h in hosts)
         win = max(final, key=key, default=None)
         if win is None or key(win) <= 0:
             print("DONE choose: no part beats the draft", flush=True)
             return
         (self.d / "answer_stage.py").write_text(win["code"], encoding="utf-8")
         (self.d / "final.json").write_text(json.dumps({"id": win["id"], "name": win["name"], "file": str(self.d / "answer_stage.py")}))
-        print(f"DONE choose, winner {win['id']} {win['name']}, mean gain {key(win) / len(self.hosts):+.1%}, tokens {self.client.used}", flush=True)
+        print(f"DONE choose, winner {win['id']} {win['name']}, mean gain {key(win) / len(hosts):+.1%}, tokens {self.client.used}", flush=True)
 
 
 def gain(rows):

@@ -1,5 +1,5 @@
 #!/bin/bash
-# I-76. usage: i76_run.sh data|lab|full|confirm|analyse BENCH
+# I-76. usage: i76_run.sh data|lab|rank|full|confirm|analyse BENCH
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 export APPWORLD_ROOT=${APPWORLD_ROOT:-/root/appworld_root} RESULTS_SUFFIX=luna6low APPWORLD_EXPERIMENT="i76"

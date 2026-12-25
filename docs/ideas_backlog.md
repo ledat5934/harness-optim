@@ -1528,3 +1528,47 @@ Hiện mỗi agent (công cụ I-76, khâu chốt I-77, khâu cuối I-83, bản
 - Harness-Delta Attribution (2610.22466): trung bình 54% mức tăng trên tập tìm kiếm là khớp quá mức và 14% là do tính toán thêm lúc chạy. BiPA (2610.37201): mức tăng trên tập nhỏ biến mất ở test. Vậy cần thêm **đối chứng cùng lượng tính toán**: khâu cuối do agent viết phải hơn một lời gọi đọc lại đơn giản, hoặc hơn việc cho harness gốc thêm chừng ấy lời gọi. Đối chứng chỉ để đo, không vào harness nào.
 - HarnessPro (2610.26770), HarnessDev (2609.01437): cả harness, không chia chỗ; HarnessDev thấy tiến hoá harness không ổn định và chỉ chuyển một phần sang task mới.
 
+
+## Vòng 52 với Gemini và các luật được sửa (02:37–02:50 UTC 2026-12-25, trước mọi bước chọn và mọi lượt xác nhận của I-76, I-77, I-82, I-83)
+
+Gemini nhận bản tóm tắt ý tưởng và số gộp, không nhận dữ liệu test từng câu. Mọi bài báo Gemini nhắc đều là bài đã kiểm chứng trong tài liệu này.
+
+**Điều tôi biết khi sửa luật.** Tôi đã thấy số tạm của I-80 trên test cho đúng hai phần: công cụ `s2t9` và khâu chốt `s3t3`. Các sửa đổi dưới đây dựa trên số đo train (`i76_transfer.py`) và phản biện, không nhắm vào hai phần đó. Nếu pipeline chọn phần khác thì báo cáo cả hai.
+
+**1. Mọi bước chọn chỉ dùng câu mà không phiên nào thấy.** Trước đây I-76, I-77, I-82, I-83 chọn bản thắng trên toàn bộ 50 câu train, trong đó 35 câu agent đã thấy đáp án hoặc kết quả. Nay:
+| Bước | Luật cũ | Luật mới |
+|---|---|---|
+| I-76, vào vòng chạy trọn | mỗi phiên 2 bản có tổng hai điểm cao nhất trên 35 câu đã thấy | mỗi phiên 2 bản gặp tài liệu bằng chứng nhiều nhất trên 45 câu chưa thấy, và phải hơn công cụ gốc (`rank`, không gọi mô hình) |
+| I-76, chạy trọn | 50 câu train, 2 lượt rồi 5 lượt cho 3 bản đầu | 45 câu chưa thấy, 3 lượt rồi 6 lượt cho 3 bản đầu |
+| I-77, chọn | 250 lượt đã lưu của 50 câu train | 255 lượt đã lưu của 45 câu chưa thấy (H0 75, harness hiện tại 180) |
+| I-82, ghép | 50 câu train | 45 câu chưa thấy, vẫn 3 + 3 lượt |
+| I-83 trên AppWorld, chọn | mọi lượt train của H0 và harness cuối | lượt của task train giấu và 30 task val (tối đa 3 lượt mỗi task mỗi harness) |
+
+45 câu = 15 câu train giấu khỏi mọi phiên + 30 câu val. Val vốn là tập để chọn, và B1, B2, B3 cũng dùng nó để chọn. TB2 giữ luật cũ vì image của task val không vừa ổ đĩa; ở đó hai bản vào vòng chọn vẫn phải hơn "không làm gì" trên task giấu.
+Mô phỏng `i82_sim.py` với 45 câu: bản được chọn 44,4 / 39,4 / 40,4 / 34,7% ở bốn tình huống, thấp hơn bản tốt nhất có thể 0,5–1,0 điểm, như với 50 câu.
+
+**2. Bỏ điểm "chữ đáp án có trong phần hiện ra" khỏi việc chọn công cụ.** Trên câu giấu nó ngược chiều với câu đã thấy (−0,58) và chỉ dựa trên 4 câu. Điểm "gặp tài liệu bằng chứng" đã có mức sàn (ít nhất 200 ký tự của tài liệu nằm trong phần mô hình đọc được), nên công cụ không thể tăng điểm bằng cách nhét nhiều đoạn quá ngắn. Cách trình bày đoạn trích được chấm bằng lượt chạy trọn.
+
+**3. I-76 và I-82 dùng chung một lần xác nhận.** Bốn nhánh của I-76 (H0, H0 + công cụ, hiện tại, hiện tại + công cụ) và bản của bước ghép chạy xen kẽ, 300 câu × 2 lượt. Bản ghép thường trùng một trong bốn nhánh nên đỡ được 600 lượt. Hai họ kiểm định giữ nguyên: I-76 có hai phép so (Holm, một phía 0,025), I-82 có một (một phía 0,025, so với hiện tại).
+Gemini đề nghị bỏ hẳn phép xác nhận I-76 vì đắt; tôi không bỏ, vì gộp lại thì phần thêm chỉ là hai nhánh H0 rất rẻ.
+
+**4. I-82 được ĐĂNG KÝ** với luật ở mục I-82 cộng các thay đổi 1 và 3. MR vẫn ở trong bảng: loại nó vì kết quả xác nhận I-69 sẽ là dùng 300 câu xác nhận để chọn.
+
+**5. Đối chứng "một agent sửa cả harness, chỉ chấm bằng lượt chạy trọn".** Gemini coi đây là đối chứng quan trọng nhất. Bốn nhánh của I-69 đã đúng là như vậy: cùng H0, cùng model, cùng 50 câu train, mỗi nhánh một phiên tìm, tốn 66 (N), 106 (M), 203 (R), 317 (MR) triệu token cho lượt chạy. Phòng thí nghiệm I-77 tốn 112 triệu; I-76 cho tới vòng chạy trọn chỉ tốn token của chính agent phòng thí nghiệm. Sau phép xác nhận chung, lập một bảng mô tả trên 150 câu của I-69: H0, bốn nhánh, và H0 cộng các phần của phòng thí nghiệm. Bảng này **không** phải kiểm định: các lượt chạy khác ngày, và mỗi cách tìm chỉ có một lần chạy.
+
+**6. Báo cáo của mọi khâu chốt phải có ba nhóm** đúng / sai / không trả lời, tỉ lệ đúng trong số câu có trả lời, và điểm khi trừ câu sai với hệ số 0, 0,5 và 1.
+
+**7. Nhãn tài liệu bằng chứng và kiểm tra bị trượt là thông tin B1–B3 không có.** Giữ, nhưng nêu ngay cạnh kết quả. Phép thử bỏ nhãn (một phòng I-76 chỉ biết đúng/sai) là việc sau khi có xác nhận.
+
+**Thứ tự chạy mới:** MR của I-80 → I-77 chọn, xác nhận → I-78 bản đồ → I-76 chạy trọn → I-82 ghép → xác nhận chung → phần còn lại của test sớm I-72. I-83 bắt đầu ngay khi bước ghép xong.
+
+**Không theo Gemini ở các điểm sau:**
+- *Chặn cứng số lượt đúng bị hỏng ≤ 0,5% trong I-83.* Điểm của phòng thí nghiệm đã tính theo cỡ tự nhiên: hỏng một lượt đúng trừ khoảng 1,4 điểm, sửa một lượt sai cộng khoảng 0,3 điểm. Thêm mức chặn sẽ loại cả bản có lợi.
+- *Kiểm định TB2 theo task thay vì theo lượt:* đã làm sẵn, đơn vị là 33 task.
+- *Đối chứng "bắt đoán" riêng cho I-77:* lời gọi đọc lại ở `i77_plain.py` đã yêu cầu đưa đáp án tốt nhất kể cả khi chưa kiểm được mọi điều kiện.
+
+**I-84 thu gọn theo góp ý:** một lượt đi, không lập bản đồ lại sau mỗi phần; bản đồ I-78 một lần → mở phòng ở một hoặc hai chỗ → bỏ bớt phần không giúp trên câu chưa thấy → một lần xác nhận. "Trần cao nhất" chưa phải "sửa được nhiều nhất", nên mỗi chỗ được thử ngắn trước, chỗ nào có tiến bộ trên câu chưa thấy mới được thêm lượt thử.
+
+**I-81:** thêm một dòng mô tả cho luật mới của I-76 (chỉ điểm bằng chứng, chỉ câu chưa thấy) và báo số lần mỗi luật không chọn bản nào. Luật quyết định cũ không đổi.
+
+**I-75 và I-79:** để sau. I-79 (công cụ được gọi mô hình) đáng làm trước hơn việc viết lại chỉ mục, và khi đó phải báo tổng số lần gọi mô hình.

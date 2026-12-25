@@ -23,7 +23,8 @@ METRICS, DRAWS, GAIN, LOSS = ("met", "answer"), 2000, 0.01, -0.01
 
 
 def confirmed(bench):
-    rs = [r for r in R.I.rows_of(R.WS / bench / "confirm.jsonl") if "LLMError: the gateway" not in (r.get("error") or "")]
+    rs = {(r["method"], r["k"], r["task_id"]) for r in R.I.rows_of(R.WS / bench / "confirm.jsonl")
+          if "LLMError: the gateway" not in (r.get("error") or "") and r["method"] in ("H0", "H0+tool", "current", "current+tool")}
     return len(rs) == 4 * R.CONFIRM_ROLLS * len(R.confirm_ids(bench)[1])
 
 
@@ -133,11 +134,12 @@ def table(S, seed=81, draws=DRAWS):
     C = {i: {m: sum(G[i]["confirm"][m].values()) / len(G[i]["confirm"][m]) for m in METRICS} for i in G}
     fit, hidden, rng = (*(sorted(S["original"][p]) for p in ("fit", "hidden")), random.Random(seed))
     rules = {"A": rule_a, "B": rule_b, "met only": rule_met}
-    got = {k: {m: 0.0 for m in METRICS} for k in rules}
+    got = {k: {**{m: 0.0 for m in METRICS}, "none": 0.0} for k in rules}  # none: share of the draws in which a rule picks no tool
     for _ in range(draws):
         a, b = rng.choices(fit, k=len(fit)), rng.choices(hidden, k=len(hidden))
         for k, rule in rules.items():
             i = rule(G, a, b)
+            got[k]["none"] += (i is None) / draws
             for m in METRICS:
                 got[k][m] += (C[i][m] if i else 0) / draws
     return G, C, got, {k: rule(G, fit, hidden) for k, rule in rules.items()}
@@ -154,7 +156,7 @@ def decide(bench):
               f"{spearman([mean(G[i]['fit'][m]) for i in ids], [C[i][m] for i in ids]):+.2f}, hidden questions "
               f"{spearman([mean(G[i]['hidden'][m]) for i in ids], [C[i][m] for i in ids]):+.2f}")
     for k in got:
-        print(f"rule {k}: picks {pick[k]}; expected gain on the confirmation tasks " + ", ".join(f"{m} {got[k][m]:+.1%}" for m in METRICS))
+        print(f"rule {k}: picks {pick[k]}; expected gain on the confirmation tasks " + ", ".join(f"{m} {got[k][m]:+.1%}" for m in METRICS) + f"; picks nothing in {got[k]['none']:.0%} of the draws")
     d = {m: got["B"][m] - got["A"][m] for m in METRICS}
     print("B - A: " + ", ".join(f"{m} {v:+.1%}" for m, v in d.items()) + (": I-81 goes on" if verdict(d) else ": I-81 is dropped"))
 

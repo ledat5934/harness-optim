@@ -2,8 +2,9 @@
 
   python scripts/i76_run.py data BENCH       stored queries of training runs (H0 and the main pipeline), labels, score of the original tool
   python scripts/i76_run.py lab BENCH        independent laboratory sessions (tier 1: no agent runs)
-  python scripts/i76_run.py full BENCH       tier 2: the best tools in complete training runs of H0; the winner -> final.json
-  python scripts/i76_run.py confirm BENCH    H0, H0 + tool, current harness, current harness + tool, once
+  python scripts/i76_run.py rank BENCH       every measured tool on stored queries of questions no session saw (no model call); the finalists -> rank.json
+  python scripts/i76_run.py full BENCH       tier 2: the finalists in complete runs of H0 on those questions; the winner -> final.json
+  python scripts/i76_run.py confirm BENCH    H0, H0 + tool, current harness, current harness + tool, once (`i82_merge.py confirm` runs these and its own arm)
   python scripts/i76_run.py analyse BENCH
 env: I76_WS (default results/i76), I69_WORKERS. Task ids and texts are never printed.
 """
@@ -32,9 +33,14 @@ from baselines import common as C  # noqa: E402
 WS = Path(os.environ.get("I76_WS", C.ROOT / "results" / "i76"))
 SESSIONS, PARALLEL, TRIALS, CODES = 3, 2, int(os.environ.get("I76_TRIALS", "12")), int(os.environ.get("I76_CODES", "30"))
 SEED, N_FIT, OWN, OTHER = 76, 35, 3, 5  # stored runs per task: of H0 / of the main pipeline's search
-PER_SESSION, FIRST_ROLLS, LEADERS, ROLLS = 2, 2, 3, 5
+PER_SESSION, FIRST_ROLLS, LEADERS, ROLLS = 2, 3, 3, 6
+RANK_RUNS = 2  # stored runs of the main pipeline's harness per question in `rank`; of H0: all
 CONFIRM_ROLLS, ALPHA = 2, 0.025
 PROCS = int(os.environ.get("I76_PROCS", "2"))
+
+
+def refused(r):
+    return "LLMError: the gateway" in (r.get("error") or "")
 
 
 def stored(bench, ids):
@@ -44,6 +50,78 @@ def stored(bench, ids):
     h0 = [r for r in I.rows_of(d / f"h0_{bench}.jsonl") if r.get("phase") == "train" and ok(r)]
     own = [r for r in I.rows_of(d / f"b4v8_{bench}.jsonl") if ok(r)]
     return h0, own
+
+
+def unseen_ids(bench):
+    """The questions every choice between finished parts is made on: training questions hidden from all laboratory sessions, and the validation
+    questions, which no session of any laboratory used."""
+    p = C.protocol_tasks(bench, C.MEDIUM)
+    assert p["train"][0] == p["val"][0]
+    return sorted(set(json.loads((WS / "data.json").read_text())["select"]) | set(p["val"][1]))
+
+
+def unseen_rows(bench):
+    """{host: stored runs of H0 / of the main pipeline's harness on those questions}: the training runs a laboratory may use, and the runs the
+    main pipeline made on validation"""
+    d, ids, cur = C.ROOT / "results/medium_luna6low", set(unseen_ids(bench)), json.loads(I.CURRENT[bench].read_text())["root"]
+    ok = lambda r: r["task_id"] in ids and not r.get("error") and Path(r["trajectory_path"]).exists()
+    return {"H0": [r for r in I.rows_of(d / f"h0_{bench}.jsonl") if r.get("phase") in ("train", "val") and ok(r)],
+            "current": [r for r in I.rows_of(d / f"b4v8_{bench}.jsonl") if r.get("phase") in ("sig_train", "bakeoff") and str(r["root"]) == cur and ok(r)]}
+
+
+def unseen_queries(bench):
+    """Stored search queries on those questions, and the labels to score a tool with. The labels of validation questions are read here, never shown to an agent."""
+    from baselines.b4_oracle import bcp_refs
+    ids, runs = unseen_ids(bench), []
+    ev = {t: x["evidence"] for t, x in bcp_refs(ids).items()}
+    for h, rs in unseen_rows(bench).items():
+        n = collections.Counter()
+        for r in sorted(rs, key=lambda r: r["trajectory_path"]):
+            n[r["task_id"]] += 1
+            qs = queries(r["trajectory_path"], ev[r["task_id"]])[1] if h == "H0" or n[r["task_id"]] <= RANK_RUNS else []
+            if qs:
+                runs.append({"task": r["task_id"], "queries": qs, "from": h})
+    c = T.bcp_corpus()
+    return runs, {"evidence": ev, "answers": C.adapter(bench).references(ids), "short": {x: len(c.text(x) or "") for v in ev.values() for x in v}}
+
+
+def rank(bench):
+    """The two tools of each session that show an evidence document in most runs on questions no session saw, if more often than the original tool.
+    The other score (the reference answer is in the shown text) is printed and not used: on hidden questions it did not agree with the seen ones."""
+    d = WS / bench / "L"
+    runs, D = unseen_queries(bench)
+    print(f"{len(runs)} stored runs of {len({r['task'] for r in runs})} questions no session saw, {sum(len(r['queries']) for r in runs)} queries", flush=True)
+    f = d / "rank_scores.json"
+    have = json.loads(f.read_text()) if f.exists() else {}
+    tools, over = {"original": T.BASE}, True
+    for s in range(1, SESSIONS + 1):
+        p = json.loads((d / f"tool_session{s}.json").read_text())
+        over = over and bool(p["over"])
+        tools |= {f"s{s}t{t['i']}": t["code"] for t in p["done"]}
+    for i, code in tools.items():
+        if i not in have:
+            try:
+                x = T.score(runs, T.replay_procs(code, [r["queries"] for r in runs], PROCS), D["evidence"], D["answers"], D["short"])
+                have[i] = {k: x[k] for k in ("met", "answer", "errors", "s")}
+            except T.Dead as e:
+                have[i] = {"met": 0.0, "answer": 0.0, "errors": 1.0, "s": 0.0, "dead": str(e)[:200]}
+            f.write_text(json.dumps(have))
+        x = have[i]
+        print(f"  {i}: evidence shown in {x['met']:.1%} of runs; reference answer in the shown text in {x['answer']:.1%}; {x['errors']:.1%} of calls raised; {x['s']:.2f} s per call", flush=True)
+    if not over:
+        print("the sessions are not finished: no finalists yet", flush=True)
+        return
+    final = finalists(have)
+    (d / "rank.json").write_text(json.dumps([{"id": i, "code": tools[i]} for i in final]))
+    print(f"DONE rank, {len(final)} go to complete runs: {' '.join(final)}", flush=True)
+
+
+def finalists(have):
+    out = []
+    for s in range(1, SESSIONS + 1):
+        mine = [i for i in have if i.startswith(f"s{s}t") and have[i]["met"] > have["original"]["met"]]
+        out += sorted(mine, key=lambda i: (-have[i]["met"], int(i.split("t")[1])))[:PER_SESSION]
+    return out
 
 
 def queries(path, evidence):
@@ -161,21 +239,23 @@ class Lab(J.Lab):
 
     # ------------------------------------------------------------ tier 2
     def full(self):
-        """H0 and the finalists on every training task, side by side; the winner is chosen by the share of solved tasks only."""
-        arms = {"H0": C.H0_ROOT}
-        tools = {t["id"]: t for t in json.loads((self.d / "lab.json").read_text())["final"]}
+        """H0 and the finalists on the questions no session saw, side by side; the winner is chosen by the share of solved questions only."""
+        arms, ids = {"H0": C.H0_ROOT}, unseen_ids(self.bench)
+        tools = {t["id"]: t for t in json.loads((self.d / "rank.json").read_text())}
         for i, t in tools.items():
             arms[i] = T.root_of(t["code"], self.d / "roots" / i, C.H0_ROOT)
         for i in arms:
             f = Path(arms[i]) / T.FILE
             if f.exists():
                 T.live(f.read_text(encoding="utf-8"))  # prepared before the clock of a run starts
-        rs = lambda i: [r for r in I.rows_of(self.runs_f) if r["cand"] == i]
+        rs = lambda i: [r for r in I.rows_of(self.runs_f) if r["cand"] == i and not refused(r)]
         acc = lambda i: I.acc(rs(i))
 
         def roll(i, k):
-            left = [t for t in self.ids if t not in {r["task_id"] for r in rs(i) if r["k"] == k}]
-            if left:
+            for _ in range(5):  # what the gateway refused is run again
+                left = [t for t in ids if t not in {r["task_id"] for r in rs(i) if r["k"] == k}]
+                if not left:
+                    break
                 self.episodes(arms[i], left, f"i76_{i}_k{k}", self.runs_f, {"phase": "search", "cand": i, "k": k})
             print(f"  {i} roll {k}: {I.stats(rs(i))}; {self.ms.text(rs(i))[104:240]}", flush=True)
         for k in range(FIRST_ROLLS):
@@ -186,14 +266,12 @@ class Lab(J.Lab):
             for i in lead:
                 roll(i, k)
         win = max(lead[1:], key=acc, default=None)
-        sel = set(self.D["select"])
         for i in lead:
-            print(f"  {i} solved {acc(i):.1%}; on the questions the agent never saw {I.acc([r for r in rs(i) if r['task_id'] in sel]):.1%}; "
-                  f"tool errors {sum(I.limits(r).get('tool_errors', 0) for r in rs(i))}", flush=True)
+            print(f"  {i} solved {acc(i):.1%}; tool errors {sum(I.limits(r).get('tool_errors', 0) for r in rs(i))}", flush=True)
         if win is None or acc(win) <= acc("H0"):
             print("DONE full: no tool beats the original one", flush=True)
             return
-        (self.d / "final.json").write_text(json.dumps({"root": str(arms[win]), "id": win, "train": I.stats(rs(win)), "h0": I.stats(rs("H0"))}))
+        (self.d / "final.json").write_text(json.dumps({"root": str(arms[win]), "id": win, "unseen": I.stats(rs(win)), "h0": I.stats(rs("H0"))}))
         print(f"DONE full, winner {win}, tokens {self.client.used}", flush=True)
 
 
@@ -248,11 +326,11 @@ def by_history(d: dict, solved: dict) -> list:
 
 def analyse(bench):
     """One-sided sign-flip test on the task means; Holm over the two registered comparisons."""
-    rs, ids = I.rows_of(WS / bench / "confirm.jsonl"), confirm_ids(bench)[1]
-    bad = [r for r in rs if "LLMError: the gateway" in (r.get("error") or "")]
+    rs, ids = {(r["method"], r["k"], r["task_id"]): r for r in I.rows_of(WS / bench / "confirm.jsonl") if not refused(r)}, confirm_ids(bench)[1]
+    rs = [r for r in rs.values() if r["method"] in ("H0", "H0+tool", "current", "current+tool")]  # the merge step's own arm is read by i82_merge.py
     n = collections.Counter(r["method"] for r in rs)
-    if bad or any(n[m] != len(ids) * CONFIRM_ROLLS for m in ("H0", "H0+tool", "current", "current+tool")):
-        print("not complete:", dict(n), "runs the gateway refused:", len(bad))
+    if any(n[m] != len(ids) * CONFIRM_ROLLS for m in ("H0", "H0+tool", "current", "current+tool")):
+        print("not complete:", dict(n))
         return
     t = collections.defaultdict(lambda: collections.defaultdict(list))
     for r in rs:
@@ -285,5 +363,5 @@ if __name__ == "__main__":
         sys.stderr = open(WS / "lab.log", "a", buffering=1)
         getattr(Lab(bench), cmd)()
     else:
-        {"data": data, "confirm": confirm, "analyse": analyse}[cmd](bench)
+        {"data": data, "rank": rank, "confirm": confirm, "analyse": analyse}[cmd](bench)
     os._exit(0)  # the tool processes end with this one
