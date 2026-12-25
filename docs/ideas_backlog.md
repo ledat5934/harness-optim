@@ -2029,3 +2029,11 @@ chỗ quá chậm. Không số nào về đúng/sai của một khâu cuối đ�
 4. **Đối chứng của bước test chạy trước (`testbase`).** Các lượt test đã lưu được phát lại không có khâu cuối, đúng như bước `test` đã đăng ký. Bước
    này không gọi mô hình, chỉ in số lượt xong, không đi vào phòng thí nghiệm hay bước chọn.
 5. **Thứ tự**: Terminal-Bench 2 chạy song song ngay khi phòng thí nghiệm AppWorld xong. Phép so sánh, ngưỡng và số lượt không đổi.
+
+**Đã chạy xong phần không cần mô hình (22:43 UTC 2026-12-25):**
+- `keep` trên Terminal-Bench 2 (78 phút): giữ được 81/165 trạng thái cuối, tổng 954 MB. Phát lại cả bộ giảm từ 7,3 giờ xuống 2,3 giờ máy. Không giữ:
+  17 trạng thái quá 200 MB, 27 trạng thái nhỏ nhưng nhanh (24–87 giây) vì đã hết ngân sách đĩa 900 MB, 15 còn tiến trình đang chạy, 1 bị bộ chấm cho kết quả khác.
+- `testbase` trên AppWorld: đủ 495 lượt (99 task × 5 lượt test của harness cuối), 52 phút. Terminal-Bench 2 (264 lượt) đang chạy.
+- **Chỉnh ngân sách đĩa (22:53 UTC):** giữ theo thứ tự chậm nhất trước là chọn kém: 6 trạng thái chiếm 474 MB mà chỉ bớt 0,22 giờ, và đĩa đầy làm bộ canh
+  đĩa dừng 22 lượt test nặng đang phát lại trong 9 phút (các lượt này tự chạy lại). Đã bỏ 6 trạng thái đó. 25 trạng thái ≤ 5 MB bị loại vì hết ngân sách được giữ bù sau
+  khi `testbase` xong (bớt thêm 0,34 giờ). Việc này chỉ đổi tốc độ: lượt không có ảnh vẫn được phát lại bằng lệnh cũ.
