@@ -2048,7 +2048,7 @@ Hạn mức GPT mở lại sớm (khoảng 22:50 UTC). Tỉ lệ đúng trên 10
 | Pipeline chính | 29,7 | 33,3 |
 | Pipeline chính + công cụ I-76 | 35,7 | 41,0 |
 | **H0 + công cụ I-89 (chỉ mục)** | **35,7** | **42,7** |
-| Pipeline chính + công cụ I-89 | đang chạy | đang chạy |
+| **Pipeline chính + công cụ I-89** | **44,0** | **51,0** |
 
 - So với H0 cùng đợt: +12,7 điểm khi chỉ thay công cụ, +19,7 điểm khi thêm khâu chốt. Mức tăng của riêng công cụ gần với +15,2 đo trên 45 câu chưa thấy (con số đó thiên cao vì đo sau khi chọn).
 - Kết luận theo luật đã đăng ký (ba phép so, Holm) chỉ có khi đủ lượt của "pipeline chính + công cụ I-89".
@@ -2057,3 +2057,20 @@ Hạn mức GPT mở lại sớm (khoảng 22:50 UTC). Tỉ lệ đúng trên 10
 - I-83 chạy ngay từ 22:59 UTC 25/12 thay vì 22:00 UTC 26/12, vì điều kiện "khi hạn mức mở lại" đã đến. Không gì khác đổi.
 
 **I-83, Terminal-Bench 2: chạy thử cả chuỗi xong (23:11 UTC 2026-12-25).** Mô hình giả, một phiên một phép thử: lab (từ trạng thái đã giữ và từ lượt phát lại) → choose → test đều thông, dữ liệu giả đã xoá. Phần thật tự chạy khi phòng thí nghiệm AppWorld xong.
+
+### I-91, KẾT LUẬN trên test chính thức của BrowseComp-Plus (23:16 UTC 2026-12-25): cả ba phép so đã đăng ký đều ĐẠT
+100 câu × 3 lượt mỗi bản, đảo dấu theo câu, một phía, Holm ở mức 0,025:
+
+| So sánh | Chênh lệch (95%) | Câu tốt lên / kém đi | p | Ngưỡng | |
+|---|---|---|---|---|---|
+| Pipeline chính + chỉ mục + khâu chốt (51,0) so với H0 (23,0) | +28,0 (+21,0 đến +35,3) | 46 / 2 | < 0,0001 | 0,0083 | đạt |
+| H0 + chỉ mục (35,7) so với H0 (23,0) | +12,7 (+7,0 đến +18,7) | 30 / 8 | < 0,0001 | 0,0125 | đạt |
+| Pipeline chính + chỉ mục + khâu chốt (51,0) so với pipeline chính + công cụ I-76 + khâu chốt (41,0) | +10,0 (+3,7 đến +17,0) | 28 / 14 | 0,0025 | 0,025 | đạt |
+
+- **Kiểm tra số:** không lượt nào lỗi. Từng lượt: H0 + chỉ mục 35 / 35 / 37, pipeline chính + chỉ mục 42 / 45 / 45. Trước và sau khi hạn mức mở lại không lệch (35,8 và 35,4). Cùng một mô hình.
+- **Ba phần cộng dồn gần đủ:** vòng lặp của pipeline chính, công cụ, khâu chốt. Khâu chốt sửa đúng 22 lượt và làm hỏng 1 lượt ở mỗi bản có chỉ mục.
+- **Token mỗi lượt (chỉ ghi lại):** H0 + chỉ mục khoảng 25 nghìn, pipeline chính + chỉ mục khoảng 159 nghìn (với công cụ gốc khoảng 225 nghìn).
+- **Những gì không phải pipeline tự làm:** quyền sửa công cụ và dựng lại chỉ mục do tôi mở; việc ghép ba phần này với nhau do tôi chỉ định. Bản do bước ghép của pipeline tự chọn sẽ được đo riêng (I-91, phép đo thêm).
+- **So với B1–B3 (22,0 / 23,3 / 18,3 ở bảng chính):** các phương pháp đó không có quyền sửa công cụ, nên chênh lệch chưa chỉ nói về cách tìm. I-89b đo B1 có cùng quyền.
+- **Số phiên bản đã đo trên 100 câu này:** 12 bản ở bảng trên, cùng MR (34,3 và 37,7) và các bản của bảng chính. Con số cao nhất bị lệch lên một ít; phép xác nhận trên 300 câu chưa dùng vẫn chạy như đã đăng ký.
+
