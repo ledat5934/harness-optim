@@ -1842,6 +1842,25 @@ Phát lại câu tìm đã lưu, chưa phải lượt chạy trọn. "Bằng ch�
 - **o4 chết là lỗi của chính nó, không phải của máy:** nó giữ mọi đoạn văn bản trong một danh sách trước khi dựng chỉ mục. Ước từ 2.004 tài liệu: khoảng 5,9 GB trên cả kho, giới hạn là 5 GB. Bước nhận chỉ thử trên một phần kho và ước thời gian, số mục, dung lượng đĩa, không ước bộ nhớ nên để lọt. Trong phòng thí nghiệm, agent thấy lỗi kiểu này và sửa được; bản viết một lần thì không. o4 là bản viết một lần duy nhất có dựng chỉ mục, nên điểm của nhóm này có thể cao hơn nếu o4 dựng được.
 - **Đi tiếp vào lượt chạy trọn:** s1t8, s2t1, s3t8, s4t5, cộng I-76 s3t7 và H0 (bắt đầu 18:03 UTC).
 
+### I-89, bước 3 xong (19:09 UTC 2026-12-25): công cụ có chỉ mục hơn H0 rõ rệt trên 45 câu chưa thấy
+1.215 lượt chạy trọn, 31,2 triệu token, không lượt nào có lỗi công cụ. Mọi bản chỉ khác H0 ở công cụ tìm kiếm.
+
+| Bản | Lượt | Đúng (%) | Token mỗi lượt |
+|---|---|---|---|
+| H0 | 270 | 15,6 | 23,1 nghìn |
+| **s3t8 (thắng, có chỉ mục)** | 270 | **30,7** | 23,9 nghìn |
+| s1t8 (có chỉ mục) | 270 | 25,9 | 24,6 nghìn |
+| I-76 s3t7 (không có chỉ mục) | 135 | 19,3 | 23,7 nghìn |
+| s2t1 | 135 | 18,5 | 13,7 nghìn |
+| s4t5 | 135 | 15,6 | 23,6 nghìn |
+
+- **s3t8 − H0: +15,2 điểm**, khoảng tin cậy 95% từ +8,5 đến +22,6; 18 câu tăng, 0 câu giảm (đảo dấu theo câu, p < 0,0001). Tăng ở cả hai nhóm câu: 15 câu train giấu (6,7 → 17,8) và 30 câu val (20,0 → 37,2).
+- s3t8 − công cụ I-76: +11,5 điểm (p = 0,002). s1t8 − H0: +10,4 (p = 0,007).
+- **Các p này tính sau khi chọn**, chỉ để mô tả: s3t8 được chọn trên chính 45 câu này, nên mức +15,2 thiên cao. Con số không thiên lệch là test (I-91) và 300 câu xác nhận.
+- **Thước đo rẻ xếp hạng thế nào:** thứ tự theo "đáp án có trong phần chữ hiện ra" (s3t8 36,7; s1t8 31,3; I-76 24,9) trùng với thứ tự đúng thật ở ba bản đầu. "Gặp tài liệu bằng chứng" thì không: I-76 cao nhất (64,6) nhưng chỉ đúng 19,3.
+- **Công cụ thắng làm gì** (agent tự viết, 456 ký tự; không chứa nội dung riêng của benchmark): cắt mỗi tài liệu thành đoạn 7.500 ký tự gối nhau, dựng chỉ mục trên các đoạn, lấy đoạn khớp nhất của mỗi tài liệu, hiện 2.000 ký tự từ đầu đoạn đó. Công cụ gốc chấm điểm cả tài liệu.
+- **Phần không do pipeline tự làm:** tôi mở quyền sửa công cụ và cho agent hàm `corpus.index`. Nội dung công cụ do agent tìm ra.
+
 ### I-89b, HAI PHÉP SO SÁNH ĐỂ BIẾT CÁI GÌ TẠO RA MỨC TĂNG, ĐĂNG KÝ (06:4x UTC 2026-12-25, trước mọi kết quả của I-89)
 **Vì sao.** Nếu I-89 thắng lớn, câu hỏi đầu tiên sẽ là "mức tăng đến từ quyền mới hay từ pipeline?". Có hai cách trả lời, cả hai dùng đúng giao diện và giới hạn của I-89.
 
