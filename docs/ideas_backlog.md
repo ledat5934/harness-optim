@@ -1761,3 +1761,34 @@ Nếu `s2t2` thắng, bản được xác nhận khác bản đã đo trên test
 **Vấn đề.** Ở I-89 chính tôi nhận ra rằng pipeline thiếu một quyền, đo trần, rồi mở quyền đó. Ba phiên I-76 (32 công cụ) không thể tự nói ra điều này: đề bài không hỏi, và agent không có chỗ để thử. Đây là việc của pipeline mà pipeline chưa làm được.
 **Ý tưởng.** Một agent nhận: lượt chạy train đã lưu, bản đồ mất điểm (I-78), và một danh sách quyền chưa mở, mỗi quyền là một hàm thử được ngay trong chương trình phân tích (dựng chỉ mục, gọi mô hình trong công cụ, sửa công cụ mở tài liệu, gộp nhiều lượt, viết khâu chốt, thêm bước). Agent tự viết phép đo trần cho từng quyền trên lượt đã lưu, rồi xếp hạng. Phòng thí nghiệm mở theo thứ hạng đó.
 **Phép thử loại sớm.** Trên BrowseComp-Plus đã có số đo thật cho năm quyền: tự dựng chỉ mục (đáp án được đọc +20 điểm ở phép thử trần), khâu chốt (I-77), sắp xếp lại kết quả gốc (I-76), gộp lượt (I-87), sửa công cụ mở tài liệu (≤2 điểm). Agent không được thấy các số này. Đạt nếu nó xếp quyền có mức tăng thật lớn nhất vào hai vị trí đầu ở ít nhất 3 trong 4 phiên.
+
+**Phản biện của Gemini (vòng 58) về I-90.** Như bản nháp thì chỉ là một lớp bọc quanh các phép đo có sẵn. Muốn thành đóng góp phải là: ước lượng trần **bằng tỉ lệ giải đúng**, không cần lượt chạy mới, trên một danh sách quyền dùng chung cho mọi benchmark, và có kiểm chuẩn. Phép thử loại sớm phải thêm: 3–4 quyền mồi có trần bằng 0; quyền lớn nhất phải đứng đúng hạng 1 ở ít nhất 3/4 phiên; một bộ lượt chạy bị sửa (ví dụ cắt công cụ mở tài liệu còn 300 ký tự) để quyền lớn nhất đổi sang quyền khác và agent phải đổi theo. Quyền nằm ngoài danh sách thì agent chỉ được đề nghị theo mẫu (tài nguyên, giao diện, bằng chứng trượt, phép thử bác bỏ được). Các mã bài báo Gemini nêu ở vòng này chưa kiểm, không trích dẫn. Vẫn chưa đăng ký.
+
+**TB2: đếm dấu hiệu bề mặt trên lượt train đã lưu (không gọi mô hình).** Phần trăm số lượt có dấu hiệu, trượt / đúng:
+
+| Dấu hiệu | H0 (41 / 35 lượt) | Harness của pipeline (126 / 116 lượt) |
+|---|---|---|
+| không có lệnh nào sau lần ghi cuối | 83 / 86 | 45 / 49 |
+| có "không tìm thấy" trong kết quả lệnh | 80 / 63 | 74 / 57 |
+| kết quả lệnh bị cắt | 2 / 0 | 0 / 0 |
+| lỗi ở 2 kết quả cuối | 12 / 9 | 13 / 5 |
+| lỗi dấu nháy hay lỗi sửa tệp | 2 / 0 | 10 / 2 |
+| lệnh quá giờ | 15 / 11 | 21 / 11 |
+| dưới 15 bước | 76 / 86 | 51 / 77 |
+
+Không dấu hiệu nào tách được lượt trượt khỏi lượt đúng. Bọc lại lệnh sửa tệp hay cách hiện kết quả vì vậy có trần thấp trên TB2; lượt trượt là lượt nộp bài trong khi tưởng đã xong. I-83 (khâu cuối có công cụ) vẫn là hướng chính ở đó.
+
+### I-89b, HAI PHÉP SO SÁNH ĐỂ BIẾT CÁI GÌ TẠO RA MỨC TĂNG, ĐĂNG KÝ (06:4x UTC 2026-12-25, trước mọi kết quả của I-89)
+**Vì sao.** Nếu I-89 thắng lớn, câu hỏi đầu tiên sẽ là "mức tăng đến từ quyền mới hay từ pipeline?". Có hai cách trả lời, cả hai dùng đúng giao diện và giới hạn của I-89.
+
+**1. B1 với cùng quyền** (`B1_TOOL=1`, `scripts/b1t_run.sh`, mặc định tắt nên bảng cũ không đổi). Một ứng viên của B1 được có thêm `search_tool.py`; phần mô tả lấy nguyên chữ từ đề bài của phòng thí nghiệm, bỏ phần phòng thí nghiệm. Xuất phát từ H0. Theo góp ý của Gemini (vòng 59), B1 không bị bỏ đói: **20 vòng** thay vì 5, mỗi câu val **2 lượt** thay vì 1 (H0 cũng 2 lượt), khoảng 35–40 triệu token mỗi lần. **3 lần lặp độc lập, tính cả ba, lấy trung bình**, không chọn lần tốt nhất. Còn lại y như B1 cũ.
+**2. Công cụ viết một lần.** 4 bản "viết một lần" của I-89 chạy thật: mỗi câu gặp 2 trong 4 bản, chia đều theo số ngẫu nhiên cố định; bản bị từ chối tính bằng công cụ gốc.
+
+**Đo** (`scripts/i89_ladder.py`): trên 300 câu xác nhận, sau khi phép xác nhận chung của I-82 đã phân tích xong (đoạn mã từ chối chạy nếu chưa).
+- (a) harness mà pipeline giao ra − trung bình ba bản B1; (b) H0 + công cụ của phòng thí nghiệm − H0 + công cụ viết một lần. Đảo dấu theo câu, một phía, mỗi phép 0,025. Phân tích một lần khi đủ lượt.
+- Các lượt của pipeline lấy từ phép xác nhận chung, nên chạy lại H0 + công cụ thắng một lượt để xem mô hình có trôi giữa hai thời điểm không (chỉ báo cáo).
+- Nếu I-89 không có bản thắng: vẫn chạy (a), bỏ (b).
+
+**Cách nói, định trước.** (b) không đạt: phòng thí nghiệm không hơn viết một lần, mức tăng đến từ quyền mới. (a) không đạt: không được nói pipeline hơn baseline khi cùng quyền. Cả hai không đạt: nói thẳng rằng việc mở quyền làm nên kết quả.
+
+**Chỗ còn lệch, phải nêu.** Phòng thí nghiệm thấy nhãn tài liệu bằng chứng và đáp án của 35 câu train; B1 chỉ thấy đúng/sai và lượt chạy, vì đó là cách của phương pháp gốc. B1 chọn trên 30 câu val, pipeline trên 45 câu chưa thấy. Pipeline chỉ có một lần chạy trọn, B1 có ba. Báo cáo kèm: bao nhiêu bản B1 có dựng chỉ mục, điểm val khi được chọn, bản tốt nhất sau 5, 10, 20 vòng, token của mỗi bên.

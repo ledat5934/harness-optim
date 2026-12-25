@@ -90,3 +90,10 @@ def one_shot(client, bench, ctx_, tag) -> str:
     r = client.chat([{"role": "user", "content": text}], tag=f"b4:{bench}:{tag}", max_tokens=16000).content or ""
     m = re.findall(r"```(?:python)?\n(.*?)```", r, re.S)
     return m[-1] if m else r
+
+
+def interface(ctx_) -> str:
+    """What may be written, without the laboratory: the same words for a baseline that gets the same right."""
+    t = PROMPT.format(**ctx_, trials=0, codes=0)
+    start, what = t.index("The original `search` is this module:"), t.index("## What you write")
+    return t[start:t.index("## The agent's runs so far")] + t[what + len("## What you write\n"):t.index("## Your laboratory")]

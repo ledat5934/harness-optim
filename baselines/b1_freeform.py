@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 
 from baselines import common as C
-from baselines.proposer_io import apply_files, extract_json, field, gate_hint, reply_files
+from baselines.proposer_io import ALLOWED, apply_files, extract_json, field, gate_hint, reply_files
 
 MAX_TRAJ_IN_PROMPT = 24  # the reference shows every candidate's jobs; bounded here to keep the prompt size fixed
 TASK_CHARS = 1500  # task instruction shown at the top of each trajectory (the reference trace starts with it)
@@ -30,10 +30,74 @@ TASK_CHARS = 1500  # task instruction shown at the top of each trajectory (the r
 # ---------------------------------------------------------------- reference functions (copied, paths as arguments)
 
 
-
 import os as _os
 SEED = int(_os.environ.get("B1_SEED", "0"))  # independent repeat: only changes output names
-TAG = "b1" if SEED == 0 else f"b1s{SEED}"
+TOOL = _os.environ.get("B1_TOOL") == "1"  # B1 may also write the search tool, with the interface and limits of I-89 (baselines/b4_index.py)
+ROUNDS, VAL_ROLLS = int(_os.environ.get("B1_ROUNDS", "20")), int(_os.environ.get("B1_VAL_ROLLS", "2"))  # with TOOL only: an offline budget near the pipeline's own
+TAG = ("b1t" if TOOL else "b1") + ("" if SEED == 0 else f"s{SEED}")
+
+
+# ---------------------------------------------------------------- the right to write the search tool (off by default)
+def tool_context() -> dict:
+    from baselines import b4_bigmove as G
+    from baselines import b4_comp as P
+    from baselines import b4_index as X
+    from baselines import b4_tool as T
+    d = json.loads((C.ROOT / "results/i76/data.json").read_text())  # two facts about the collection; nothing of the tasks is used
+    minutes = json.loads((C.ROOT / "results/i89/read_minutes.json").read_text())
+    return X.ctx({"tools": "", "base": T.BASE, "read": T.READ, "brief": "", "n_docs": d["n_docs"], "n_chars": d["n_chars"], "call_s": T.CALL_S, "mean_s": T.MEAN_S,
+                  "show": T.SHOW, "max_literal": G.MAX_LITERAL, "imports": ", ".join(sorted(P.IMPORTS)), "code_min": T.CODE_S // 60, "n_fit": 0, "base_line": "",
+                  "extra": ""}, f"Reading all documents once takes about {minutes} minutes.")
+
+
+def tool_section() -> str:
+    if not TOOL:
+        return ""
+    from baselines import b4_index as X
+    return ("\n\n## THE SEARCH TOOL\n\nBesides the slot files a candidate may hold one more file, `search_tool.py`: it replaces the tool `search` of the environment. "
+            "It is copied from the parent like every other file. Leave it out to keep what the parent has.\n" + X.interface(tool_context()))
+
+
+def tool_gate(cand_dir: Path) -> str:
+    """The checks a tool of I-89 has to pass, then its preparation; '' or why it is refused."""
+    from baselines import b4_comp as P
+    from baselines import b4_index as X
+    from baselines import b4_tool as T
+    f = cand_dir / T.FILE
+    src = f.read_text(encoding="utf-8")
+    src = src[:-len(X.LIMIT)].rstrip() + "\n" if src.endswith(X.LIMIT) else src
+    why = X.check(src, P.IMPORTS)
+    if why:
+        return f"search_tool.py: {why}"
+    f.write_text(X.finished(src), encoding="utf-8")
+    try:
+        why = X.try_out(X.finished(src), tool_context()["n_docs"], "history of the city")
+        if not why:
+            T.live(X.finished(src))
+    except T.Dead as e:
+        why = str(e)
+    return why and f"search_tool.py: {why}"
+
+
+def evaluate(bench, split, ids, root, client, tag, out, workers, label):
+    if not TOOL:
+        return C.evaluate(bench, split, ids, root, client, tag, out, workers=workers, label=label)
+    from baselines import b4_bigmove as G  # runs a harness together with its own tool
+    rows = G.evaluate(bench, split, ids, root, client, tag, out, workers, label)
+    for _ in range(4):  # runs the gateway refused are not results
+        bad = [i for i, r in enumerate(rows) if str(r["error"] or "").startswith("LLMError: the gateway")]
+        if bad:
+            for i, r in zip(bad, G.evaluate(bench, split, [ids[i] for i in bad], root, client, tag, out, workers, label)):
+                rows[i] = r
+    return rows
+
+
+def rolls_of(recs: list[dict]) -> dict[str, list[float]]:
+    by = {}
+    for r in recs:
+        by.setdefault(r["task_id"], []).append(_reward(r))
+    return by
+
 
 def compute_pass_rates(task_rewards: dict[str, list[float]]) -> tuple[dict[str, float], float]:
     """Pass rate per task and flat average (total passes / total trials, matching harbor's metric). Copied from
@@ -140,7 +204,7 @@ def render_task_prompt(bench: str, iteration: int, ws: Path, n_train: int, n_val
     return (
         f"Run iteration {iteration} of the harness evolution loop ({bench}). Model: {model}.\n"
         f"Start from the parent you choose among the candidate pool below (H0 and every validated candidate).\n\n"
-        f"## Eval split: {n_train} train tasks x {k} rolls (evidence), {n_val} validation tasks x 1 roll\n\n"
+        f"## Eval split: {n_train} train tasks x {k} rolls (evidence), {n_val} validation tasks x {VAL_ROLLS if TOOL else 1} roll{"s" if TOOL and VAL_ROLLS > 1 else ""}\n\n"
         f"Focus on harness changes that help the agent solve the tasks, not changes that help only one task.\n\n"
         f"## Run directories\n"
         f"All logs and results for this run are under `{ws}/`.\n"
@@ -336,8 +400,8 @@ def _pool_code(pool: list[dict]) -> str:
 
 def _files(root: Path) -> dict[str, str]:
     return {f.relative_to(root).as_posix(): f.read_text(encoding="utf-8")
-            for f in sorted(list((root / "variants").rglob("*.py")) + [p for p in (root / "bundle.json",
-                                                                                   root / "system_prompt.txt") if p.exists()])}
+            for f in sorted(list((root / "variants").rglob("*.py")) + [p for p in (root / "bundle.json", root / "system_prompt.txt",
+                                                                                   *([root / "search_tool.py"] if TOOL else [])) if p.exists()])}
 
 
 def _traces(evidence: list[dict]) -> str:
@@ -352,7 +416,7 @@ def analyze(bench: str, ws: Path, pool: list[dict], frontier: dict, evidence: li
     model = getattr(client, "model", "unknown")
     summary = ws / "evolution_summary.jsonl"
     listing = summary.read_text(encoding="utf-8").strip() if summary.exists() else ""
-    prompt = (f"{SKILL.replace('{bench}', bench).replace('{model}', model)}\n\n"
+    prompt = (f"{SKILL.replace('{bench}', bench).replace('{model}', model)}{tool_section()}\n\n"
               f"{render_task_prompt(bench, round_i, ws, n_train, n_val, k, model)}\n\n"
               f"## evolution_summary.jsonl\n{listing or '(empty)'}\n\n"
               f"## frontier_val.json\n{json.dumps(frontier, indent=1)}\n\n"
@@ -381,22 +445,28 @@ def analyze(bench: str, ws: Path, pool: list[dict], frontier: dict, evidence: li
 def implement(bench: str, cand_dir: Path, parent_root: Path, cand: dict, client, round_i: int) -> dict:
     """Step 2: one call that writes the candidate's files, then the static gate, one repair call on failure."""
     parent_tree = C.tree_text(parent_root, None)  # uncut: H0 alone is ~19k chars
+    if TOOL and (parent_root / "search_tool.py").exists():
+        parent_tree += "\n\n### FILE: search_tool.py\n" + (parent_root / "search_tool.py").read_text(encoding="utf-8")
     base = (f"## Candidate\nname={cand['name']}\nHYPOTHESIS: {cand.get('hypothesis', '')}\n"
-            f"CHANGES: {cand.get('changes', '')}\n\n## PARENT files (complete)\n{parent_tree}\n" + IMPLEMENT_FORMAT)
+            f"CHANGES: {cand.get('changes', '')}\n\n## PARENT files (complete)\n{parent_tree}\n" + tool_section() + IMPLEMENT_FORMAT
+            + ("\n(`### FILE: search_tool.py` is allowed as well.)" if TOOL else ""))
     prompt, meta = base, {"gate": "not run"}
     for attempt in range(2):
         C.new_candidate(cand_dir, parent_root, {"method": "b1", "round": round_i, "parent": parent_root.name})
         r = client.chat([{"role": "user", "content": prompt}], tag=f"b1:implement:{bench}", max_tokens=12000,
                         fallback_no_reasoning=True)
         (cand_dir.parent / f"{cand_dir.name}_implement_{attempt}.txt").write_text(r.content, encoding="utf-8")
-        written, rejected = apply_files(cand_dir, reply_files(r))
+        written, rejected = apply_files(cand_dir, reply_files(r), *([ALLOWED_TOOL] if TOOL else []))
         meta.update(written=written, rejected=rejected, attempt=attempt)
         if not written:
             meta["gate"] = "no FILE blocks parsed"
             prompt = base + "\n\nYour previous answer contained no valid ### FILE blocks. Output the files now."
             continue
         ok, log = C.static_gate(cand_dir)  # validate: import, registry, offline toy run (baselines/common.static_gate)
-        unused = unselected_variants(cand_dir, written) if ok else []
+        if ok and TOOL and "search_tool.py" in written:
+            log = tool_gate(cand_dir)
+            ok = not log
+        unused = unselected_variants(cand_dir, [w for w in written if w != "search_tool.py"]) if ok else []
         if unused:  # loads fine but the new code would never run: same repair path as a gate failure
             ok, log = False, (f"new variant(s) {unused} are not selected by bundle.json, so they would never run. "
                               "Emit `### FILE: bundle.json` selecting them, or move the change into default.py.")
@@ -407,6 +477,7 @@ def implement(bench: str, cand_dir: Path, parent_root: Path, cand: dict, client,
     return {"ok": False, **meta}
 
 
+ALLOWED_TOOL = re.compile(ALLOWED.pattern[:-2] + r"|search_tool\.py)$")
 _REGISTER = re.compile(r"""reg\.register\(\s*["'](\w+)["']\s*,\s*["'](\w+)["']""")
 
 
@@ -446,8 +517,18 @@ def run(bench: str, shared: dict, client, cfg=C.SMOKE, tag: str = "smoke") -> di
     tasks = shared["tasks"]
     k = cfg["k"]
     n_train, n_val = len(tasks["train"][1]), len(tasks["val"][1])
+    rounds, rolls, state = (ROUNDS, VAL_ROLLS, ws / "state.json") if TOOL else (cfg["rounds"], 1, None)
+    old = json.loads(state.read_text(encoding="utf-8")) if TOOL and state.exists() else None
+
+    def on_val(root, name, ri, n=rolls):
+        return [r for i in range(n) for r in evaluate(bench, tasks["val"][0], tasks["val"][1], root, client,
+                                                      f"{TAG}_{bench}_{name}_val" + (f"_k{i}" if TOOL else ""), out, workers=cfg["workers"],
+                                                      label={"method": "b1", "phase": "val", "round": ri})]
+
+    if TOOL and rolls > 1:  # the seed is measured as often as every candidate
+        shared = {**shared, "h0_val": old["h0_val"] if old else shared["h0_val"] + on_val(C.H0_ROOT, "h0", 0, rolls - 1)}
     best, best_val, best_tok = C.H0_ROOT, C.score(shared["h0_val"]), sum(r["tokens"] for r in shared["h0_val"])
-    h0_per_task, h0_avg = compute_pass_rates({r["task_id"]: [_reward(r)] for r in shared["h0_val"]})
+    h0_per_task, h0_avg = compute_pass_rates(rolls_of(shared["h0_val"]))
     frontier_path.unlink(missing_ok=True)
     summary_path.unlink(missing_ok=True)
     update_frontier(frontier_path, {"h0": (h0_per_task, h0_avg)})
@@ -456,7 +537,19 @@ def run(bench: str, shared: dict, client, cfg=C.SMOKE, tag: str = "smoke") -> di
     pool = [{"name": "h0", "root": C.H0_ROOT, "val": best_val}]
     evidence = list(shared["h0_train"])  # every round sees the H0 train rolls and the accumulated candidate rollouts
     log = {"method": "b1", "bench": bench, "rounds": []}
-    for ri in range(1, cfg["rounds"] + 1):
+    first = 1
+    if old:  # continue after an interruption: the round that was under way starts again
+        first, log, evidence, best_val, best_tok, best = old["next"], old["log"], old["evidence"], old["best_val"], old["best_tok"], Path(old["best"])
+        pool = [{**p, "root": Path(p["root"])} for p in old["pool"]]
+        frontier_path.write_text(old["frontier"], encoding="utf-8")
+        summary_path.write_text(old["summary"], encoding="utf-8")
+    for ri in range(first, rounds + 1):
+        if TOOL:
+            tmp = state.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"next": ri, "log": log, "evidence": evidence, "best": best, "best_val": best_val, "best_tok": best_tok, "pool": pool,
+                                       "h0_val": shared["h0_val"], "frontier": frontier_path.read_text(encoding="utf-8"),
+                                       "summary": summary_path.read_text(encoding="utf-8")}, default=str), encoding="utf-8")
+            tmp.replace(state)
         C.budget_check(f"b1[{bench}] round {ri}")
         rd = {"round": ri}
         frontier = json.loads(frontier_path.read_text(encoding="utf-8"))
@@ -480,9 +573,9 @@ def run(bench: str, shared: dict, client, cfg=C.SMOKE, tag: str = "smoke") -> di
             update_evolution_summary(summary_path, frontier_path, ri, [{**cand, "name": f"r{ri}"}], {})
             continue
         # smoke: execute on cfg["n_check"] train tasks (crash check, reference smoke_test)
-        sm = C.evaluate(bench, tasks["train"][0], tasks["train"][1][:cfg["n_check"]], cand_dir, client,
-                        f"{TAG}_{bench}_r{ri}_smoke", out, workers=cfg["workers"],
-                        label={"method": "b1", "phase": "smoke", "round": ri})
+        sm = evaluate(bench, tasks["train"][0], tasks["train"][1][:cfg["n_check"]], cand_dir, client,
+                      f"{TAG}_{bench}_r{ri}_smoke", out, workers=cfg["workers"],
+                      label={"method": "b1", "phase": "smoke", "round": ri})
         crashed = [r for r in sm if r["error"]]
         if crashed:
             rd.update(result="smoke crash", smoke_errors=[r["error"] for r in crashed])
@@ -490,10 +583,9 @@ def run(bench: str, shared: dict, client, cfg=C.SMOKE, tag: str = "smoke") -> di
             update_evolution_summary(summary_path, frontier_path, ri, [{**cand, "name": f"r{ri}"}], {})
             continue
         # benchmark: validation tasks (shared protocol)
-        val = C.evaluate(bench, tasks["val"][0], tasks["val"][1], cand_dir, client, f"{TAG}_{bench}_r{ri}_val", out,
-                         workers=cfg["workers"], label={"method": "b1", "phase": "val", "round": ri})
+        val = on_val(cand_dir, f"r{ri}", ri)
         v, tok = C.score(val), sum(r["tokens"] for r in val)
-        per_task, avg = compute_pass_rates({r["task_id"]: [_reward(r)] for r in val})
+        per_task, avg = compute_pass_rates(rolls_of(val))
         update_frontier(frontier_path, {f"r{ri}": (per_task, avg)})
         update_evolution_summary(summary_path, frontier_path, ri, [{**cand, "name": f"r{ri}"}], {f"r{ri}": (per_task, avg)},
                                  {f"r{ri}": summarize_trial_metrics(trial_metrics_of(val))})
@@ -509,6 +601,16 @@ def run(bench: str, shared: dict, client, cfg=C.SMOKE, tag: str = "smoke") -> di
     # ---- freeze and test
     log["final"] = str(best)
     (ws / "final.json").write_text(json.dumps({"final_root": str(best), "val": best_val}, indent=1))
+    if TOOL:  # what the method delivers after each number of rounds: the first of the best so far
+        ahead, so_far = (C.score(shared["h0_val"]), "h0"), []
+        for r in log["rounds"]:
+            ahead = (r["val"], f"r{r['round']}") if r.get("result") == "new incumbent" else ahead
+            so_far.append(ahead[1])
+        log["best_after"] = so_far
+    if TOOL:  # the official test is measured once, for all finished methods together
+        log["test"] = {"success": None, "n": 0}
+        (ws / "log.json").write_text(json.dumps(log, indent=1, default=str))
+        return {"log": log, "test": []}
     C.budget_check(f"b1[{bench}] test")
     test = C.evaluate(bench, tasks["test"][0], tasks["test"][1], best, client, f"{TAG}_{bench}_test", out,
                       workers=cfg["workers"], label={"method": "b1", "phase": "test"})
