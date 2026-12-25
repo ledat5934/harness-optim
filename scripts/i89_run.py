@@ -110,6 +110,8 @@ class Lab(R.Lab):
     def best_of_i76(self):
         d = R.WS / self.bench / "L"
         have = {k: v for k, v in json.loads((d / "rank_scores.json").read_text()).items() if k != "original"}
+        n = sum(len(json.loads(f.read_text())["done"]) for f in d.glob("tool_session*.json"))
+        assert len(have) == n, f"I-76 has scored {len(have)} of {n} tools"  # run again when it is done
         s, t = max(have, key=lambda i: total(have[i]))[1:].split("t")
         code = next(x["code"] for x in json.loads((d / f"tool_session{s}.json").read_text())["done"] if x["i"] == int(t))
         return {"id": f"I76s{s}t{t}", "code": code}
