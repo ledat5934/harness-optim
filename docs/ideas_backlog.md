@@ -1904,7 +1904,7 @@ Các mục trước (I-77, I-80) ghi "B1–B3 không có quyền viết khâu ch
 
 **"Dừng sớm / quay lại" trên TB2 (07:37 UTC 2026-12-25, cùng phép đo).** 23 lượt trượt, mỗi bài một lượt: **0** lượt từng đúng ở bước trước; 2 lượt từng đạt nhiều kiểm tra hơn lúc kết thúc; 1 lượt hết giờ chấm nên có bước bị bỏ qua. Với 0/23, tỉ lệ thật vẫn có thể tới khoảng 12% (cận trên 95%); với 0/66 của AppWorld là khoảng 4%. Kết luận: không mở quyền "chụp trạng thái và quay lại" (một trong các quyền dự kiến của I-90 cho TB2). Trong các lượt đo được, chưa lượt trượt nào đi qua trạng thái đúng, nên cái thiếu là việc làm tiếp hoặc làm khác đi, đúng chỗ I-83 mở. Lưu ý: ở 1 trong 23 container, một tiến trình trình duyệt bị dừng vì chạm giới hạn bộ nhớ của chính container (5 lần, 06:57–07:04 UTC), nên kết quả chấm lại của bài đó kém chắc hơn.
 
-## I-92 VÒNG HAI: TÌM LẠI VÒNG LẶP SAU KHI ĐÃ THAY CÔNG CỤ (đăng ký 20:1x UTC 2026-12-25, trước lượt chạy đầu tiên; `scripts/i92_run.py`)
+## I-92 VÒNG HAI: TÌM LẠI VÒNG LẶP SAU KHI ĐÃ THAY CÔNG CỤ (đăng ký 19:3x UTC 2026-12-25, trước lượt chạy đầu tiên; `scripts/i92_run.py`)
 
 **Bản thắng của I-89 còn trượt ở đâu** (`scripts/i89_where.py`, 45 câu chưa thấy, 270 lượt mỗi bản, không dùng test):
 
