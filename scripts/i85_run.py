@@ -1,7 +1,7 @@
 """I-85: an agent that writes the agent behind the harness's `search` tool (baselines/b4_seeker.py). Rules: docs/ideas_backlog.md.
 
   python scripts/i85_run.py base BENCH      complete runs of the laboratory's host harnesses as they are, on the 35 laboratory questions
-  python scripts/i85_run.py lab BENCH       three laboratory sessions; every trial is a set of complete runs on those questions
+  python scripts/i85_run.py lab BENCH       six laboratory sessions; every trial is a set of complete runs on those questions
   python scripts/i85_run.py choose BENCH    the leaders inside the merged harness of I-82, on the 45 questions no session saw -> final.json
   python scripts/i85_run.py confirm BENCH   merged harness, and the same with the search agent, on 250 unused questions
   python scripts/i85_run.py analyse BENCH
@@ -31,12 +31,12 @@ from baselines import b4_seeker as S  # noqa: E402
 I, R, K, A, G, P, T, C, M = U.I, U.R, U.K, U.A, U.G, U.P, U.T, U.C, U.M
 J = R.J
 WS = Path(os.environ.get("I85_WS", C.ROOT / "results" / "i85"))
-SESSIONS, TRIALS, CODES = 3, int(os.environ.get("I85_TRIALS", "14")), int(os.environ.get("I85_CODES", "20"))
-BASE_ROLLS, ROLLS, AGAIN, SMOKE, SENT_BACK = 4, 2, 4, 3, 3   # AGAIN: trials of a session that get a second roll, after its last trial
-HOSTS = {1: "merged", 2: "H0", 3: "H0"}   # the harness a session's trials run in, if a gain in H0 carries over (`hosts`)
+SESSIONS, AT_ONCE, TRIALS, CODES = 6, 3, int(os.environ.get("I85_TRIALS", "7")), int(os.environ.get("I85_CODES", "12"))
+BASE_ROLLS, ROLLS, AGAIN, SMOKE, SENT_BACK = 4, 2, 2, 3, 3   # AGAIN: trials of a session that get a second roll, after its last trial
+HOSTS = {1: "merged", 2: "H0", 3: "H0", 4: "merged", 5: "H0", 6: "H0"}   # the harness a session's trials run in, if a gain in H0 carries over (`hosts`)
 CARRIES = 0.5
-STARTED = (1, 2)                 # sessions that are shown the best tool of I-76; the other one is shown the original only
-PER_SESSION, FIRST, KEPT, MORE = 2, 1, 3, 3    # finalists of a session / rolls of every arm / arms that go on / their extra rolls
+STARTED = (1, 2, 4, 5)           # sessions that are shown the best tool of I-76; the others are shown the original only
+PER_SESSION, FIRST, KEPT, MORE = 1, 1, 3, 3    # finalists of a session / rolls of every arm / arms that go on / their extra rolls
 CONFIRM_ROLLS, ALPHA, REF, MORE_CALLS = 2, 0.025, "merged", "merged, more calls"
 _lock = threading.Lock()
 
@@ -189,7 +189,7 @@ class Lab(R.Lab):
 
     def lab(self):
         base = self.base()
-        with contextlib.redirect_stdout(self.log), ThreadPoolExecutor(SESSIONS) as ex:  # once for all threads: episode lines hold task ids
+        with contextlib.redirect_stdout(self.log), ThreadPoolExecutor(AT_ONCE) as ex:  # once for all threads: episode lines hold task ids
             got = list(ex.map(lambda s: self.one(s, base), range(1, SESSIONS + 1)))
         ts, final = [{**t, "id": f"s{s}t{t['i']}"} for s, d in enumerate(got, 1) for t in d], []
         for s in range(1, SESSIONS + 1):

@@ -282,7 +282,7 @@ def test_the_host_of_the_sessions_follows_what_the_merge_step_measured(tmp_path,
     monkeypatch.setattr(X, "WS", tmp_path)
     monkeypatch.setattr(X.I, "Meter", lambda m: None)
     monkeypatch.setattr(X.U, "parts", lambda b: ({}, None, None))
-    for name, cur, want in (("a", 8, {1: "merged", 2: "H0", 3: "H0"}), ("b", 7, dict.fromkeys((1, 2, 3), "merged"))):
+    for name, cur, want in (("a", 8, {s: "merged" if s in (1, 4) else "H0" for s in range(1, 7)}), ("b", 7, dict.fromkeys(range(1, 7), "merged"))):
         w = v | {"current+tool": runs(cur), "current+tool+answer": runs(cur)}
         monkeypatch.setattr(X.U, "verdicts", lambda *a: w)
         assert X.hosts(name) == want

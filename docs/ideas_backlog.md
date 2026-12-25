@@ -1948,7 +1948,7 @@ Trung bình 4 lần tìm trên 25 lần được phép. 24/45 câu đúng ít nh
 - Một lượt dùng trung vị 4 lần gọi công cụ, 90% số lượt không quá 6, trần là 25. Tức là phần dư địa này nằm trong trần sẵn có của benchmark, và `solve` của I-92 đủ quyền để lấy nó. Vì vậy **không mở I-87 riêng**; I-92 là phép thử của chính phần dư địa này. Số trong bảng không được đưa vào đề bài.
 - 122/270 lượt không gặp tài liệu bằng chứng nào. Trong các lượt đó, tài liệu bằng chứng nằm trong 10 kết quả đầu của ít nhất một câu truy vấn ở 25% số lượt, trong 50 kết quả đầu ở 57%, trong 300 ở 89% (công cụ hiện chỉ trả 5). Nên cả hai phía còn chỗ: câu truy vấn khác đi (I-92) và xếp hạng sâu hơn (I-85).
 
-### I-92, SỬA THIẾT KẾ TRƯỚC LƯỢT CHẠY ĐẦU TIÊN (20:2x UTC 2026-12-25; `results/i92` còn trống)
+### I-92, SỬA THIẾT KẾ TRƯỚC LƯỢT CHẠY ĐẦU TIÊN (19:4x UTC 2026-12-25; `results/i92` còn trống)
 **Chia lượt trong phiên có quan trọng không?** Mô phỏng (`scripts/i92_sim.py`, tỉ lệ đúng từng câu lấy từ lượt đã lưu của điểm xuất phát, chương trình giả): chạy lại các bản đầu, cho nhiều bản hơn vào vòng chọn, hay thêm lần thử chỉ thay đổi mức tăng thật khoảng 0,5 đến 2 điểm. Mức tăng phụ thuộc chủ yếu vào việc các bản được đề xuất khác nhau đến đâu.
 
 **Chênh lệch nằm ở đâu?** Điểm từng lần thử của năm phòng đã chạy (thước đo riêng của từng phòng, train):
@@ -1975,6 +1975,9 @@ Phép so đăng ký, đối chứng và ràng buộc khác của I-92 giữ nguy
 - *Agent phân hướng* (một agent viết danh sách hướng rồi phát cho từng phiên): nó có cùng điểm mù với các phiên, nên có thể kéo cả lô vào hướng yếu.
 - *Khởi động lại khi đứng yên*: thước đo của phòng này nhiễu khoảng ±6 điểm, nên một lần may ở đầu phiên sẽ giết phiên đang tốt.
 Không nhận: bắt phiên sau phải dùng một phần giao diện chưa ai dùng; đó là luật thêm mà chưa có số đo nào ủng hộ. Phép so "có và không có sổ ghi" trên phòng công cụ cần khoảng 10 phiên mỗi bên mới có ý nghĩa thống kê; để sau, khi máy và hạn mức rảnh.
+
+### I-85, SỬA CÙNG LÝ DO, TRƯỚC LƯỢT CHẠY ĐẦU TIÊN (19:5x UTC 2026-12-25; `results/i85` chưa có)
+6 phiên × 7 lần thử thay cho 3 phiên × 14 (tổng vẫn 42), chạy 3 phiên một lúc. Phiên 4, 5, 6 lặp lại điều kiện của phiên 1, 2, 3 (harness nền, có hay không được xem công cụ đã thắng). Mỗi phiên: 2 bản tốt nhất chạy thêm một lượt (cũ 4), bản tốt nhất đi tiếp (cũ 2), 12 chương trình phân tích (cũ 20). Số lượt chạy lại và số bản đi tiếp tối đa không đổi. Mọi luật chọn, xác nhận và đối chứng khác giữ nguyên.
 
 ### I-91, thêm một phép đo: BẢN DO BƯỚC GHÉP GIAO RA (đăng ký 19:4x UTC 2026-12-25; bước ghép I-82 và I-92 chưa chạy lượt nào)
 **Vì sao.** Các bản đã đo trên test ở I-80, I-91 do tôi chỉ định cách ghép. Bản do bước ghép của pipeline chọn (trên 45 câu chưa thấy) mới là kết quả của pipeline trọn vẹn. Luật cũ của I-82 chỉ đo test sau phép xác nhận chung; người dùng cần số trên test sớm, nên đo ngay khi bước ghép xong.
