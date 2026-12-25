@@ -1597,3 +1597,29 @@ Gemini đề nghị bỏ hẳn phép xác nhận I-76 vì đắt; tôi không b�
 - **Dừng:** tối đa R vòng hoặc P vòng liền không ô nào đổi. Kết quả = bản cao nhất trên train.
 - **Bài không cho biết:** số bản con mỗi vòng, cỡ tập con, N, P. Bài nêu 780–2.310 lượt chạy mỗi benchmark, trần 20 vòng, dừng sớm nhất ở vòng 10. Mô hình tiến hoá của họ là một mô hình mạnh hơn mô hình đang chạy; ở ta mọi baseline dùng cùng một mô hình.
 - **Chi phí ước tính ở ta:** khoảng 1.500 lượt chạy mỗi benchmark, tức khoảng 40–150 triệu token trên BrowseComp-Plus và nhiều hơn trên hai benchmark kia. Chưa làm; đây là quyết định của người dùng vì nó thêm một dòng vào bảng chính.
+
+### I-85, bản lập trình được (03:25 UTC 2026-12-25, vòng 54 với Gemini). Mã xong, chạy khô thông từ đầu đến cuối bằng mô hình giả; CHƯA đăng ký, chưa có lượt thật nào
+Mã: `baselines/b4_seeker.py`, `scripts/i85_run.py` (`base`, `lab`, `choose`, `confirm`, `analyse`, `control`), `tests/test_b4_seeker.py`.
+
+**Khác bản nháp (thay mục 1–5 ở trên khi mâu thuẫn):**
+| Phần | Bản nháp | Bây giờ | Vì sao |
+|---|---|---|---|
+| Chỗ sửa | `search(query, state, …)` | thêm `question` (câu hỏi như agent nhận) | không có câu hỏi thì mô hình bên trong không biết đoạn nào có ích |
+| Lần gọi mô hình bên trong | 3 mỗi lần tìm | 8 mỗi lần tìm, 60 mỗi lượt; agent viết mã được báo trước cả hai số | đủ để đọc từng tài liệu riêng; trần cả lượt giữ cho đối chứng cùng lượng tính toán còn chạy được |
+| Lần thử | 6 | 10; 35 lượt, thêm 35 nếu kém bản tốt nhất dưới 10 điểm | nhiều vòng thiết kế hơn; chỉ bản đã chạy 70 lượt mới được đi tiếp |
+| Mã lỗi | tính là một lần thử | chạy thử 3 câu; có lỗi thì trả về kèm lỗi và số dòng, không tính (tối đa 3 lần) | lỗi bị công cụ gốc che đi thì lần thử chỉ đo mã chết |
+| Mã tài liệu | không kiểm | phải có thật trong bộ sưu tập | tránh bằng chứng bịa |
+| Nơi chạy phòng thí nghiệm | H0 | phiên 1: harness của bước ghép; phiên 2, 3: H0 | xem điểm mở bên dưới |
+| Chọn | 3 lượt + 3 lượt | mỗi phiên 2 bản; 1 lượt trên 45 câu, 3 bản tốt nhất thêm 3 lượt; phải hơn harness của bước ghép | ít lượt hơn cho bản kém |
+| Xác nhận | 3 nhánh cùng lúc | bước 1: có / không có agent tìm kiếm (250 câu × 2). Chỉ khi đạt mới chạy bước 2: đối chứng cùng số lần gọi mô hình | bước 2 đắt nhất và vô nghĩa nếu bước 1 trượt; đổi lại, nhánh đối chứng chạy sau chứ không xen kẽ |
+
+**Không nhận từ Gemini:** che nhãn bằng chứng của 10 trong 35 câu (bước chọn đã dùng câu chưa thấy, che bớt chỉ làm agent biết ít hơn); cắt 30 câu từ 250 câu xác nhận để chọn (45 câu được dùng lại nhiều lần có thể làm lựa chọn kém đi, nhưng không làm hỏng phép xác nhận).
+
+**Điểm mở, quyết định trước khi đăng ký, chỉ dựa trên bước ghép I-82 (câu train và val, không dựa vào số trên tập test):** nếu mức tăng của công cụ trên H0 và trên harness hiện tại cùng dấu và gần nhau thì phòng thí nghiệm trên H0 là đủ đại diện (cả ba phiên trên H0, rẻ hơn); nếu khác nhau rõ thì cả ba phiên chạy trên harness của bước ghép.
+
+**Ước tính lượng dùng:** phòng thí nghiệm 400–800 triệu token, chọn khoảng 400 triệu, xác nhận bước 1 khoảng 450 triệu. Hạn mức một tài khoản mỗi tuần khoảng 725 triệu, nên I-85 cần gần trọn một tuần của hai tài khoản.
+
+**Lỗi tự tìm thấy khi viết:** (a) ba phiên song song làm hỏng việc chuyển hướng đầu ra nên mã câu có thể bị in: đã chuyển hướng một lần cho mọi phiên; (b) bản bị trả về và bản viết lại từng dùng chung tên nên có thể lẫn lượt chạy: tên giờ chứa mã băm của chương trình. I-72, I-73, I-77, I-83 không dính lỗi (b).
+
+**Bài gần nhất, đọc phần phương pháp:** SearchWeaver ([2610.29250](https://arxiv.org/abs/2610.29250)) để agent viết cả giao diện tìm kiếm (dữ liệu dựng sẵn, công cụ, hướng dẫn) và chọn bằng tỉ lệ đúng của agent vòng ngoài trên cùng benchmark (71,6% → 78,4%, 30 câu để tối ưu, 10 vòng, mô hình đề xuất mạnh hơn mô hình chạy). Công cụ của họ không gọi mô hình: phán đoán do agent vòng ngoài đưa vào. Họ chọn bằng điểm trên chính các câu tối ưu, không có câu giữ riêng và không có đối chứng cùng lượng tính toán. Điểm khác của I-85: công cụ do pipeline viết tự gọi mô hình, chọn trên câu chưa thấy, xác nhận trên câu mới. Điểm họ rộng hơn: được thêm nhiều công cụ và viết cả hướng dẫn; ta chỉ có một công cụ, một đối số.
+**I-86 (ý, chưa làm):** cho mô-đun tự khai báo thêm công cụ của nó (tên, đối số, mô tả), để pipeline quyết định agent có những thao tác nào. Chỉ xét khi I-85 có kết quả.

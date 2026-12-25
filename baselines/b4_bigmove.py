@@ -88,7 +88,9 @@ class Guarded:
         from baselines import b4_answer as A
         from baselines import b4_close as CL
         from baselines import b4_tool as T
-        env, own = T.attach(self.h.root, task, env)  # a harness with its own search tool (I-76)
+        from baselines import b4_seeker as S
+        seek = S.attach(self.h.root, task, env, llm, rec)  # a harness with its own search agent (I-85) ...
+        env, own = (seek, seek.n) if seek else T.attach(self.h.root, task, env)  # ... or its own search tool (I-76)
         env = part = A.attach(self.h.root, task, env, llm, rec)  # ... and its own last part (I-77), with its own call limit
         e, m = _limits(env, llm, task, stats, self.budget and self.budget[1])
         src = CL.source(self.h.root)
@@ -100,6 +102,8 @@ class Guarded:
                 closing = CL.apply(src, task, w.steps, env, llm, rec, max(0, task.max_steps - stats["actions"]))
             return out
         finally:
+            if seek:
+                seek.close()
             self.last = self.h.last
             if self.last is not None:
                 self.last.meta = {**(self.last.meta or {}), "limits": {**stats, **(own or {}), **getattr(part, "n", {}),

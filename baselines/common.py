@@ -142,7 +142,7 @@ def _interleave_types(ids: list[str]) -> list[str]:
     return out
 
 
-PARTS = ("search_tool.py", "answer_stage.py", "closing_part.py")  # parts a harness may own besides its slots (I-76, I-77, I-83)
+PARTS = ("search_tool.py", "search_agent.py", "answer_stage.py", "closing_part.py")  # parts a harness may own besides its slots (I-76, I-85, I-77, I-83)
 
 
 def adapter(bench: str):
