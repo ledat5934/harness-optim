@@ -1487,7 +1487,7 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - **Thêm 5 task (00:36 UTC 2026-12-25, vẫn trước phiên agent đầu tiên):** tải được thêm image nên vật liệu là 37 trong 38 task train: 174 lượt, dùng được 165 lượt của 36 task, 92 lượt trượt. Bỏ 9 lượt: 7 do hết ổ đĩa, 2 do điểm khác.
 - **Sửa trước phiên đầu tiên (01:15 UTC 2026-12-25):** thời gian chờ hạn mức bên trong `chat_many` không được trừ khỏi đồng hồ của task TB2, nên một lần hết hạn mức sẽ làm lượt chạy bị tính là hết giờ. Đã sửa (`llm.pooled`) và có test.
 - **Thứ tự chạy vì hạn mức tuần (không đổi luật):** MR còn 76 lượt (khoảng 5% hạn mức tuần), I-77 chọn và xác nhận (khoảng 10%), rồi mới đến I-78 và I-83.
-- **Trần trên AppWorld (train, chỉ đếm, không đưa vào prompt nào):** 66 lượt sai của 28 task. 51 lượt (77%) chỉ bị chê vì đáp án hoặc nội dung thay đổi còn thiếu/sai; 15 lượt (23%) có thay đổi ngoài phạm vi, khó hoàn lại. 42 lượt chỉ trượt đúng một kiểm tra. Đây là cận trên: hiểu sai đề vẫn có thể lặp lại ở khâu cuối.
+- **Trần trên AppWorld (train, chỉ đếm, không đưa vào prompt nào):** 66 lượt sai của 28 task. 51 lượt (77%) chỉ bị chê vì đáp án hoặc nội dung thay đổi còn thiếu/sai; 15 lượt (23%) trượt cả kiểm tra "những loại dữ liệu nào đã đổi", kiểm tra này trượt khi sửa thừa lẫn khi sửa thiếu nên chưa biết bao nhiêu lượt khó hoàn lại. 42 lượt chỉ trượt đúng một kiểm tra. Con số chỉ nói lỗi thuộc loại nào, không phải khả năng sửa được: hiểu sai đề vẫn có thể lặp lại ở khâu cuối.
 - **Giả dược trên TB2 (22:13 UTC):** 0/54 lượt đổi kết quả, 32 phút với 2 lượt chạy cùng lúc. Máy thật không tự gây nhiễu trên các lượt đã chọn. Một phòng thí nghiệm 24 lần thử sẽ mất khoảng 8–9 giờ riêng phần dựng lại.
 
 **Công trình gần nhất với I-83 (đã đọc tóm tắt gốc 21:40 UTC).**
