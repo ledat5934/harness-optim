@@ -2055,3 +2055,5 @@ Hạn mức GPT mở lại sớm (khoảng 22:50 UTC). Tỉ lệ đúng trên 10
 - **Phải nói khi báo cáo:** quyền sửa công cụ và dựng lại chỉ mục do tôi mở cho phòng thí nghiệm, B1–B3 không có quyền này (I-89b đo B1 có cùng quyền); việc gắn khâu chốt vào H0 do tôi chỉ
   định; nhiều phiên bản đã đo trên cùng 100 câu nên con số cao nhất bị lệch lên.
 - I-83 chạy ngay từ 22:59 UTC 25/12 thay vì 22:00 UTC 26/12, vì điều kiện "khi hạn mức mở lại" đã đến. Không gì khác đổi.
+
+**I-83, Terminal-Bench 2: chạy thử cả chuỗi xong (23:11 UTC 2026-12-25).** Mô hình giả, một phiên một phép thử: lab (từ trạng thái đã giữ và từ lượt phát lại) → choose → test đều thông, dữ liệu giả đã xoá. Phần thật tự chạy khi phòng thí nghiệm AppWorld xong.
