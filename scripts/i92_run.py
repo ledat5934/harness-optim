@@ -21,12 +21,18 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).res
 import i72_run as W  # noqa: E402
 import i82_merge as U  # noqa: E402
 
-I, J, S, G, P, C, R, T = W.I, W.J, W.S, W.G, W.P, W.C, U.R, U.T
+I, J, S, G, P, C, R, T, LB = W.I, W.J, W.S, W.G, W.P, W.C, U.R, U.T, W.LB
 WS = Path(os.environ.get("I92_WS", C.ROOT / "results" / "i92"))
 FREE, READERS, W.TRIALS = 4, 2, int(os.environ.get("I92_TRIALS", "7"))  # sessions that know nothing of each other / that read their notes
 SESSIONS = FREE + READERS
 ALLOW = float(os.environ.get("I92_TOKENS", "30e6"))  # the capacity of one session: a physical limit, no program is judged by it
 BASE_ROLLS, ROLLS, KEPT, BASE = 3, 3, 3, "H0" + U.TOOL
+PAIRED, MOST_PAIRS = (2, 4, 6), 12  # sessions that may also look at a wrong and a right run of the same question / how many of these pairs
+ZERO = """Trial 0 is the harness you start from: `show_run(0, kind)` shows one of its {n} runs on the training tasks, at most {most} of them.
+"""
+PAIRS = """`show_pair(n)`: two runs of the harness you start from on the same training task, one that did not solve it and one that did; n is 1 to {n}, at most
+{most} pairs.
+"""
 CAPACITY = """The capacity of the laboratory is {m:.0f} million tokens for all trials of this session together. It is a limit, not a goal: programs are
 compared by the share of solved tasks only. Every result says what is left. A program that needs more for a full trial than what is left is sent
 back after its first check.
@@ -87,14 +93,38 @@ class Lap(W.Whole):
                              f"would take about {need / 1e6:.1f} million tokens; {max(0.0, left) / 1e6:.1f} million are left")
         return rs
 
+    def pairs(self) -> list[tuple]:
+        """(a wrong run, a right run) of every laboratory question the starting point solved in some of its rolls, in a fixed order that tells nothing"""
+        by = {t: sorted((r for r in self.h0 if r["task_id"] == t), key=lambda r: r["k"]) for t in self.ids}
+        got = [(next(r for r in rs if not r["success"]), next(r for r in rs if r["success"])) for rs in by.values() if len({bool(r["success"]) for r in rs}) == 2]
+        return W.random.Random(W.SEED).sample(got, len(got))
+
+    def show_pair(self, a, seen):
+        ps, n = self.pairs(), int(a["n"])
+        if not 1 <= n <= len(ps):
+            return f"n is 1 to {len(ps)}"
+        seen.add(n)
+        if len(seen) > MOST_PAIRS:
+            seen.discard(n)
+            return f"at most {MOST_PAIRS} pairs"
+        return "\n\n".join(f"=== {w} run ===\n{G.mask(LB.transcript(r, self.ms, S.Solve.chars))}" for w, r in zip(("the wrong", "the right"), ps[n - 1]))
+
+    def seen(self, s):
+        seen, tool = set(), G._tool("show_pair", "Show a wrong and a right run of the starting harness on the same training task.", {"n": {"type": "integer"}}, ["n"])
+        return {"zero": self.h0, "more": [(tool, lambda a: self.show_pair(a, seen))] if s in PAIRED and self.pairs() else []}
+
+    def told(self, s) -> str:
+        n = len(self.pairs())
+        return (ZERO.format(n=len(self.h0), most=LB.ZERO_SHOWS) + (PAIRS.format(n=n, most=MOST_PAIRS) if s in PAIRED and n else "")
+                + CAPACITY.format(m=ALLOW / 1e6))
+
     def lab(self):
         with contextlib.redirect_stdout(self.log):  # once for all threads: episode lines hold task ids
-            room = CAPACITY.format(m=ALLOW / 1e6)
-            ts = self.sessions(range(1, FREE + 1), room)
+            ts = self.sessions(range(1, FREE + 1), self.told)
             f = self.d / "notebook.md"
             if not f.exists():  # fixed once: a resumed session must continue the conversation it began
                 f.write_text(notes(ts, len(self.ids)), encoding="utf-8")
-            ts = ts + self.sessions(range(FREE + 1, SESSIONS + 1), f.read_text(encoding="utf-8") + room)
+            ts = ts + self.sessions(range(FREE + 1, SESSIONS + 1), lambda s: f.read_text(encoding="utf-8") + self.told(s))
         (self.d / "lab.json").write_text(json.dumps({"all": ts}, ensure_ascii=False, indent=1))
         base = I.acc(self.h0)
         for t in ts:

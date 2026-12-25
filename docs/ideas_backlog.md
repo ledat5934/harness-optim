@@ -1976,6 +1976,11 @@ Phép so đăng ký, đối chứng và ràng buộc khác của I-92 giữ nguy
 - *Khởi động lại khi đứng yên*: thước đo của phòng này nhiễu khoảng ±6 điểm, nên một lần may ở đầu phiên sẽ giết phiên đang tốt.
 Không nhận: bắt phiên sau phải dùng một phần giao diện chưa ai dùng; đó là luật thêm mà chưa có số đo nào ủng hộ. Phép so "có và không có sổ ghi" trên phòng công cụ cần khoảng 10 phiên mỗi bên mới có ý nghĩa thống kê; để sau, khi máy và hạn mức rảnh.
 
+**Bổ sung lúc 20:0x UTC, vẫn trước lượt chạy đầu tiên: agent được xem lượt chạy của điểm xuất phát.** Trong phòng I-72, agent viết bản đầu tiên khi chỉ có bảng số trung bình, chưa mở được lượt nào của harness xuất phát. Sửa cho I-92:
+- Mọi phiên: `show_run(0, kind)` mở lượt chạy của điểm xuất phát (105 lượt train), tối đa 6 lượt.
+- Phiên 2, 4, 6: thêm `show_pair(n)`, một lượt sai và một lượt đúng của điểm xuất phát trên **cùng một câu**, tối đa 12 cặp (Gemini vòng 63 đề nghị; I-83 đã dùng cách này ở phiên 2 và 4 của AppWorld).
+- Đây là quyền xem, đề bài không nói phải tìm gì trong đó. Báo thêm, chỉ mô tả: phiên có cặp so với phiên không có cặp (ba với ba, quá ít để kết luận).
+
 ### I-85, SỬA CÙNG LÝ DO, TRƯỚC LƯỢT CHẠY ĐẦU TIÊN (19:5x UTC 2026-12-25; `results/i85` chưa có)
 6 phiên × 7 lần thử thay cho 3 phiên × 14 (tổng vẫn 42), chạy 3 phiên một lúc. Phiên 4, 5, 6 lặp lại điều kiện của phiên 1, 2, 3 (harness nền, có hay không được xem công cụ đã thắng). Mỗi phiên: 2 bản tốt nhất chạy thêm một lượt (cũ 4), bản tốt nhất đi tiếp (cũ 2), 12 chương trình phân tích (cũ 20). Số lượt chạy lại và số bản đi tiếp tối đa không đổi. Mọi luật chọn, xác nhận và đối chứng khác giữ nguyên.
 
@@ -1984,3 +1989,24 @@ Không nhận: bắt phiên sau phải dùng một phần giao diện chưa ai d
 **Cách làm** (`scripts/i91_test.py merged`): đóng băng bản đó, chạy 100 câu test × 3 lượt, một lần duy nhất. Nếu nó trùng một bản đã có đủ lượt thì dùng lại lượt đó, không chạy lại.
 **Hai phép so, Holm, một phía 0,025:** hơn H0 (23,0%); hơn `current+tool+answer` của I-80 (41,0%).
 **Ràng buộc.** Kết quả không quay lại bước nào, không đổi bản giao, không quyết định có chạy xác nhận chung hay không: 300 câu xác nhận vẫn chạy và vẫn là kết luận chính. Đã có nhiều phiên bản được đo trên 100 câu test này, nên báo cáo phải kèm danh sách đủ mọi bản đã đo, kể cả bản thua.
+
+## Dư địa trên hai benchmark kia và I-93 (20:0x UTC 2026-12-25, lượt train/val đã lưu, không gọi mô hình, không dùng test, không đưa cho agent nào)
+`scripts/room.py`:
+
+| | Một lượt đúng | Ít nhất 1 trong 2 lượt | Ít nhất 1 trong 3 lượt | Số bước trung vị, lượt đúng / lượt sai (trần) |
+|---|---|---|---|---|
+| AppWorld train, H0 | 76,7% | 88,7% | 92,0% | 13 / 13 (40) |
+| AppWorld train, pipeline chính | 90,0% | 96,0% | | 11 / 19 |
+| AppWorld val, pipeline chính | 90,0% | 94,5% | 95,8% | 11 / 13 |
+| TB2 train, H0 | 46,1% | 55,3% | | 8 / 9 (100) |
+| TB2 train, pipeline chính | 44,3% | 51,8% | | 8 / 14 |
+| TB2 val (10 task), pipeline chính | 52,5% | 65,0% | 67,5% | 5 / 18 |
+
+- **TB2 train:** qua khoảng 90 lượt mỗi task với khoảng 46 phiên bản harness, 24/38 task từng được giải, 14 task chưa bao giờ. Trên train, pipeline chính không hơn H0. **AppWorld train:** cả 50 task từng được giải.
+- **Tỉ lệ kiểm tra con đạt được** có ở cả hai benchmark mà pipeline chưa dùng. Phương sai giữa các lượt của cùng một task: đúng/sai 0,092 và 0,075 (TB2, H0 và pipeline chính), 0,120 và 0,060 (AppWorld); tỉ lệ kiểm tra con 0,024 / 0,023 / 0,023 / 0,019. 62% số lượt sai ở cả hai benchmark chỉ trượt đúng một kiểm tra.
+
+**I-93 (phòng "trọn vòng lặp" như I-92 cho TB2 và AppWorld): CHƯA MỞ.** Gemini (vòng 63) phản đối thiết kế đầu của tôi và tôi nhận:
+- Trên TB2, 28/38 task gần như không nhúc nhích (14 chưa ai giải, 14 đã từ 80%), mà mỗi lần thử mất khoảng 35–60 phút máy. Gemini đoán −2 đến +4 điểm trên test, thấp hơn khâu cuối I-83 (+2 đến +6).
+- Trên AppWorld, bắt đầu lại từ H0 thì phần lớn công sức chỉ để đuổi kịp mức 90% đã có.
+- Vậy chờ kết quả I-83 trước. Nếu mở lại thì: chia task theo ba nhóm (chưa ai giải / lúc đúng lúc sai / gần như luôn đúng), dồn lượt chạy vào nhóm giữa, chạy nhóm cuối chỉ để kiểm tra không làm hỏng, nhóm đầu chỉ cho bản vào chung kết.
+**Dùng điểm kiểm tra con thế nào, nếu dùng:** chỉ để agent xem và để phân định khi hoà, không làm điểm chọn. Công thức Gemini đề nghị, trừ phần đã đạt sẵn khi chưa làm gì: tiến bộ = (số kiểm tra ban đầu trượt mà cuối lượt đạt) / (số kiểm tra ban đầu trượt); nhân với 1 − tỉ lệ kiểm tra ban đầu đạt mà bị làm hỏng. Chưa cài.

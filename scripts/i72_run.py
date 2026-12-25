@@ -53,6 +53,10 @@ class Whole(J.Lab):
     def stats(self, s, rs):
         return S.measure(rs, self.ms)
 
+    def seen(self, s) -> dict:
+        """What session s may look at besides its own trials: arguments of b4_lab.session."""
+        return {}
+
     def check(self, code, s):
         """A few runs before a trial: a program that raises or returns nothing is sent back and does not count."""
         import hashlib
@@ -88,9 +92,9 @@ class Whole(J.Lab):
                        f"{self.name}_lab_s{s}_t{i}_k{k}", self.lab_f, I.WORKERS, {"phase": "lab", "s": s, "i": i, "k": k}, self.budget)
 
     def sessions(self, ss, extra):
-        ctx = {**self.ctx, "extra": extra}
-
         def one(s):
+            ctx = {**self.ctx, "extra": extra(s) if callable(extra) else extra}
+
             def run(i, name, idea, code):
                 self.check(code, s)
                 rs = self.trial(s, i, code)
@@ -99,7 +103,7 @@ class Whole(J.Lab):
                 return rs, m
             return LB.session(self.client, self.bench, ctx, TRIALS, self.lint, run, self.ms, len(self.ids), P.IMPORTS,
                               self.d / f"session{s}.json", runs_of=lambda i: self.runs(s, i, 0), spec=S.Solve,
-                              enough=lambda: self.full(s))
+                              enough=lambda: self.full(s), **self.seen(s))
         with ThreadPoolExecutor(len(ss)) as ex:
             done = list(ex.map(one, ss))
         return [{**t, "s": s} for s, d in zip(ss, done) for t in d]

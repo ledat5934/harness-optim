@@ -21,6 +21,7 @@ from baselines import b4_bigmove as G
 from baselines import common as C
 
 SHOWS = 2        # transcripts the agent may open per trial
+ZERO_SHOWS = 6   # ... of the harness it starts from, where the laboratory offers them
 MARKS = (1, 2, 4, 8, 12, 16, 20, 25)
 
 
@@ -175,35 +176,38 @@ class Explore:
 
 
 def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: int, imports, log: Path,
-            max_turns: int | None = None, runs_of=None, spec=Explore, enough=lambda: False) -> list[dict]:
+            max_turns: int | None = None, runs_of=None, spec=Explore, enough=lambda: False, zero=(), more=()) -> list[dict]:
     """One laboratory session. run(i, name, idea, code) -> (runs, stats). Returns the trials that ran. `log` keeps the
     conversation, so a session that was interrupted continues where it stopped (runs_of(i) -> runs of trial i). enough() -> True ends the
-    trials before their number is reached."""
+    trials before their number is reached. zero: runs of the starting harness, shown as trial 0. more: further tools, each a schema and a
+    function of the arguments that returns the text."""
     prompt = spec.prompt.format(brief=ctx["brief"], h0=ctx["h0_line"], extra=ctx.get("extra", ""),
                                 code=ctx.get("code", ""), old_steps=ctx.get("old_steps", ""), max_steps=ctx["max_steps"], tools=ctx["tool_text"],
                         max_calls=ctx.get("max_calls") or G.CALLS_PER_STEP * ctx["max_steps"], max_literal=G.MAX_LITERAL,
                         imports=", ".join(sorted(imports)), n_tasks=n_tasks, trials=trials, shows=SHOWS,
                         se=(0.25 * 0.75 / max(1, n_tasks)) ** 0.5)
-    msgs, done, shown = [{"role": "user", "content": prompt}], [], {}
+    msgs, done, shown, own = [{"role": "user", "content": prompt}], [], {}, {t["function"]["name"]: f for t, f in more}
     if Path(log).exists():
         old = json.loads(Path(log).read_text(encoding="utf-8"))
         msgs, done = old["msgs"], old["done"]
         shown = {t["i"]: [runs_of(t["i"]), 0] for t in done}
         if old.get("over"):
             return done
+    if zero:
+        shown[0] = [list(zero), 0]
 
     def save(over):
         Path(log).write_text(json.dumps({"msgs": msgs, "done": done, "over": over}, ensure_ascii=False, indent=1,
                                         default=str), encoding="utf-8")
 
-    for _ in range(max_turns or trials * 6):
+    for _ in range(max_turns or trials * 6 + (ZERO_SHOWS if zero else 0) + 12 * len(more)):
         last = msgs[-1]
         if last["role"] == "assistant" and last.get("tool_calls"):  # interrupted while these ran: run them, do not ask again
             calls = last["tool_calls"]
             msgs.pop()
             r = types.SimpleNamespace(content=last["content"])
         else:
-            r = client.chat(msgs, tools=spec.tools, tag=f"b4:{bench}:lab", max_tokens=16000)
+            r = client.chat(msgs, tools=[*spec.tools, *(t for t, _ in more)], tag=f"b4:{bench}:lab", max_tokens=16000)
             calls = r.tool_calls or []
         if not calls:
             if len(done) >= trials or enough():
@@ -237,13 +241,16 @@ def session(client, bench: str, ctx: dict, trials: int, lint, run, ms, n_tasks: 
                     i = int(a["trial"])
                     rs, n = shown.get(i, (None, 0))
                     pool = spec.pick(rs, a, ms)
-                    if rs is None or n >= SHOWS:
-                        res = "no such trial" if rs is None else f"at most {SHOWS} transcripts per trial"
+                    most = SHOWS if i else ZERO_SHOWS
+                    if rs is None or n >= most:
+                        res = "no such trial" if rs is None else f"at most {most} transcripts of trial 0" if not i else f"at most {SHOWS} transcripts per trial"
                     elif not pool:
                         res = "no such run in this trial"
                     else:
                         shown[i][1] += 1
                         res = G.mask(transcript(pool[(7 * n + 3) % len(pool)], ms, spec.chars))
+                elif tc["function"]["name"] in own:
+                    res = own[tc["function"]["name"]](a)
                 else:
                     res = "unknown tool"
             except (KeyError, ValueError, TypeError) as e:  # a malformed call; a fault of ours stops the session

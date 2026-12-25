@@ -121,3 +121,36 @@ def test_choose_gives_more_rolls_to_the_leaders_of_the_first_and_a_tie_to_the_st
     good.update({a: 3 for a in good})
     L.choose("b")
     assert "no program beats the starting point" in capsys.readouterr().out
+
+
+def test_a_session_sees_runs_of_its_starting_point_and_some_sessions_see_pairs(L, monkeypatch, tmp_path):
+    x = lap(L, tmp_path, [])
+    row = lambda t, k, ok: {"task_id": t, "k": k, "success": ok, "trajectory_path": f"{t}{k}", "tokens": 1}
+    x.h0 = [row("a", 0, False), row("a", 1, True), row("a", 2, False), *(row("b", k, True) for k in range(3))]
+    x.ms = None
+    monkeypatch.setattr(L.LB, "transcript", lambda r, ms, n: f"<{r['trajectory_path']}>")
+    assert [(a["trajectory_path"], b["trajectory_path"]) for a, b in x.pairs()] == [("a0", "a1")]
+    assert "show_pair" not in x.told(1) and "n is 1 to 1" in x.told(2) and "one of its 6 runs" in x.told(1)
+    assert x.seen(1)["more"] == [] and x.seen(1)["zero"] == x.h0
+    (tool, f), = x.seen(2)["more"]
+    assert tool["function"]["name"] == "show_pair" and f({"n": 2}) == "n is 1 to 1"
+    said = f({"n": 1})
+    assert said.index("<a0>") < said.index("<a1>") and "the wrong run" in said
+
+
+def test_trial_zero_and_further_tools_in_a_session(monkeypatch, tmp_path):
+    call = lambda i, name, **a: {"id": str(i), "function": {"name": name, "arguments": json.dumps(a)}}
+    turns = [[call(i, "show_run", trial=0, kind="solved") for i in range(LB.ZERO_SHOWS + 1)], [call(9, "look", n=3)], []]
+    said, offered = [], []
+
+    def chat(msgs, tools=None, **k):
+        offered.append([t["function"]["name"] for t in tools])
+        said[:] = [m["content"] for m in msgs if m["role"] == "tool"]
+        return types.SimpleNamespace(content="", tool_calls=turns[len(offered) - 1])
+    monkeypatch.setattr(LB, "transcript", lambda *a: "text")
+    look = {"type": "function", "function": {"name": "look"}}
+    ctx = {"brief": "", "h0_line": "", "max_steps": 25, "tool_text": ""}
+    LB.session(types.SimpleNamespace(chat=chat), "b", ctx, 1, lambda s: "", None, None, 35, {"json"}, tmp_path / "s.json", spec=S.Solve,
+               enough=lambda: True, zero=[{"success": True}], more=[(look, lambda a: f"n={a['n']}")])
+    assert offered[0] == ["run_trial", "show_run", "look"]
+    assert said[:LB.ZERO_SHOWS] == ["text"] * LB.ZERO_SHOWS and "at most 6 transcripts of trial 0" in said[LB.ZERO_SHOWS] and said[-1] == "n=3"
