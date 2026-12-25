@@ -290,3 +290,41 @@ def test_the_host_of_the_sessions_follows_what_the_merge_step_measured(tmp_path,
         assert X.hosts(name) == want  # fixed once
     monkeypatch.setattr(X.U, "verdicts", lambda *a: {"H0": runs(4), "current": runs(6)})  # I-76 delivered no tool
     assert X.gains({"H0": runs(4), "current": runs(6)}) == {} and X.hosts("c")[2] == "H0"
+
+
+def test_a_module_builds_rankings_that_live_with_the_parent(tmp_path, monkeypatch):
+    built = {}
+
+    class Builder:
+        def __init__(self, path, made, n):
+            path.mkdir()
+            self.path, self.pairs = path, []
+            made.append(path)
+
+        def add(self, pairs):
+            self.pairs += pairs
+
+        def end(self):
+            built[str(self.path)] = self.pairs
+            return types.SimpleNamespace(path=str(self.path))
+    monkeypatch.setattr(T, "DATA", tmp_path)
+    monkeypatch.setattr(T, "Builder", Builder)
+    monkeypatch.setattr(T, "Index", lambda path: types.SimpleNamespace(rank=lambda q, k, k1, b: [(d, k1) for d, t in built[path] if q in t][:k]))
+    src = "def prepare(corpus):\n    n = []\n    ix = corpus.index((n.append(d) or d, corpus.text(d)) for d in corpus.ids())\n    return ix, len(n), corpus.index([('z', 'q')])\n\n\n" \
+        + HEAD + '    ix, n, other = data\n    return [{"docid": d, "score": s, "snippet": f"{n} {other.rank(\'q\', 1)}"} for d, s in ix.rank(query, 9, k1=2)]\n'
+    monkeypatch.setattr(S, "_OPEN", {})
+    for _ in range(2):  # the second process reads what the first one kept
+        p = S.Proc({"src": src}, CORPUS)
+        line = p.run()
+        line.put({"q": "whale", "question": "?"})
+        r = S.serve(line, CORPUS, None)
+        p.close()
+        assert r["hits"] == [{"docid": "b", "score": 2.0, "snippet": "3 [('z', 0.9)]"}] and len(built) == 2
+    late = HEAD + "    return corpus.index([('a', 'b')])\n"
+    p = S.Proc({"src": late}, CORPUS)
+    line = p.run()
+    line.put({"q": "whale", "question": "?"})
+    assert "`prepare` only" in S.serve(line, CORPUS, None)["error"]
+    p.close()
+    out = S.analyse("print(corpus.index([('a', 'blue')]).rank('blue', 3))", [], None, CORPUS)
+    assert "[('a', 0.9)]" in out and not list(tmp_path.glob("run*"))

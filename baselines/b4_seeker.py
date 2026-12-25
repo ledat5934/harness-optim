@@ -10,6 +10,8 @@ stored queries, so the best scores went to tools that merely listed more documen
 and a trial is a set of complete runs of the starting harness with it. A fixed last step (a part that I-77 found) gives the final answer from what
 the runs read; the share of right answers is the score. The delivered harness is the host harness plus `search_agent.py`.
 
+`prepare` may build rankings of its own (`corpus.index`, as in I-89); the parent builds and searches them, and what `prepare` returned is kept on disk.
+
 Every run has a process of its own, forked from one that has loaded the module and prepared its data. It holds no key, no label and no index: the
 parent answers its requests (ranking, texts, model calls) one by one, so a module that hangs or dies costs one call of one run.
 
@@ -21,8 +23,10 @@ import gc
 import io
 import json
 import os
+import pickle
 import re
 import resource
+import shutil
 import signal
 import socket
 import subprocess
@@ -145,13 +149,32 @@ def _where(e) -> str:
     return f"{type(e).__name__.strip('_')}: {e}"[:300] + (f" (line {at[-1].lineno}, in {at[-1].name})" if at else "")
 
 
+class Ranking:
+    """A ranking the program built; it lives with the parent."""
+    ask = None
+
+    def __init__(self, path):
+        self.path = path
+
+    def rank(self, query, k=5, k1=0.9, b=0.4):
+        return [tuple(x) for x in Ranking.ask({"irank": [self.path, str(query), int(k), float(k1), float(b)]})]
+
+
 class Worker:
     """What a program sees of the world."""
 
     def __init__(self, link):
         self.link, self.clock, self.calls, self.rest = link, Clock(), 0, float("inf")
         ask = lambda d, charged=True: self.clock.away(lambda: self._ask(d), charged)
-        self.corpus = T.Corpus(lambda q, k=5: [tuple(x) for x in ask({"rank": [str(q), int(k)]})], lambda d: ask({"text": str(d)}), lambda: iter(ask({"ids": 1})))
+        self.corpus = T.Corpus(lambda q, k=5: [tuple(x) for x in ask({"rank": [str(q), int(k)]})], lambda d: ask({"text": str(d)}), lambda: iter(ask({"ids": 1})), T._no_index)
+        Ranking.ask, self.made = staticmethod(ask), []
+
+        def index(items):
+            for x in T.batches(items, 1000):
+                ask({"index": x})
+            self.made.append(ask({"index": None}))
+            return Ranking(self.made[-1])
+        self.index = index
 
         def many(batch, temperature=None, max_tokens=None):
             batch = [_messages(m) for m in batch]
@@ -187,9 +210,27 @@ class Worker:
         return v, err or "Late", float(seconds)
 
 
-def _load(src, w):
+def _load(src, w, cache=None):
+    """(names of the module, what `prepare` returned, error). `cache`: file for the latter; it holds while the indexes built with it exist."""
     ns: dict = {}
-    data, err, _ = w.run(PREPARE_S, 0, lambda: (exec(compile(src, "search_agent", "exec"), ns), ns["prepare"](w.corpus) if "prepare" in ns else None)[1])
+    f = cache and cache.with_suffix(".seek")
+    if f and f.exists():
+        made, data = pickle.loads(f.read_bytes())
+        if all(Path(x).exists() for x in made):
+            for x in made:
+                os.utime(x)
+            return ns, data, w.run(PREPARE_S, 0, lambda: exec(compile(src, "search_agent", "exec"), ns))[1]
+    w.corpus.index = w.index
+    data, err, _ = w.run(T.INDEX_S if T.builds(src) else PREPARE_S, 0,
+                         lambda: (exec(compile(src, "search_agent", "exec"), ns), ns["prepare"](w.corpus) if "prepare" in ns else None)[1])
+    w.corpus.index = T._no_index
+    if f and w.made and not err:  # what is quick to prepare is prepared again
+        try:
+            tmp = f.with_suffix(f".{os.getpid()}")
+            tmp.write_bytes(pickle.dumps((w.made, data)))
+            tmp.rename(f)
+        except Exception as e:  # every process prepares for itself
+            print(f"not kept: {type(e).__name__}", file=sys.stderr)
     return ns, data, err
 
 
@@ -205,6 +246,7 @@ def _serve(w, ns, data):
 
 def _analysis(w, job):
     old, sys.stdout = sys.stdout, io.StringIO()
+    w.corpus.index = w.index
     ns = {"corpus": w.corpus, "examples": job["examples"], "chat": w.one, "chat_many": w.many}
     _, err, _ = w.run(CODE_S, CODE_CALLS, lambda: exec(compile(job["code"], "analysis", "exec"), ns))
     t, sys.stdout = sys.stdout.getvalue(), old
@@ -221,7 +263,7 @@ def main(fd):
     job = w.link.get()
     if "code" in job:
         return _analysis(w, job)
-    ns, data, err = _load(job["src"], w)
+    ns, data, err = _load(job["src"], w, Path(job["cache"]) if job.get("cache") else None)
     w.link.put({"done": {"failed": err} if err else {"ready": 1}})
     signal.signal(signal.SIGCHLD, signal.SIG_IGN)
     gc.freeze()
@@ -240,15 +282,37 @@ def main(fd):
 
 
 # ---------------------------------------------------------------- the parent's side
-def serve(link: Link, corpus, chat) -> dict:
-    """Answers the program's requests until it is done. A fault of the gateway is raised here: it is not a result of the program."""
+_OPEN: dict = {}
+
+
+def _ranked(path, *a):
+    if Path(path).parent != T.DATA:
+        raise ValueError("no such ranking")
+    return _OPEN.setdefault(path, T.Index(path)).rank(*a)
+
+
+def serve(link: Link, corpus, chat, folder=None) -> dict:
+    """Answers the program's requests until it is done. A fault of the gateway is raised here: it is not a result of the program.
+    `folder`: where the program's own indexes go."""
+    build, made, n = None, [], [0]
+
+    def index(pairs):
+        nonlocal build
+        if build is None:
+            build = T.Builder(Path(f"{folder}_ix{len(made)}"), made, n)
+            _OPEN.pop(str(build.path), None)
+        if pairs is not None:
+            return build.add(pairs)
+        b, build = build, None
+        return b.end().path
+
     while True:
         m = link.get()
         if "done" in m:
             return m["done"]
         try:
             v = (corpus.rank(*m["rank"]) if "rank" in m else corpus.text(m["text"]) if "text" in m else list(corpus.ids()) if "ids" in m
-                 else chat(m["chat"], m["temperature"], m["max_tokens"]))
+                 else _ranked(*m["irank"]) if "irank" in m else index(m["index"]) if "index" in m else chat(m["chat"], m["temperature"], m["max_tokens"]))
         except Exception as e:
             if type(e).__name__ in ("LLMError", "BudgetExceeded"):
                 raise
@@ -271,10 +335,16 @@ class Proc:
         self.p = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "baselines.b4_seeker", str(other.fileno())], pass_fds=[other.fileno()], stdin=null,
                                   stdout=null, stderr=null, cwd=ROOT, env={k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASS", k)})
         other.close()
-        self.corpus, link = corpus, self.run(PREPARE_S + 300)
+        big = T.builds(job.get("src") or job["code"])
+        self.folder = T.DATA / (T.cache_of(job["src"]).stem + "s" if "src" in job else f"run{self.p.pid}")
+        kept = self.folder.with_suffix(".seek")
+        if big and "src" in job:
+            job = {**job, "cache": str(kept)}
+        self.corpus, link = corpus, self.run((T.INDEX_S if big else PREPARE_S) + 300)
         try:
-            link.put(job)
-            self.first = serve(link, corpus, chat)
+            with T.alone(big and "src" in job and not kept.exists()):
+                link.put(job)
+                self.first = serve(link, corpus, chat, self.folder)
         except BaseException:
             self.close()
             raise
@@ -298,6 +368,9 @@ class Proc:
         self.p.kill()
         self.p.wait()
         self.ctl.close()
+        if self.folder.name.startswith("run"):  # of an analysis program
+            for x in T.DATA.glob(self.folder.name + "_ix*"):
+                shutil.rmtree(x, ignore_errors=True)
 
 
 _LIVE: dict[str, Proc] = {}
@@ -482,6 +555,11 @@ def search(query, question, state, corpus, data, chat, chat_many):
   results. At most {calls} model calls in one call of `search` and {run_calls} in one run of the agent; one more raises. A reply is cut at `max_tokens` (default 2048). A request holds at most
   {max_chars} characters.
 - Optional `def prepare(corpus)`: runs once before all runs; what it returns is `data`. At most {prepare_min} minutes, 3 GB of memory, no model calls.
+- `corpus.index(items)`, in `prepare` only: builds a new ranking function of the same kind as the original one (BM25, the same analysis of
+  the text) over texts of your own. `items` yields pairs (key, text) of strings; keys need not be unique. It returns an object with
+  `.rank(query, k, k1=0.9, b=0.4)`: a list of (key, score), k at most 1000. It can be part of `data`, and there can be several of them.
+  Together at most {index_n} million entries and {index_mb} MB on disk (an index takes about a sixth of the size of its texts); a `prepare` that uses it
+  may take {index_min} minutes.
 - Optional `DESCRIPTION = "..."`: replaces the description of the tool that the agent reads (at most 800 characters). The tool keeps its one
   argument, `query`.
 - One result returns at most {show} characters of snippets; what is longer is cut off. A snippet is any text you choose; a `docid` must be one of the
@@ -493,7 +571,7 @@ def search(query, question, state, corpus, data, chat, chat_many):
 - Allowed imports: {imports}. No file, network or process access.
 
 ## Your laboratory
-- `run_code(code)`: runs a program of yours and returns what it prints (at most 9000 characters, {code_min} minutes). In scope: `corpus`, `chat`,
+- `run_code(code)`: runs a program of yours and returns what it prints (at most 9000 characters, {code_min} minutes). In scope: `corpus` (with `index`), `chat`,
   `chat_many` (at most {code_calls} model calls) and `examples`, a list over {n_fit} training questions: {{"question": text, "runs": [[query, ...], ...],
   "evidence": [docid, ...]}}: the queries stored runs of the agent wrote for it, in order, and the documents known to hold the evidence. At most
   {codes} programs.
@@ -553,7 +631,8 @@ def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of
     """run(code, i) -> (rows, stats), or Dead: sent back; rows_of(i, code) -> rows of trial i (0: the harness as it was). Resumable from `log`.
     Returns the trials."""
     msgs = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, codes=codes, shows=SHOWS, calls=CALLS, run_calls=RUN_CALLS, code_calls=CODE_CALLS, base=BASE, read=T.READ,
-                                                     show=T.SHOW, call_s=CALL_S, prepare_min=PREPARE_S // 60, code_min=CODE_S // 60, max_chars=MAX_CHARS)}]
+                                                     show=T.SHOW, call_s=CALL_S, prepare_min=PREPARE_S // 60, code_min=CODE_S // 60, max_chars=MAX_CHARS,
+                                                     index_n=T.INDEX_N // 10 ** 6, index_mb=T.INDEX_MB, index_min=T.INDEX_S // 60)}]
     done, used, shown = [], 0, {}
     if log.exists():
         old = json.loads(log.read_text(encoding="utf-8"))

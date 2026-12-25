@@ -134,36 +134,60 @@ def size_mb(folder) -> float:
     return sum(f.stat().st_size for f in Path(folder).glob("**/*") if f.is_file()) / 1e6
 
 
-def indexer(folder, most=INDEX_N):
+class Builder:
+    """One new index in `path`, filled in batches. `made`, `n`: folders and number of entries of the whole program."""
+
+    def __init__(self, path, made, n, most=INDEX_N):
+        from jnius import autoclass
+        make_room(made)
+        shutil.rmtree(path, ignore_errors=True)
+        heap = autoclass("java.lang.Runtime").getRuntime().maxMemory() // 2 ** 20
+        self.ix = autoclass("io.anserini.index.SimpleIndexer")(["-collection", "JsonCollection", "-input", "none", "-index", str(path), "-threads", "3",
+                                                                "-memoryBuffer", str(min(1024, heap // 3))])
+        self.path, self.made, self.n, self.most = Path(path), made, n, most
+        made.append(self.path)
+
+    def add(self, pairs):
+        self.n[0] += len(pairs)
+        if self.n[0] > self.most:
+            raise ValueError(f"more than {self.most} entries")
+        self.ix.addRawDocuments([json.dumps({"id": f"{k}\x1f{self.n[0]}_{i}", "contents": t}) for i, (k, t) in enumerate(pairs)])
+        self._fits()
+
+    def _fits(self):
+        if sum(map(size_mb, self.made)) > INDEX_MB:
+            raise ValueError(f"more than {INDEX_MB} MB of indexes")
+
+    def end(self) -> Index:
+        self.ix.close()
+        self._fits()
+        return Index(self.path)
+
+
+def batches(items, size=4000):
+    out = []
+    for key, text in items:
+        out.append((str(key), str(text)))
+        if len(out) == size:
+            yield out
+            out = []
+    if out:
+        yield out
+
+
+def indexer(folder):
     """`corpus.index` of one program: every call builds one more index under `folder`. Keys need not be unique."""
     n, made = [0], []
 
     def index(items):
-        from jnius import autoclass
-        make_room(made)
-        path = Path(f"{folder}_ix{len(made)}")
-        shutil.rmtree(path, ignore_errors=True)
-        ix = autoclass("io.anserini.index.SimpleIndexer")(["-collection", "JsonCollection", "-input", "none", "-index", str(path), "-threads", "3", "-memoryBuffer", "1024"])
-        made.append(path)
-        batch = []
+        b = Builder(Path(f"{folder}_ix{len(made)}"), made, n)
         try:
-            for key, text in items:
-                n[0] += 1
-                if n[0] > most:
-                    raise ValueError(f"more than {most} entries")
-                batch.append(json.dumps({"id": f"{key}\x1f{n[0]}", "contents": str(text)}))
-                if len(batch) == 4000:
-                    ix.addRawDocuments(batch)
-                    batch = []
-                    if sum(map(size_mb, made)) > INDEX_MB:
-                        raise ValueError(f"more than {INDEX_MB} MB of indexes")
-            if batch:
-                ix.addRawDocuments(batch)
-        finally:
-            ix.close()
-        if sum(map(size_mb, made)) > INDEX_MB:
-            raise ValueError(f"more than {INDEX_MB} MB of indexes")
-        return Index(path)
+            for x in batches(items):
+                b.add(x)
+        except BaseException:
+            b.ix.close()
+            raise
+        return b.end()
     index.made, index.n = made, n
     return index
 
@@ -363,7 +387,7 @@ def main():
         return say({"text": (t[:9000] + ("\n[cut]" if len(t) > 9000 else "") + err)[:10000]})
     t0 = time.time()
     try:
-        with alone(big and not job.get("part")):
+        with alone(big and not job.get("part") and not (cache and cache.exists())):
             t0 = time.time()
             tool = Tool(job["src"], corpus, cache)
     except Exception as e:

@@ -1749,3 +1749,15 @@ Nếu `s2t2` thắng, bản được xác nhận khác bản đã đo trên test
 **Phải nói khi báo cáo.** Tôi mở quyền này sau khi tự đo trần; agent tự tìm cách dùng. Kết quả thuộc **bảng riêng "được sửa công cụ và chỉ mục"**: B1–B3 không có quyền này, và số đã công bố trên BrowseComp-Plus dùng chỉ mục gốc. Muốn nói pipeline hơn baseline trong bảng đó thì phải cho ít nhất một baseline cùng quyền. Ghi kèm thời gian dựng, dung lượng, số token chuẩn bị (0).
 
 **Góp ý khác của Gemini (vòng 56, 57), chưa làm:** giới hạn giao diện cùng kiểu ở hai benchmark kia: AppWorld chưa có bước chuẩn bị trên tài liệu API và chưa có cách xem trạng thái đã đổi; TB2 chưa có công cụ bọc `bash` và so sánh thư mục làm việc. Để dành cho I-90.
+
+**I-89, bổ sung trước khi chạy (06:3x UTC 2026-12-25):**
+- **Công cụ mở tài liệu không phải chỗ kẹt** (đếm trên lượt train đã lưu của 35 câu, không gọi mô hình). Khi agent mở một tài liệu có chứa đáp án, phần chữ được đưa ra cũng chứa đáp án ở 16/17 lần (H0) và 69/75 lần (lượt của pipeline chính). Vì vậy không mở quyền sửa công cụ này.
+- Tài liệu chứa đáp án nằm trong kết quả tìm kiếm ở 34/105 lượt H0 nhưng đáp án chỉ lộ ra ở 24/105 (pipeline chính: 109/330 và 78/330). Khoảng 10 điểm này cũng thuộc khâu tìm: đưa ra sai đoạn của đúng tài liệu.
+- Dựng một chỉ mục 1,84 triệu mục trên máy này mất 6 phút, 563 MB; đọc hết kho một lượt mất 44 giây.
+
+**I-85 nhận cùng hàm `corpus.index` (trước lượt chạy thật đầu tiên).** Các phiên của I-85 xuất phát từ công cụ thắng ở I-89, nên chương trình của chúng cũng phải dựng được chỉ mục. Luật chọn, số lần thử và phép xác nhận không đổi.
+
+## I-90 AGENT KIỂM TRA QUYỀN (nháp 06:3x UTC 2026-12-25, chưa đăng ký)
+**Vấn đề.** Ở I-89 chính tôi nhận ra rằng pipeline thiếu một quyền, đo trần, rồi mở quyền đó. Ba phiên I-76 (32 công cụ) không thể tự nói ra điều này: đề bài không hỏi, và agent không có chỗ để thử. Đây là việc của pipeline mà pipeline chưa làm được.
+**Ý tưởng.** Một agent nhận: lượt chạy train đã lưu, bản đồ mất điểm (I-78), và một danh sách quyền chưa mở, mỗi quyền là một hàm thử được ngay trong chương trình phân tích (dựng chỉ mục, gọi mô hình trong công cụ, sửa công cụ mở tài liệu, gộp nhiều lượt, viết khâu chốt, thêm bước). Agent tự viết phép đo trần cho từng quyền trên lượt đã lưu, rồi xếp hạng. Phòng thí nghiệm mở theo thứ hạng đó.
+**Phép thử loại sớm.** Trên BrowseComp-Plus đã có số đo thật cho năm quyền: tự dựng chỉ mục (đáp án được đọc +20 điểm ở phép thử trần), khâu chốt (I-77), sắp xếp lại kết quả gốc (I-76), gộp lượt (I-87), sửa công cụ mở tài liệu (≤2 điểm). Agent không được thấy các số này. Đạt nếu nó xếp quyền có mức tăng thật lớn nhất vào hai vị trí đầu ở ít nhất 3 trong 4 phiên.
