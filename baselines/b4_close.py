@@ -151,29 +151,57 @@ def saved_steps(events: list[dict]) -> list[dict]:
 
 
 class Reopen:
-    """A harness that brings a stored run back by executing its tool calls again, then runs the part (none: nothing more)."""
+    """A harness that brings a stored run back by executing its tool calls again, then runs the part (none: nothing more).
+    `kept`: the environment starts in the state that a run brought back earlier had at its end ({"path": that run, "ended": per call});
+    then no call is executed again."""
 
-    def __init__(self, path: str, src: str | None):
-        self.path, self.src, self.last = path, src, None
+    def __init__(self, path: str, src: str | None, kept: dict | None = None):
+        self.path, self.src, self.kept, self.last = path, src, kept, None
 
     def run(self, task, env, llm, rec):
         from baselines.b4_diff import volatile_norm
         from h0.protocols import LoopOutcome
         traj = json.loads(Path(self.path).read_text(encoding="utf-8"))
-        old, same = saved_steps(traj["events"]), 0
-        for s in old:
-            r = env.step(s["tool"], s["args"])
-            same += volatile_norm(str(r.observation)) == volatile_norm(s["text"])
-            s["text"], s["ended"] = r.observation, bool(r.done)
-            rec.step(s["tool"], s["args"], r.observation)
         info = traj.get("eval_info") or {}
-        getattr(env, "set_elapsed", lambda s: None)(info.get("agent_s") or info.get("agent_wall_s") or 0)  # the clock of the stored run
-        fin = getattr(task, "finish_tool", "") or None
+        clock = lambda more=0: getattr(env, "set_elapsed", lambda s: None)((info.get("agent_s") or info.get("agent_wall_s") or 0) + more)
+        late = getattr(env, "refused", lambda text: False)
+        self.steps, same, before = saved_steps(traj["events"]), 0, None
+        if self.kept:
+            before = zip(saved_steps(json.loads(Path(self.kept["path"]).read_text(encoding="utf-8"))["events"]), self.kept["ended"], strict=True)
+        for s in self.steps:
+            stored = s["text"]
+            if late(stored):  # the stored run had used up its time: this call was not executed, and the part has no time either
+                clock(1)
+            if before:
+                b, s["ended"] = next(before)
+                s["text"] = b["text"]
+            else:
+                r = env.step(s["tool"], s["args"])
+                s["text"], s["ended"] = r.observation, bool(r.done)
+            same += volatile_norm(str(s["text"])) == volatile_norm(stored)
+            rec.step(s["tool"], s["args"], s["text"])
+        clock()  # the clock of the stored run
+        old, fin = self.steps, getattr(task, "finish_tool", "") or None
         meta = {"steps": len(old), "same": same, "ended": bool(old and old[-1]["ended"])}
+        self.at_the_end(env)
         if self.src:
             meta |= apply(self.src, task, old, env, llm, rec, max(0, task.max_steps - sum(s["tool"] != fin for s in old)))
         self.last = types.SimpleNamespace(bundle={}, meta={"closing": meta})
         return LoopOutcome("reopened", len(old), llm_calls=meta.get("calls", 0))
+
+    def at_the_end(self, env):
+        pass
+
+
+class Keep(Reopen):
+    """Brings a run back and keeps the state it ended in as image `tag`; `why`: '' or why not."""
+
+    def __init__(self, path, tag, most_mb):
+        super().__init__(path, None)
+        self.tag, self.most_mb, self.why = tag, most_mb, "not reached"
+
+    def at_the_end(self, env):
+        self.why = env.freeze(self.tag, self.most_mb)
 
 
 def closing(r: dict) -> dict:

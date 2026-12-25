@@ -267,3 +267,70 @@ def test_a_session_may_look_at_pairs_only_when_it_gets_them(tmp_path, monkeypatc
     assert said[2] == "at most 1 pairs" and said[3] == "n is 1 to 2"
     names, prompt, said = go((), tmp_path / "q.json")
     assert "show_pair" not in names and "show_pair" not in prompt and said[0] == "unknown tool"
+
+
+def test_a_kept_state_needs_no_second_execution_of_the_calls(tmp_path):
+    r, h, m = whole(tmp_path, None)
+    first = CL.Reopen(r.trajectory_path, None)
+    b = run_with_env("toy", "t", Env, first, Model(), run_tag="b")
+    done = []
+
+    class Kept(Env):  # starts where the run ended
+        def __init__(self):
+            super().__init__()
+            self.count, self.said = 2, "7"
+
+        def step(self, tool, args):
+            done.append(tool)
+            return super().step(tool, args)
+    see = 'def close(task, steps, act, chat, chat_many, tools, left):\n    assert [s["text"] for s in steps] == ["now 1", "now 2", "handed in"] and steps[-1]["ended"]\n' \
+          '    act("finish", {"x": "2"})\n'
+    k = CL.Reopen(r.trajectory_path, see, {"path": b.trajectory_path, "ended": [s["ended"] for s in first.steps]})
+    got = run_with_env("toy", "t", Kept, k, Model(), run_tag="k")
+    c = k.last.meta["closing"]
+    assert got.success and done == ["finish"] and c["same"] == c["steps"] == 3 and c["ended"] and "error" not in c
+
+
+def test_a_run_without_time_left_gives_the_part_none(tmp_path):
+    class Timed(Env):
+        """The third call of the stored run came after the limit of 10 seconds."""
+        now = 0.0
+
+        def step(self, tool, args):
+            if self.now > 10:
+                return StepResult("[refused]", done=True)
+            return super().step(tool, args)
+
+        def set_elapsed(self, s):
+            self.now = max(self.now, s)
+
+        def refused(self, text):
+            return text == "[refused]"
+
+        def evaluate(self):
+            return self.count > 2, {"agent_s": 10.0}
+    f = tmp_path / "t.json"
+    f.write_text(json.dumps({"eval_info": {"agent_s": 10.0}, "events": [{"type": "step", "tool": "add", "args": {}, "observation": x} for x in ("now 1", "now 2", "[refused]")]}))
+    more = 'def close(task, steps, act, chat, chat_many, tools, left):\n    act("add", {})\n'
+    h = CL.Reopen(str(f), more)
+    r = run_with_env("toy", "t", Timed, h, Model(), run_tag="late")
+    assert not r.success and h.last.meta["closing"]["same"] == 3 and h.steps[-1]["ended"]
+
+
+def test_a_run_the_machine_lost_says_nothing_about_the_part(tmp_path, monkeypatch):
+    import i83_run as R
+    monkeypatch.setattr(R, "WS", tmp_path)
+    n = []
+
+    def raw(self, src, todo, slot, workers):
+        for k in todo:
+            n.append(k)
+            (tmp_path / "t.json").write_text(json.dumps({"events": [{"by": "closing_part"}]}))
+            yield k, {"error": "RuntimeError: copy tests failed: No such container: x", "success": False, "trajectory_path": str(tmp_path / "t.json"), "extra": {}, "composer_meta": {}}
+    monkeypatch.setattr(R.Forks, "raw", raw)
+    f = R.Forks("toy", "train", None, tmp_path / "o.jsonl")
+    case = {"a": {"task": "t", "kind": "kept", "ok": True}}
+    row = f.all("src", case, {})[0]
+    assert len(n) == 5 and row["ok"] and row["lost"] and "error" not in row
+    assert not f.all(None, case, {})[0]["ok"]
+

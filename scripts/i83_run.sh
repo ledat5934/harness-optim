@@ -1,5 +1,5 @@
 #!/bin/bash
-# I-83. usage: i83_run.sh base|lab|choose|confirm|analyse|test BENCH
+# I-83. usage: i83_run.sh base|keep|testbase|lab|choose|confirm|analyse|test BENCH
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 export APPWORLD_ROOT=${APPWORLD_ROOT:-/root/appworld_root} RESULTS_SUFFIX=luna6low APPWORLD_EXPERIMENT="i83" AW_PROCS=${AW_PROCS:-6} APPWORLD_TRAIN_CHECKS=1

@@ -2010,3 +2010,22 @@ Không nhận: bắt phiên sau phải dùng một phần giao diện chưa ai d
 - Trên AppWorld, bắt đầu lại từ H0 thì phần lớn công sức chỉ để đuổi kịp mức 90% đã có.
 - Vậy chờ kết quả I-83 trước. Nếu mở lại thì: chia task theo ba nhóm (chưa ai giải / lúc đúng lúc sai / gần như luôn đúng), dồn lượt chạy vào nhóm giữa, chạy nhóm cuối chỉ để kiểm tra không làm hỏng, nhóm đầu chỉ cho bản vào chung kết.
 **Dùng điểm kiểm tra con thế nào, nếu dùng:** chỉ để agent xem và để phân định khi hoà, không làm điểm chọn. Công thức Gemini đề nghị, trừ phần đã đạt sẵn khi chưa làm gì: tiến bộ = (số kiểm tra ban đầu trượt mà cuối lượt đạt) / (số kiểm tra ban đầu trượt); nhân với 1 − tỉ lệ kiểm tra ban đầu đạt mà bị làm hỏng. Chưa cài.
+
+## I-83, sửa phép đo trước phép thử đầu tiên (2026-12-25, 20:3x UTC; chưa phiên nào của I-83 chạy)
+
+Chạy thử cả chuỗi lab → choose → test bằng mô hình giả (không gọi GPT) cho thấy chuỗi AppWorld thông, còn Terminal-Bench 2 có một lỗi đo và một
+chỗ quá chậm. Không số nào về đúng/sai của một khâu cuối được nhìn (chưa có khâu cuối nào).
+
+1. **Lỗi đo: lượt đã hết giờ được phát thêm giờ.** 14/264 lượt test đã lưu và 3/174 lượt train bị giới hạn thời gian của task cắt. Khi phát lại,
+   đồng hồ không được đặt vào lúc hết giờ và lời gọi bị từ chối lại được thực thi, nên khâu cuối có thời gian mà một lượt chạy thật không có: số
+   test sẽ cao giả. Sửa: lời gọi mà giới hạn đã từ chối không được thực thi, đồng hồ đặt vào cuối lượt gốc, khâu cuối không còn giờ thì mọi lời
+   gọi đều bị từ chối. Các lượt train dính lỗi được phát lại.
+2. **Lượt mất vì máy.** Một lượt mà container bị dừng do hết đĩa được chạy lại tới 5 lần. Vẫn mất thì tính như không có khâu cuối (`lost`), không
+   tính là khâu cuối làm hỏng; số lượt mất in trong báo cáo.
+3. **Giữ trạng thái cuối (`keep`).** Phát lại lệnh cũ tốn trung bình 147 giây một lượt, tức khoảng 55 giờ máy cho 24 phép thử. Trạng thái cuối của
+   một lượt train được giữ thành ảnh đĩa nếu không còn tiến trình nào chạy, không có volume, phần ghi thêm ≤ 200 MB, và bộ chấm cho đúng kết quả đã
+   lưu cả trên lượt phát lại lẫn trên container mở từ ảnh đó. Phép thử và bước chọn bắt đầu từ ảnh. Lượt không giữ được thì phát lại như cũ. Bước
+   test không dùng ảnh.
+4. **Đối chứng của bước test chạy trước (`testbase`).** Các lượt test đã lưu được phát lại không có khâu cuối, đúng như bước `test` đã đăng ký. Bước
+   này không gọi mô hình, chỉ in số lượt xong, không đi vào phòng thí nghiệm hay bước chọn.
+5. **Thứ tự**: Terminal-Bench 2 chạy song song ngay khi phòng thí nghiệm AppWorld xong. Phép so sánh, ngưỡng và số lượt không đổi.

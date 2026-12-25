@@ -1,6 +1,8 @@
 """I-83: an agent that writes the last part of a run with the tools still open (baselines/b4_close.py). Rules: docs/ideas_backlog.md.
 
   python scripts/i83_run.py base BENCH        stored training runs brought back to their end; which of them does the environment reproduce? no model call
+  python scripts/i83_run.py keep terminal_bench2   the end states of these runs kept as images, so that a trial need not repeat their commands; no model call
+  python scripts/i83_run.py testbase BENCH    the control of `test` in advance: the stored official test rolls brought back; no model call, no result shown
   python scripts/i83_run.py lab BENCH         the laboratory sessions
   python scripts/i83_run.py choose BENCH      the leaders at the end of stored runs of the two host harnesses, on tasks no session saw (AppWorld) -> final.json
   python scripts/i83_run.py confirm BENCH     complete runs of the main pipeline's harness on unused tasks, then the winner at the end of the same runs
@@ -18,6 +20,9 @@ import json
 import os
 import queue
 import random
+import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -48,6 +53,7 @@ TB2 = C.ROOT / "results/tb2mid"
 MAIN = {"appworld": (MED / "runs/b4v8i/appworld/final.json", MED / "b4v8i_appworld.jsonl"),
         "terminal_bench2": (TB2 / "runs/b4tb2v8/terminal_bench2/final.json", TB2 / "b4tb2v8_terminal_bench2.jsonl")}
 CFG = collections.defaultdict(lambda: C.MEDIUM, terminal_bench2=C.TB2MID)
+KEEP_MB, KEEP_FROM_S, KEEP_FREE_MB = 200, 20, float(os.environ.get("I83_KEEP_FREE_MB", "1500"))  # largest state, shortest run and disk space for `keep`
 BY_HAND = "end_giveup"  # runs of a harness with a rule written by a person (v13) are not material for the pipeline
 _lock = threading.Lock()
 SEATS = threading.BoundedSemaphore(int(os.environ.get("I83_SEATS", "6")))  # runs of all sessions at the same time (AppWorld: 0.7 GB of memory each; TB2: disk)
@@ -98,6 +104,7 @@ class Forks:
 
     def __init__(self, bench, split, client, out: Path):
         self.bench, self.split, self.client, self.out = bench, split, client, out
+        self.kept = {r["key"]: r for r in I.rows_of(WS / bench / "kept.jsonl") if not r["why"] and image_there(r["image"])}
         out.parent.mkdir(parents=True, exist_ok=True)
         self.have = {(r["code"], r["key"]): r for r in I.rows_of(out)}
 
@@ -119,9 +126,10 @@ class Forks:
                                           "client": EP.client_spec(self.client), "reopen": {"path": k, "src": src}}, at)
                 finally:
                     slots.put(at)
-            again = CL.Reopen(k, src)
+            state = self.kept.get(k) if src else None  # a run without a part is always brought back by its commands
+            again = CL.Reopen(k, src, state)
             with SEATS:
-                r = dataclasses.asdict(C.adapter(self.bench).run_episode(task, again, self.client, split=self.split, run_tag=tag))
+                r = dataclasses.asdict(C.adapter(self.bench).run_episode(task, again, self.client, split=self.split, run_tag=tag, **({"image": state["image"]} if state else {})))
             return k, {**r, "composer_meta": again.last.meta if again.last else {}}
         with ThreadPoolExecutor(workers) as ex:
             for f in as_completed([ex.submit(one, k) for k in todo]):
@@ -129,7 +137,7 @@ class Forks:
 
     def all(self, src, cases: dict, label: dict, slot=0, workers=WORKERS) -> list[dict]:
         h = hashlib.sha256((src or "").encode()).hexdigest()[:12]
-        for _ in range(5):  # what the gateway or a dead child process spoiled is run again
+        for turn in range(5):  # what the gateway, the machine or a dead child process spoiled is run again
             todo = {k: c for k, c in cases.items() if (h, k) not in self.have}
             if not todo:
                 break
@@ -137,14 +145,16 @@ class Forks:
                 if r is None:
                     continue
                 c, m, err = cases[k], CL.closing(r), str(r.get("error") or "")
-                if err.startswith(("LLMError", "BudgetExceeded")):
+                if err.startswith(("LLMError", "BudgetExceeded")) or (LOST.search(err) and turn < 4):
                     continue
                 info = (r.get("extra") or {}).get("eval_info") or {}
                 n = {x: m.get(x, 0) for x in ("calls", "tokens", "actions")}
                 idle = not err and src is not None and not n["actions"] and not self.handed(r)
                 row = {"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"] if idle else bool(r["success"]), "path": r["trajectory_path"],
                        "objects": objections(info), "steps": m.get("steps"), "same": m.get("same"), "ended": m.get("ended"), **n, **label}
-                if err or m.get("error"):
+                if LOST.search(err) and src is not None:  # its container was ended for lack of disk space, five times: nothing is known about the part here
+                    row |= {"ok": c["ok"], "lost": True}
+                elif err or m.get("error"):
                     row["error"] = (m.get("error") or err)[:300]
                 with _lock:
                     self.have[h, k] = row
@@ -158,6 +168,13 @@ class Forks:
     @staticmethod
     def handed(r):
         return any(e.get("by") == "closing_part" for e in json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))["events"])
+
+
+LOST = re.compile("No such container|RWLayer|docker run failed|docker pull failed|no space left", re.I)
+
+
+def image_there(tag) -> bool:
+    return subprocess.run(["docker", "image", "inspect", tag], capture_output=True).returncode == 0
 
 
 def by_agent(t) -> bool:
@@ -235,6 +252,44 @@ class Lab:
                   f"in {sum(r['ok'] != r['before'] for r in mine)}; wrong runs among those kept {sum(not r['before'] for r in good)}", flush=True)
         self.prepare().places()
         print("DONE base", flush=True)
+
+    def keep(self):
+        """The end states of the runs that trials and the choice start from, the slowest first, while there is disk space. A state is used only if the
+        grader gives the stored verdict on a container started from it."""
+        self.prepare()
+        out, A = self.d / "kept.jsonl", C.adapter(self.bench)
+        wall = {r["key"]: (json.loads(Path(r["path"]).read_text(encoding="utf-8")).get("eval_info") or {}).get("agent_wall_s") or 0 for r in self.base.have.values() if r["key"] in self.pool}
+        known = {r["key"] for r in I.rows_of(out)}
+        first = {k for s in self.sets.values() for k in s}
+
+        def one(k):
+            if shutil.disk_usage(self.d).free / 1e6 < KEEP_FREE_MB:
+                return
+            c, tag = self.pool[k], f"hxkept:{hashlib.sha1(k.encode()).hexdigest()[:16]}"
+            h, name = CL.Keep(k, tag, KEEP_MB), f"i83keep_{tag[7:]}"
+            with SEATS:
+                r = A.run_episode(c["task"], h, self.client, split=self.split, run_tag=name)
+                if not h.why and (r.error or bool(r.success) != c["ok"]):
+                    h.why = "another verdict"
+                if not h.why:
+                    ended = [bool(s["ended"]) for s in h.steps]
+                    t = CL.Reopen(k, None, {"path": r.trajectory_path, "ended": ended})
+                    again = A.run_episode(c["task"], t, self.client, split=self.split, run_tag=name + "b", image=tag)
+                    if again.error or bool(again.success) != c["ok"]:
+                        h.why = "another verdict from the kept state"
+            if h.why:
+                subprocess.run(["docker", "rmi", "-f", tag], capture_output=True)
+            if LOST.search(str(r.error)):
+                return
+            with _lock, open(out, "a") as f:
+                f.write(json.dumps({"key": k, "image": tag, "why": h.why, "wall": wall.get(k), "path": r.trajectory_path, "ended": [bool(s["ended"]) for s in getattr(h, "steps", [])]}) + "\n")
+        todo = sorted((k for k in self.pool if k not in known and wall.get(k, 0) >= KEEP_FROM_S), key=lambda k: (k not in first, -wall[k]))
+        with ThreadPoolExecutor(int(os.environ.get("I83_SEATS", "3"))) as ex:
+            list(ex.map(one, todo))
+        rows = I.rows_of(out)
+        left = sum(wall[k] for k in self.pool) - sum(r["wall"] for r in rows if not r["why"])
+        print(f"DONE keep: {sum(not r['why'] for r in rows)} of {len(self.pool)} states kept, not kept {dict(collections.Counter(r['why'] for r in rows if r['why']))}; "
+              f"bringing all runs back takes {sum(wall[k] for k in self.pool) / 3600:.1f} h, now {left / 3600:.1f} h", flush=True)
 
     @staticmethod
     def good(r, exact=True):
@@ -388,6 +443,14 @@ def test_rows(bench) -> list[dict]:
     return out
 
 
+def testbase(bench):
+    os.environ.pop("APPWORLD_TRAIN_CHECKS", None)
+    rows = test_rows(bench)
+    cs = cases_of([("current", r) for r in rows])
+    Forks(bench, rows[0]["split"], I.Meter(I.MODEL), WS / bench / "test_base.jsonl").all(None, cs, {"set": "test"}, 0, 2 * WORKERS)
+    print(f"DONE testbase, {len(cs)} runs", flush=True)
+
+
 def test(bench):
     os.environ.pop("APPWORLD_TRAIN_CHECKS", None)
     client, d = I.Meter(I.MODEL), WS / bench
@@ -419,18 +482,19 @@ def report(bench, name, n):
     rs = list(part.values())
     print(f"{len(rs)} runs of {len(v)} tasks, brought back {sum(good.values())}: {g['before']:.1%} -> {g['after']:.1%}, {obs / len(v):+.1%} (95% {bs[125]:+.1%} to "
           f"{bs[4874]:+.1%}), better on {sum(x > 0 for x in v)} tasks, worse on {sum(x < 0 for x in v)}, one-sided p {p:.4f}, threshold {ALPHA}: "
-          f"{'pass' if p <= ALPHA else 'no'}; tool calls {sum(r['actions'] for r in rs) / len(rs):.1f}, model calls {sum(r['calls'] for r in rs) / len(rs):.1f}, raised {sum('error' in r for r in rs)}")
+          f"{'pass' if p <= ALPHA else 'no'}; tool calls {sum(r['actions'] for r in rs) / len(rs):.1f}, model calls {sum(r['calls'] for r in rs) / len(rs):.1f}, raised {sum('error' in r for r in rs)}, "
+          f"lost by the machine {sum('lost' in r for r in rs)}")
 
 
 if __name__ == "__main__":
     cmd, bench = sys.argv[1:3]
     WS.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    if cmd in ("base", "lab", "choose"):
+    if cmd in ("base", "keep", "lab", "choose"):
         sys.stderr = open(WS / f"{cmd}.log", "a", buffering=1)
         lab = Lab(bench)
-        {"base": lab.run_base, "lab": lab.lab, "choose": lab.choose}[cmd]()
+        {"base": lab.run_base, "keep": lab.keep, "lab": lab.lab, "choose": lab.choose}[cmd]()
     else:
-        {"confirm": confirm, "analyse": analyse, "test": test}[cmd](bench)
+        {"confirm": confirm, "analyse": analyse, "test": test, "testbase": testbase}[cmd](bench)
     print(f"  {(time.time() - t0) / 60:.0f} min", flush=True)
     os._exit(0)

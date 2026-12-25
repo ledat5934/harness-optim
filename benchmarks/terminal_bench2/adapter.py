@@ -223,8 +223,9 @@ def _ensure_image(image: str) -> None:
 
 
 class TB2Env:
-    def __init__(self, task_id: str):
-        self.task_id = task_id
+    def __init__(self, task_id: str, image: str | None = None):
+        """`image`: a state kept by `freeze`, instead of the image of the task."""
+        self.task_id, self.image = task_id, image
         self.dir = TASK_ROOT / task_id
         self.cfg = task_config(task_id)
         self.name = f"hx_{uuid.uuid4().hex[:12]}"
@@ -245,7 +246,7 @@ class TB2Env:
 
     def reset(self) -> TaskSpec:
         env = self.cfg.get("environment", {})
-        image = env["docker_image"]
+        image = self.image or env["docker_image"]
         _ensure_image(image)
         args = ["run", "-d", "--name", self.name, "--label", "harness-optim=tb2"]
         if env.get("cpus"):
@@ -297,8 +298,27 @@ class TB2Env:
 
     def set_elapsed(self, seconds: float) -> None:
         """A stored run brought back by executing its commands again (no model call) goes on at the time the stored run had used."""
-        if self.elapsed() < seconds < self.agent_timeout:
-            self.t0 -= seconds - self.elapsed()
+        self.t0 -= max(0.0, seconds - self.elapsed())
+
+    def refused(self, observation: str) -> bool:
+        """Did the time limit refuse this call of a stored run? Then it is not executed when the run is brought back."""
+        return str(observation).startswith("[agent time limit of ")
+
+    def freeze(self, tag: str, most_mb: float) -> str:
+        """Keep the container's files as image `tag`. '' or why this would not be the whole state or is too large."""
+        p = _docker("inspect", "-s", "--format", "{{.SizeRw}} {{range .Mounts}}{{.Type}} {{end}}", self.name, timeout=300)
+        if p.returncode != 0:
+            return "no container"
+        size, *mounts = p.stdout.split()
+        if "volume" in mounts:
+            return "a volume"
+        alive = [x for x in _docker("top", self.name, "-eo", "pid,stat,args", timeout=60).stdout.splitlines()[1:]
+                 if x.split()[1][0] != "Z" and "sleep infinity" not in x]
+        if alive:
+            return "processes are running"
+        if int(size) / 1e6 > most_mb:
+            return "too large"
+        return "" if _docker("commit", self.name, tag, timeout=600).returncode == 0 else "not kept"
 
     def step(self, tool: str, args: dict) -> StepResult:
         elapsed = self.elapsed()
@@ -378,6 +398,6 @@ class TB2Env:
 
 
 def run_episode(task_id: str, harness, llm, split: str = "train", run_tag: str = "adhoc",
-                max_steps: int | None = None) -> Result:
-    return run_with_env(BENCH, task_id, lambda: TB2Env(task_id), harness, llm, run_tag=run_tag,
+                max_steps: int | None = None, image: str | None = None) -> Result:
+    return run_with_env(BENCH, task_id, lambda: TB2Env(task_id, image), harness, llm, run_tag=run_tag,
                         max_steps=max_steps)
