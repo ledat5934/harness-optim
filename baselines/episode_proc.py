@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,6 +103,134 @@ def supervise(p, mark: Path, limit: float, poll: float = 15.0, grace: float | No
     return False
 
 
+def warm() -> None:
+    """`python -m baselines.episode_proc --warm`: loads AppWorld's modules once and makes each episode a fork of this process, which so far has
+    opened no world, read no task and imported nothing of the project. A line {"id", "req", "env", "err"} on stdin starts an episode; "id pid" and
+    then "id exit code" lines come back. Importing takes about two thirds of the time of a short episode."""
+    import gc
+    import random
+    import select
+
+    from appworld.apps import get_all_apps
+    from appworld.common.utils import import_apis_module
+    for app in get_all_apps():
+        import_apis_module(app)
+    assert threading.active_count() == 1
+    gc.collect()
+    gc.freeze()
+    jobs, buf = {}, b""
+    print("ready", flush=True)
+    while True:
+        if select.select([0], [], [], 0.1)[0]:
+            got = os.read(0, 1 << 16)
+            if not got:
+                return
+            buf += got
+        *lines, buf = buf.split(b"\n")
+        for line in lines:
+            m = json.loads(line)
+            pid = os.fork()
+            if pid == 0:
+                code = 1
+                try:
+                    out, err = os.open(os.devnull, os.O_RDWR), os.open(m["err"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+                    for fd, to in ((0, out), (1, out), (2, err)):
+                        os.dup2(to, fd)
+                    os.environ.clear()
+                    os.environ.update(m["env"])
+                    random.seed()
+                    if "numpy" in sys.modules:
+                        sys.modules["numpy"].random.seed()
+                    main(m["req"])
+                    code = 0
+                except BaseException:
+                    import traceback
+                    traceback.print_exc()
+                finally:
+                    sys.stderr.flush()
+                    os._exit(code)
+            jobs[pid] = m["id"]
+            print(m["id"], pid, flush=True)
+        while jobs:
+            pid, status = os.waitpid(-1, os.WNOHANG)
+            if not pid:
+                break
+            print(jobs.pop(pid), "exit", os.waitstatus_to_exitcode(status), flush=True)
+
+
+class Job:
+    """An episode of the warm process, with the methods of Popen that `supervise` uses."""
+
+    def __init__(self):
+        self.pid, self.returncode, self.over = None, None, threading.Event()
+
+    def end(self, code):
+        self.returncode = code
+        self.over.set()
+
+    def poll(self):
+        return self.returncode
+
+    def wait(self, timeout=None):
+        if not self.over.wait(timeout):
+            raise subprocess.TimeoutExpired("episode", timeout)
+        return self.returncode
+
+    def kill(self):
+        if self.pid and self.returncode is None:
+            try:
+                os.kill(self.pid, 9)
+            except ProcessLookupError:
+                pass
+
+
+class Warm:
+    """The parent's side of `warm`."""
+
+    def __init__(self, env):
+        self.p = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "baselines.episode_proc", "--warm"], cwd=str(ROOT), env=env,
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.jobs, self.n, self.lock = {}, 0, threading.Lock()
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        for line in self.p.stdout:
+            w = line.split()
+            job = self.jobs.get(w[0])
+            if job and w[1] == "exit":
+                job.end(int(w[2]))
+            elif job:
+                job.pid = int(w[1])
+        self.p.wait()
+        for job in list(self.jobs.values()):  # the warm process is gone: its episodes left no result
+            if job.returncode is None:
+                job.kill()
+                job.end(-1)
+
+    def start(self, req: str, env: dict, err: str) -> Job:
+        with self.lock:
+            self.n += 1
+            job = self.jobs[str(self.n)] = Job()
+            try:
+                self.p.stdin.write(json.dumps({"id": str(self.n), "req": req, "env": env, "err": err}) + "\n")
+                self.p.stdin.flush()
+            except OSError:
+                job.end(-1)
+        return job
+
+
+_WARM: list = []
+_WARM_LOCK = threading.Lock()
+
+
+def start_warm(req: str, env: dict, err: str) -> Job:
+    with _WARM_LOCK:
+        if not _WARM or _WARM[-1].p.poll() is not None:
+            _WARM[:] = [Warm(env)]
+        w = _WARM[-1]
+    return w.start(req, env, err)
+
+
 def run(req: dict, slot: int) -> dict | None:
     """Run `req` in a child process on AppWorld experiment slot `slot`. None when the child left no result.
     The record carries `wall_s` (the child's wall time)."""
@@ -116,12 +245,16 @@ def run(req: dict, slot: int) -> dict | None:
         env = {**os.environ, "APPWORLD_EXPERIMENT": f"{os.environ.get('APPWORLD_EXPERIMENT', 'harnessgraph_smoke')}_p{slot}",
                "PYTHONPATH": str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""), "LLM_WAIT_MARK": str(mark)}
         t0 = time.time()
-        with open(Path(d) / "stderr.txt", "w+b") as ef:
-            p = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "baselines.episode_proc", str(Path(d) / "req.json")],
-                                 cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=ef)
+        ef = Path(d) / "stderr.txt"
+        if os.environ.get("EPISODE_WARM") == "1":  # AppWorld only: the same episode, forked from a process that has the modules loaded
+            p = start_warm(str(Path(d) / "req.json"), env, str(ef))
             killed = supervise(p, mark, TIMEOUT_S)
-            ef.seek(0)
-            err = ef.read().decode("utf-8", "replace")[-600:] if p.returncode else ""
+        else:
+            with open(ef, "wb") as f:
+                p = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "baselines.episode_proc", str(Path(d) / "req.json")],
+                                     cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=f)
+                killed = supervise(p, mark, TIMEOUT_S)
+        err = ef.read_bytes().decode("utf-8", "replace")[-600:] if p.returncode and ef.exists() else ""
         if killed:
             err = f"child process timed out after {TIMEOUT_S}s of work (time waiting for the quota not counted)"
         f = Path(rq["result"])
@@ -153,4 +286,4 @@ def pmap(reqs: list[dict], procs: int, base: int = 0) -> list[dict | None]:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    warm() if sys.argv[1] == "--warm" else main(sys.argv[1])

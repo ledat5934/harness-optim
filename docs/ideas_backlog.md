@@ -2074,3 +2074,31 @@ Hạn mức GPT mở lại sớm (khoảng 22:50 UTC). Tỉ lệ đúng trên 10
 - **So với B1–B3 (22,0 / 23,3 / 18,3 ở bảng chính):** các phương pháp đó không có quyền sửa công cụ, nên chênh lệch chưa chỉ nói về cách tìm. I-89b đo B1 có cùng quyền.
 - **Số phiên bản đã đo trên 100 câu này:** 12 bản ở bảng trên, cùng MR (34,3 và 37,7) và các bản của bảng chính. Con số cao nhất bị lệch lên một ít; phép xác nhận trên 300 câu chưa dùng vẫn chạy như đã đăng ký.
 
+### I-77, KẾT LUẬN: khâu chốt đáp án ĐẠT phép xác nhận trên 300 câu chưa dùng (23:43 UTC 2026-12-25)
+Bước chọn (45 câu chưa phiên nào thấy, tăng trung bình trên hai harness): s2t2 +6,5; s3t3 +5,2; s3t5 +4,3; s2t10 +3,9; s1t2 +2,8; s1t7 +1,9. Bản thắng: **s2t2**.
+Xác nhận một lần, 300 câu × 2 lượt đã lưu, cùng một lượt có và không có khâu này, đảo dấu theo câu, một phía 0,025:
+
+| | Không có | Có | Chênh lệch (95%) | p | Sai → đúng / đúng → sai |
+|---|---|---|---|---|---|
+| Pipeline chính (quyết định GO) | 25,0 | 28,2 | +3,2 (+1,5 đến +5,0) | 0,0001 | 22 / 3 lượt |
+| H0 | 16,3 | 19,0 | +2,7 (+1,5 đến +4,2) | 0,0001 | 16 / 0 lượt |
+
+- **GO.** Đây là phép xác nhận đầu tiên đạt trên bộ 300 câu này. Mức tăng nhỏ hơn ở bước chọn (+6,5), đúng như dự kiến vì bước chọn thiên cao.
+- Khâu đang gắn ở các lượt test I-80 và I-91 là s3t3 (đóng băng trước bước chọn), không phải s2t2. Bước ghép I-82 dùng s2t2.
+- **Phải nói:** hướng này do tôi chọn sau phép thử của tôi; bộ 300 câu này cũng dùng cho phép xác nhận của I-76/I-82.
+
+### I-78, KẾT LUẬN phép thử đầu: DỪNG (23:55 UTC 2026-12-25, 1/3 benchmark "rõ", luật cần 2/3)
+| | Phiên giữ được mốc | Phần đứng đầu (5 phiên) | Tỉ lệ lượt sai định vị được |
+|---|---|---|---|
+| BrowseComp-Plus | 5/5 | công cụ, 5/5 | 67% số lượt (82% lượt sai) |
+| AppWorld | 0/5 | không có mốc hợp lệ, mặc định "bước cuối" | 0% |
+| Terminal-Bench 2 | 3/5 | gần như không định vị được, mặc định "bước cuối" | 4% số lượt |
+
+- Trên BrowseComp-Plus, cả năm phiên độc lập đều tự chỉ ra công cụ tìm kiếm là chỗ mất lớn nhất (trần +32 điểm, bước cuối +15). Đó cũng là nơi phòng thí nghiệm I-89 cho mức tăng lớn nhất trên test, và là chỗ trước đây tôi tự chọn. Kết quả này cho thấy trên bài
+  này pipeline tự chọn được đúng chỗ; các con số test không đi vào phép thử.
+- Trên AppWorld và Terminal-Bench 2, agent không viết được mốc trung gian nào phân biệt được lượt đúng với lượt sai. Lượt sai ở đó trông giống lượt đúng cho tới khi nộp. Vì vậy chưa nối I-78 vào pipeline chung (I-84); khâu cuối I-83 là cách đang thử cho hai bài này.
+
+### I-83, nhanh hơn: nạp sẵn AppWorld (23:40 UTC 2026-12-25)
+Hai phần ba thời gian của một lượt phát lại là nạp thư viện của AppWorld. Giờ một tiến trình nạp sẵn (chưa mở thế giới nào, chưa đọc task nào) rồi mỗi lượt là một bản nhân của nó (`EPISODE_WARM=1`, `baselines/episode_proc.py`). Đối chiếu 67 lượt train: 0 lượt khác
+(đúng/sai, từng bước, danh sách kiểm tra trượt). Phòng thí nghiệm đi từ khoảng 5 lên khoảng 25–50 lượt mỗi phút. Phép đo không đổi.
+
