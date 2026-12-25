@@ -1712,3 +1712,40 @@ Nếu `s2t2` thắng, bản được xác nhận khác bản đã đo trên test
 **Thứ tự chạy (chỉ đổi thứ tự):** ghép I-82 → xác nhận chung → I-85 → phần còn lại của I-72 (76 lượt test sớm, rồi phòng thí nghiệm). Lý do: I-72 tốn khoảng 4 triệu token mỗi lượt và chưa ai xem tỉ lệ đúng của nó, còn I-85 nhắm vào chỗ kẹt đã đo được ở I-87.
 
 **Phải nói khi báo cáo:** hướng "viết lại khâu tìm kiếm" do tôi chọn, chưa phải pipeline tự chọn (việc của I-78, I-84); có dùng nhãn train; B1–B3 không có quyền này; thêm lần gọi mô hình.
+
+## I-89 PHÒNG THÍ NGHIỆM CHỈ MỤC (06:0x UTC 2026-12-25)
+**Vì sao.** Self-Index ([2609.19656](https://arxiv.org/abs/2609.19656), bảng 3, đọc toàn văn) giữ nguyên agent, câu lệnh và bộ tìm kiếm, chỉ viết lại chỉ mục của kho: BM25 trên BrowseComp-Plus, GPT-5.4-nano 36,5 → 64,9, GPT-OSS-120B 31,1 → 58,9. Pipeline của ta chưa có quyền đụng vào chỉ mục.
+
+**Đo trước, không gọi mô hình, chỉ 35 câu train của phòng thí nghiệm.**
+1. Bảng xếp hạng gốc đặt tài liệu bằng chứng ở đâu (`scripts/i89_ranks.py`, tối đa 30 truy vấn cũ mỗi câu): trong 5 kết quả đầu 26% số truy vấn, 50 đầu 43%, 100 đầu 51%, 300 đầu 66%, 1000 đầu 84%. Tài liệu hay được trả về rất dài (trung vị 59.000 ký tự).
+2. Phép thử trần do tôi làm: cùng truy vấn, cùng BM25, cùng 5 kết quả × 2.000 ký tự, chỉ đổi chỉ mục:
+
+| Chỉ mục | Lượt gặp tài liệu bằng chứng | Đáp án có trong phần chữ được đọc | Truy vấn có bằng chứng trong 5 kết quả đầu |
+|---|---|---|---|
+| cả tài liệu (gốc) | 46,1% | 26,1% | 26% |
+| từng đoạn 2.000 ký tự, đưa ra đoạn tìm được | 73,2% | 46,1% | 46% |
+| từng đoạn, đưa ra 2.000 ký tự đầu | 73,2% | 48,6% | 46% |
+| gộp hai bảng xếp hạng | 61,4% | 40,7% | 34% |
+
+3. 32 công cụ mà ba phiên I-76 đã viết, trên cùng 35 câu: gặp tài liệu bằng chứng tới 72% nhưng nhờ liệt kê nhiều đoạn rất ngắn; đáp án có trong phần chữ được đọc **không bản nào quá 30%**.
+
+**Kết luận.** Giới hạn nằm ở quyền mà pipeline trao cho agent: I-76 chỉ cho sắp xếp lại 1.000 kết quả đầu của bảng xếp hạng gốc. Phép thử trần ở trên (cách chia đoạn, độ dài, con số) **không bao giờ được đưa vào đề bài của agent hay vào harness**.
+
+### I-89, ĐĂNG KÝ (06:0x UTC 2026-12-25, trước phiên agent đầu tiên)
+**Pipeline thêm gì.** Phòng thí nghiệm I-76, thêm một hàm: `corpus.index(items)` dựng một bảng xếp hạng cùng loại (BM25, cùng cách tách từ) trên các cặp (khoá, chữ) do chương trình đưa ra. Đề bài chỉ nói giao diện, giới hạn và cách đo; không nói nên đưa gì vào (`baselines/b4_index.py`, có kiểm thử). Không gọi mô hình, cả lúc chuẩn bị lẫn lúc tìm.
+**Giới hạn.** Chuẩn bị tối đa 60 phút, 1 GB đĩa, 6 triệu mục. Mỗi kết quả tối đa 5 tài liệu × 2.000 ký tự, bằng đúng công cụ gốc, nên không thể nâng điểm bằng cách liệt kê nhiều đoạn ngắn. Bản mới được chuẩn bị thử trên 1.000 tài liệu trước; hỏng hoặc ước tính quá giới hạn thì trả lại, không tính lần đo.
+**Các bước.**
+1. 4 phiên độc lập × 12 lần đo rẻ, trên truy vấn cũ của 35 câu train (dữ liệu của I-76).
+2. Mỗi phiên một bản: tổng (gặp bằng chứng + thấy đáp án) cao nhất trên truy vấn cũ của 45 câu chưa phiên nào thấy, và phải hơn công cụ gốc.
+3. Lượt chạy đầy đủ của H0 trên 45 câu đó: H0, các bản ở bước 2, và **một** bản tốt nhất của I-76 (cùng cách tính tổng); mỗi bản 3 lượt; H0 và 2 bản đầu thêm 3 lượt. Tỉ lệ đúng cao nhất thắng và phải hơn H0.
+4. Bản thắng là "công cụ" của bước ghép I-82, phép xác nhận chung và I-85. **Bước này thay `full` của I-76** (chưa chạy lượt nào), nên luật chọn cuối của I-76 đổi từ đây; ba bản lấy từ mỗi phiên I-76 rút còn một bản tốt nhất.
+5. **Đối chứng "viết một lần":** 4 lần, cùng đề bài, không có phòng thí nghiệm, tính cả bản hỏng (bằng công cụ gốc). Chấm rẻ trên 45 câu. Phòng thí nghiệm chỉ được nói là có ích nếu bản đi tiếp hơn trung bình 4 bản này.
+6. **Ngưỡng dừng cho giai đoạn 2** (mô hình viết mục cho chỉ mục, 200–300 triệu token): chỉ mở nếu bản thắng của I-89 hơn H0 ít nhất 6 điểm và hơn bản tốt nhất của I-76 ít nhất 3 điểm ở bước 3.
+
+**Dự đoán ghi trước.** Gemini (vòng 57): H0 23% → 29–34%, harness đã ghép 33–36% → 41–50%. Truy vấn cũ được viết khi nhìn kết quả của công cụ cũ, nên mức tăng khi chạy thật có thể khác.
+
+**Thứ tự chạy (chỉ đổi thứ tự).** I-89 → `choose` của I-77 (còn 255 lượt) → xác nhận I-77 → ghép I-82 → xác nhận chung → I-85 → I-72. Lý do: rẻ (khoảng 35 triệu token), và mọi bước sau đều chạy trên công cụ thắng.
+
+**Phải nói khi báo cáo.** Tôi mở quyền này sau khi tự đo trần; agent tự tìm cách dùng. Kết quả thuộc **bảng riêng "được sửa công cụ và chỉ mục"**: B1–B3 không có quyền này, và số đã công bố trên BrowseComp-Plus dùng chỉ mục gốc. Muốn nói pipeline hơn baseline trong bảng đó thì phải cho ít nhất một baseline cùng quyền. Ghi kèm thời gian dựng, dung lượng, số token chuẩn bị (0).
+
+**Góp ý khác của Gemini (vòng 56, 57), chưa làm:** giới hạn giao diện cùng kiểu ở hai benchmark kia: AppWorld chưa có bước chuẩn bị trên tài liệu API và chưa có cách xem trạng thái đã đổi; TB2 chưa có công cụ bọc `bash` và so sánh thư mục làm việc. Để dành cho I-90.

@@ -12,16 +12,22 @@ model would have read holds an evidence document or the reference answer. Tier 2
 few best tools choose the winner (scripts/i76_run.py). A tool lives in a process of its own that gets source and queries only: labels and
 references stay with the scorer. The delivered harness is the starting harness plus `search_tool.py`.
 
+A tool may also build full-text rankings of its own (`corpus.index`, I-89, baselines/b4_index.py): then `prepare` gets more time, and what it built is kept
+on disk under the name of the code it depends on.
+
 The prompt says what may be written, how to investigate and how it is measured. It names no mechanism and no result of ours.
 """
 from __future__ import annotations
 
 import ast
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
 import pickle
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -38,6 +44,8 @@ SHOW = 5 * 2000                  # characters of snippets one call may return: t
 READ = 8000                      # characters of a result the starting harness lets the model read (the middle is cut out)
 MIN_SHOWN = 200                  # a document counts as shown when this much of its snippet can be read (or all of it)
 CALL_S, PREPARE_S, CODE_S = 30, 1800, 600
+INDEX_S, INDEX_MB, INDEX_N = 3600, 1000, 6_000_000   # limits of a `prepare` that builds rankings: seconds, disk, entries
+KEEP_MB, FREE_MB = 2500, 700     # disk that finished indexes may take together / that must stay free
 MEAN_S = 3.0                     # a tool slower than this per query is not accepted
 MAX_RSS = 5 * 2 ** 30
 DATA = Path(os.environ.get("B4_TOOL_DATA", ROOT / "results" / "i76" / "data"))
@@ -98,25 +106,143 @@ def description(src: str) -> str | None:
 class Corpus:
     """What a tool may do with the collection. `rank` is the original ranking function."""
 
-    def __init__(self, rank, text, ids):
-        self.rank, self.text, self.ids = rank, text, ids
+    def __init__(self, rank, text, ids, index=None):
+        self.rank, self.text, self.ids, self.index = rank, text, ids, index
 
 
-def bcp_corpus() -> Corpus:
+class Index:
+    """A ranking function over texts of a program's own. Only the folder is stored with the data of a tool."""
+
+    def __init__(self, path):
+        self.path, self.s, self.now, self.lock = str(path), None, None, threading.Lock()
+
+    def __reduce__(self):
+        return Index, (self.path,)
+
+    def rank(self, query, k=5, k1=0.9, b=0.4):
+        from jnius import autoclass
+        with self.lock:
+            if self.s is None:
+                self.s = autoclass("io.anserini.search.SimpleSearcher")(self.path)
+            if self.now != (k1, b):
+                self.s.set_bm25(float(k1), float(b))
+                self.now = (k1, b)
+            return [(h.docid.rsplit("\x1f", 1)[0], round(h.score, 3)) for h in self.s.search(str(query)[:4000], max(1, min(int(k), 1000)))]
+
+
+def size_mb(folder) -> float:
+    return sum(f.stat().st_size for f in Path(folder).glob("**/*") if f.is_file()) / 1e6
+
+
+def indexer(folder, most=INDEX_N):
+    """`corpus.index` of one program: every call builds one more index under `folder`. Keys need not be unique."""
+    n, made = [0], []
+
+    def index(items):
+        from jnius import autoclass
+        make_room(made)
+        path = Path(f"{folder}_ix{len(made)}")
+        shutil.rmtree(path, ignore_errors=True)
+        ix = autoclass("io.anserini.index.SimpleIndexer")(["-collection", "JsonCollection", "-input", "none", "-index", str(path), "-threads", "3", "-memoryBuffer", "1024"])
+        made.append(path)
+        batch = []
+        try:
+            for key, text in items:
+                n[0] += 1
+                if n[0] > most:
+                    raise ValueError(f"more than {most} entries")
+                batch.append(json.dumps({"id": f"{key}\x1f{n[0]}", "contents": str(text)}))
+                if len(batch) == 4000:
+                    ix.addRawDocuments(batch)
+                    batch = []
+                    if sum(map(size_mb, made)) > INDEX_MB:
+                        raise ValueError(f"more than {INDEX_MB} MB of indexes")
+            if batch:
+                ix.addRawDocuments(batch)
+        finally:
+            ix.close()
+        if sum(map(size_mb, made)) > INDEX_MB:
+            raise ValueError(f"more than {INDEX_MB} MB of indexes")
+        return Index(path)
+    index.made, index.n = made, n
+    return index
+
+
+def _no_index(items):
+    raise RuntimeError("corpus.index works in `prepare` only")
+
+
+def builds(src) -> bool:
+    """May the module build rankings of its own? Then it gets more time and memory, and what it prepares is kept under `prepared_by`."""
+    return any(isinstance(n, ast.Attribute) and n.attr == "index" for n in ast.walk(ast.parse(src)))
+
+
+def prepared_by(src) -> str:
+    """The part of a module that `prepare` depends on: modules that differ elsewhere share what it returns."""
+    defs, rest = {}, []
+    for n in ast.parse(src).body:
+        names = ([n.name] if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else [x.id for t in n.targets for x in ast.walk(t) if isinstance(x, ast.Name)]
+                 if isinstance(n, ast.Assign) else None)
+        if names is None:
+            rest.append(ast.dump(n))
+        for x in names or []:
+            defs.setdefault(x, []).append(n)
+    todo, seen = ["prepare"], {}
+    while todo:
+        x = todo.pop()
+        if x in defs and x not in seen:
+            seen[x] = "".join(map(ast.dump, defs[x]))
+            todo += [m.id for n in defs[x] for m in ast.walk(n) if isinstance(m, ast.Name)]
+    return "\n".join(rest + [seen[x] for x in sorted(seen)])
+
+
+def cache_of(src) -> Path:
+    return DATA / f"{hashlib.sha256((prepared_by(src) if builds(src) else src).encode()).hexdigest()[:16]}.pkl"
+
+
+@contextlib.contextmanager
+def alone(needed=True):
+    """One big `prepare` at a time on this machine."""
+    if not needed:
+        yield
+        return
+    DATA.mkdir(parents=True, exist_ok=True)
+    with open(DATA / "build.lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def make_room(keep=()):
+    """Finished indexes that were not used for the longest time go first; the tool that needs one builds it again."""
+    DATA.mkdir(parents=True, exist_ok=True)
+    old = sorted((p for p in DATA.glob("*_ix*") if p.is_dir() and p not in keep), key=lambda p: p.stat().st_mtime)
+    mb = {p: size_mb(p) for p in old}
+    while old and (sum(mb[p] for p in old) > KEEP_MB - INDEX_MB or shutil.disk_usage(DATA).free / 1e6 < FREE_MB + INDEX_MB):
+        shutil.rmtree(old.pop(0), ignore_errors=True)
+    if shutil.disk_usage(DATA).free / 1e6 < FREE_MB:
+        raise OSError("no disk space for an index")
+
+
+def bcp_corpus(part=0) -> Corpus:
+    """`part`: `ids` gives that many documents only, spread over the collection."""
     from benchmarks.browsecomp_plus import adapter as A
-    s = A.searcher()
+    s, last = A.searcher(), [(None, None)]
 
     def text(docid):
-        raw = s.doc_raw(str(docid))
+        x, d = last[0]
+        raw = d.get("raw") if x == str(docid) else s.doc_raw(str(docid))  # the document `ids` has just given
         return None if raw is None else json.loads(raw)["contents"]
 
     def ids():
-        for i in range(s._s.get_total_num_docs()):
+        n = s._s.get_total_num_docs()
+        for i in range(0, n, max(1, n // part) if part else 1):
             with s._lock:
                 d = s._s.doc(i)
                 x = None if d is None else d.get("id")
             if x is not None:
+                last[0] = (x, d)
                 yield x
+        last[0] = (None, None)
     return Corpus(lambda q, k=5: [(d, round(sc, 3)) for d, sc, _ in s.search(str(q)[:4000], max(1, min(int(k), 1000)))], text, ids)
 
 
@@ -136,13 +262,19 @@ def _limited(seconds, f, *a):
         signal.signal(signal.SIGALRM, old)
 
 
-def clip(hits) -> list[dict]:
-    """What a tool returned, in order, until the size limit."""
+def results(src) -> tuple | None:
+    """`RESULTS = number, characters`, which the pipeline itself writes at the end of a module: the size of a result it must keep to."""
+    m = re.search(r"^RESULTS = (\d+), (\d+)$", src, re.M)
+    return m and (int(m[1]), int(m[2]))
+
+
+def clip(hits, most=None) -> list[dict]:
+    """What a tool returned, in order, until the size limit; `most`: (results, characters of one)."""
     out, left = [], SHOW
-    for h in hits or []:
+    for h in (hits or [])[:most and most[0]]:
         if left <= 0:
             break
-        s = str(h["snippet"] or "")[:left]
+        s = str(h["snippet"] or "")[:min(left, most[1]) if most else left]
         out.append({"docid": str(h["docid"]), **({"score": h["score"]} if isinstance(h.get("score"), (int, float)) else {}), "snippet": s})
         left -= max(len(s), 1)
     return out
@@ -150,27 +282,42 @@ def clip(hits) -> list[dict]:
 
 class Tool:
     def __init__(self, src, corpus, cache: Path | None = None):
-        self.ns: dict = {}
+        self.ns, self.made = {}, {"n": 0, "mb": 0.0}
         exec(compile(src, "tool", "exec"), self.ns)
-        self.corpus, self.state, self.data = corpus, {}, None
-        if "prepare" in self.ns:
-            if cache and cache.exists():
-                self.data = pickle.loads(cache.read_bytes())
-            else:
-                self.data = _limited(PREPARE_S, self.ns["prepare"], corpus)
-                if cache:
-                    try:
-                        cache.parent.mkdir(parents=True, exist_ok=True)
-                        tmp = cache.with_suffix(f".{os.getpid()}")
-                        tmp.write_bytes(pickle.dumps(self.data))
-                        tmp.rename(cache)
-                    except Exception as e:  # not picklable or no room: every process prepares for itself
-                        print(f"not cached: {type(e).__name__}", file=sys.stderr)
+        self.corpus, self.state, self.data, self.most = corpus, {}, None, results(src)
+        if "prepare" in self.ns and not (cache and self._load(cache)):
+            corpus.index = index = indexer(cache.with_suffix("") if cache else DATA / f"run{os.getpid()}")
+            try:
+                self.data = _limited(INDEX_S if builds(src) else PREPARE_S, self.ns["prepare"], corpus)
+            finally:
+                self.made = {"n": index.n[0], "mb": round(sum(map(size_mb, index.made)), 1)}
+            if cache:
+                try:
+                    cache.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = cache.with_suffix(f".{os.getpid()}")
+                    tmp.write_bytes(pickle.dumps(self.data))
+                    cache.with_suffix(".ix").write_text(json.dumps([str(x) for x in index.made]))
+                    tmp.rename(cache)
+                except Exception as e:  # not picklable or no room: every process prepares for itself
+                    print(f"not cached: {type(e).__name__}", file=sys.stderr)
+        corpus.index = _no_index
+
+    def _load(self, cache) -> bool:
+        """An index may have been removed for room: then everything is prepared again."""
+        if not cache.exists():
+            return False
+        f = cache.with_suffix(".ix")
+        for x in json.loads(f.read_text()) if f.exists() else []:
+            if not Path(x).exists():
+                return False
+            os.utime(x)
+        self.data = pickle.loads(cache.read_bytes())
+        return True
 
     def ask(self, run, query) -> dict:
         t0 = time.time()
         try:
-            r = {"hits": clip(_limited(CALL_S, self.ns["search"], query, self.state.setdefault(run, {}), self.corpus, self.data))}
+            r = {"hits": clip(_limited(CALL_S, self.ns["search"], query, self.state.setdefault(run, {}), self.corpus, self.data), self.most)}
         except Exception as e:
             r = {"error": f"{type(e).__name__}: {e}"[:300]}
         return {**r, "s": round(time.time() - t0, 3)}
@@ -182,7 +329,8 @@ class Tool:
 def _watch():
     page = os.sysconf("SC_PAGE_SIZE")
     while True:
-        if int(Path("/proc/self/statm").read_text().split()[1]) * page > MAX_RSS:
+        _, mine, files = map(int, Path("/proc/self/statm").read_text().split()[:3])  # pages of index files can be dropped at any time
+        if (mine - files) * page > MAX_RSS:
             print("the program used more than 5 GB of memory", file=sys.stderr, flush=True)
             os._exit(9)
         time.sleep(1)
@@ -193,25 +341,34 @@ def main():
     say = lambda d: (out.write(END + json.dumps(d) + "\n"), out.flush())
     threading.Thread(target=_watch, daemon=True).start()
     job = json.loads(sys.stdin.readline())
-    corpus = bcp_corpus()
+    big = builds(job.get("code") or job["src"])
+    cache = job.get("cache") and Path(job["cache"])
+    if big and not (cache and cache.exists()):
+        os.environ["BCP_JVM_HEAP"] = "3g"
+    corpus = bcp_corpus(job.get("part") or 0)
     corpus.rank("start", 1)
     if "code" in job:  # analysis code: what it prints goes back to the agent
         import io
         sys.stdout = buf = io.StringIO()
+        corpus.index = indexer(DATA / f"run{os.getpid()}")
         try:
             _limited(CODE_S, exec, compile(job["code"], "analysis", "exec"), {"corpus": corpus, "examples": job["examples"]})
             err = ""
         except Exception as e:
             err = f"\n{type(e).__name__}: {e}"
+        for x in corpus.index.made:
+            shutil.rmtree(x, ignore_errors=True)
         sys.stdout = sys.stderr
         t = buf.getvalue()
         return say({"text": (t[:9000] + ("\n[cut]" if len(t) > 9000 else "") + err)[:10000]})
     t0 = time.time()
     try:
-        tool = Tool(job["src"], corpus, job.get("cache") and Path(job["cache"]))
+        with alone(big and not job.get("part")):
+            t0 = time.time()
+            tool = Tool(job["src"], corpus, cache)
     except Exception as e:
         return say({"failed": f"the tool could not be prepared: {type(e).__name__}: {e}"[:400]})
-    say({"ready": round(time.time() - t0, 1)})
+    say({"ready": round(time.time() - t0, 1), "made": tool.made})
     for line in sys.stdin:
         m = json.loads(line)
         if "end" in m:
@@ -227,20 +384,19 @@ class Dead(RuntimeError):
 class Proc:
     """One tool process; calls are answered one at a time."""
 
-    def __init__(self, src: str, cache=True):
+    def __init__(self, src: str, cache=True, part=0):
         self.lock = threading.Lock()
         self.err = open(os.devnull, "w")
-        h = hashlib.sha256(src.encode()).hexdigest()[:16]
-        self.cache = DATA / f"{h}.pkl"
+        self.cache = cache_of(src)
         self.p = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "baselines.b4_tool"], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=self.err, text=True, cwd=ROOT,
                                   env={k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASS", k)})
-        self._send({"src": src, "cache": str(self.cache) if cache else None})
+        self._send({"src": src, "cache": str(self.cache) if cache and not part else None, "part": part})
         r = self._read()
         if "failed" in r:
             self.close()
             raise Dead(r["failed"])
-        self.prepare_s = r["ready"]
+        self.prepare_s, self.made = r["ready"], r.get("made") or {}
 
     def _send(self, d):
         try:
@@ -268,6 +424,8 @@ class Proc:
         self.p.kill()
         self.p.wait()
         self.err.close()
+        for x in DATA.glob(f"run{self.p.pid}_ix*"):  # of a tool that is not kept
+            shutil.rmtree(x, ignore_errors=True)
 
 
 def analyse(code: str, examples: list[dict]) -> str:
@@ -476,9 +634,9 @@ def tools():
             _tool("score_tool", "Measure a search tool on the stored queries.", {"name": s, "idea": s, "code": s}, ["name", "idea", "code"])]
 
 
-def session(client, bench: str, ctx: dict, trials: int, codes: int, score_it, run_code, check_tool, check_code, log: Path) -> list[dict]:
+def session(client, bench: str, ctx: dict, trials: int, codes: int, score_it, run_code, check_tool, check_code, log: Path, prompt=None) -> list[dict]:
     """One laboratory session, resumable from `log`. score_it(code) -> (stats, line). Returns the measured tools."""
-    msgs, done, used = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, codes=codes)}], [], 0
+    msgs, done, used = [{"role": "user", "content": (prompt or PROMPT).format(**ctx, trials=trials, codes=codes)}], [], 0
     if log.exists():
         old = json.loads(log.read_text(encoding="utf-8"))
         msgs, done, used = old["msgs"], old["done"], old["used"]

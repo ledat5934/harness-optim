@@ -105,7 +105,7 @@ class AnseriniBM25:
         if not jars:
             raise FileNotFoundError("anserini fatjar not found (pip install --no-deps pyserini)")
         if not jnius_config.vm_running:
-            jnius_config.add_options("-Xmx1g", "--add-modules=jdk.incubator.vector")
+            jnius_config.add_options("-Xmx" + os.environ.get("BCP_JVM_HEAP", "1g"), "--add-modules=jdk.incubator.vector")
             jnius_config.set_classpath(jars[0])
         from jnius import autoclass
         self._s = autoclass("io.anserini.search.SimpleSearcher")(index_dir)
