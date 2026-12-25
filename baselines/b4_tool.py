@@ -243,16 +243,20 @@ def slot():
     not refused because other tools were being measured at the same moment. Never take `alone` while holding one."""
     DATA.mkdir(parents=True, exist_ok=True)
     files = [open(DATA / f"cpu{i}.lock", "w") for i in range(SLOTS)]
+
+    def free():
+        for f in files:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except BlockingIOError:
+                pass
     try:
-        while True:
-            for f in files:
-                try:
-                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                except BlockingIOError:
-                    continue
-                yield
-                return
-            time.sleep(.01)
+        with open(DATA / "cpu_queue.lock", "w") as q:  # first come, first served: who gives a slot back queues behind those who wait
+            fcntl.flock(q, fcntl.LOCK_EX)
+            while not free():
+                time.sleep(.002)
+        yield
     finally:
         for f in files:
             f.close()  # gives the slot back

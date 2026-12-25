@@ -184,3 +184,21 @@ def test_no_more_tools_compute_than_there_are_slots(tmp_path, monkeypatch):
     for _ in range(3):  # a failure inside gave the slot back
         with T.slot():
             pass
+
+
+def test_slots_are_shared_evenly(tmp_path, monkeypatch):
+    import threading
+    import time
+    monkeypatch.setattr(T, "DATA", tmp_path)
+    monkeypatch.setattr(T, "SLOTS", 1)
+    got, end = [0] * 4, time.time() + 1.2
+
+    def work(i):
+        while time.time() < end:
+            with T.slot():
+                time.sleep(.004)
+                got[i] += 1
+    ts = [threading.Thread(target=work, args=(i,)) for i in range(4)]
+    [t.start() for t in ts]
+    [t.join(10) for t in ts]
+    assert min(got) > .5 * max(got), got
