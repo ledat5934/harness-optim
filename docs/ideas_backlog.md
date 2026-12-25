@@ -1792,3 +1792,24 @@ Không dấu hiệu nào tách được lượt trượt khỏi lượt đúng. 
 **Cách nói, định trước.** (b) không đạt: phòng thí nghiệm không hơn viết một lần, mức tăng đến từ quyền mới. (a) không đạt: không được nói pipeline hơn baseline khi cùng quyền. Cả hai không đạt: nói thẳng rằng việc mở quyền làm nên kết quả.
 
 **Chỗ còn lệch, phải nêu.** Phòng thí nghiệm thấy nhãn tài liệu bằng chứng và đáp án của 35 câu train; B1 chỉ thấy đúng/sai và lượt chạy, vì đó là cách của phương pháp gốc. B1 chọn trên 30 câu val, pipeline trên 45 câu chưa thấy. Pipeline chỉ có một lần chạy trọn, B1 có ba. Báo cáo kèm: bao nhiêu bản B1 có dựng chỉ mục, điểm val khi được chọn, bản tốt nhất sau 5, 10, 20 vòng, token của mỗi bên.
+
+### Đếm trên lượt train, không gọi mô hình (06:2x–06:3x UTC 2026-12-25)
+**AppWorld, lượt trượt kết thúc thế nào** (đọc lệnh nộp cuối, train + val):
+
+| | Lượt | Trượt | Tự báo "không làm được" (đều sai trừ 3) | Bước khi bỏ cuộc (trung vị / 40) |
+|---|---|---|---|---|
+| H0 | 240 | 62 | 22 | khoảng 11 |
+| Harness cuối của pipeline | 497 | 76 | 21, có 3 lượt vẫn đúng | 40 |
+
+Pipeline đã tự xử lý được kiểu bỏ cuộc sớm. Khoảng 3/4 lượt trượt còn lại nộp sai mà tưởng đúng. 33/50 bài train có cả lượt đúng lẫn lượt sai (tính mọi harness pipeline từng thử), không bài nào luôn sai.
+
+**"Dừng sớm" hay "quay lại" có trần bao nhiêu?** (`scripts/i83_earlier.py`: dựng lại lượt trượt, chấm sau từng bước.) AppWorld: 66 lượt trượt, **0** lượt từng đúng ở bước trước, **0** lượt từng đạt nhiều kiểm tra hơn lúc kết thúc; 42 lượt chỉ trượt một kiểm tra. Không mở hướng này trên AppWorld.
+
+### I-89, đóng giai đoạn 2 (06:3x UTC 2026-12-25, trước mọi kết quả của I-89)
+Giai đoạn 2 (mô hình viết mục cho chỉ mục) **không mở, dù I-89 thắng bao nhiêu**. Lý do (Gemini vòng 60, tôi đồng ý): Self-Index đã công bố đúng cách làm này trên đúng benchmark này; tốn hàng trăm triệu token cho một trong ba benchmark; phép thử trên kho con 4–5 nghìn tài liệu thiên về phía có lợi vì thiếu 95 nghìn tài liệu gây nhiễu. Hạn mức dành cho B1 cùng quyền, AppWorld và TB2.
+
+### I-83, sửa trước phiên agent đầu tiên (06:3x UTC 2026-12-25)
+- **Nguồn tín hiệu mới:** hai trong bốn phiên AppWorld được thêm `show_pair(n)`: một lượt sai và một lượt đúng của **cùng một bài** (cùng harness nếu có), đặt cạnh nhau, tối đa 12 cặp. Hai lượt như vậy chỉ khác nhau do ngẫu nhiên nên chỗ khác nhau là chỗ quyết định. Trong phần bài dành cho agent có 19 cặp, 18 cặp cùng harness. Đề bài không nói phải tìm gì.
+- **AppWorld từ 3 lên 4 phiên** (hai có cặp, hai không), mọi luật còn lại giữ nguyên. TB2 giữ 3 phiên, không có cặp (chỉ có 4 bài như vậy).
+- So phiên có cặp với phiên không cặp chỉ để mô tả: hai phiên mỗi bên không đủ để kết luận.
+- **Không nhận góp ý thêm bài train** (Gemini đề nghị lấy khoảng 100 bài chưa dùng): B1–B3 chỉ có 50 bài train và 30 bài val, thêm bài cho riêng pipeline làm lệch so sánh. Góp ý phạt nặng khi làm hỏng lượt đúng cũng không cần: điểm của mỗi lần thử đã tính hai nhóm theo cỡ tự nhiên, nên một lượt đúng bị hỏng đã nặng hơn khoảng sáu lần một lượt sai được sửa.

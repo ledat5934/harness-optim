@@ -33,6 +33,7 @@ CALLS = 60            # model calls of the part per run
 KINDS = ("failed", "kept")
 SIGNATURE = r"^def close\("
 SHOWS = 4
+MOST_PAIRS = 12                  # pairs of runs one session may look at
 SPENT = "The limit of tool calls of this task is used up; no further tool call is executed."
 
 
@@ -246,9 +247,27 @@ def close(task, steps, act, chat, chat_many, tools, left):
 - `show_case(trial, kind)`: one stored run and what the part made of it: the task, the tool calls (shortened), what the grader objects to, the
   part's model calls and tool calls, and the new verdict. `trial` 0 shows stored runs without any part. `kind`: "still_failed", "fixed", "broken"
   (was right, is wrong now), "kept". At most {shows} per trial.
-The only goal is the share of all runs that are right on other tasks than these. Tokens and model calls cost nothing within the limit.
+{pairs}The only goal is the share of all runs that are right on other tasks than these. Tokens and model calls cost nothing within the limit.
 Differences of a few points between trials are noise; use what the cases show.
 {extra}Use all {trials} trials, then answer in plain text what you learned."""
+
+
+PAIRS = """- `show_pair(n)`: training task number n (1 to {n}) among those that stored runs both solved and failed: one wrong and one right run of the same
+  task, one after the other. At most {most} pairs.
+"""
+
+
+def pairs_of(cases: dict) -> list[tuple]:
+    """[(wrong run, right run)], one per task that has both; two runs of the same harness if there are any: they differ by chance alone."""
+    by = {}
+    for k, c in sorted(cases.items()):
+        by.setdefault(c["task"], {"failed": [], "kept": []})[c["kind"]].append(k)
+    out = []
+    for t in sorted(by):
+        both = [(a, b) for a in by[t]["failed"] for b in by[t]["kept"]]
+        if both:
+            out.append(next((x for x in both if cases[x[0]]["host"] == cases[x[1]]["host"]), both[0]))
+    return out
 
 
 def losses(cases: dict, limit: int) -> str:
@@ -260,10 +279,11 @@ def losses(cases: dict, limit: int) -> str:
             f"{used[len(used) // 2] if used else 0} of {limit} tool calls.")
 
 
-def tools():
+def tools(pairs=False):
     from baselines.b4_bigmove import _tool
     s = {"type": "string"}
-    return [_tool("run_trial", "Run the part at the end of stored runs and grade the result.", {"name": s, "idea": s, "code": s}, ["name", "idea", "code"]),
+    more = [_tool("show_pair", "Show a wrong and a right stored run of the same training task.", {"n": {"type": "integer"}}, ["n"])] if pairs else []
+    return more + [_tool("run_trial", "Run the part at the end of stored runs and grade the result.", {"name": s, "idea": s, "code": s}, ["name", "idea", "code"]),
             _tool("show_case", "Show one stored run and what the part made of it.", {"trial": {"type": "integer"}, "kind": {
                 "type": "string", "enum": ["still_failed", "fixed", "broken", "kept"]}}, ["trial", "kind"])]
 
@@ -295,9 +315,11 @@ def show(c: dict, row: dict | None, chars=26000) -> str:
     return "\n".join(t)[:2 * chars]
 
 
-def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_it, log: Path) -> list[dict]:
-    """run(code, i) -> (rows: {"key", "kind", "ok", "path", ...}, stats). cases: {key: case}. Resumable from `log`."""
-    msgs, done, shown = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, shows=SHOWS, calls=CALLS)}], [], {}
+def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_it, log: Path, pairs=()) -> list[dict]:
+    """run(code, i) -> (rows: {"key", "kind", "ok", "path", ...}, stats). cases: {key: case}. pairs: [(wrong case, right case)] of one task each, or
+    nothing. Resumable from `log`."""
+    about = PAIRS.format(n=len(pairs), most=MOST_PAIRS) if pairs else ""
+    msgs, done, shown = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, shows=SHOWS, calls=CALLS, pairs=about)}], [], {}
     if log.exists():
         old = json.loads(log.read_text(encoding="utf-8"))
         msgs, done, shown = old["msgs"], old["done"], old["shown"]
@@ -325,6 +347,15 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
                 return f"not run (this does not count as a trial): {why}"
             done.append({"i": len(done) + 1, "name": str(a["name"]), "idea": str(a["idea"]), "code": code, "stats": s})
             return f"trial {len(done)}: {line(s)}" + (f"\nfirst error: {s['error']}" if s["error"] else "") + f"\n({trials - len(done)} trials left)"
+        if name == "show_pair" and pairs:
+            i, seen = int(a["n"]), shown.setdefault("pairs", [])
+            if not 1 <= i <= len(pairs):
+                return f"n is 1 to {len(pairs)}"
+            if i not in seen and len(seen) >= MOST_PAIRS:
+                return f"at most {MOST_PAIRS} pairs"
+            if i not in seen:
+                seen.append(i)
+            return "\n\n".join(f"=== {w} run ===\n{show(c, None, 20000)}" for w, c in zip(("the wrong", "the right"), pairs[i - 1]))
         if name != "show_case":
             return "unknown tool"
         i, k = int(a["trial"]), str(a["kind"])
@@ -343,7 +374,7 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
         if last["role"] == "assistant" and last.get("tool_calls"):  # interrupted while these ran
             calls = last["tool_calls"]
         else:
-            r = client.chat(msgs, tools=tools(), tag=f"b4:{bench}:closing", max_tokens=16000)
+            r = client.chat(msgs, tools=tools(bool(pairs)), tag=f"b4:{bench}:closing", max_tokens=16000)
             calls = r.tool_calls or []
             if not calls:
                 msgs.append({"role": "assistant", "content": r.content or "(no text)"})

@@ -35,7 +35,8 @@ from baselines import common as C  # noqa: E402
 
 WS = Path(os.environ.get("I83_WS", C.ROOT / "results" / "i83"))
 WORKERS = int(os.environ.get("I83_WORKERS", "6"))  # of one session
-SESSIONS, TRIALS, SEED = 3, int(os.environ.get("I83_TRIALS", "8")), 83
+SESSIONS, TRIALS, SEED = {"appworld": 4, "terminal_bench2": 3}, int(os.environ.get("I83_TRIALS", "8")), 83
+PAIRED = {("appworld", 2), ("appworld", 4)}  # sessions that may also look at a wrong and a right run of the same task (TB2 has four such tasks)
 # stored runs per trial; on AppWorld right runs weigh about six times as much, so the error of their share matters more; on Terminal-Bench 2 as much
 SAMPLES = {"terminal_bench2": {"failed": 30, "kept": 24}}
 SAMPLE = {"failed": 40, "kept": 60}
@@ -272,18 +273,21 @@ class Lab:
         return rows, CL.estimate(rows, self.weight[which])
 
     def one(self, s):
+        fit = {k: c for k, c in self.pool.items() if c["task"] in self.part["fit"]}
+
         def run(code, i):
             rows, m = self.measure(code, "fit", {"set": "fit", "s": s, "i": i}, s)
             sys.stderr.write(f"  C session {s} trial {i}: {CL.line(m)}\n")
             return rows, m
-        return CL.session(self.client, self.bench, self.ctx, TRIALS, run, self.sets["fit"], lambda c: CL.check(c, P.IMPORTS, self.lint), self.d / f"session{s}.json")
+        return CL.session(self.client, self.bench, self.ctx, TRIALS, run, self.sets["fit"], lambda c: CL.check(c, P.IMPORTS, self.lint), self.d / f"session{s}.json",
+                          [(fit[a], fit[b]) for a, b in CL.pairs_of(fit)] if (self.bench, s) in PAIRED else ())
 
     def lab(self):
         self.prepare()
-        with ThreadPoolExecutor(SESSIONS) as ex:
-            got = list(ex.map(self.one, range(1, SESSIONS + 1)))
+        with ThreadPoolExecutor(SESSIONS[self.bench]) as ex:
+            got = list(ex.map(self.one, range(1, SESSIONS[self.bench] + 1)))
         ts, final = [{**t, "id": f"s{s}t{t['i']}"} for s, d in enumerate(got, 1) for t in d], []
-        for s in range(1, SESSIONS + 1):
+        for s in range(1, SESSIONS[self.bench] + 1):
             for t in sorted((t for t in ts if t["id"].startswith(f"s{s}t")), key=lambda t: -t["stats"]["solved"])[:PER_SESSION]:
                 if t["stats"]["solved"] <= t["stats"]["before"]:
                     continue

@@ -130,7 +130,7 @@ def test_the_part_is_a_part_of_the_harness(tmp_path):
 
 def test_check_and_prompt_name_no_benchmark():
     assert "close" in CL.check("x = 1", {"json"}) and not CL.check(FIX, {"json"}) and CL.check("import os\n" + FIX, {"json"})
-    t = CL.PROMPT.lower()
+    t = (CL.PROMPT + CL.PAIRS).lower()
     assert not any(w in t for w in ("appworld", "browsecomp", "terminal", "verify", "review", "double-check", "supervisor", "docker"))
 
 
@@ -238,3 +238,32 @@ def test_the_choice_is_made_on_tasks_no_session_saw(tmp_path, monkeypatch):
     (train, a), (f, b) = lab.places()
     assert train == "train forks" and a == {"H0": {"b": lab.pool["b"]}, "current": {}}
     assert f.split == "dev" and len(b["H0"]) == 2 * X.VAL_RUNS - 1 and len(b["current"]) == 2 * X.VAL_RUNS  # one run was not brought back
+
+
+def test_pairs_are_runs_of_one_task_and_of_one_harness_where_possible():
+    c = lambda t, k, h: {"task": t, "kind": k, "host": h}
+    cases = {"a1": c("a", "failed", "H0"), "a2": c("a", "kept", ""), "a3": c("a", "kept", "H0"), "b1": c("b", "failed", "H0"), "b2": c("b", "kept", "current"), "d1": c("d", "failed", "H0"), "e1": c("e", "kept", "H0")}
+    assert CL.pairs_of(cases) == [("a1", "a3"), ("b1", "b2")]
+
+
+def test_a_session_may_look_at_pairs_only_when_it_gets_them(tmp_path, monkeypatch):
+    r, _, _ = whole(tmp_path, None)
+    monkeypatch.setattr(CL, "MOST_PAIRS", 1)
+    case = {"task": "t", "path": r.trajectory_path, "ok": False, "kind": "failed", "task_text": "count", "objects": ""}
+    pair, ctx = (case, {**case, "ok": True, "kind": "kept"}), {"tools": "", "guidance": "", "losses": "", "max_literal": 1, "imports": "json", "n_fit": 1, "extra": ""}
+
+    def go(pairs, log):
+        seen, turns = {}, iter([1, 1, 2, 3, None, None, None, None, None, None])
+
+        class Client:
+            def chat(self, msgs, tools, **k):
+                seen["tools"], n = [t["function"]["name"] for t in tools], next(turns)
+                return NS(content="ok", tool_calls=[{"id": "1", "function": {"name": "show_pair", "arguments": json.dumps({"n": n})}}] if n else None)
+        CL.session(Client(), "toy", ctx, 1, None, {"k": case}, lambda c: "", log, pairs)
+        ms = json.loads(log.read_text())["msgs"]
+        return seen["tools"], ms[0]["content"], [m["content"] for m in ms if m["role"] == "tool"]
+    names, prompt, said = go([pair, pair], tmp_path / "p.json")
+    assert "show_pair" in names and "number n (1 to 2)" in prompt and said[0] == said[1] and "it was wrong]" in said[0] and "it was right]" in said[0]
+    assert said[2] == "at most 1 pairs" and said[3] == "n is 1 to 2"
+    names, prompt, said = go((), tmp_path / "q.json")
+    assert "show_pair" not in names and "show_pair" not in prompt and said[0] == "unknown tool"
