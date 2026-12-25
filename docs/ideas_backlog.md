@@ -1813,3 +1813,8 @@ Giai đoạn 2 (mô hình viết mục cho chỉ mục) **không mở, dù I-89 
 - **AppWorld từ 3 lên 4 phiên** (hai có cặp, hai không), mọi luật còn lại giữ nguyên. TB2 giữ 3 phiên, không có cặp (chỉ có 4 bài như vậy).
 - So phiên có cặp với phiên không cặp chỉ để mô tả: hai phiên mỗi bên không đủ để kết luận.
 - **Không nhận góp ý thêm bài train** (Gemini đề nghị lấy khoảng 100 bài chưa dùng): B1–B3 chỉ có 50 bài train và 30 bài val, thêm bài cho riêng pipeline làm lệch so sánh. Góp ý phạt nặng khi làm hỏng lượt đúng cũng không cần: điểm của mỗi lần thử đã tính hai nhóm theo cỡ tự nhiên, nên một lượt đúng bị hỏng đã nặng hơn khoảng sáu lần một lượt sai được sửa.
+
+### Đính chính về quyền của baseline (06:4x UTC 2026-12-25)
+Các mục trước (I-77, I-80) ghi "B1–B3 không có quyền viết khâu chốt / khâu cuối". Đọc lại mã thì **câu đó sai với B1 và B2**: ô `agent_loop` nhận cả môi trường lẫn mô hình, và B1 được viết lại ô này tuỳ ý (đề bài của B1 nói rõ "arbitrary Python code inside the slot files"), B2 được viết biến thể mới cho từng ô. Vậy một khâu chốt (I-77) hay một khâu cuối có công cụ (I-83) nằm trong không gian tìm kiếm của B1 và B2 từ đầu; chúng không tìm ra. Câu đó chỉ đúng với B3 (chỉ sửa cấu hình và ghi nhớ).
+- **Điểm khác của pipeline ở I-77 và I-83 là cách đo**, không phải quyền: thử hàng chục bản trên cùng những lượt đã lưu, ghép cặp, không chạy lại từ đầu; agent cũng thấy đáp án hay kiểm tra bị trượt của bài train.
+- **Quyền mới thật sự chỉ có ở công cụ và chỉ mục** (I-76, I-85, I-89). Vì vậy chỉ các kết quả có công cụ mới cần bảng riêng và cần B1 cùng quyền (I-89b).
