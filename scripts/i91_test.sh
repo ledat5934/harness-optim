@@ -1,5 +1,5 @@
 #!/bin/bash
-# I-91. usage: i91_test.sh freeze|answer|runs|analyse BENCH [ARM...]
+# I-91. usage: i91_test.sh freeze|runs|analyse|merged BENCH [ARM...]
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 export APPWORLD_ROOT=${APPWORLD_ROOT:-/root/appworld_root} RESULTS_SUFFIX=luna6low APPWORLD_EXPERIMENT="i91"

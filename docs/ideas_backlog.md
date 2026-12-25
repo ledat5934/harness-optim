@@ -1934,3 +1934,22 @@ Trung bình 4 lần tìm trên 25 lần được phép. 24/45 câu đúng ít nh
 **Giới hạn đã biết.** 45 câu chọn đã dùng để chọn công cụ nên điểm của điểm xuất phát trên đó thiên cao, và điều này làm vòng hai khó thắng hơn. Tôi đã thấy bảng ở trên khi đặt luật. I-85 (công cụ được gọi mô hình) có thể đạt cùng mức tăng bằng đường khác; bản cuối do bước ghép quyết định, không phải tôi.
 
 **Vòng 61 với Gemini, điều nhận và không nhận.** Nhận: đối chứng cùng cách tìm từ công cụ cũ; chỉ mở sau khi biết công cụ thắng. Không nhận: chờ kết quả ghép rồi mới mở (hai việc chạy song song, bước ghép vẫn là nơi quyết định). Gemini đoán hai kiểu tiện ích cụ thể cho AppWorld và Terminal-Bench 2; tôi không đưa vào đề bài nào vì đó là cơ chế, phải do agent tự tìm. Điểm người phản biện sẽ hỏi đầu tiên là quyền dựng lại chỉ mục mà baseline không có và 45 câu dùng lại nhiều lần; I-89b và 300 câu xác nhận trả lời việc đó.
+
+### Dư địa còn lại sau I-89 (19:4x UTC 2026-12-25, `scripts/i89_room.py`, lượt đã lưu trên 45 câu chưa thấy, không gọi mô hình, không dùng test, không đưa cho agent nào)
+
+| Gộp k lượt của cùng một harness | H0: ít nhất một lượt đúng | H0 + s3t8: ít nhất một lượt đúng | H0 + s3t8: đáp án có trong chữ đã đọc | H0 + s3t8: câu trả lời hay gặp nhất đúng |
+|---|---|---|---|---|
+| 1 | 15,6% | 30,7% | 44,1% | 30,7% |
+| 2 | 18,8% | 38,8% | 53,8% | 29,0% |
+| 3 | 20,6% | 44,0% | 57,6% | 31,1% |
+| 6 | 24,4% | 53,3% | 62,2% | 33,3% |
+
+- Với công cụ cũ, làm lại 3 lượt chỉ mở thêm 5 điểm trần (lý do I-87 bị hoãn). Với công cụ mới, trần tăng 13 điểm ở 3 lượt và 23 điểm ở 6 lượt. Bỏ phiếu gần như không lấy được phần này, nên cần một cách khác, và cách đó phải do pipeline tự tìm.
+- Một lượt dùng trung vị 4 lần gọi công cụ, 90% số lượt không quá 6, trần là 25. Tức là phần dư địa này nằm trong trần sẵn có của benchmark, và `solve` của I-92 đủ quyền để lấy nó. Vì vậy **không mở I-87 riêng**; I-92 là phép thử của chính phần dư địa này. Số trong bảng không được đưa vào đề bài.
+- 122/270 lượt không gặp tài liệu bằng chứng nào. Trong các lượt đó, tài liệu bằng chứng nằm trong 10 kết quả đầu của ít nhất một câu truy vấn ở 25% số lượt, trong 50 kết quả đầu ở 57%, trong 300 ở 89% (công cụ hiện chỉ trả 5). Nên cả hai phía còn chỗ: câu truy vấn khác đi (I-92) và xếp hạng sâu hơn (I-85).
+
+### I-91, thêm một phép đo: BẢN DO BƯỚC GHÉP GIAO RA (đăng ký 19:4x UTC 2026-12-25; bước ghép I-82 và I-92 chưa chạy lượt nào)
+**Vì sao.** Các bản đã đo trên test ở I-80, I-91 do tôi chỉ định cách ghép. Bản do bước ghép của pipeline chọn (trên 45 câu chưa thấy) mới là kết quả của pipeline trọn vẹn. Luật cũ của I-82 chỉ đo test sau phép xác nhận chung; người dùng cần số trên test sớm, nên đo ngay khi bước ghép xong.
+**Cách làm** (`scripts/i91_test.py merged`): đóng băng bản đó, chạy 100 câu test × 3 lượt, một lần duy nhất. Nếu nó trùng một bản đã có đủ lượt thì dùng lại lượt đó, không chạy lại.
+**Hai phép so, Holm, một phía 0,025:** hơn H0 (23,0%); hơn `current+tool+answer` của I-80 (41,0%).
+**Ràng buộc.** Kết quả không quay lại bước nào, không đổi bản giao, không quyết định có chạy xác nhận chung hay không: 300 câu xác nhận vẫn chạy và vẫn là kết luận chính. Đã có nhiều phiên bản được đo trên 100 câu test này, nên báo cáo phải kèm danh sách đủ mọi bản đã đo, kể cả bản thua.
