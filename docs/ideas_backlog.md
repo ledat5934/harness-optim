@@ -1606,7 +1606,7 @@ Mã: `baselines/b4_seeker.py`, `scripts/i85_run.py` (`base`, `lab`, `choose`, `c
 |---|---|---|---|
 | Chỗ sửa | `search(query, state, …)` | thêm `question` (câu hỏi như agent nhận) | không có câu hỏi thì mô hình bên trong không biết đoạn nào có ích |
 | Lần gọi mô hình bên trong | 3 mỗi lần tìm | 8 mỗi lần tìm, 60 mỗi lượt; agent viết mã được báo trước cả hai số | đủ để đọc từng tài liệu riêng; trần cả lượt giữ cho đối chứng cùng lượng tính toán còn chạy được |
-| Lần thử | 6 | 10; 35 lượt, thêm 35 nếu kém bản tốt nhất dưới 10 điểm | nhiều vòng thiết kế hơn; chỉ bản đã chạy 70 lượt mới được đi tiếp |
+| Lần thử | 6 lần × 70 lượt | 14 lần × 35 lượt; sau lần cuối, 4 bản tốt nhất của phiên chạy thêm 35 lượt; 2 bản tốt nhất đi tiếp | mô phỏng `scripts/i85_sim.py`: số vòng thiết kế quan trọng hơn số lượt lặp. Bản thật sự tốt hơn trong hai bản đi tiếp: 6×70 đạt 32,2–40,9%; đua kiểu Gemini (10 lần, thêm lượt nếu kém dưới 10 điểm) 32,9–45,9%; cách này 33,2–50,4%, với lượng dùng gần bằng cách đua (18 so với 16–18 vòng 35 lượt) |
 | Mã lỗi | tính là một lần thử | chạy thử 3 câu; có lỗi thì trả về kèm lỗi và số dòng, không tính (tối đa 3 lần) | lỗi bị công cụ gốc che đi thì lần thử chỉ đo mã chết |
 | Mã tài liệu | không kiểm | phải có thật trong bộ sưu tập | tránh bằng chứng bịa |
 | Nơi chạy phòng thí nghiệm | H0 | phiên 1: harness của bước ghép; phiên 2, 3: H0 | xem điểm mở bên dưới |

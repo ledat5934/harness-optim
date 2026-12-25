@@ -235,7 +235,7 @@ def test_what_the_runs_read_and_one_shown(tmp_path):
 
 def test_session_is_resumable(tmp_path):
     rows = [_stored(tmp_path, "A1", 2, True), _stored(tmp_path, "A2", 0, False)]
-    ctx = {"tools": "t", "start": "", "max_steps": 25, "brief": "b", "n_docs": 3, "n_chars": 9, "max_literal": 99, "imports": "re", "n_fit": 2, "margin": 10, "last_step": "L.", "base_line": "x"}
+    ctx = {"tools": "t", "start": "", "max_steps": 25, "brief": "b", "n_docs": 3, "n_chars": 9, "max_literal": 99, "imports": "re", "n_fit": 2, "last_step": "L.", "base_line": "x"}
     call = lambda i, f, **a: {"id": f"c{i}", "type": "function", "function": {"name": f, "arguments": json.dumps(a)}}
     script = [[call(1, "run_code", code="print(1)")], [call(2, "run_trial", name="n", idea="i", code=S.BASE), call(3, "show_run", trial=1, kind="right")],
               [call(4, "run_trial", name="n", idea="i", code="x"), call(5, "show_run", trial=0, kind="wrong_read")], [call(6, "run_trial", name="m", idea="i", code=S.BASE)], []]
@@ -255,13 +255,13 @@ def test_session_is_resumable(tmp_path):
             return sum(m["role"] == "assistant" for m in msgs)
 
     def go():
-        return S.session(Client(), "b", ctx, 2, 1, lambda code, i, best: (ran.append((i, best)), (rows, S.measure(rows)))[1], lambda i, code: rows, lambda c: "1\n",
+        return S.session(Client(), "b", ctx, 2, 1, lambda code, i: (ran.append(i), (rows, S.measure(rows)))[1], lambda i, code: rows, lambda c: "1\n",
                          lambda c: S.check(c, IMPORTS), lambda c: T.safe(c, IMPORTS), {"A": ["d2"]}, tmp_path / "s.json")
     with pytest.raises(KeyboardInterrupt):
         go()
     Client.chat = lambda self, msgs, **k: types.SimpleNamespace(content="done", tool_calls=script[min(self.step(msgs), 4)])
     got = go()
-    assert [t["i"] for t in got] == [1, 2] and ran == [(1, 0.0), (2, 0.5)] and go() == got and len(ran) == 2
+    assert [t["i"] for t in got] == [1, 2] and ran == [1, 2] and go() == got and len(ran) == 2
     said = [m["content"] for m in json.loads((tmp_path / "s.json").read_text())["msgs"] if m["role"] == "tool"]
     assert said[0] == "1\n\n(0 programs left)" and "of runs are right" in said[1] and "my prompt" in said[2]
     assert "does not count" in said[3] and said[4] == "no such run"

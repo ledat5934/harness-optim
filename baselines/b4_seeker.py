@@ -438,7 +438,7 @@ def measure(rows: list[dict]) -> dict:
     m = lambda f, keep=lambda r: True: (lambda v: round(sum(v) / max(1, len(v)), 4))(
         [sum(f(r) for r in w) / len(w) for w in ([r for r in x if keep(r)] for x in by.values()) if w])
     n, s = max(1, len(rows)), sum(r["searches"] for r in rows)
-    return {"runs": len(rows), "tasks": len(by), "rolls": round(len(rows) / max(1, len(by))), "solved": m(lambda r: bool(r["ok"])), "own": m(lambda r: bool(r["own"])),
+    return {"runs": len(rows), "tasks": len(by),  "solved": m(lambda r: bool(r["ok"])), "own": m(lambda r: bool(r["own"])),
             "answer": m(lambda r: r["at"] > 0, lambda r: r["known"]), "met": m(lambda r: r["met"] > 0), "searches": round(s / n, 1),
             "inner": round(sum(r["inner"] for r in rows) / max(1, s), 1), "errors": round(sum(r["errors"] for r in rows) / max(1, s), 3),
             "error": next((r["error"] for r in rows if r["error"]), "")}
@@ -497,8 +497,8 @@ def search(query, question, state, corpus, data, chat, chat_many):
   `chat_many` (at most {code_calls} model calls) and `examples`, a list over {n_fit} training questions: {{"question": text, "runs": [[query, ...], ...],
   "evidence": [docid, ...]}}: the queries stored runs of the agent wrote for it, in order, and the documents known to hold the evidence. At most
   {codes} programs.
-- `run_trial(name, idea, code)`: the official measurement. The agent runs once on each of the {n_fit} questions with your module, and a second time if the
-  result is less than {margin} points below the best so far (the runs without your module included). {last_step}A module that raises in the first three runs is sent back
+- `run_trial(name, idea, code)`: the official measurement. The agent runs once on each of the {n_fit} questions with your module. {last_step}After your
+  last trial the best modules run a second time, and the best of those go on. A module that raises in the first three runs is sent back
   with the error; that is not a trial. {trials} trials.
 - `show_run(trial, kind)`: one run of a trial: the question, every call with the model calls your module made and what it returned (shortened),
   and the answers. `trial` 0 shows runs without your module. `kind`: "wrong_unread" (wrong, the reference answer was in no result), "wrong_read" (wrong,
@@ -550,8 +550,8 @@ def show(row: dict, evidence, chars=26000) -> str:
 
 
 def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of, run_code, check_it, check_code, evidence: dict, log: Path) -> list[dict]:
-    """run(code, i, best) -> (rows, stats), or Dead: sent back; rows_of(i, code) -> rows of trial i (0: the harness as it was). `best`: the highest share
-    of right runs of a trial that ran twice. Resumable from `log`. Returns the trials."""
+    """run(code, i) -> (rows, stats), or Dead: sent back; rows_of(i, code) -> rows of trial i (0: the harness as it was). Resumable from `log`.
+    Returns the trials."""
     msgs = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, codes=codes, shows=SHOWS, calls=CALLS, run_calls=RUN_CALLS, code_calls=CODE_CALLS, base=BASE, read=T.READ,
                                                      show=T.SHOW, call_s=CALL_S, prepare_min=PREPARE_S // 60, code_min=CODE_S // 60, max_chars=MAX_CHARS)}]
     done, used, shown = [], 0, {}
@@ -596,7 +596,7 @@ def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of
                     why = "no trials left" if len(done) >= trials else check_it(code)
                     if not why:
                         try:
-                            _, s = run(code, len(done) + 1, max((d["stats"]["solved"] for d in done if d["stats"]["rolls"] > 1), default=0.0))
+                            _, s = run(code, len(done) + 1)
                         except Dead as e:
                             why = str(e)
                     if why:

@@ -31,8 +31,8 @@ from baselines import b4_seeker as S  # noqa: E402
 I, R, K, A, G, P, T, C, M = U.I, U.R, U.K, U.A, U.G, U.P, U.T, U.C, U.M
 J = R.J
 WS = Path(os.environ.get("I85_WS", C.ROOT / "results" / "i85"))
-SESSIONS, TRIALS, CODES = 3, int(os.environ.get("I85_TRIALS", "10")), int(os.environ.get("I85_CODES", "20"))
-BASE_ROLLS, ROLLS, MARGIN, SMOKE, SENT_BACK = 4, 2, 10, 3, 3   # MARGIN: points below the best at which a trial still gets its second roll
+SESSIONS, TRIALS, CODES = 3, int(os.environ.get("I85_TRIALS", "14")), int(os.environ.get("I85_CODES", "20"))
+BASE_ROLLS, ROLLS, AGAIN, SMOKE, SENT_BACK = 4, 2, 4, 3, 3   # AGAIN: trials of a session that get a second roll, after its last trial
 HOSTS = {1: "merged", 2: "H0", 3: "H0"}
 STARTED = (1, 2)                 # sessions that are shown the best tool of I-76; the other one is shown the original only
 PER_SESSION, FIRST, KEPT, MORE = 2, 1, 3, 3    # finalists of a session / rolls of every arm / arms that go on / their extra rolls
@@ -124,7 +124,7 @@ class Lab(R.Lab):
         """The program is in the name: a module that is sent back shares nothing with the one that takes its place."""
         return f"s{s}t{i}_{hashlib.sha256(code.encode()).hexdigest()[:8]}"
 
-    def trial(self, s, i, code, best):
+    def trial(self, s, i, code):
         S.live(code)  # prepared before the clock of a run starts; a module that cannot be is sent back
         name = self.name(s, i, code)
         root = S.root_of(code, self.roots / name, self.hosts[HOSTS[s]])
@@ -134,18 +134,14 @@ class Lab(R.Lab):
         bad = next((r["error"] for r in rows if r["error"]), "")
         if bad and len(tried) <= SENT_BACK:
             raise S.Dead(f"{sum(r['errors'] for r in rows)} of {sum(r['searches'] for r in rows)} searches of the first {SMOKE} runs raised; the first: {bad}")
-        rows = self.roll(name, root, 0, self.ids35)
-        if S.measure(rows)["solved"] >= best - MARGIN / 100:
-            for k in range(1, ROLLS):
-                rows = self.roll(name, root, k, self.ids35)
-        return rows
+        return self.roll(name, root, 0, self.ids35)
 
     def one(self, s, base):
         host = HOSTS[s]
         b = S.measure(base[host])
 
-        def run(code, i, best):
-            rows = self.trial(s, i, code, max(best, b["solved"]))
+        def run(code, i):
+            rows = self.trial(s, i, code)
             m = S.measure(rows)
             sys.stderr.write(f"  K session {s} trial {i}: {S.line(m)}\n")
             return rows, m
@@ -154,12 +150,19 @@ class Lab(R.Lab):
         if s in STARTED and code:
             start = START.format(code=code, line=f"With it in the place of the original tool: {S.line(S.measure(base['H0+tool']))}.\n" if host == "H0" else "")
         ctx = {k: self.pctx[k] for k in ("tools", "n_docs", "n_chars", "max_literal", "imports", "n_fit")} | {
-            "start": start, "max_steps": self.ctx["max_steps"], "margin": MARGIN, "base_line": f"Without your module: {S.line(b)}.",
+            "start": start, "max_steps": self.ctx["max_steps"], "base_line": f"Without your module: {S.line(b)}.",
             "brief": self.pctx["brief"] if host == "H0" else "The agent works in a harness that the pipeline has already improved: " + S.line(b) + ".",
             "last_step": LAST if (Path(self.hosts[host]) / A.FILE).exists() else ""}
-        return S.session(self.client, self.bench, ctx, TRIALS, CODES, run, rows_of, lambda c: S.analyse(c, self.examples, self.client.chat),
+        done = S.session(self.client, self.bench, ctx, TRIALS, CODES, run, rows_of, lambda c: S.analyse(c, self.examples, self.client.chat),
                          lambda c: S.check(c, P.IMPORTS, self.lint, self.docids), lambda c: T.safe(c, P.IMPORTS), self.D["evidence"],
                          self.d / f"seek_session{s}.json")
+        for t in sorted(done, key=lambda t: -t["stats"]["solved"])[:AGAIN]:
+            name = self.name(s, t["i"], t["code"])
+            for k in range(ROLLS):
+                rows = self.roll(name, self.roots / name, k, self.ids35)
+            t["again"] = S.measure(rows)
+            sys.stderr.write(f"  K session {s} trial {t['i']}, {ROLLS} rolls: {S.line(t['again'])}\n")
+        return done
 
     def lab(self):
         base = self.base()
@@ -168,10 +171,10 @@ class Lab(R.Lab):
         ts, final = [{**t, "id": f"s{s}t{t['i']}"} for s, d in enumerate(got, 1) for t in d], []
         for s in range(1, SESSIONS + 1):
             b = S.measure(base[HOSTS[s]])["solved"]
-            mine = [t for t in ts if t["id"].startswith(f"s{s}t") and t["stats"]["rolls"] == ROLLS and t["stats"]["solved"] > b]
-            final += sorted(mine, key=lambda t: -t["stats"]["solved"])[:PER_SESSION]
+            mine = [t for t in ts if t["id"].startswith(f"s{s}t") and "again" in t and t["again"]["solved"] > b]
+            final += sorted(mine, key=lambda t: -t["again"]["solved"])[:PER_SESSION]
         for t in ts:
-            print(f"  {t['id']} {t['name'][:70]}{' *' if t in final else ''}: {S.line(t['stats'])}", flush=True)
+            print(f"  {t['id']} {t['name'][:70]}{' *' if t in final else ''}: {S.line(t.get('again') or t['stats'])}", flush=True)
         (self.d / "lab.json").write_text(json.dumps({"final": final, "all": ts}, ensure_ascii=False, indent=1))
         print(f"DONE lab, {len(ts)} modules measured, {len(final)} go on, tokens {self.client.used}", flush=True)
 
@@ -260,6 +263,9 @@ def confirm_ids(bench):
 
 def confirm(bench):
     split, ids = CONFIRM_IDS
+    if not (WS / bench / "final.json").exists():
+        print("no search agent was chosen: nothing to confirm")
+        return
     arms = {REF: merged(bench), "agent": Path(json.loads((WS / bench / "final.json").read_text())["root"])}
     seek_rolls(bench, split, ids, arms, range(CONFIRM_ROLLS), WS / bench / "confirm.jsonl", "i85c", I.Meter(I.MODEL))
     print("DONE confirm", flush=True)
