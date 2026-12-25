@@ -1487,6 +1487,7 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - **Thêm 5 task (00:36 UTC 2026-12-25, vẫn trước phiên agent đầu tiên):** tải được thêm image nên vật liệu là 37 trong 38 task train: 174 lượt, dùng được 165 lượt của 36 task, 92 lượt trượt. Bỏ 9 lượt: 7 do hết ổ đĩa, 2 do điểm khác.
 - **Sửa trước phiên đầu tiên (01:15 UTC 2026-12-25):** thời gian chờ hạn mức bên trong `chat_many` không được trừ khỏi đồng hồ của task TB2, nên một lần hết hạn mức sẽ làm lượt chạy bị tính là hết giờ. Đã sửa (`llm.pooled`) và có test.
 - **Thứ tự chạy vì hạn mức tuần (không đổi luật):** MR còn 76 lượt (khoảng 5% hạn mức tuần), I-77 chọn và xác nhận (khoảng 10%), rồi mới đến I-78 và I-83.
+- **Trần trên AppWorld (train, chỉ đếm, không đưa vào prompt nào):** 66 lượt sai của 28 task. 51 lượt (77%) chỉ bị chê vì đáp án hoặc nội dung thay đổi còn thiếu/sai; 15 lượt (23%) có thay đổi ngoài phạm vi, khó hoàn lại. 42 lượt chỉ trượt đúng một kiểm tra. Đây là cận trên: hiểu sai đề vẫn có thể lặp lại ở khâu cuối.
 - **Giả dược trên TB2 (22:13 UTC):** 0/54 lượt đổi kết quả, 32 phút với 2 lượt chạy cùng lúc. Máy thật không tự gây nhiễu trên các lượt đã chọn. Một phòng thí nghiệm 24 lần thử sẽ mất khoảng 8–9 giờ riêng phần dựng lại.
 
 **Công trình gần nhất với I-83 (đã đọc tóm tắt gốc 21:40 UTC).**
@@ -1505,3 +1506,14 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - [DarwinX 2608.07545](https://arxiv.org/abs/2608.07545), [AHE 2604.25850](https://arxiv.org/abs/2604.25850), [JIT-Agent 2608.25593](https://arxiv.org/abs/2608.25593): sửa toàn harness, chấm bằng lượt chạy trọn.
 - Khác biệt của ta cần nêu: mỗi phòng thí nghiệm có **thước đo rẻ riêng cho chỗ đó** (bằng chứng tìm được; đáp án từ kết quả đã lưu; làm tiếp từ lượt đã lưu), nên một phiên thử được hàng chục bản mà không chạy trọn lượt nào.
 
+## I-84 (nháp, 2026-12-25): nối các phòng thí nghiệm thành một pipeline
+
+Hiện mỗi agent (công cụ I-76, khâu chốt I-77, khâu cuối I-83, bản đồ I-78, bước ghép I-82) chạy riêng và tôi là người chọn mở phòng nào. Bản nháp để pipeline tự làm hết, bắt đầu từ H0:
+
+1. Lượt train đầy đủ của harness đang có.
+2. Agent lập bản đồ (I-78) viết các mốc; code kiểm tra mốc và tính trần của từng chỗ mất điểm.
+3. Mở phòng thí nghiệm ở chỗ có trần cao nhất mà chưa mở; mỗi chỗ có dụng cụ đo rẻ riêng trên lượt đã lưu.
+4. Phần viết ra chỉ được giữ nếu hơn "không làm gì" trên các task agent không thấy; sau đó chạy lại lượt train với harness mới rồi lập bản đồ lại, vì chỗ mất điểm đã dời đi. Dừng khi không phòng nào có phần được giữ hoặc hết ngân sách.
+5. Bước ghép I-82, rồi một lần xác nhận trên task chưa dùng.
+
+Đối chứng cùng ngân sách: (a) một agent sửa cả harness, chỉ đo bằng lượt chạy đầy đủ; (b) chia đều ngân sách thay cho bản đồ; (c) không lập bản đồ lại. Chưa đăng ký, chờ kết quả phép thử đầu của I-78 và phản biện của Gemini. Không dùng số liệu test để chọn thiết kế.
