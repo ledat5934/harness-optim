@@ -1399,6 +1399,34 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - **Giới hạn:** ở 15 câu này công cụ gốc chỉ hiện đáp án ở 4 câu, nên cột thứ hai dựa trên rất ít câu. Bản `s2t9` giảm ở cả 4 câu đó. Đây là dấu hiệu, chưa phải kết luận.
 - **Dự đoán ghi trước I-80:** `s2t9` nhiều khả năng không tăng, có thể giảm tỉ lệ trả lời đúng trên test.
 
+### I-80, KẾT LUẬN (04:17 UTC 2026-12-25; đủ 300 lượt cho cả năm bản, phân tích đúng một lần)
+| Bản | Không khâu chốt | Có khâu chốt |
+|---|---|---|
+| H0, lượt của bảng chính | 23,7% | 27,3% |
+| DiffFork, lượt của bảng chính | 32,0% | 36,7% |
+| H0, chạy mới | 23,0% | 27,7% |
+| H0 + công cụ | 26,0% | 29,0% |
+| DiffFork sau bước tỉa (`current`) | 29,7% | 33,3% |
+| `current` + công cụ | 35,7% | 41,0% |
+| MR | 34,3% | 37,7% |
+
+| So sánh đăng ký (xếp theo p) | Chênh (khoảng 95%) | Câu hơn / kém | p một phía | Ngưỡng Holm | |
+|---|---|---|---|---|---|
+| `current` + công cụ + khâu chốt > `current` | +11,3 (+6,3 đến +16,7) | 29 / 4 | < 0,0001 | 0,0063 | **đạt** |
+| DiffFork + khâu chốt > DiffFork (bảng chính) | +4,7 (+2,0 đến +7,7) | 13 / 1 | 0,0008 | 0,0083 | **đạt** |
+| MR > `current` | +4,7 (+0,7 đến +8,7) | 19 / 5 | 0,0220 | 0,0125 | không đạt |
+| `current` + công cụ > `current` | +6,0 (+0,7 đến +11,7) | 21 / 10 | 0,0227 | 0,0250 | không đạt (phép trước đã trượt) |
+
+Mô tả, không phải kết luận: H0 + công cụ so với H0 +3,0 (−1,7 đến +8,0); H0 + công cụ + khâu chốt so với H0 +6,0 (+1,3 đến +11,0); `current` + khâu chốt so với `current` +3,7 (+1,3 đến +6,3); MR + khâu chốt so với `current` +8,0 (+3,7 đến +12,7).
+
+**Nói được gì.** Khâu chốt do agent viết làm tăng tỉ lệ đúng trên test. Bản ghép cả công cụ và khâu chốt hơn `current` 11,3 điểm. Riêng công cụ và riêng MR chưa đủ bằng chứng.
+
+**Chưa nói được gì.** Đây chưa phải kết quả của pipeline trọn vẹn:
+- Công cụ và khâu chốt là bản tạm, lấy khi phòng thí nghiệm chưa chạy xong bước chọn. Tôi chọn hướng tìm (công cụ, khâu cuối) và cách ghép; bước I-82 mới để pipeline tự ghép.
+- Bảy bản cùng được đo trên test, nên con số cao nhất (41,0%) lệch lên. Kết luận chính vẫn là phép xác nhận trên 300 câu khác.
+- Khâu chốt làm agent đoán nhiều hơn, và BrowseComp-Plus không phạt đoán sai. Khâu này thêm một lần gọi mô hình. B1–B3 không có quyền viết công cụ hay khâu cuối.
+- Nếu pipeline sau này chọn bản khác thì báo cáo cả hai. Không đưa số nào ở đây cho agent, không sửa hay dừng phòng thí nghiệm nào vì chúng.
+
 ## I-81 PHÒNG THÍ NGHIỆM TỰ BIẾT KHI ĐANG HỌC THUỘC (nháp 2026-12-24, chưa đăng ký, bàn với Gemini ở vòng 52)
 **Vấn đề.** Trong mọi phòng thí nghiệm (I-72, I-76, I-77), agent thử nhiều lần trên cùng một nhóm câu và nhìn điểm sau mỗi lần. Câu chưa thấy chỉ được dùng một lần, ở cuối, để loại. Tới lúc đó cả phiên có thể đã đi theo tín hiệu chỉ đúng với nhóm câu đã học.
 **Thay đổi ở pipeline** (không nói cho agent nên làm công cụ kiểu gì):
