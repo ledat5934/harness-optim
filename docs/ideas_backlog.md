@@ -1784,6 +1784,20 @@ Không dấu hiệu nào tách được lượt trượt khỏi lượt đúng. 
 - **Quy tắc quay lại, chỉ dựa vào đồng hồ, không dựa vào điểm:** phiên nào từng nhận câu trả lời do đồng hồ gây ra thì quay về ngay trước câu đó và chạy lại đúng lời gọi đó. Phiên 1 lùi một lượt trao đổi, phiên 4 lùi hai lượt; không mất lần đo nào. Phiên 2, 3 giữ nguyên. Bản trước khi lùi lưu ở `results/i89/browsecomp_plus/L/before_slot/`.
 - **I-76 không sửa lại:** phiên 1 của nó có 6 lần bị trả lại vì quá chậm, không biết bao nhiêu lần là oan; phiên 2, 3 không có lần nào. Phiên này đã đo 9/12 công cụ nên chạy tiếp, không quay lại. Khi so công cụ I-89 với công cụ I-76 phải nói điều này.
 
+### I-89, bước 1 xong (12:41 UTC 2026-12-25): 48/48 lần đo, 0,56 triệu token
+Số dưới đây là trên 35 câu mà các phiên được chấm điểm khi viết, nên bị lệch lên; bước 2 (45 câu chưa phiên nào thấy) mới quyết định bản đi tiếp.
+
+| | Lượt gặp bằng chứng | Đáp án có trong phần chữ được đọc | Có dựng chỉ mục mới |
+|---|---|---|---|
+| công cụ gốc | 46,1% | 26,1% | |
+| phiên 1, bản tốt nhất | 72,9% | 48,9% | 7/12 công cụ |
+| phiên 2, bản tốt nhất | 46,1% | 26,4% | 0/12 |
+| phiên 3, bản tốt nhất | 72,1% | 46,1% | 10/12 |
+| phiên 4, bản tốt nhất | 46,1% | 27,9% | 0/12 |
+
+- Hai phiên dùng quyền dựng chỉ mục đều lên ngang mức trần tôi đo tay (73,2% / 46,1–48,6%). Hai phiên không dùng quyền này gần như không hơn công cụ gốc. Con số trần và cách làm của tôi không có trong đề bài.
+- 2 trong 4 phiên bỏ qua hẳn quyền này, nên chỉ chạy một phiên thì dễ trượt. "Bản tốt nhất" ở bảng là bản có tổng hai cột cao nhất của phiên.
+
 ### I-91 ĐO TEST SỚM (người dùng yêu cầu; đăng ký 10:27 UTC 2026-12-25, khi I-89 mới có 4/48 lần đo và chưa bản nào được chọn)
 **Đổi gì.** Trước đây test chính thức chỉ đo sau các phép xác nhận. Giờ đo ngay khi bước chọn đã có bản thắng; các phép xác nhận vẫn chạy sau, luật không đổi.
 1. **BrowseComp-Plus** (`scripts/i91_test.py`): bản thắng ở bước 3 của I-89 được gắn vào H0 và vào harness của pipeline chính; mỗi bản 3 lượt × 100 câu test, cộng khâu chốt đã đóng băng ở I-80. So với các lượt I-80 đo ngày 24–25/12 (không đo lại). Nếu không công cụ nào hơn H0 ở bước 3, hoặc bản thắng trùng công cụ của I-80, thì không đo.
