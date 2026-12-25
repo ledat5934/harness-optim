@@ -140,7 +140,7 @@ class Forks:
             todo = {k: c for k, c in cases.items() if (h, k) not in self.have}
             if not todo:
                 break
-            for k, r in self.raw(src, todo, slot, workers):
+            for k, r in self.raw(src, todo, slot, workers if turn < 2 else 1):  # what the machine could not hold side by side runs alone
                 if r is None:
                     continue
                 c, m, err = cases[k], CL.closing(r), str(r.get("error") or "")
