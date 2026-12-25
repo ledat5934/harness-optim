@@ -33,7 +33,8 @@ J = R.J
 WS = Path(os.environ.get("I85_WS", C.ROOT / "results" / "i85"))
 SESSIONS, TRIALS, CODES = 3, int(os.environ.get("I85_TRIALS", "14")), int(os.environ.get("I85_CODES", "20"))
 BASE_ROLLS, ROLLS, AGAIN, SMOKE, SENT_BACK = 4, 2, 4, 3, 3   # AGAIN: trials of a session that get a second roll, after its last trial
-HOSTS = {1: "merged", 2: "H0", 3: "H0"}
+HOSTS = {1: "merged", 2: "H0", 3: "H0"}   # the harness a session's trials run in, if a gain in H0 carries over (`hosts`)
+CARRIES = 0.5
 STARTED = (1, 2)                 # sessions that are shown the best tool of I-76; the other one is shown the original only
 PER_SESSION, FIRST, KEPT, MORE = 2, 1, 3, 3    # finalists of a session / rolls of every arm / arms that go on / their extra rolls
 CONFIRM_ROLLS, ALPHA, REF, MORE_CALLS = 2, 0.025, "merged", "merged, more calls"
@@ -53,6 +54,27 @@ def started(bench):
     return (Path(json.loads(f.read_text())["root"]) / T.FILE).read_text(encoding="utf-8") if f.exists() else None
 
 
+def gains(v) -> dict:
+    """What the I-76 tool adds to a harness in the merge step's runs, without and with the last step, averaged: {"H0": ..., "current": ...}"""
+    g = lambda b: sum(U.solved(v[b + U.TOOL + x]) - U.solved(v[b + x]) for x in xs) / len(xs)
+    xs = [x for x in ("", U.STEP) if all(b + y + x in v for b in ("H0", U.REF) for y in ("", U.TOOL))]
+    return {b: g(b) for b in ("H0", U.REF)} if xs else {}
+
+
+def hosts(bench) -> dict:
+    """Fixed once, by the merge step's runs: if the tool found in H0 brings the main pipeline's harness less than CARRIES of what it brings H0, a
+    laboratory in H0 looks for the wrong thing and every session works in the merged harness."""
+    f = WS / bench / "hosts.json"
+    if not f.exists():
+        g = gains(U.verdicts(bench, U.WS / bench / "unseen.jsonl", U.parts(bench)[2], I.Meter(I.MODEL)))
+        same = not g or g[U.REF] >= CARRIES * g["H0"]
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"gains": g, "hosts": HOSTS if same else dict.fromkeys(HOSTS, "merged")}))
+    d = json.loads(f.read_text())
+    print(f"  the tool of I-76 adds {({k: round(x, 3) for k, x in d['gains'].items()}) or 'nothing that was measured'}; sessions work in {d['hosts']}", flush=True)
+    return {int(k): x for k, x in d["hosts"].items()}
+
+
 START = """The pipeline's search for tools that cannot call the model found this module (its `search` gets no `question`, `chat` or `chat_many`):
 ```python
 {code}```
@@ -67,8 +89,9 @@ class Lab(R.Lab):
         super().__init__(bench)
         self.roots, self.seen = self.d / "roots", {r["path"]: r["own"] for r in I.rows_of(self.d / "own.jsonl")}
         self.ids35 = sorted(self.D["fit"])
+        self.host = hosts(bench)
         self.hosts = {"H0": A.root_of(reader(bench), self.roots / "h0", C.H0_ROOT)}
-        if "merged" in HOSTS.values():
+        if "merged" in self.host.values():
             self.hosts["merged"] = merged(bench)
 
     def rows(self, name):
@@ -127,7 +150,7 @@ class Lab(R.Lab):
     def trial(self, s, i, code):
         S.live(code)  # prepared before the clock of a run starts; a module that cannot be is sent back
         name = self.name(s, i, code)
-        root = S.root_of(code, self.roots / name, self.hosts[HOSTS[s]])
+        root = S.root_of(code, self.roots / name, self.hosts[self.host[s]])
         first = random.Random(name).sample(self.ids35, SMOKE)
         rows = [r for r in self.roll(name, root, 0, first) if r["task"] in first]
         tried = {r["cand"] for r in I.rows_of(self.runs_f) if r["cand"].startswith(f"s{s}t{i}_")}
@@ -137,7 +160,7 @@ class Lab(R.Lab):
         return self.roll(name, root, 0, self.ids35)
 
     def one(self, s, base):
-        host = HOSTS[s]
+        host = self.host[s]
         b = S.measure(base[host])
 
         def run(code, i):
@@ -170,7 +193,7 @@ class Lab(R.Lab):
             got = list(ex.map(lambda s: self.one(s, base), range(1, SESSIONS + 1)))
         ts, final = [{**t, "id": f"s{s}t{t['i']}"} for s, d in enumerate(got, 1) for t in d], []
         for s in range(1, SESSIONS + 1):
-            b = S.measure(base[HOSTS[s]])["solved"]
+            b = S.measure(base[self.host[s]])["solved"]
             mine = [t for t in ts if t["id"].startswith(f"s{s}t") and "again" in t and t["again"]["solved"] > b]
             final += sorted(mine, key=lambda t: -t["again"]["solved"])[:PER_SESSION]
         for t in ts:

@@ -1687,3 +1687,28 @@ Mã: `baselines/b4_seeker.py`, `scripts/i85_run.py` (`base`, `lab`, `choose`, `c
 | s3t3 (bản đã đo ở I-80) | 19,3 | 36,0 | +5,2 |
 
 Nếu `s2t2` thắng, bản được xác nhận khác bản đã đo trên test; khi đó báo cáo cả hai như đã hẹn ở I-80.
+
+## I-85 AGENT TÌM KIẾM, ĐĂNG KÝ (05:1x UTC 2026-12-25, trước lượt chạy thật đầu tiên; thay các bản nháp ở trên khi có khác biệt)
+**Pipeline thêm gì.** Một agent viết chương trình đứng sau công cụ `search` của harness; chương trình đó được gọi mô hình. Đề bài chỉ nói giao diện, giới hạn và cách đo, không gợi ý cơ chế.
+
+**Giới hạn của phần được viết.** 8 lần gọi mô hình mỗi lần tìm, 60 mỗi lượt; trả tối đa 10.000 ký tự; tài liệu trả về phải có thật trong kho; lần gọi bị lỗi thì công cụ gốc trả lời thay.
+
+**Phòng thí nghiệm.** 3 phiên × 14 lần thử, mỗi lần thử là lượt chạy trọn trên 35 câu train đã dùng ở I-76, I-77; chạy thử trước trên 3 câu, bản lỗi được trả lại (tối đa 3 lần, không tính lần thử). Sau lần cuối, 4 bản tốt nhất mỗi phiên chạy thêm một lượt. Hai bản tốt nhất đã chạy hai lượt và hơn harness nền được đi tiếp. Phiên 1, 2 được xem công cụ của I-76, phiên 3 chỉ xem công cụ gốc. Khâu chốt cố định: bản I-77 tốt nhất trên 35 câu này.
+
+**Harness nền của các phiên, luật tính bằng mã (`i85_run.hosts`, chốt trước khi bước ghép I-82 chạy lượt nào).** Từ lượt chạy của bước ghép trên 45 câu chưa phiên nào thấy: công cụ I-76 thêm bao nhiêu cho H0 (a) và cho harness của pipeline chính (b), lấy trung bình có và không có khâu chốt.
+- b ≥ a/2: phiên 1 làm trong harness đã ghép, phiên 2 và 3 trong H0 (rẻ hơn khoảng 8 lần).
+- b < a/2: lợi ích đo ở H0 không mang sang được, cả ba phiên làm trong harness đã ghép.
+- I-76 không đưa ra công cụ nào: như trường hợp đầu.
+
+**Chọn.** Các bản đi tiếp được gắn vào harness đã ghép, trên 45 câu chưa phiên nào thấy: một lượt, 3 bản đầu và harness đã ghép thêm 3 lượt. Bản cao nhất thắng và phải hơn harness đã ghép. Đây là bước chọn thứ tư dùng 45 câu này (sau I-76, I-77, I-82), nên con số ở bước này không phải kết quả.
+
+**Xác nhận, 250 câu chưa dùng × 2 lượt, chạy xen kẽ:**
+1. Harness đã ghép + agent tìm kiếm > harness đã ghép (đảo dấu theo câu, một phía 0,025). Phân tích một lần khi đủ lượt.
+2. Chỉ khi (1) đạt: > harness đã ghép với giới hạn số bước nhân lên để được dùng chừng ấy lần gọi mô hình (0,025). Không đạt (2) thì chỉ được nói "tăng điểm", không được nói "hơn cách dùng thêm tính toán".
+3. Cả hai đạt: đo một lần trên test chính thức.
+
+**Câu xác nhận:** 150 trong 250 câu từng để dành cho phép xác nhận I-72, chưa chạy. Phòng thí nghiệm I-72 không thấy chúng, nên vẫn dùng được cho I-72 sau này; khi đó phải ghi là câu đã dùng cho một phép xác nhận khác.
+
+**Thứ tự chạy (chỉ đổi thứ tự):** ghép I-82 → xác nhận chung → I-85 → phần còn lại của I-72 (76 lượt test sớm, rồi phòng thí nghiệm). Lý do: I-72 tốn khoảng 4 triệu token mỗi lượt và chưa ai xem tỉ lệ đúng của nó, còn I-85 nhắm vào chỗ kẹt đã đo được ở I-87.
+
+**Phải nói khi báo cáo:** hướng "viết lại khâu tìm kiếm" do tôi chọn, chưa phải pipeline tự chọn (việc của I-78, I-84); có dùng nhãn train; B1–B3 không có quyền này; thêm lần gọi mô hình.

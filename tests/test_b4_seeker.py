@@ -267,3 +267,26 @@ def test_session_is_resumable(tmp_path):
     assert "does not count" in said[3] and said[4] == "no such run"
     p = json.loads((tmp_path / "s.json").read_text())["msgs"][0]["content"]
     assert "{" not in p.replace('{"docid"', "").replace('{"question"', "") and f"At most {S.CALLS} model calls" in p
+
+
+def test_the_host_of_the_sessions_follows_what_the_merge_step_measured(tmp_path, monkeypatch):
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import i85_run as X
+    runs = lambda p: {f"t{i}": [i < p] * 3 for i in range(20)}
+    v = {"H0": runs(4), "H0+tool": runs(8), "current": runs(6), "current+tool": runs(8)}
+    v |= {a + "+answer": x for a, x in v.items()}
+    assert X.gains(v) == pytest.approx({"H0": .2, "current": .1})
+    v["MR"] = runs(9)
+    monkeypatch.setattr(X, "WS", tmp_path)
+    monkeypatch.setattr(X.I, "Meter", lambda m: None)
+    monkeypatch.setattr(X.U, "parts", lambda b: ({}, None, None))
+    for name, cur, want in (("a", 8, {1: "merged", 2: "H0", 3: "H0"}), ("b", 7, dict.fromkeys((1, 2, 3), "merged"))):
+        w = v | {"current+tool": runs(cur), "current+tool+answer": runs(cur)}
+        monkeypatch.setattr(X.U, "verdicts", lambda *a: w)
+        assert X.hosts(name) == want
+        monkeypatch.setattr(X.U, "verdicts", lambda *a: 1 / 0)
+        assert X.hosts(name) == want  # fixed once
+    monkeypatch.setattr(X.U, "verdicts", lambda *a: {"H0": runs(4), "current": runs(6)})  # I-76 delivered no tool
+    assert X.gains({"H0": runs(4), "current": runs(6)}) == {} and X.hosts("c")[2] == "H0"
