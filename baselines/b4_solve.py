@@ -183,9 +183,9 @@ class Solve:
     prompt, tools, check, line, pick, chars = PROMPT, TOOLS, staticmethod(check), staticmethod(line), staticmethod(pick), 20000
 
 
-def notebook(leaders: list[dict], others: list[dict]) -> str:
+def notebook(leaders: list[dict], others: list[dict], how: str = "measured several times") -> str:
     """What the second round of sessions is told of the first."""
-    return ("\n## What earlier sessions found\nThe best programs so far, measured several times:\n"
+    return ("\n## What earlier sessions found\nThe best programs so far, " + how + ":\n"
             + "\n".join(f"### {t['name']}\n{t['idea']}\nMeasured: {line(t['stats'])}\n```python\n{t['code']}\n```" for t in leaders)
             + "\nThe other trials (one measurement each):\n"
             + "\n".join(f"- {t['name']}: {t['idea'][:300]} -> solved {t['stats']['success']:.0%}, milestone "

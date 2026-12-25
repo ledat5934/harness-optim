@@ -2,7 +2,8 @@
 again, now from the harness that has the new tool, instead of keeping a loop that was improved for the old one. Rules: docs/ideas_backlog.md.
 
   python scripts/i92_run.py base BENCH      complete runs of the starting point (H0 with the tool the pipeline found, I-89) on the 35 laboratory questions
-  python scripts/i92_run.py lab BENCH       independent sessions of the laboratory of I-72; a trial is one complete run per laboratory question
+  python scripts/i92_run.py lab BENCH       independent sessions of the laboratory of I-72, then sessions that read the notes of the first ones;
+                                            a trial is one complete run per laboratory question
   python scripts/i92_run.py choose BENCH    the best program of each session against the starting point on the 45 questions no session saw -> final.json;
                                             the merge step (I-82) takes it as one more base
 env: I92_WS (default results/i92), I69_WORKERS (per session). Task ids and texts are never printed.
@@ -22,9 +23,10 @@ import i82_merge as U  # noqa: E402
 
 I, J, S, G, P, C, R, T = W.I, W.J, W.S, W.G, W.P, W.C, U.R, U.T
 WS = Path(os.environ.get("I92_WS", C.ROOT / "results" / "i92"))
-SESSIONS, W.TRIALS = 4, int(os.environ.get("I92_TRIALS", "10"))
-ALLOW = float(os.environ.get("I92_TOKENS", "40e6"))  # the capacity of one session: a physical limit, no program is judged by it
-BASE_ROLLS, ROLLS, BASE = 3, 3, "H0" + U.TOOL
+FREE, READERS, W.TRIALS = 4, 2, int(os.environ.get("I92_TRIALS", "7"))  # sessions that know nothing of each other / that read their notes
+SESSIONS = FREE + READERS
+ALLOW = float(os.environ.get("I92_TOKENS", "30e6"))  # the capacity of one session: a physical limit, no program is judged by it
+BASE_ROLLS, ROLLS, KEPT, BASE = 3, 3, 3, "H0" + U.TOOL
 CAPACITY = """The capacity of the laboratory is {m:.0f} million tokens for all trials of this session together. It is a limit, not a goal: programs are
 compared by the share of solved tasks only. Every result says what is left. A program that needs more for a full trial than what is left is sent
 back after its first check.
@@ -87,12 +89,24 @@ class Lap(W.Whole):
 
     def lab(self):
         with contextlib.redirect_stdout(self.log):  # once for all threads: episode lines hold task ids
-            ts = self.sessions(range(1, SESSIONS + 1), CAPACITY.format(m=ALLOW / 1e6))
+            room = CAPACITY.format(m=ALLOW / 1e6)
+            ts = self.sessions(range(1, FREE + 1), room)
+            f = self.d / "notebook.md"
+            if not f.exists():  # fixed once: a resumed session must continue the conversation it began
+                f.write_text(notes(ts, len(self.ids)), encoding="utf-8")
+            ts = ts + self.sessions(range(FREE + 1, SESSIONS + 1), f.read_text(encoding="utf-8") + room)
         (self.d / "lab.json").write_text(json.dumps({"all": ts}, ensure_ascii=False, indent=1))
         base = I.acc(self.h0)
         for t in ts:
             print(f"  s{t['s']}t{t['i']} {t['name'][:60]}: {S.line({k: v for k, v in t['stats'].items() if k != 'left'})}", flush=True)
         print(f"DONE lab, {len(ts)} trials, the starting point solves {base:.1%}, tokens {self.client.used}", flush=True)
+
+
+def notes(ts, n) -> str:
+    """The best program of each free session with its code, the other trials in one line each; numbers as the sessions saw them."""
+    best = finalists(ts, n)
+    show = [{**t, "stats": {k: v for k, v in t["stats"].items() if k != "left"}} for t in best]
+    return S.notebook(show, [t for t in ts if t not in best], "measured once")
 
 
 def finalists(ts, n) -> list[dict]:
@@ -118,15 +132,17 @@ def choose(bench):
     client, d = I.Meter(I.MODEL), WS / bench / "L"
     final = finalists(json.loads((d / "lab.json").read_text())["all"], len(fit_ids()))
     arms = {BASE: start(bench)} | {f"s{t['s']}t{t['i']}{U.TOOL}": d / "roots" / f"s{t['s']}t{t['i']}" for t in final}
-    U.rolls(bench, split, ids, arms, range(ROLLS), d / "unseen.jsonl", "i92u", client)
-    rows = list(U.M.clean(I.rows_of(d / "unseen.jsonl")).values())
-    rs = {a: [r for r in rows if r["method"] == a] for a in arms}
+    out = d / "unseen.jsonl"
+    rs = lambda a, ks: [r for r in U.M.clean(I.rows_of(out)).values() if r["method"] == a and r["k"] in ks]
+    U.rolls(bench, split, ids, arms, range(1), out, "i92u", client)
+    lead = sorted((a for a in arms if a != BASE), key=lambda a: -round(I.acc(rs(a, (0,))), 9))[:KEPT]  # by the first roll alone: a restart keeps them
+    U.rolls(bench, split, ids, {a: arms[a] for a in (BASE, *lead)}, range(1, ROLLS), out, "i92u", client)
     for a in arms:
-        print(f"  {a}: {I.stats(rs[a])}", flush=True)
-    win = max(arms, key=lambda a: round(I.acc(rs[a]), 9))  # the starting point comes first, so it wins a tie
+        print(f"  {a}: {I.stats(rs(a, range(ROLLS)))}", flush=True)
+    win = max((BASE, *lead), key=lambda a: round(I.acc(rs(a, range(ROLLS))), 9))  # the starting point comes first, so it wins a tie
     if win == BASE:
         return print(f"DONE choose: no program beats the starting point, tokens {client.used}", flush=True)
-    (d / "final.json").write_text(json.dumps({"root": str(arms[win]), "id": win.removesuffix(U.TOOL), "unseen": I.stats(rs[win]), "start": I.stats(rs[BASE])}))
+    (d / "final.json").write_text(json.dumps({"root": str(arms[win]), "id": win.removesuffix(U.TOOL), "unseen": I.stats(rs(win, range(ROLLS))), "start": I.stats(rs(BASE, range(ROLLS)))}))
     print(f"DONE choose, winner {win.removesuffix(U.TOOL)}, tokens {client.used}", flush=True)
 
 

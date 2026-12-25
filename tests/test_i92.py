@@ -80,3 +80,44 @@ def test_the_merge_step_takes_the_second_lap_only_with_the_tool(L, monkeypatch, 
     monkeypatch.setattr(U.T, "root_of", lambda src, dest, parent: dest)
     arms = U.arms_of("b", {"H0": tmp_path, U.LAP: tmp_path / "lap"}, "tool")
     assert set(arms) == {"H0", "H0+tool", U.LAP + "+tool"}
+
+
+def test_the_readers_get_the_best_program_of_each_session_and_the_names_of_the_others(L):
+    stats = {"runs": 35, "reached": .5, "if_reached": .5, "if_not": 0, "curve": {}, "actions": 4, "calls": 5, "errors": 0, "tokens": 9000, "left": 1e6}
+    t = lambda s, i, ok: {"s": s, "i": i, "name": f"p{s}{i}", "idea": f"idea {s}{i}", "code": f"CODE{s}{i}", "stats": {**stats, "success": ok}}
+    ts = [t(1, 1, .4), t(1, 2, .5), t(2, 1, .3)]
+    x = L.notes(ts, 35)
+    assert "CODE12" in x and "CODE21" in x and "CODE11" not in x and "p11: idea 11 -> solved 40%" in x
+    assert "measured once" in x and "left for this session" not in x and "left" in ts[0]["stats"]
+
+
+def test_choose_gives_more_rolls_to_the_leaders_of_the_first_and_a_tie_to_the_starting_point(L, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(L, "WS", tmp_path)
+    d = tmp_path / "b" / "L"
+    d.mkdir(parents=True)
+    ts = [{"s": s, "i": 1, "stats": {"runs": 35, "success": .5, "reached": .5}} for s in range(1, 7)]
+    (d / "lab.json").write_text(json.dumps({"all": ts}))
+    for name, x in (("fit_ids", lambda: range(35)), ("start", lambda b: tmp_path)):
+        monkeypatch.setattr(L, name, x)
+    monkeypatch.setattr(L.C, "protocol_tasks", lambda *a: {"train": ("s", [])})
+    monkeypatch.setattr(L.R, "unseen_ids", lambda b: list("abcdefghij"))
+    monkeypatch.setattr(L.I, "Meter", lambda m: types.SimpleNamespace(used=0))
+    monkeypatch.setattr(L.I, "stats", lambda rs: len(rs))
+    monkeypatch.setattr(L.U.M, "clean", lambda rows: {(r["method"], r["k"], r["task_id"]): r for r in rows})
+    good = {L.BASE: 3, "s1t1+tool": 1, "s2t1+tool": 5, "s3t1+tool": 4, "s4t1+tool": 2, "s5t1+tool": 6, "s6t1+tool": 0}
+
+    def rolls(bench, split, ids, arms, ks, out, tag, client):
+        with open(out, "a") as f:
+            for k in ks:
+                for a in arms:
+                    for j, t in enumerate(ids):
+                        f.write(json.dumps({"method": a, "k": k, "task_id": t, "success": j < good[a]}) + "\n")
+    monkeypatch.setattr(L.U, "rolls", rolls)
+    L.choose("b")
+    out = capsys.readouterr().out
+    assert json.loads((d / "final.json").read_text())["id"] == "s5t1"
+    assert [out.split(f"{a}: ")[1].split()[0] for a in ("s2t1+tool", "s4t1+tool", L.BASE)] == ["30", "10", "30"]
+    (d / "unseen.jsonl").unlink()
+    good.update({a: 3 for a in good})
+    L.choose("b")
+    assert "no program beats the starting point" in capsys.readouterr().out

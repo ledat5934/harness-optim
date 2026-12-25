@@ -1948,6 +1948,34 @@ Trung bình 4 lần tìm trên 25 lần được phép. 24/45 câu đúng ít nh
 - Một lượt dùng trung vị 4 lần gọi công cụ, 90% số lượt không quá 6, trần là 25. Tức là phần dư địa này nằm trong trần sẵn có của benchmark, và `solve` của I-92 đủ quyền để lấy nó. Vì vậy **không mở I-87 riêng**; I-92 là phép thử của chính phần dư địa này. Số trong bảng không được đưa vào đề bài.
 - 122/270 lượt không gặp tài liệu bằng chứng nào. Trong các lượt đó, tài liệu bằng chứng nằm trong 10 kết quả đầu của ít nhất một câu truy vấn ở 25% số lượt, trong 50 kết quả đầu ở 57%, trong 300 ở 89% (công cụ hiện chỉ trả 5). Nên cả hai phía còn chỗ: câu truy vấn khác đi (I-92) và xếp hạng sâu hơn (I-85).
 
+### I-92, SỬA THIẾT KẾ TRƯỚC LƯỢT CHẠY ĐẦU TIÊN (20:2x UTC 2026-12-25; `results/i92` còn trống)
+**Chia lượt trong phiên có quan trọng không?** Mô phỏng (`scripts/i92_sim.py`, tỉ lệ đúng từng câu lấy từ lượt đã lưu của điểm xuất phát, chương trình giả): chạy lại các bản đầu, cho nhiều bản hơn vào vòng chọn, hay thêm lần thử chỉ thay đổi mức tăng thật khoảng 0,5 đến 2 điểm. Mức tăng phụ thuộc chủ yếu vào việc các bản được đề xuất khác nhau đến đâu.
+
+**Chênh lệch nằm ở đâu?** Điểm từng lần thử của năm phòng đã chạy (thước đo riêng của từng phòng, train):
+
+| Phòng | Bản tốt nhất của từng phiên | Một phiên dài so với hai phiên dài một nửa (trung bình bản tốt nhất) |
+|---|---|---|
+| I-76, công cụ | 48 / 45 / 47 | 46,5 và 46,4 |
+| I-89, công cụ và chỉ mục | 61 / 36 / 59 / 37 | 48,3 và 48,2 |
+| I-77, khâu chốt | 29 / 31 / 34 | 31,4 và 33,1 |
+| I-71, nửa đầu lượt làm bài | 19 / 23 / 21 | 21,3 và 22,7 |
+| I-72, trọn vòng lặp (mới 3, 8, 11 lần thử) | 10 / 40 / 32 | chưa đủ để so |
+
+Sau một bước nhảy, phiên chỉ chỉnh nhỏ. Có tìm ra ý quyết định hay không là chuyện giữa các phiên. Ở bốn phòng so được, hai phiên dài một nửa ngang (−0,1 điểm, hai phòng) hoặc hơn (+1,4 và +1,7 điểm) một phiên dài.
+
+**Sửa:**
+1. 4 phiên không biết gì về nhau × 7 lần thử, rồi 2 phiên được đọc sổ ghi: mã và số đo của bản tốt nhất mỗi phiên đầu, tên và số đo của các bản còn lại. Tổng 42 lần thử (cũ: 4 × 10). Sổ ghi do mã lập từ lời của chính các agent, tôi không viết gì thêm.
+2. Sức chứa 30 triệu token mỗi phiên, tổng 180 triệu (cũ: 4 × 40).
+3. `choose`: bản tốt nhất của cả 6 phiên và điểm xuất phát chạy một lượt trên 45 câu chưa thấy; 3 bản đầu và điểm xuất phát chạy thêm 2 lượt. Chọn trên 3 lượt, hoà thì giữ điểm xuất phát.
+
+Phép so đăng ký, đối chứng và ràng buộc khác của I-92 giữ nguyên. Đối chứng "cùng cách tìm" dùng đúng thiết kế mới này.
+**Báo thêm, chỉ mô tả:** hai phiên đọc sổ ghi có hơn bốn phiên đầu trên câu chưa thấy không. Sáu phiên là quá ít để kết luận.
+
+**Vòng 62 với Gemini.** Nhận: nhiều phiên ngắn trước. Bỏ hai ý của tôi:
+- *Agent phân hướng* (một agent viết danh sách hướng rồi phát cho từng phiên): nó có cùng điểm mù với các phiên, nên có thể kéo cả lô vào hướng yếu.
+- *Khởi động lại khi đứng yên*: thước đo của phòng này nhiễu khoảng ±6 điểm, nên một lần may ở đầu phiên sẽ giết phiên đang tốt.
+Không nhận: bắt phiên sau phải dùng một phần giao diện chưa ai dùng; đó là luật thêm mà chưa có số đo nào ủng hộ. Phép so "có và không có sổ ghi" trên phòng công cụ cần khoảng 10 phiên mỗi bên mới có ý nghĩa thống kê; để sau, khi máy và hạn mức rảnh.
+
 ### I-91, thêm một phép đo: BẢN DO BƯỚC GHÉP GIAO RA (đăng ký 19:4x UTC 2026-12-25; bước ghép I-82 và I-92 chưa chạy lượt nào)
 **Vì sao.** Các bản đã đo trên test ở I-80, I-91 do tôi chỉ định cách ghép. Bản do bước ghép của pipeline chọn (trên 45 câu chưa thấy) mới là kết quả của pipeline trọn vẹn. Luật cũ của I-82 chỉ đo test sau phép xác nhận chung; người dùng cần số trên test sớm, nên đo ngay khi bước ghép xong.
 **Cách làm** (`scripts/i91_test.py merged`): đóng băng bản đó, chạy 100 câu test × 3 lượt, một lần duy nhất. Nếu nó trùng một bản đã có đủ lượt thì dùng lại lượt đó, không chạy lại.
