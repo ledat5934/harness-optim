@@ -1517,3 +1517,10 @@ Hiện mỗi agent (công cụ I-76, khâu chốt I-77, khâu cuối I-83, bản
 5. Bước ghép I-82, rồi một lần xác nhận trên task chưa dùng.
 
 Đối chứng cùng ngân sách: (a) một agent sửa cả harness, chỉ đo bằng lượt chạy đầy đủ; (b) chia đều ngân sách thay cho bản đồ; (c) không lập bản đồ lại. Chưa đăng ký, chờ kết quả phép thử đầu của I-78 và phản biện của Gemini. Không dùng số liệu test để chọn thiết kế.
+
+**Công trình gần I-84 (đã đọc tóm tắt trên arXiv 2026-12-25):**
+- HarnessEvo (2609.02889): chia harness thành bốn ô chữ, đo từng ô bằng thêm-một và bớt-một, thấy giá trị nằm ở một ô; chia đều ngân sách làm mọi ô đứng yên, dồn vào ô đó thì tăng. Vậy "tìm chỗ có giá trị rồi dồn ngân sách" không còn mới. Khác: họ phải tối ưu từng ô mới biết ô nào có giá trị, chỉ sửa chữ, một mô hình 7B; I-84 đoán chỗ từ lượt đã lưu trước khi mở phòng và sửa cả công cụ lẫn chương trình.
+- Optimas (2507.03041): mỗi thành phần có một điểm thưởng cục bộ được chỉnh cho khớp với kết quả chung. Gần với "mỗi chỗ một dụng cụ đo". Khác: dụng cụ của I-77 và I-83 là chính kết quả cuối, không phải điểm thưởng học được; riêng I-76 dùng số đo gián tiếp nên phải kiểm tra nó có khớp kết quả cuối không.
+- Harness-Delta Attribution (2610.22466): trung bình 54% mức tăng trên tập tìm kiếm là khớp quá mức và 14% là do tính toán thêm lúc chạy. BiPA (2610.37201): mức tăng trên tập nhỏ biến mất ở test. Vậy cần thêm **đối chứng cùng lượng tính toán**: khâu cuối do agent viết phải hơn một lời gọi đọc lại đơn giản, hoặc hơn việc cho harness gốc thêm chừng ấy lời gọi. Đối chứng chỉ để đo, không vào harness nào.
+- HarnessPro (2610.26770), HarnessDev (2609.01437): cả harness, không chia chỗ; HarnessDev thấy tiến hoá harness không ổn định và chỉ chuyển một phần sang task mới.
+
