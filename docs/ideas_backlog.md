@@ -1485,6 +1485,8 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - AppWorld: lệnh `test` dùng 5 lượt test đã lưu (495 lượt, 83,8%) và chỉ chạy sau khi có kết luận của bước xác nhận.
 - **Dựng lại đủ (21:38 UTC):** 149 lượt train, dùng được 140 lượt của 31 task, trong đó 74 lượt trượt. Trong 9 lượt bị bỏ, 7 lượt do hết ổ đĩa (bài ghi ra hơn 2 GB) và 2 lượt máy thật cho điểm khác. 94% kết quả lệnh giống hệt lượt cũ.
 - **Thêm 5 task (00:36 UTC 2026-12-25, vẫn trước phiên agent đầu tiên):** tải được thêm image nên vật liệu là 37 trong 38 task train: 174 lượt, dùng được 165 lượt của 36 task, 92 lượt trượt. Bỏ 9 lượt: 7 do hết ổ đĩa, 2 do điểm khác.
+- **Sửa trước phiên đầu tiên (01:15 UTC 2026-12-25):** thời gian chờ hạn mức bên trong `chat_many` không được trừ khỏi đồng hồ của task TB2, nên một lần hết hạn mức sẽ làm lượt chạy bị tính là hết giờ. Đã sửa (`llm.pooled`) và có test.
+- **Thứ tự chạy vì hạn mức tuần (không đổi luật):** MR còn 76 lượt (khoảng 5% hạn mức tuần), I-77 chọn và xác nhận (khoảng 10%), rồi mới đến I-78 và I-83.
 - **Giả dược trên TB2 (22:13 UTC):** 0/54 lượt đổi kết quả, 32 phút với 2 lượt chạy cùng lúc. Máy thật không tự gây nhiễu trên các lượt đã chọn. Một phòng thí nghiệm 24 lần thử sẽ mất khoảng 8–9 giờ riêng phần dựng lại.
 
 **Công trình gần nhất với I-83 (đã đọc tóm tắt gốc 21:40 UTC).**
