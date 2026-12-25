@@ -21,7 +21,6 @@ import os
 import queue
 import random
 import re
-import shutil
 import subprocess
 import sys
 import threading
@@ -53,7 +52,7 @@ TB2 = C.ROOT / "results/tb2mid"
 MAIN = {"appworld": (MED / "runs/b4v8i/appworld/final.json", MED / "b4v8i_appworld.jsonl"),
         "terminal_bench2": (TB2 / "runs/b4tb2v8/terminal_bench2/final.json", TB2 / "b4tb2v8_terminal_bench2.jsonl")}
 CFG = collections.defaultdict(lambda: C.MEDIUM, terminal_bench2=C.TB2MID)
-KEEP_MB, KEEP_FROM_S, KEEP_FREE_MB = 200, 20, float(os.environ.get("I83_KEEP_FREE_MB", "1500"))  # largest state, shortest run and disk space for `keep`
+KEEP_MB, KEEP_FROM_S, KEEP_ALL_MB = 200, 20, float(os.environ.get("I83_KEEP_ALL_MB", "900"))  # largest state, shortest run and all states together, for `keep`
 BY_HAND = "end_giveup"  # runs of a harness with a rule written by a person (v13) are not material for the pipeline
 _lock = threading.Lock()
 SEATS = threading.BoundedSemaphore(int(os.environ.get("I83_SEATS", "6")))  # runs of all sessions at the same time (AppWorld: 0.7 GB of memory each; TB2: disk)
@@ -263,10 +262,9 @@ class Lab:
         first = {k for s in self.sets.values() for k in s}
 
         def one(k):
-            if shutil.disk_usage(self.d).free / 1e6 < KEEP_FREE_MB:
-                return
+            room = KEEP_ALL_MB - sum(r["mb"] for r in I.rows_of(out) if not r["why"])
             c, tag = self.pool[k], f"hxkept:{hashlib.sha1(k.encode()).hexdigest()[:16]}"
-            h, name = CL.Keep(k, tag, KEEP_MB), f"i83keep_{tag[7:]}"
+            h, name = CL.Keep(k, tag, min(KEEP_MB, room)), f"i83keep_{tag[7:]}"
             with SEATS:
                 r = A.run_episode(c["task"], h, self.client, split=self.split, run_tag=name)
                 if not h.why and (r.error or bool(r.success) != c["ok"]):
@@ -282,7 +280,7 @@ class Lab:
             if LOST.search(str(r.error)):
                 return
             with _lock, open(out, "a") as f:
-                f.write(json.dumps({"key": k, "image": tag, "why": h.why, "wall": wall.get(k), "path": r.trajectory_path, "ended": [bool(s["ended"]) for s in getattr(h, "steps", [])]}) + "\n")
+                f.write(json.dumps({"key": k, "image": tag, "why": h.why, "mb": h.mb, "wall": wall.get(k), "path": r.trajectory_path, "ended": [bool(s["ended"]) for s in getattr(h, "steps", [])]}) + "\n")
         todo = sorted((k for k in self.pool if k not in known and wall.get(k, 0) >= KEEP_FROM_S), key=lambda k: (k not in first, -wall[k]))
         with ThreadPoolExecutor(int(os.environ.get("I83_SEATS", "3"))) as ex:
             list(ex.map(one, todo))

@@ -304,21 +304,22 @@ class TB2Env:
         """Did the time limit refuse this call of a stored run? Then it is not executed when the run is brought back."""
         return str(observation).startswith("[agent time limit of ")
 
-    def freeze(self, tag: str, most_mb: float) -> str:
-        """Keep the container's files as image `tag`. '' or why this would not be the whole state or is too large."""
+    def freeze(self, tag: str, most_mb: float) -> tuple[str, float]:
+        """Keep the container's files as image `tag`: ('' or why this would not be the whole state or is too large, its size in MB)."""
         p = _docker("inspect", "-s", "--format", "{{.SizeRw}} {{range .Mounts}}{{.Type}} {{end}}", self.name, timeout=300)
         if p.returncode != 0:
-            return "no container"
+            return "no container", 0
         size, *mounts = p.stdout.split()
+        mb = int(size) / 1e6
         if "volume" in mounts:
-            return "a volume"
+            return "a volume", mb
         alive = [x for x in _docker("top", self.name, "-eo", "pid,stat,args", timeout=60).stdout.splitlines()[1:]
                  if x.split()[1][0] != "Z" and "sleep infinity" not in x]
         if alive:
-            return "processes are running"
-        if int(size) / 1e6 > most_mb:
-            return "too large"
-        return "" if _docker("commit", self.name, tag, timeout=600).returncode == 0 else "not kept"
+            return "processes are running", mb
+        if mb > most_mb:
+            return "too large", mb
+        return "" if _docker("commit", self.name, tag, timeout=600).returncode == 0 else "not kept", mb
 
     def step(self, tool: str, args: dict) -> StepResult:
         elapsed = self.elapsed()

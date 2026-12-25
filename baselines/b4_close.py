@@ -198,10 +198,10 @@ class Keep(Reopen):
 
     def __init__(self, path, tag, most_mb):
         super().__init__(path, None)
-        self.tag, self.most_mb, self.why = tag, most_mb, "not reached"
+        self.tag, self.most_mb, self.why, self.mb = tag, most_mb, "not reached", 0
 
     def at_the_end(self, env):
-        self.why = env.freeze(self.tag, self.most_mb)
+        self.why, self.mb = env.freeze(self.tag, self.most_mb)
 
 
 def closing(r: dict) -> dict:
