@@ -220,6 +220,8 @@ def _load(src, w, cache=None):
             for x in made:
                 os.utime(x)
             return ns, data, w.run(PREPARE_S, 0, lambda: exec(compile(src, "search_agent", "exec"), ns))[1]
+    if f:
+        f.unlink(missing_ok=True)  # until the new indexes are complete nobody may take a part of them for the whole
     w.corpus.index = w.index
     data, err, _ = w.run(T.INDEX_S if T.builds(src) else PREPARE_S, 0,
                          lambda: (exec(compile(src, "search_agent", "exec"), ns), ns["prepare"](w.corpus) if "prepare" in ns else None)[1])

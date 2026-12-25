@@ -234,3 +234,39 @@ sleep 60
             T.Proc(T.BASE)
         assert not isinstance(e.value, T.Dead)
     assert len((tmp_path / "starts").read_text().split()) == min(hangs + 1, 5)
+
+
+def test_an_index_removed_for_room_is_built_again_and_never_used_in_part(tmp_path, monkeypatch):
+    built, broken = [], [False]
+
+    def indexer(folder):
+        def index(items):
+            p = tmp_path / f"x{len(built)}_ix0"
+            p.mkdir()
+            index.made.append(p)
+            built.append(p)
+            if broken[0]:
+                raise MemoryError("heap")
+            return str(p)
+        index.made, index.n = [], [1]
+        return index
+    monkeypatch.setattr(T, "indexer", indexer)
+    src = '''def prepare(corpus):
+    return corpus.index([("a", "text")])
+
+def search(query, state, corpus, data):
+    return []
+'''
+    f = tmp_path / "x.pkl"
+    corpus = T.Corpus(CORPUS.rank, CORPUS.text, CORPUS.ids)
+    assert not T.stored(None) and not T.stored(f)
+    T.Tool(src, corpus, f)
+    assert T.stored(f) and T.Tool(src, corpus, f).data == str(built[0]) and len(built) == 1
+    built[0].rmdir()
+    assert not T.stored(f)  # so the process that builds it again gets the large heap
+    broken[0] = True
+    with pytest.raises(MemoryError):
+        T.Tool(src, corpus, f)
+    assert not built[1].exists() and not f.exists()
+    broken[0] = False
+    assert T.Tool(src, corpus, f).data == str(built[2]) and T.stored(f)

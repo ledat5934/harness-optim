@@ -1804,6 +1804,12 @@ Số dưới đây là trên 35 câu mà các phiên được chấm điểm khi
 - Công cụ đang dựng dở được dựng lại từ đầu; không điểm nào của nó đã bị ghi.
 - **Hai công cụ I-76 (s1t6, s1t7) được đo lại.** Chúng bị ghi "trung bình hơn 3 giây mỗi lần tìm" ở lần chấm 06:0x, khi 8 tiến trình tranh 4 nhân. Quy tắc giống lần sửa đồng hồ: chỉ đo lại những gì do đồng hồ gây ra, không nhìn điểm. Bản cũ: `rank_scores_before_slot.json`.
 
+**Bổ sung (15:0x UTC): gốc rễ của lỗi trên.**
+- Khi một chỉ mục bị dọn để lấy chỗ, tệp ghi nhớ của nó vẫn còn. Tiến trình dựng lại vì thế tưởng chỉ mục còn, không xin bộ nhớ 3 GB mà dùng 1 GB, rồi hết bộ nhớ: lần đầu treo, lần sau báo lỗi. Lần báo lỗi để lại một chỉ mục dở dang, và công cụ kế tiếp dùng luôn nó.
+- Hai điểm sai đã bị ghi ở bước 2: s1t7 ("hỏng") và s1t8 (chỉ mục dở dang). Cả hai bị xoá và đo lại; bản cũ ở `rank_scores_before_fix.json`. Bốn điểm khác của bước 2 thuộc công cụ không dựng chỉ mục, giữ nguyên. Mọi chỉ mục được dựng lại từ đầu.
+- **Bước 1 không bị ảnh hưởng theo những gì kiểm tra được:** không phiên nào nhận lỗi bộ nhớ, và cùng một chỉ mục được dùng ở nhiều lần đo của phiên 3 vẫn cho đúng cùng điểm.
+- Sửa ở `b4_tool`, `b4_seeker` (I-85), có kiểm thử: chỉ mục thiếu thì được dựng lại với đủ bộ nhớ; dựng hỏng thì xoá phần dở dang.
+
 ### I-91 ĐO TEST SỚM (người dùng yêu cầu; đăng ký 10:27 UTC 2026-12-25, khi I-89 mới có 4/48 lần đo và chưa bản nào được chọn)
 **Đổi gì.** Trước đây test chính thức chỉ đo sau các phép xác nhận. Giờ đo ngay khi bước chọn đã có bản thắng; các phép xác nhận vẫn chạy sau, luật không đổi.
 1. **BrowseComp-Plus** (`scripts/i91_test.py`): bản thắng ở bước 3 của I-89 được gắn vào H0 và vào harness của pipeline chính; mỗi bản 3 lượt × 100 câu test, cộng khâu chốt đã đóng băng ở I-80. So với các lượt I-80 đo ngày 24–25/12 (không đo lại). Nếu không công cụ nào hơn H0 ở bước 3, hoặc bản thắng trùng công cụ của I-80, thì không đo.

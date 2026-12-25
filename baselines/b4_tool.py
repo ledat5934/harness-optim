@@ -264,6 +264,12 @@ def cache_of(src) -> Path:
     return DATA / f"{hashlib.sha256((prepared_by(src) if builds(src) else src).encode()).hexdigest()[:16]}.pkl"
 
 
+def stored(cache) -> bool:
+    """Is what a tool prepared still there, with every index it needs? `make_room` removes indexes and leaves the rest."""
+    f = cache and cache.with_suffix(".ix")
+    return bool(cache) and cache.exists() and all(Path(x).exists() for x in (json.loads(f.read_text()) if f.exists() else []))
+
+
 @contextlib.contextmanager
 def alone(needed=True):
     """One big `prepare` at a time on this machine."""
@@ -376,10 +382,15 @@ class Tool:
         self.corpus, self.state, self.data, self.most = corpus, {}, None, results(src)
         if "prepare" in self.ns and not (cache and self._load(cache)):
             corpus.index = index = indexer(cache.with_suffix("") if cache else DATA / f"run{os.getpid()}")
+            if cache:
+                cache.unlink(missing_ok=True)  # until the new index is complete nobody may take a part of it for the whole
             try:
                 self.data = _limited(INDEX_S if builds(src) else PREPARE_S, self.ns["prepare"], corpus)
-            finally:
                 self.made = {"n": index.n[0], "mb": round(sum(map(size_mb, index.made)), 1)}
+            except BaseException:
+                for x in index.made:
+                    shutil.rmtree(x, ignore_errors=True)
+                raise
             if cache:
                 try:
                     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -393,12 +404,10 @@ class Tool:
 
     def _load(self, cache) -> bool:
         """An index may have been removed for room: then everything is prepared again."""
-        if not cache.exists():
+        if not stored(cache):
             return False
         f = cache.with_suffix(".ix")
         for x in json.loads(f.read_text()) if f.exists() else []:
-            if not Path(x).exists():
-                return False
             os.utime(x)
         self.data = pickle.loads(cache.read_bytes())
         return True
@@ -435,7 +444,7 @@ def main():
     job = json.loads(sys.stdin.readline())
     big = builds(job.get("code") or job["src"])
     cache = job.get("cache") and Path(job["cache"])
-    if big and not (cache and cache.exists()):
+    if big and not stored(cache):
         os.environ["BCP_JVM_HEAP"] = "3g"
     corpus = bcp_corpus(job.get("part") or 0)
     corpus.rank("start", 1)
@@ -456,7 +465,7 @@ def main():
         return say({"text": (t[:9000] + ("\n[cut]" if len(t) > 9000 else "") + err)[:10000]})
     t0 = time.time()
     try:
-        with alone(big and not job.get("part") and not (cache and cache.exists())), slot():
+        with alone(big and not job.get("part") and not stored(cache)), slot():
             t0 = time.time()
             tool = Tool(job["src"], corpus, cache)
     except Exception as e:
