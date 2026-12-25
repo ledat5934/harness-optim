@@ -86,8 +86,7 @@ def unseen_queries(bench):
 
 
 def rank(bench):
-    """The two tools of each session that show an evidence document in most runs on questions no session saw, if more often than the original tool.
-    The other score (the reference answer is in the shown text) is printed and not used: on hidden questions it did not agree with the seen ones."""
+    """Every measured tool on stored queries of questions no session saw; `finalists` go on to complete runs."""
     d = WS / bench / "L"
     runs, D = unseen_queries(bench)
     print(f"{len(runs)} stored runs of {len({r['task'] for r in runs})} questions no session saw, {sum(len(r['queries']) for r in runs)} queries", flush=True)
@@ -117,11 +116,14 @@ def rank(bench):
 
 
 def finalists(have):
+    """Of each session, on questions no session saw: the best tool by evidence shown, by answers shown, and by the sum. Neither score is trusted
+    alone: a long list of very short snippets shows many documents, and few questions decide the other one. Complete runs decide."""
     out = []
     for s in range(1, SESSIONS + 1):
-        mine = [i for i in have if i.startswith(f"s{s}t") and have[i]["met"] > have["original"]["met"]]
-        out += sorted(mine, key=lambda i: (-have[i]["met"], int(i.split("t")[1])))[:PER_SESSION]
-    return out
+        mine = sorted((i for i in have if i.startswith(f"s{s}t") and have[i]["met"] > have["original"]["met"]), key=lambda i: int(i.split("t")[1]))
+        for key in (lambda x: x["met"], lambda x: x["answer"], lambda x: x["met"] + x["answer"]):
+            out += [max(mine, key=lambda i: key(have[i]))] if mine else []  # the earliest wins a tie
+    return list(dict.fromkeys(out))
 
 
 def queries(path, evidence):

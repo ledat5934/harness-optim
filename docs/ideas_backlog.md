@@ -1538,7 +1538,7 @@ Gemini nhận bản tóm tắt ý tưởng và số gộp, không nhận dữ li
 **1. Mọi bước chọn chỉ dùng câu mà không phiên nào thấy.** Trước đây I-76, I-77, I-82, I-83 chọn bản thắng trên toàn bộ 50 câu train, trong đó 35 câu agent đã thấy đáp án hoặc kết quả. Nay:
 | Bước | Luật cũ | Luật mới |
 |---|---|---|
-| I-76, vào vòng chạy trọn | mỗi phiên 2 bản có tổng hai điểm cao nhất trên 35 câu đã thấy | mỗi phiên 2 bản gặp tài liệu bằng chứng nhiều nhất trên 45 câu chưa thấy, và phải hơn công cụ gốc (`rank`, không gọi mô hình) |
+| I-76, vào vòng chạy trọn | mỗi phiên 2 bản có tổng hai điểm cao nhất trên 35 câu đã thấy | mỗi phiên tối đa 3 bản trên 45 câu chưa thấy: cao nhất theo điểm bằng chứng, theo điểm đáp án, theo tổng; phải gặp tài liệu bằng chứng nhiều hơn công cụ gốc (`rank`, không gọi mô hình) |
 | I-76, chạy trọn | 50 câu train, 2 lượt rồi 5 lượt cho 3 bản đầu | 45 câu chưa thấy, 3 lượt rồi 6 lượt cho 3 bản đầu |
 | I-77, chọn | 250 lượt đã lưu của 50 câu train | 255 lượt đã lưu của 45 câu chưa thấy (H0 75, harness hiện tại 180) |
 | I-82, ghép | 50 câu train | 45 câu chưa thấy, vẫn 3 + 3 lượt |
@@ -1547,7 +1547,7 @@ Gemini nhận bản tóm tắt ý tưởng và số gộp, không nhận dữ li
 45 câu = 15 câu train giấu khỏi mọi phiên + 30 câu val. Val vốn là tập để chọn, và B1, B2, B3 cũng dùng nó để chọn. TB2 giữ luật cũ vì image của task val không vừa ổ đĩa; ở đó hai bản vào vòng chọn vẫn phải hơn "không làm gì" trên task giấu.
 Mô phỏng `i82_sim.py` với 45 câu: bản được chọn 44,4 / 39,4 / 40,4 / 34,7% ở bốn tình huống, thấp hơn bản tốt nhất có thể 0,5–1,0 điểm, như với 50 câu.
 
-**2. Bỏ điểm "chữ đáp án có trong phần hiện ra" khỏi việc chọn công cụ.** Trên câu giấu nó ngược chiều với câu đã thấy (−0,58) và chỉ dựa trên 4 câu. Điểm "gặp tài liệu bằng chứng" đã có mức sàn (ít nhất 200 ký tự của tài liệu nằm trong phần mô hình đọc được), nên công cụ không thể tăng điểm bằng cách nhét nhiều đoạn quá ngắn. Cách trình bày đoạn trích được chấm bằng lượt chạy trọn.
+**2. Không điểm rẻ nào được tự quyết định công cụ thắng.** Gemini đề nghị bỏ điểm "chữ đáp án có trong phần hiện ra" (ngược chiều giữa câu đã thấy và câu giấu, −0,58, chỉ dựa trên 4 câu) và chỉ dùng điểm "gặp tài liệu bằng chứng". Tôi đã ghi như vậy, rồi đọc mã các bản điểm cao nhất (02:50 UTC, trước khi `rank` chấm bản nào của agent): chúng chỉ trả về 25–500 tài liệu, mỗi tài liệu khoảng 200 ký tự đầu, tức là vừa đủ mức sàn của thước đo. Điểm bằng chứng tăng 46% → 67–72% mà không hề tìm giỏi hơn. Vì vậy mỗi phiên đưa đi cả bản tốt nhất theo từng điểm lẫn theo tổng (tối đa 9 bản), và **lượt chạy trọn trên câu chưa thấy** quyết định; H0 chỉ tốn khoảng 25 nghìn token mỗi lượt nên bước này rẻ.
 
 **3. I-76 và I-82 dùng chung một lần xác nhận.** Bốn nhánh của I-76 (H0, H0 + công cụ, hiện tại, hiện tại + công cụ) và bản của bước ghép chạy xen kẽ, 300 câu × 2 lượt. Bản ghép thường trùng một trong bốn nhánh nên đỡ được 600 lượt. Hai họ kiểm định giữ nguyên: I-76 có hai phép so (Holm, một phía 0,025), I-82 có một (một phía 0,025, so với hiện tại).
 Gemini đề nghị bỏ hẳn phép xác nhận I-76 vì đắt; tôi không bỏ, vì gộp lại thì phần thêm chỉ là hai nhánh H0 rất rẻ.
@@ -1569,6 +1569,23 @@ Gemini đề nghị bỏ hẳn phép xác nhận I-76 vì đắt; tôi không b�
 
 **I-84 thu gọn theo góp ý:** một lượt đi, không lập bản đồ lại sau mỗi phần; bản đồ I-78 một lần → mở phòng ở một hoặc hai chỗ → bỏ bớt phần không giúp trên câu chưa thấy → một lần xác nhận. "Trần cao nhất" chưa phải "sửa được nhiều nhất", nên mỗi chỗ được thử ngắn trước, chỗ nào có tiến bộ trên câu chưa thấy mới được thêm lượt thử.
 
-**I-81:** thêm một dòng mô tả cho luật mới của I-76 (chỉ điểm bằng chứng, chỉ câu chưa thấy) và báo số lần mỗi luật không chọn bản nào. Luật quyết định cũ không đổi.
+**I-81:** giữ dòng mô tả "chỉ điểm bằng chứng, chỉ câu giấu" và báo thêm số lần mỗi luật không chọn bản nào. Luật quyết định cũ không đổi.
 
 **I-75 và I-79:** để sau. I-79 (công cụ được gọi mô hình) đáng làm trước hơn việc viết lại chỉ mục, và khi đó phải báo tổng số lần gọi mô hình.
+
+## I-85 AGENT VIẾT MỘT AGENT TÌM KIẾM (nháp 02:58 UTC 2026-12-25, chưa đăng ký, vòng 53 với Gemini; thay cho I-79)
+
+**Vấn đề.** Trong I-76, công cụ là một hàm tìm kiếm thuần và được chấm trên truy vấn đã lưu. Bản điểm cao nhất chỉ in danh sách dài hơn. Công cụ không thể tự đọc, tự hỏi lại hay tự loại kết quả, vì nó không được gọi mô hình.
+**Thay đổi.** Agent viết `search(query, state, corpus, data, chat, chat_many)`; mã được gọi chính mô hình đang dùng, bên trong một lần gọi công cụ. Đề bài chỉ nêu giao diện, cách đo và điều cấm, không nêu cơ chế nào. Đây là phần gần nhất với yêu cầu "thêm agent cho việc tìm kiếm": pipeline tự viết ra agent đó.
+**Thiết kế sau phản biện:**
+1. Giới hạn **theo từng lần gọi công cụ**: tối đa 3 lần gọi mô hình bên trong và 10.000 ký tự trả về (mức đang có). Giới hạn theo cả lượt sẽ khiến công cụ học trên H0 (5 lần tìm) hết lượt giữa chừng trong harness hiện tại (21 lần tìm).
+2. Phòng thí nghiệm chạy trọn H0 với công cụ mới trên 35 câu đã thấy. Điểm mỗi lần thử: một khâu đọc cố định (khâu chốt của I-77) trả lời từ đúng phần chữ mô hình đã đọc, ít nhiễu hơn tỉ lệ đúng của H0 và không bị lừa bằng danh sách dài. Tỉ lệ đúng của lượt chạy vẫn được cho agent xem.
+   Khâu chốt I-77 được viết từ đúng 35 câu này, nhưng bản thắng được chọn trên 45 câu chưa thấy; vì vậy dùng nó làm thước đo sẽ để lộ một phần thông tin của 45 câu. Khi đăng ký phải dùng bản tốt nhất trên 35 câu, không phải bản được chọn.
+3. Ba phiên × 6 lần thử; hai phiên bắt đầu từ công cụ tốt nhất của I-76, một phiên từ công cụ gốc.
+4. Chọn trên câu chưa thấy với **harness của bước ghép**, không với H0. 45 câu này đã được I-76, I-77, I-82 dùng để chọn, nên cần một tập chọn khác hoặc chấp nhận nêu rõ.
+5. Xác nhận một lần trên 250 câu chưa dùng cho việc gì. Đối chứng cùng lượng tính toán: bản ghép I-82 với giới hạn vòng ngoài được nâng tới cùng tổng số lần gọi mô hình. Bảng phải in tổng số lần gọi mô hình, token và số truy vấn xuống chỉ mục.
+**Thứ tự:** sau phép xác nhận chung I-76/I-82 và sau I-83 trên AppWorld và TB2. Lý do: bảy thí nghiệm gần nhất đều trên BrowseComp-Plus, còn hai benchmark kia chưa có kết quả mới nào.
+
+**Loại ngay (02:50 UTC): tự chỉnh hằng số trong phần đã được nhận.** 32 công cụ đã đo chỉ có 1–4 hằng số mỗi bản; không có gì để chỉnh.
+
+**Baseline nên thêm: HarnessBank (2607.13683).** Cùng ba benchmark với ta. Gemini coi đây là điều kiện để bài được nhận. Việc cần làm: xem mã có công khai không; nếu không thì viết lại từ mô tả, cùng H0, cùng mô hình, cùng cách chia câu và cùng ngân sách lượt chạy.

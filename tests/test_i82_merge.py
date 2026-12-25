@@ -106,6 +106,7 @@ def test_one_confirmation_serves_the_tool_and_the_merge(Z, monkeypatch, tmp_path
     assert "current+tool - current: +20.0%" in capsys.readouterr().out  # the refused run and the fifth arm do not get in the way
 
 
-def test_finalists_show_more_evidence_than_the_original_on_unseen_questions(Z):
-    have = {"original": {"met": .4}, "s1t1": {"met": .5}, "s1t2": {"met": .6}, "s1t10": {"met": .5}, "s1t3": {"met": .3}, "s2t1": {"met": .4}, "s3t4": {"met": .41}}
-    assert Z.R.finalists(have) == ["s1t2", "s1t1", "s3t4"]
+def test_finalists_are_the_best_of_each_session_by_either_score(Z):
+    x = lambda met, answer: {"met": met, "answer": answer}
+    have = {"original": x(.4, .2), "s1t1": x(.5, .3), "s1t2": x(.6, .1), "s1t10": x(.55, .28), "s1t3": x(.3, .9), "s2t1": x(.4, .9), "s3t4": x(.41, .1)}
+    assert Z.R.finalists(have) == ["s1t2", "s1t1", "s1t10", "s3t4"]  # by evidence, by answers, by the sum; at or below the original: out
