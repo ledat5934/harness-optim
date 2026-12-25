@@ -361,6 +361,27 @@ def _waited(s: float) -> None:
     _WAIT.s = provider_waited() + max(0.0, s)
 
 
+def pooled(fn, items, workers: int = 8) -> list:
+    """`fn` over `items` in threads. What the busiest thread waited for the provider counts as waiting of the calling thread too: `provider_waited`
+    is kept per thread, and a clock that reads it in the caller would otherwise take the wait of parallel calls for the agent's own time."""
+    from concurrent.futures import ThreadPoolExecutor
+    waits: dict = {}
+
+    def one(x):
+        t0 = provider_waited()
+        try:
+            return fn(x)
+        finally:
+            me = threading.get_ident()
+            waits[me] = waits.get(me, 0.0) + provider_waited() - t0
+    with ThreadPoolExecutor(workers) as ex:
+        try:
+            return list(ex.map(one, list(items)))
+        finally:
+            ex.shutdown(wait=True)
+            _waited(max(waits.values(), default=0.0))
+
+
 def _mark_wait() -> None:
     """Touch the file named by LLM_WAIT_MARK (set by baselines/episode_proc.py for its child processes): the parent
     then knows this process is waiting for the quota, and does not count that time against the child's time limit."""

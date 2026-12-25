@@ -21,11 +21,11 @@ from __future__ import annotations
 import json
 import re
 import types
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from baselines import b4_tool as T
 from benchmarks.common import agent_call
+from llm import pooled
 
 FILE = "closing_part.py"
 CALLS = 60            # model calls of the part per run
@@ -78,8 +78,7 @@ def apply(src: str, task, steps: list[dict], env, llm, rec, left: int) -> dict:
         return types.SimpleNamespace(content=r.content or "", tool_calls=r.tool_calls or None)
 
     def chat_many(batch, temperature=None, max_tokens=None):
-        with ThreadPoolExecutor(8) as ex:
-            rs = list(ex.map(lambda m: one(m, None, None, temperature, max_tokens), list(batch)))
+        rs = pooled(lambda m: one(m, None, None, temperature, max_tokens), batch)
         for r in rs:
             rec.llm(r, step=rec.steps, check="closing_part")
         return [types.SimpleNamespace(content=r.content or "", tool_calls=None) for r in rs]

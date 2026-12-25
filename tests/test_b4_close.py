@@ -176,3 +176,38 @@ def test_what_the_grader_says():
     import i83_run as M
     assert M.objections({"failed_checks": ["a", "b"]}) == "a; b" and M.objections({}) == "" and M.objections({"tests": {"passed": 3}, "reward": 1.0}) == ""
     assert M.objections({"tests": {"passed": 3, "failed": 1}, "reward": 0.0}) == "1 hidden tests failed, 3 hidden tests passed"
+
+
+def test_the_wait_of_parallel_calls_is_waiting_of_the_run():
+    """A clock that leaves out waiting for the provider reads it in the thread of the run, not in the threads of `chat_many`."""
+    import llm
+    before = llm.provider_waited()
+
+    def call(x):
+        llm._waited(100 * x)
+        return x
+    assert llm.pooled(call, [1, 2, 3], workers=3) == [1, 2, 3]
+    got = llm.provider_waited() - before
+    assert 300 <= got <= 600  # at least the longest wait, at most all of them in one thread
+
+    def bad(x):
+        llm._waited(50)
+        raise ValueError(x)
+    with pytest.raises(ValueError):
+        llm.pooled(bad, [1])
+    assert llm.provider_waited() - before == pytest.approx(got + 50)
+
+
+def test_the_part_is_not_charged_for_waiting():
+    import llm
+
+    class Slow:
+        def chat(self, messages, **k):
+            llm._waited(1000)
+            return NS(content="ok", tool_calls=None, prompt_tokens=1, completion_tokens=1)
+    rec = NS(steps=0, llm=lambda *a, **k: None, step=lambda *a, **k: None, note=lambda *a, **k: None)
+    task = NS(instruction="x", tools=[], finish_tool="finish", benchmark="toy")
+    t0 = llm.provider_waited()
+    n = CL.apply("def close(task, steps, act, chat, chat_many, tools, left):\n    chat_many(['a'])\n    chat('b')\n", task, [], Env(), Slow(), rec, 3)
+    assert n["calls"] == 2 and "error" not in n
+    assert llm.provider_waited() - t0 == pytest.approx(2000)
