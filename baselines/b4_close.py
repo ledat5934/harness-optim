@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+import traceback
 import types
 from pathlib import Path
 
@@ -87,7 +88,8 @@ def apply(src: str, task, steps: list[dict], env, llm, rec, left: int) -> dict:
         exec(compile(src, "closing", "exec"), ns)
         ns["close"](task.instruction, [dict(s) for s in steps], act, chat, chat_many, list(task.tools or []), left)
     except Exception as e:
-        n["error"] = f"{type(e).__name__}: {e}"[:300]
+        at = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == "closing"]  # the line of the part, for the agent that wrote it
+        n["error"] = f"{type(e).__name__}: {e}"[:250] + (f" (line {at[-1].lineno}, in {at[-1].name})" if at else "")
     for e in fault:  # a fault of the gateway is not a result of the part, also when the part itself caught it
         if type(e).__name__ in ("LLMError", "BudgetExceeded"):
             raise e

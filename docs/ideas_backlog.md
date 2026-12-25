@@ -1623,3 +1623,5 @@ Mã: `baselines/b4_seeker.py`, `scripts/i85_run.py` (`base`, `lab`, `choose`, `c
 
 **Bài gần nhất, đọc phần phương pháp:** SearchWeaver ([2610.29250](https://arxiv.org/abs/2610.29250)) để agent viết cả giao diện tìm kiếm (dữ liệu dựng sẵn, công cụ, hướng dẫn) và chọn bằng tỉ lệ đúng của agent vòng ngoài trên cùng benchmark (71,6% → 78,4%, 30 câu để tối ưu, 10 vòng, mô hình đề xuất mạnh hơn mô hình chạy). Công cụ của họ không gọi mô hình: phán đoán do agent vòng ngoài đưa vào. Họ chọn bằng điểm trên chính các câu tối ưu, không có câu giữ riêng và không có đối chứng cùng lượng tính toán. Điểm khác của I-85: công cụ do pipeline viết tự gọi mô hình, chọn trên câu chưa thấy, xác nhận trên câu mới. Điểm họ rộng hơn: được thêm nhiều công cụ và viết cả hướng dẫn; ta chỉ có một công cụ, một đối số.
 **I-86 (ý, chưa làm):** cho mô-đun tự khai báo thêm công cụ của nó (tên, đối số, mô tả), để pipeline quyết định agent có những thao tác nào. Chỉ xét khi I-85 có kết quả.
+
+**I-83, thay đổi nhỏ trước khi phòng thí nghiệm bắt đầu (03:40 UTC 2026-12-25):** lỗi của phần do agent viết nay kèm số dòng. Không đổi luật chọn, số lần thử hay phép xác nhận.

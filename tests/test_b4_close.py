@@ -108,7 +108,7 @@ def test_a_stored_run_is_brought_back_and_the_part_gives_the_same_result(tmp_pat
 
 def test_a_part_that_raises_leaves_what_it_reached_and_a_gateway_fault_is_not_its_result(tmp_path):
     r, h, _ = whole(tmp_path, 'def close(task, steps, act, chat, chat_many, tools, left):\n    act("finish", {"x": "2"})\n    raise ValueError("x")\n')
-    assert r.success and h.last.meta["limits"]["closing_error"].startswith("ValueError")
+    assert r.success and h.last.meta["limits"]["closing_error"] == "ValueError: x (line 3, in close)"
 
     class LLMError(RuntimeError):
         pass
