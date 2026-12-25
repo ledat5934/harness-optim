@@ -4,6 +4,7 @@
   python scripts/i77_run.py choose BENCH     the leaders on every stored training run of the two host harnesses -> final.json
   python scripts/i77_run.py confirm BENCH    the winner on stored runs of 300 unused tasks: each run with and without it
   python scripts/i77_run.py analyse BENCH
+  python scripts/i77_run.py control BENCH    after `analyse`: one plain re-reading call on the same stored runs, against the winner (measurement only)
 env: I77_WS (default results/i77), I69_WORKERS (per session). Task ids and texts are never printed.
 """
 from __future__ import annotations
@@ -236,6 +237,24 @@ def analyse(bench):
               f"{sum(r['before'] and not r['ok'] for r in mine)}, calls {sum(r['calls'] for r in mine) / max(1, len(mine)):.1f}, raised {sum('error' in r for r in mine)}")
 
 
+def control(bench):
+    """On the runs of the current harness. Descriptive: the registered verdict of I-77 is that of `analyse`."""
+    ids, runs = stored_confirm(bench)
+    won = {r["key"]: r for r in I.rows_of(WS / bench / "confirm.jsonl")}
+    cs = {c["path"]: {**c, "kind": "new"} for c in (A.case(r, "finish") for r in runs["current"]) if c}
+    if set(cs) - set(won):
+        print("the confirmation is not complete")
+        return
+    rows = Judge(bench, I.Meter(I.MODEL), WS / bench / "control.jsonl").all(Path(__file__).with_name("i77_plain.py").read_text(encoding="utf-8"), cs, {"host": "current"}, 2 * I.WORKERS)
+    plain = {r["key"]: r for r in rows}
+    d = gain([{"task": c["task"], "before": plain[k]["ok"], "ok": won[k]["ok"]} for k, c in cs.items()])
+    p, v, rng = gain(rows), [d["d"][t] for t in sorted(d["d"])], random.Random(0)
+    bs = sorted(sum(rng.choices(v, k=len(v))) / len(v) for _ in range(5000))
+    print(f"plain re-reading call: {p['before']:.1%} -> {p['after']:.1%}; the agent's part {d['after']:.1%}, difference {sum(v) / len(v):+.1%} (95% {bs[125]:+.1%} to "
+          f"{bs[4874]:+.1%}), better on {sum(x > 0 for x in v)} tasks, worse on {sum(x < 0 for x in v)}; raised {sum('error' in r for r in rows)}")
+    print("DONE control", flush=True)
+
+
 if __name__ == "__main__":
     cmd, bench = sys.argv[1:3]
     ids76 = R.confirm_ids(bench)
@@ -246,5 +265,5 @@ if __name__ == "__main__":
         sys.stderr = open(WS / "lab.log", "a", buffering=1)
         getattr(Lab(bench), cmd)()
     else:
-        {"confirm": confirm, "analyse": analyse}[cmd](bench)
+        {"confirm": confirm, "analyse": analyse, "control": control}[cmd](bench)
     os._exit(0)

@@ -127,3 +127,15 @@ def test_a_file_overwritten_by_a_later_run_is_refused(tmp_path):
     for other in ({"tokens": 8}, {"tokens": 7, "success": False}):
         with pytest.raises(ValueError):
             A.case({**r, **other}, "finish")
+
+
+def test_the_plain_control_reads_everything_once():
+    seen = []
+
+    def chat(messages, **k):
+        seen.append(messages[0]["content"])
+        return types.SimpleNamespace(content="Exact Answer: x", prompt_tokens=1, completion_tokens=1)
+    src = (Path(__file__).resolve().parents[1] / "scripts" / "i77_plain.py").read_text()
+    out = A.apply(src, "why?", [{"tool": "search", "args": {"query": "a"}, "text": "one"}, {"tool": "search", "args": {}, "text": "two"}], "d", chat)
+    assert out == ("Exact Answer: x", {"calls": 1, "tokens": 2})
+    assert "Question: why?\n\nBelow" in seen[0] and '### Result 1\n{"query": "a"}\none\n\n### Result 2' in seen[0]

@@ -1506,6 +1506,10 @@ Chấm lại 12 công cụ đã có trên 15 câu agent chưa thấy (bỏ 1 b�
 - [DarwinX 2608.07545](https://arxiv.org/abs/2608.07545), [AHE 2604.25850](https://arxiv.org/abs/2604.25850), [JIT-Agent 2608.25593](https://arxiv.org/abs/2608.25593): sửa toàn harness, chấm bằng lượt chạy trọn.
 - Khác biệt của ta cần nêu: mỗi phòng thí nghiệm có **thước đo rẻ riêng cho chỗ đó** (bằng chứng tìm được; đáp án từ kết quả đã lưu; làm tiếp từ lượt đã lưu), nên một phiên thử được hàng chục bản mà không chạy trọn lượt nào.
 
+## Đối chứng cùng lượng tính toán cho I-77 (ghi 01:20 UTC 2026-12-25, trước phép xác nhận)
+
+`scripts/i77_run.sh control browsecomp_plus`: một lời gọi đọc lại toàn bộ kết quả, đúng câu chữ của phép thử tay ngày 24/12 (`scripts/i77_plain.py`), chạy trên cùng 600 lượt của harness hiện tại đã dùng ở phép xác nhận. Chỉ chạy sau `analyse`. Báo hiệu số "khâu do agent viết trừ lời gọi đơn giản" kèm khoảng tin cậy 95%; không đổi kết luận đã đăng ký của I-77. Đọc kết quả như sau: nếu khoảng tin cậy nằm trên 0, phòng thí nghiệm tìm được nhiều hơn cách làm hiển nhiên; nếu không, giá trị của I-77 nằm ở chỗ mở phòng, không ở nội dung agent viết, và phải nói rõ như vậy. Lời gọi này do người viết nên không bao giờ vào harness hay prompt.
+
 ## I-84 (nháp, 2026-12-25): nối các phòng thí nghiệm thành một pipeline
 
 Hiện mỗi agent (công cụ I-76, khâu chốt I-77, khâu cuối I-83, bản đồ I-78, bước ghép I-82) chạy riêng và tôi là người chọn mở phòng nào. Bản nháp để pipeline tự làm hết, bắt đầu từ H0:
