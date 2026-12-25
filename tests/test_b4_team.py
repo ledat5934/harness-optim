@@ -90,3 +90,24 @@ def test_prompt_and_check():
                                              max_literal=1, imports="", n_tasks=1, trials=1, shows=1, se=.1, extra="")
     assert "x = {1: 2}" in p and "At most 5 different programs" in p and '"missed"' in p and "one of the programs it ran" in p
     assert "milestone" not in p.split("## The programs you can use")[1]
+
+
+def _store(right):
+    """right(program, task, run) -> bool"""
+    store = {f"t{i}": {m: [f"{m}/{i}/{k}" for k in range(3)] for m in "abcd"} for i in range(40)}
+    return store, {p for i in range(40) for m in "abcd" for k, p in enumerate(store[f"t{i}"][m]) if right(m, i, k)}
+
+
+def test_a_laboratory_for_teams_opens_only_for_programs_that_solve_different_tasks():
+    g = T.gap(*_store(lambda m, i, k: i % 4 == "abcd".index(m)))   # each solves its own quarter, always
+    assert g["open"] and g["team"] > 0.6 and g["copies"] < 0.35
+    g = T.gap(*_store(lambda m, i, k: i % 4 == 0))                  # all solve the same quarter
+    assert not g["open"] and g["team"] == g["copies"]
+    import random
+    rng = random.Random(1)
+    luck = {(m, i, k): rng.random() < .3 for m in "abcd" for i in range(40) for k in range(3)}
+    g = T.gap(*_store(lambda m, i, k: luck[m, i, k]))              # luck only: three runs of one do as well
+    assert not g["open"]
+    store, good = _store(lambda m, i, k: k == 0)
+    assert T.union(store, good, ["a"], ["t0"]) == 1 / 3 or abs(T.union(store, good, ["a"], ["t0"]) - 1 / 3) < 1e-9
+    assert T.union(store, good, ["a", "a", "a"], ["t0"]) == 1.0

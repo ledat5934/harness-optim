@@ -12,6 +12,7 @@ Precondition: tool calls only read (two runs on one task must not disturb each o
 from __future__ import annotations
 
 import json
+import random
 import re
 from pathlib import Path
 
@@ -259,3 +260,35 @@ def spec(good: set, members: str, rolls: int, max_members: int):
         prompt, tools, chars = re.sub("|".join(map(re.escape, fill)), lambda m: fill[m.group(0)], PROMPT), TOOLS, 20000
     Team.check, Team.line, Team.pick = staticmethod(check), staticmethod(line), staticmethod(picker(good))
     return Team
+
+
+# ---------------------------------------------------------------- is a team worth a laboratory?
+OPEN_GAP = 0.04
+
+
+def union(store: dict, good: set, ms: list[str], tasks) -> float:
+    """Mean over tasks of the chance that at least one member is right. A program that occurs n times gives n different stored runs."""
+    from itertools import combinations
+    out = 0.0
+    for t in tasks:
+        miss = 1.0
+        for m in set(ms):
+            sub = list(combinations([p in good for p in store[t][m]], ms.count(m)))
+            miss *= sum(not any(x) for x in sub) / len(sub)
+        out += 1 - miss
+    return out / len(tasks)
+
+
+def gap(store: dict, good: set, members=3, splits=200, seed=87) -> dict:
+    """`members` different programs, chosen greedily on half of the tasks, against as many runs of the program that is best on that half: the share
+    of tasks that at least one of them solves, on the OTHER half. A single run of the best program would be too weak a comparison."""
+    rng, ts, out = random.Random(seed), sorted(store), {"team": 0.0, "copies": 0.0}
+    names = sorted(set.intersection(*(set(v) for v in store.values())))
+    for _ in range(splits):
+        a = set(rng.sample(ts, len(ts) // 2))
+        fit, rest, ms = [t for t in ts if t in a], [t for t in ts if t not in a], []
+        while len(ms) < min(members, len(names)):
+            ms.append(max((m for m in names if m not in ms), key=lambda m: union(store, good, ms + [m], fit)))
+        out["team"] += union(store, good, ms, rest) / splits
+        out["copies"] += union(store, good, ms[:1] * members, rest) / splits
+    return {**{k: round(v, 4) for k, v in out.items()}, "open": out["team"] - out["copies"] >= OPEN_GAP - 1e-9}

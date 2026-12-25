@@ -115,6 +115,10 @@ class Team(J.Lab):
     def _lab(self):
         self.hashes = {}
         self.pool()
+        g = T.gap(json.loads(self.store.read_text()), self.good, MEMBER_ROLLS)
+        (self.d / "gap.json").write_text(json.dumps(g))
+        if not g["open"]:
+            return None, g
         spec = T.spec(self.good, self.text, MEMBER_ROLLS, MEMBERS)
         ctx = {**self.ctx, "code": G.used_files(C.H0_ROOT)}
         m = lambda t: T.measure(self.runs(t["s"], t["i"]), self.good)
@@ -153,6 +157,10 @@ class Team(J.Lab):
     def lab(self):
         with contextlib.redirect_stdout(self.log):  # once for all threads: episode lines hold task ids
             best, n = self._lab()
+        if best is None:
+            print(f"DONE lab, not opened: on tasks that did not choose them, one of {MEMBER_ROLLS} different programs is right on {n['team']:.1%}, one of "
+                  f"{MEMBER_ROLLS} runs of the best program on {n['copies']:.1%}", flush=True)
+            return
         for t in best:
             print(f"  T best s{t['s']}t{t['i']} {t['name']}: {T.line(t['stats'])}", flush=True)
         print(f"DONE lab, {n} trials, best single program {self.single}, tokens {self.client.used}", flush=True)
