@@ -1778,6 +1778,12 @@ Nếu `s2t2` thắng, bản được xác nhận khác bản đã đo trên test
 
 Không dấu hiệu nào tách được lượt trượt khỏi lượt đúng. Bọc lại lệnh sửa tệp hay cách hiện kết quả vì vậy có trần thấp trên TB2; lượt trượt là lượt nộp bài trong khi tưởng đã xong. I-83 (khâu cuối có công cụ) vẫn là hướng chính ở đó.
 
+### I-89, sửa dụng cụ đo thời gian khi phòng thí nghiệm đang chạy (10:04 UTC 2026-12-25; mới có 4/48 lần đo)
+- **Lỗi.** Giới hạn "tối đa 3 giây mỗi lần tìm" và "600 giây mỗi chương trình" tính theo đồng hồ, trong khi hai phòng thí nghiệm (I-76, I-89) cùng chạy 8 tiến trình trên 4 nhân. Mỗi tiến trình của I-89 chỉ được khoảng 38% một nhân, nên giới hạn thật chỉ còn hơn 1 giây tính toán. Một công cụ của phiên 1 bị trả lại vì "quá chậm", một chương trình của phiên 4 bị dừng ở giây thứ 600.
+- **Sửa** (`b4_tool.slot`, có kiểm thử): cả máy có 4 suất, mỗi lần chuẩn bị, mỗi lần tìm và mỗi chương trình phân tích phải giữ một suất rồi đồng hồ mới chạy. Giới hạn, cách chấm, số lần đo và đề bài không đổi.
+- **Quy tắc quay lại, chỉ dựa vào đồng hồ, không dựa vào điểm:** phiên nào từng nhận câu trả lời do đồng hồ gây ra thì quay về ngay trước câu đó và chạy lại đúng lời gọi đó. Phiên 1 lùi một lượt trao đổi, phiên 4 lùi hai lượt; không mất lần đo nào. Phiên 2, 3 giữ nguyên. Bản trước khi lùi lưu ở `results/i89/browsecomp_plus/L/before_slot/`.
+- **I-76 không sửa lại:** phiên 1 của nó có 6 lần bị trả lại vì quá chậm, không biết bao nhiêu lần là oan; phiên 2, 3 không có lần nào. Phiên này đã đo 9/12 công cụ nên chạy tiếp, không quay lại. Khi so công cụ I-89 với công cụ I-76 phải nói điều này.
+
 ### I-89b, HAI PHÉP SO SÁNH ĐỂ BIẾT CÁI GÌ TẠO RA MỨC TĂNG, ĐĂNG KÝ (06:4x UTC 2026-12-25, trước mọi kết quả của I-89)
 **Vì sao.** Nếu I-89 thắng lớn, câu hỏi đầu tiên sẽ là "mức tăng đến từ quyền mới hay từ pipeline?". Có hai cách trả lời, cả hai dùng đúng giao diện và giới hạn của I-89.
 

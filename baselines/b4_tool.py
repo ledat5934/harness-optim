@@ -49,6 +49,7 @@ KEEP_MB, FREE_MB = 2500, 700     # disk that finished indexes may take together 
 MEAN_S = 3.0                     # a tool slower than this per query is not accepted
 MAX_RSS = 5 * 2 ** 30
 DATA = Path(os.environ.get("B4_TOOL_DATA", ROOT / "results" / "i76" / "data"))
+SLOTS = max(1, int(os.environ.get("B4_TOOL_SLOTS", os.cpu_count() or 1)))  # tool processes that compute at the same time
 END = "\x00tool-lab "            # marks the worker's own lines on stdout
 BASE = '''def search(query, state, corpus, data):
     return [{"docid": d, "score": score, "snippet": corpus.text(d)[:2000]} for d, score in corpus.rank(query, 5)]
@@ -236,6 +237,27 @@ def alone(needed=True):
         yield
 
 
+@contextlib.contextmanager
+def slot():
+    """One processor of this machine, shared by all laboratories: time limits and the time per call are measured inside, so a tool is
+    not refused because other tools were being measured at the same moment. Never take `alone` while holding one."""
+    DATA.mkdir(parents=True, exist_ok=True)
+    files = [open(DATA / f"cpu{i}.lock", "w") for i in range(SLOTS)]
+    try:
+        while True:
+            for f in files:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                yield
+                return
+            time.sleep(.01)
+    finally:
+        for f in files:
+            f.close()  # gives the slot back
+
+
 def make_room(keep=()):
     """Finished indexes that were not used for the longest time go first; the tool that needs one builds it again."""
     DATA.mkdir(parents=True, exist_ok=True)
@@ -376,7 +398,8 @@ def main():
         sys.stdout = buf = io.StringIO()
         corpus.index = indexer(DATA / f"run{os.getpid()}")
         try:
-            _limited(CODE_S, exec, compile(job["code"], "analysis", "exec"), {"corpus": corpus, "examples": job["examples"]})
+            with slot():
+                _limited(CODE_S, exec, compile(job["code"], "analysis", "exec"), {"corpus": corpus, "examples": job["examples"]})
             err = ""
         except Exception as e:
             err = f"\n{type(e).__name__}: {e}"
@@ -387,7 +410,7 @@ def main():
         return say({"text": (t[:9000] + ("\n[cut]" if len(t) > 9000 else "") + err)[:10000]})
     t0 = time.time()
     try:
-        with alone(big and not job.get("part") and not (cache and cache.exists())):
+        with alone(big and not job.get("part") and not (cache and cache.exists())), slot():
             t0 = time.time()
             tool = Tool(job["src"], corpus, cache)
     except Exception as e:
@@ -398,7 +421,9 @@ def main():
         if "end" in m:
             tool.end(m["end"])
         else:
-            say(tool.ask(m["run"], m["q"]))
+            with slot():
+                r = tool.ask(m["run"], m["q"])
+            say(r)
 
 
 class Dead(RuntimeError):

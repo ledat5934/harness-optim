@@ -158,3 +158,29 @@ def test_gain_is_split_by_earlier_runs_and_the_parts_add_up(monkeypatch):
     never, once = R.by_history(d, solved)
     assert never[1:] == (2, 0.5, 0.25) and once[1:] == (2, 0.0, 0.0)
     assert abs(never[3] + once[3] - sum(d.values()) / 4) < 1e-9
+
+
+def test_no_more_tools_compute_than_there_are_slots(tmp_path, monkeypatch):
+    import threading
+    import time
+    monkeypatch.setattr(T, "DATA", tmp_path)
+    monkeypatch.setattr(T, "SLOTS", 2)
+    now, most, lock = [0], [0], threading.Lock()
+
+    def work():
+        with T.slot():
+            with lock:
+                now[0] += 1
+                most[0] = max(most[0], now[0])
+            time.sleep(.05)
+            with lock:
+                now[0] -= 1
+    ts = [threading.Thread(target=work) for _ in range(6)]
+    [t.start() for t in ts]
+    [t.join(10) for t in ts]
+    assert most[0] == 2 and now[0] == 0
+    with pytest.raises(ValueError), T.slot():
+        raise ValueError
+    for _ in range(3):  # a failure inside gave the slot back
+        with T.slot():
+            pass
