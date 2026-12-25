@@ -202,3 +202,35 @@ def test_slots_are_shared_evenly(tmp_path, monkeypatch):
     [t.start() for t in ts]
     [t.join(10) for t in ts]
     assert min(got) > .5 * max(got), got
+
+
+def test_only_a_library_call_that_uses_no_processor_hangs():
+    h = T.Hang(100)
+    assert not any(h(0, 5.0, t) for t in range(0, 1000, 50))  # waiting for a query or a slot is no hang
+    assert not any(h(1, 5.0 + 2 * i, 1000 + 50 * i) for i in range(20))  # slow, but it works
+    assert [h(1, 43.0 + .01 * i, 2000 + 50 * i) for i in range(4)] == [False, False, True, True]
+    assert not h(0, 43.0, 3000) and not h(1, 43.0, 4000)  # the next call gets its own time
+
+
+@pytest.mark.parametrize("hangs", [2, 9])
+def test_a_hanging_library_is_not_the_fault_of_the_tool(tmp_path, monkeypatch, hangs):
+    f = tmp_path / "python"
+    f.write_text(f"""#!/bin/bash
+echo x >> {tmp_path}/starts
+read job
+[ $(wc -l < {tmp_path}/starts) -le {hangs} ] && exit {T.STUCK}
+printf '\\0tool-lab {{"ready": 1.0}}\\n'
+sleep 60
+""")
+    f.chmod(0o755)
+    monkeypatch.setattr(T, "DATA", tmp_path)
+    monkeypatch.setattr(T.sys, "executable", str(f))
+    if hangs == 2:
+        p = T.Proc(T.BASE)
+        assert p.prepare_s == 1.0
+        p.close()
+    else:
+        with pytest.raises(RuntimeError, match="every time") as e:
+            T.Proc(T.BASE)
+        assert not isinstance(e.value, T.Dead)
+    assert len((tmp_path / "starts").read_text().split()) == min(hangs + 1, 5)

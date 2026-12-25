@@ -22,6 +22,7 @@ from __future__ import annotations
 import ast
 import contextlib
 import fcntl
+import functools
 import hashlib
 import json
 import os
@@ -50,6 +51,7 @@ MEAN_S = 3.0                     # a tool slower than this per query is not acce
 MAX_RSS = 5 * 2 ** 30
 DATA = Path(os.environ.get("B4_TOOL_DATA", ROOT / "results" / "i76" / "data"))
 SLOTS = max(1, int(os.environ.get("B4_TOOL_SLOTS", os.cpu_count() or 1)))  # tool processes that compute at the same time
+STUCK_S, STUCK = 180, 75    # a call into the index library during which no processor time was used for so long hangs; exit code of the process
 END = "\x00tool-lab "            # marks the worker's own lines on stdout
 BASE = '''def search(query, state, corpus, data):
     return [{"docid": d, "score": score, "snippet": corpus.text(d)[:2000]} for d, score in corpus.rank(query, 5)]
@@ -135,6 +137,38 @@ def size_mb(folder) -> float:
     return sum(f.stat().st_size for f in Path(folder).glob("**/*") if f.is_file()) / 1e6
 
 
+_LIB = [0]    # number of calls into the index library that are running
+
+
+@contextlib.contextmanager
+def in_library():
+    """Its indexer sometimes loses its worker threads and then waits for ever, where no alarm reaches it. `_watch` ends such a process;
+    `Proc` starts it again: the fault is not the tool's."""
+    _LIB[0] += 1
+    try:
+        yield
+    finally:
+        _LIB[0] -= 1
+
+
+@functools.lru_cache(1)
+def _adders():
+    return ThreadPoolExecutor(3)
+
+
+class Hang:
+    """Told every second whether a library call runs and how much processor time the process has used; true once the call hangs."""
+
+    def __init__(self, seconds=STUCK_S):
+        self.seconds, self.since, self.cpu = seconds, None, 0.0
+
+    def __call__(self, inside, cpu, now) -> bool:
+        if not inside or self.since is None or cpu - self.cpu > 1:
+            self.since, self.cpu = (now, cpu) if inside else (None, 0.0)
+            return False
+        return now - self.since > self.seconds
+
+
 class Builder:
     """One new index in `path`, filled in batches. `made`, `n`: folders and number of entries of the whole program."""
 
@@ -152,7 +186,10 @@ class Builder:
         self.n[0] += len(pairs)
         if self.n[0] > self.most:
             raise ValueError(f"more than {self.most} entries")
-        self.ix.addRawDocuments([json.dumps({"id": f"{k}\x1f{self.n[0]}_{i}", "contents": t}) for i, (k, t) in enumerate(pairs)])
+        docs = [json.dumps({"id": f"{k}\x1f{self.n[0]}_{i}", "contents": t}) for i, (k, t) in enumerate(pairs)]
+        with in_library():  # not `addRawDocuments`: it opens a new Java thread pool for every batch, and one of them may never start
+            for _ in _adders().map(self.ix.addRawDocument, docs):
+                pass
         self._fits()
 
     def _fits(self):
@@ -160,7 +197,8 @@ class Builder:
             raise ValueError(f"more than {INDEX_MB} MB of indexes")
 
     def end(self) -> Index:
-        self.ix.close()
+        with in_library():
+            self.ix.close()
         self._fits()
         return Index(self.path)
 
@@ -186,7 +224,8 @@ def indexer(folder):
             for x in batches(items):
                 b.add(x)
         except BaseException:
-            b.ix.close()
+            with in_library():
+                b.ix.close()
             raise
         return b.end()
     index.made, index.n = made, n
@@ -377,8 +416,11 @@ class Tool:
 
 
 def _watch():
-    page = os.sysconf("SC_PAGE_SIZE")
+    page, hangs = os.sysconf("SC_PAGE_SIZE"), Hang()
     while True:
+        if hangs(_LIB[0], time.process_time(), time.time()):
+            print("the index library hangs", file=sys.stderr, flush=True)
+            os._exit(STUCK)
         _, mine, files = map(int, Path("/proc/self/statm").read_text().split()[:3])  # pages of index files can be dropped at any time
         if (mine - files) * page > MAX_RSS:
             print("the program used more than 5 GB of memory", file=sys.stderr, flush=True)
@@ -441,15 +483,29 @@ class Proc:
         self.lock = threading.Lock()
         self.err = open(os.devnull, "w")
         self.cache = cache_of(src)
-        self.p = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "baselines.b4_tool"], stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, stderr=self.err, text=True, cwd=ROOT,
-                                  env={k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASS", k)})
-        self._send({"src": src, "cache": str(self.cache) if cache and not part else None, "part": part})
-        r = self._read()
+        for _ in range(5):
+            r = self._start(src, cache, part)
+            if r is not None:
+                break
+        else:
+            raise RuntimeError("the index library hangs every time")  # not `Dead`: nothing is known about the tool
         if "failed" in r:
             self.close()
             raise Dead(r["failed"])
         self.prepare_s, self.made = r["ready"], r.get("made") or {}
+
+    def _start(self, src, cache, part) -> dict | None:
+        """The first answer of a new process; None if the index library was hanging."""
+        self.p = subprocess.Popen([sys.executable, "-W", "ignore", "-m", "baselines.b4_tool"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=self.err, text=True, cwd=ROOT,
+                                  env={k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASS", k)})
+        try:
+            self._send({"src": src, "cache": str(self.cache) if cache and not part else None, "part": part})
+            return self._read()
+        except Dead:
+            if self.p.wait() != STUCK:
+                raise
+            self._clean()
 
     def _send(self, d):
         try:
@@ -477,15 +533,21 @@ class Proc:
         self.p.kill()
         self.p.wait()
         self.err.close()
+        self._clean()
+
+    def _clean(self):
         for x in DATA.glob(f"run{self.p.pid}_ix*"):  # of a tool that is not kept
             shutil.rmtree(x, ignore_errors=True)
 
 
 def analyse(code: str, examples: list[dict]) -> str:
     """Output of a program of the agent that studies the collection and the stored queries."""
-    p = subprocess.run([sys.executable, "-W", "ignore", "-m", "baselines.b4_tool"], input=json.dumps({"code": code, "examples": examples}) + "\n",
-                       text=True, capture_output=True, cwd=ROOT, timeout=CODE_S + 120,
-                       env={k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASS", k)})
+    for _ in range(5):
+        p = subprocess.run([sys.executable, "-W", "ignore", "-m", "baselines.b4_tool"], input=json.dumps({"code": code, "examples": examples}) + "\n",
+                           text=True, capture_output=True, cwd=ROOT, timeout=CODE_S + 120,
+                           env={k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASS", k)})
+        if p.returncode != STUCK:
+            break
     got = [json.loads(l[len(END):])["text"] for l in p.stdout.splitlines() if l.startswith(END)]
     return got[0] if got else "the program was stopped (more than 5 GB of memory?)"
 

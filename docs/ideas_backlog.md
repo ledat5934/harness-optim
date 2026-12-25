@@ -1798,6 +1798,12 @@ Số dưới đây là trên 35 câu mà các phiên được chấm điểm khi
 - Hai phiên dùng quyền dựng chỉ mục đều lên ngang mức trần tôi đo tay (73,2% / 46,1–48,6%). Hai phiên không dùng quyền này gần như không hơn công cụ gốc. Con số trần và cách làm của tôi không có trong đề bài.
 - 2 trong 4 phiên bỏ qua hẳn quyền này, nên chỉ chạy một phiên thì dễ trượt. "Bản tốt nhất" ở bảng là bản có tổng hai cột cao nhất của phiên.
 
+### I-89, sửa lỗi treo khi dựng chỉ mục (14:47 UTC 2026-12-25; bước 2 mới chấm 3 công cụ)
+- **Lỗi.** Thư viện dựng chỉ mục mở một nhóm luồng Java mới cho mỗi lô; ở một lô không luồng nào khởi động và tiến trình chờ mãi (14:14 → 14:47, máy nhàn rỗi). Giới hạn 60 phút không ngắt được vì lời gọi nằm trong Java.
+- **Sửa** (`b4_tool`, có kiểm thử): (a) dùng 3 luồng riêng của mình thay nhóm luồng đó; trên 19.188 mục, 20/20 truy vấn cho cùng điểm và cùng thứ tự; (b) tiến trình nào đứng yên 3 phút trong thư viện thì tự thoát và được chạy lại, không tính là lỗi của công cụ.
+- Công cụ đang dựng dở được dựng lại từ đầu; không điểm nào của nó đã bị ghi.
+- **Hai công cụ I-76 (s1t6, s1t7) được đo lại.** Chúng bị ghi "trung bình hơn 3 giây mỗi lần tìm" ở lần chấm 06:0x, khi 8 tiến trình tranh 4 nhân. Quy tắc giống lần sửa đồng hồ: chỉ đo lại những gì do đồng hồ gây ra, không nhìn điểm. Bản cũ: `rank_scores_before_slot.json`.
+
 ### I-91 ĐO TEST SỚM (người dùng yêu cầu; đăng ký 10:27 UTC 2026-12-25, khi I-89 mới có 4/48 lần đo và chưa bản nào được chọn)
 **Đổi gì.** Trước đây test chính thức chỉ đo sau các phép xác nhận. Giờ đo ngay khi bước chọn đã có bản thắng; các phép xác nhận vẫn chạy sau, luật không đổi.
 1. **BrowseComp-Plus** (`scripts/i91_test.py`): bản thắng ở bước 3 của I-89 được gắn vào H0 và vào harness của pipeline chính; mỗi bản 3 lượt × 100 câu test, cộng khâu chốt đã đóng băng ở I-80. So với các lượt I-80 đo ngày 24–25/12 (không đo lại). Nếu không công cụ nào hơn H0 ở bước 3, hoặc bản thắng trùng công cụ của I-80, thì không đo.
