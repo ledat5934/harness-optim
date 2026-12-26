@@ -409,8 +409,31 @@ def live(src: str, corpus=None) -> Proc:
     with one:  # a lock for each module: preparing one may take many minutes, and the runs of the others go on meanwhile
         p = _LIVE.get(src)
         if p is None or p.p.poll() is not None:
+            if corpus is None:
+                build(src)
             p = _LIVE[src] = Proc({"src": src}, corpus or T.bcp_corpus())
         return p
+
+
+def build(src: str):
+    """The indexes of a module are built by a process of its own: beside the runs of other modules, the very many short calls of a build would each
+    wait for the interpreter. Without a result (the machine ended it) the caller builds them itself."""
+    folder = T.DATA / (T.cache_of(src).stem + "s")
+    if not T.builds(src) or folder.with_suffix(".seek").exists() and list(T.DATA.glob(folder.name + "_ix*")):
+        return
+    r = subprocess.run([sys.executable, "-W", "ignore", "-m", "baselines.b4_seeker", "build"], input=src, text=True, capture_output=True, cwd=ROOT)
+    why = next((json.loads(x[7:]) for x in r.stdout.splitlines() if x.startswith("FAILED ")), "")
+    if why:
+        raise Dead(why)
+
+
+def _build():
+    try:
+        Proc({"src": sys.stdin.read()}, T.bcp_corpus()).close()
+    except Dead as e:
+        print("\nFAILED " + json.dumps(str(e)), flush=True)
+    sys.stdout.flush()
+    os._exit(0)
 
 
 def analyse(code: str, examples: list[dict], chat, corpus=None) -> str:
@@ -755,4 +778,4 @@ def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]))
+    _build() if sys.argv[1] == "build" else main(int(sys.argv[1]))

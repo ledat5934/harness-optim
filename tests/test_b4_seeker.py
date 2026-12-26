@@ -395,3 +395,19 @@ def test_a_walk_through_the_collection_gets_documents_in_groups():
     assert asked[5:] == [{"text": "d50"}, {"text": "d3"}, {"text": "other"}]
     assert [w.corpus.text(d) for d in ids[4:9]] == [f"text of d{i}" for i in range(4, 9)]
     w.clock.stop()
+
+
+def test_indexes_are_built_by_a_process_of_their_own(tmp_path, monkeypatch):
+    src, seen = "def prepare(corpus):\n    return corpus.index([])\n" + S.BASE, []
+    monkeypatch.setattr(S.T, "DATA", tmp_path)
+    out = ["noise\nFAILED \"line 3\"\n", ""]
+    monkeypatch.setattr(S.subprocess, "run", lambda a, **k: seen.append(k["input"]) or types.SimpleNamespace(stdout=out.pop(0)))
+    with pytest.raises(S.Dead, match="line 3"):
+        S.build(src)
+    S.build(src)  # no word of a failure: the caller goes on
+    name = S.T.cache_of(src).stem + "s"
+    (tmp_path / f"{name}.seek").write_text("x")
+    (tmp_path / f"{name}_ix0").mkdir()
+    S.build(src)
+    S.build(S.BASE)  # builds nothing
+    assert seen == [src] * 2
