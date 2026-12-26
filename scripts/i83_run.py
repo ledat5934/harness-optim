@@ -170,9 +170,14 @@ class Forks:
                     c = todo.pop(k)
                     self.keep_row({"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"], "path": k, "objects": c.get("objection", ""),
                                    "steps": c["used"], "same": c["used"], "ended": c["last_ended"], "calls": 0, "tokens": 0, "actions": 0, "silent": True, **label})
-            if src is not None and self.bench != "appworld" and all("last_ended" in c for c in todo.values()):
+            if todo and src is not None and self.bench != "appworld" and all("last_ended" in c for c in todo.values()):
                 self.hear(src, h, todo, label)
                 todo = {k: c for k, c in todo.items() if (h, k) not in self.have}
+            if turn == 0 and src is not None:
+                for k in [k for k in todo if self.too_big(k)]:
+                    c = todo.pop(k)
+                    self.keep_row({"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"], "path": k, "objects": TOO_BIG, "steps": c.get("used"),
+                                   "same": c.get("used"), "ended": c.get("last_ended"), "calls": 0, "tokens": 0, "actions": 0, "acted": True, "lost": True, "untried": True, **label})
             if not todo:
                 break
             for k, r in self.raw(src, todo, slot, workers if turn < 2 else 1):  # what the machine could not hold side by side runs alone
@@ -196,6 +201,13 @@ class Forks:
             raise RuntimeError(f"{len(miss)} of {len(cases)} runs could not be made")
         return [self.have[h, k] for k in cases]
 
+    def too_big(self, k) -> bool:
+        """The machine could not hold this run for most earlier parts, whatever they did (its grading needs gigabytes of disk). Every further try fills
+        the disk, ends the runs beside it and then counts as unchanged all the same."""
+        old = [r for (_, x), r in list(self.have.items()) if x == k and not r.get("untried")]
+        lost = sum("lost" in r for r in old)
+        return lost >= 3 and lost > sum("lost" not in r and not r.get("heard") and not r.get("silent") and r["code"] != EMPTY for r in old)
+
     def keep_row(self, row):
         with _lock:
             self.have[row["code"], row["key"]] = row
@@ -208,6 +220,10 @@ class Forks:
 
 
 LOST = re.compile("No such container|RWLayer|docker run failed|docker pull failed|no space left", re.I)
+
+
+TOO_BIG = "(this machine cannot hold this run with a part: counted as unchanged)"
+EMPTY = hashlib.sha256(b"").hexdigest()[:12]  # the rows of runs brought back without a part
 
 
 def image_there(tag) -> bool:

@@ -336,6 +336,27 @@ def test_a_run_the_machine_lost_says_nothing_about_the_part(tmp_path, monkeypatc
 
 
 
+def test_a_run_the_machine_never_holds_is_not_tried_for_ever(tmp_path, monkeypatch):
+    import i83_run as R
+    monkeypatch.setattr(R, "WS", tmp_path)
+    tried = []
+
+    def raw(self, src, todo, slot, workers):
+        for k in todo:
+            tried.append((src, k))
+            (tmp_path / "t.json").write_text(json.dumps({"events": [{"by": "closing_part"}]}))
+            bad = {"error": "RuntimeError: No such container: x"} if k == "big" else {}
+            yield k, {"success": False, "trajectory_path": str(tmp_path / "t.json"), "extra": {}, "composer_meta": {}, **bad}
+    monkeypatch.setattr(R.Forks, "raw", raw)
+    f = R.Forks("toy", "train", None, tmp_path / "o.jsonl")
+    cases = {k: {"task": k, "kind": "kept", "ok": True} for k in ("big", "small")}
+    for i in range(5):
+        rows = f.all(f"part {i}", cases, {})
+        assert rows[0]["ok"] and rows[0]["lost"] and not rows[1]["ok"]
+    assert sum(k == "big" for _, k in tried) == 3 * 5 and sum(k == "small" for _, k in tried) == 5
+    assert rows[0]["untried"] and rows[0]["objects"] == R.TOO_BIG
+
+
 def test_a_part_that_does_nothing_is_no_trial(tmp_path):
     ev = [{"type": "task", "instruction": "do it", "max_steps": 9}, {"type": "step", "tool": "go", "args": {}, "observation": "ok"}, {"type": "step", "tool": "end", "args": {}, "observation": "bye"}]
     p = tmp_path / "r.json"
