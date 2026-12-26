@@ -2376,3 +2376,11 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 - Thêm H0 làm mốc thứ nhất. Thứ tự: bản giao ra > H0; > bản ghép; > bản ghép với cùng số lần gọi mô hình. Phép sau chỉ đọc khi phép trước đạt.
 - Phép thứ ba bỏ qua nếu bản ghép vốn đã gọi mô hình nhiều hơn: khi đó các lượt của chính bản ghép là đối chứng.
 - Xác nhận chung I-76/I-82 và phép thử sớm I-72 lùi lại sau, vì các bản đó đã kém xa. Chúng không bị bỏ khỏi báo cáo.
+
+### I-100 trên AppWorld, ĐĂNG KÝ (14:13 UTC 2026-12-26, trước lượt chạy đầu tiên)
+**Đổi thứ tự.** Đăng ký cũ để AppWorld sau kết quả Terminal-Bench 2. Nay mở song song, vì phép đo trên 45 câu train chưa thấy của BrowseComp-Plus (68,9% so với 49,3%) cho thấy đòn bẩy là người thiết kế mạnh, và AppWorld không tranh chỗ đĩa với container của TB2.
+- Giữ nguyên mọi luật của I-100: bắt đầu từ H0, hai vòng (6 ứng viên mới; rồi 3 mới, 2 bản sửa của bản đầu, 1 của bản nhì), ba bản đầu đủ 3 lượt, dừng sau vòng một nếu bản đầu không hơn H0 ít nhất 5 điểm. Người đọc tài liệu, thiết kế và viết mã là `gpt-6.2-sol` mức `xhigh`; model làm bài vẫn là `gpt-6-luna-low`.
+- **Task để đo:** 28/50 task train mà không phải lượt đã lưu nào cũng giải được (mã tự chọn). H0 giải 58,3% trong số đó (84 lượt), harness của pipeline chính 82,1% (56 lượt).
+- **Chọn:** hai bản đầu cùng harness của pipeline chính, chạy cạnh nhau trên cả 50 task train × 3 lượt mới. Bản cao nhất thắng; hoà thì giữ harness cũ.
+- **Test:** chỉ khi có bản mới thắng. So một lần với các lượt test đã lưu của harness pipeline chính (83,8%), một phía 0,025.
+- **Biết trước:** harness của pipeline chính đã giải 90% task train, nên trên cả 50 task chỉ còn khoảng 10 điểm để hơn.
