@@ -2487,3 +2487,18 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 
 **I-100 AppWorld:** ứng viên thứ hai 64,3% sau 3 lượt (H0 58,3%), qua ngưỡng +5 điểm để có vòng hai; ứng viên thứ năm còn thiếu một lượt.
 
+### I-100 AppWorld, vòng một XONG (22:22 UTC 2026-12-26)
+28 bài train phân biệt được; H0 58,3%, harness của pipeline chính 82,1%:
+
+| Ứng viên | Lượt 1 | Sau 2 lượt | Sau 3 lượt |
+|---|---|---|---|
+| Chia nhỏ việc khi cần | 67,9% | 66,1% | **64,3%** |
+| Bộ nhớ rút từ cặp đúng/sai | 67,9% | 66,1% | 64,3% |
+| Kiểm tra trước khi ghi | 71,4% | 67,9% | 60,7% |
+| Sửa mã theo lỗi khi chạy | 53,6% | | |
+| Ô làm việc trong trình thông dịch | 53,6% | | |
+| Ẩn bớt kết quả cũ | 39,3% | | |
+
+- Bản tốt nhất hơn H0 6,0 điểm, vừa qua ngưỡng đã đăng ký (5 điểm), nên vòng hai chạy. Cả ba bản đứng đầu đều giảm khi đo thêm, đúng như khi chọn bản cao nhất từ một lượt.
+- Khoảng cách tới harness của pipeline chính vẫn là 18 điểm. Trên AppWorld, người thiết kế mạnh viết lại cả vòng lặp trong một bước **không** cho mức tăng như ở công cụ tìm kiếm của BrowseComp-Plus.
+
