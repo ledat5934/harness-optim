@@ -2168,3 +2168,13 @@ Với harness pipeline chính, đa số chỉ hơn khoảng 1 điểm trên AppW
 Đọc sổ ghi không giúp, có vẻ còn hại: không bản nào của hai phiên này vượt nền, dù sổ có cả bản 57,1%. Chỉ 2 phiên nên chưa phải kết luận, nhưng không có lý do mở thêm phiên đọc sổ. Cả hai mức tốt (54,3% và 57,1%) đều thuộc phiên 1.
 
 **I-83 AppWorld, bốn phiên xong (01:5x UTC).** 32 lần thử có hiệu lực, thêm 4 bản rỗng được trả lại. Bản tốt nhất 86,4% so với 85,3%. Phiên 1 và 4 không sửa được lượt sai nào ở bất kỳ lần thử nào; chỉ phiên 2 (có xem cặp lượt sai/đúng) sửa được tới 15% lượt sai nhưng thường làm hỏng số lượt đúng tương đương. Phiên 4 cũng có cặp mà không sửa được gì, nên chưa thể nói nhờ cặp.
+
+### I-83 trên AppWorld: KẾT LUẬN, KHÔNG THÀNH CÔNG (02:3x UTC 2026-12-26)
+- **Phòng thí nghiệm:** 36 bản đo (4 bản rỗng), 2 bản đi tiếp, đều của phiên 2. `s2t3`: 85,3 → 86,4% trên task đã thấy, 81,2 → 82,7% trên task giấu, không làm hỏng lượt nào.
+- **Chọn** (task không phiên nào thấy): `s2t3` H0 72,2 → 73,7%, harness cuối 91,3 → 91,3%; `s2t8` 72,2 → 71,5% và 91,3 → 92,1%. `s2t3` thắng, trung bình +0,7.
+- **Test chính thức, đo một lần, ghép cặp trên 495 lượt đã lưu của DiffFork: 83,8% → 83,8% (+0,0).** Đã kiểm tra máy đo: khâu cuối gọi mô hình ở 465 lượt và có trả lời, nhưng chỉ hành động ở 8 lượt, không lượt nào đổi kết quả. 419/495 lượt dựng lại giống hệt; lượt không dựng lại được tính là không đổi.
+- **Vì sao:** bản thắng là một lời gọi đọc lại hỏi mô hình có gì cần sửa; nó chỉ hành động khi lượt chạy để lộ là chưa xong (trên train: 20 trong 22 lần hành động là ở lượt trượt, sửa được 5, phần tăng nằm ở các lượt H0 bỏ cuộc). Harness cuối gần như không còn lượt như vậy; lượt trượt còn lại trông như đã đúng.
+  Trùng với I-78 (không có mốc), I-95 (công cụ không thấy khác biệt) và I-97 (đa số không hơn).
+- **Bỏ bước xác nhận trên 250 task** đã đăng ký: hiệu ứng trên test là 0 nên không còn gì để xác nhận. Đây là bỏ một bản thua, vẫn báo cáo nguyên kết quả trên. AppWorld giữ 83,8%.
+
+**Thứ tự cho TB2 (02:35 UTC):** dừng phần dựng lại 264 lượt test đối chứng ở 94 lượt (chạy tiếp được, chỉ cần khi có bản thắng), mở phòng thí nghiệm ngay.
