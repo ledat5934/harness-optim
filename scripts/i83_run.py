@@ -138,6 +138,12 @@ class Forks:
         h = hashlib.sha256((src or "").encode()).hexdigest()[:12]
         for turn in range(5):  # what the gateway, the machine or a dead child process spoiled is run again
             todo = {k: c for k, c in cases.items() if (h, k) not in self.have}
+            if turn == 0 and src is not None:  # a run at whose end the part does nothing stays as it is stored: no need to bring it back
+                quiet = [k for k, c in todo.items() if "last_ended" in c and CL.silent(src, c, C.adapter(self.bench).TOOLS)]
+                for k in quiet:
+                    c = todo.pop(k)
+                    self.keep_row({"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"], "path": k, "objects": c.get("objection", ""),
+                                   "steps": c["used"], "same": c["used"], "ended": c["last_ended"], "calls": 0, "tokens": 0, "actions": 0, "silent": True, **label})
             if not todo:
                 break
             for k, r in self.raw(src, todo, slot, workers if turn < 2 else 1):  # what the machine could not hold side by side runs alone
@@ -155,14 +161,17 @@ class Forks:
                     row |= {"ok": c["ok"], "lost": True}
                 elif err or m.get("error"):
                     row["error"] = (m.get("error") or err)[:300]
-                with _lock:
-                    self.have[h, k] = row
-                    with open(self.out, "a") as f:
-                        f.write(json.dumps(row) + "\n")
+                self.keep_row(row)
         miss = [k for k in cases if (h, k) not in self.have]
         if miss:
             raise RuntimeError(f"{len(miss)} of {len(cases)} runs could not be made")
         return [self.have[h, k] for k in cases]
+
+    def keep_row(self, row):
+        with _lock:
+            self.have[row["code"], row["key"]] = row
+            with open(self.out, "a") as f:
+                f.write(json.dumps(row) + "\n")
 
     @staticmethod
     def handed(r):
@@ -189,7 +198,9 @@ def cases_of(rows):
     for host, r in rows:
         t = json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))
         ev = t["events"]
-        out[r["trajectory_path"]] = {
+        head = next((e for e in ev if e["type"] == "task"), {})
+        left = max(0, int(head.get("max_steps") or 0) - sum(e["type"] == "step" and e["tool"] != (head.get("finish_tool") or None) for e in ev))
+        out[r["trajectory_path"]] = {"left": left,
             "task": r["task_id"], "path": r["trajectory_path"], "host": host, "ok": bool(r["success"]), "kind": "kept" if r["success"] else "failed",
             "task_text": next((str(e.get("instruction") or "") for e in ev if e["type"] == "task"), ""), "used": sum(e["type"] == "step" for e in ev),
             "ended": by_agent(t), "objects": ""}
@@ -299,7 +310,7 @@ class Lab:
         for r in base.values():
             if not r["objects"] and not r["ok"]:
                 r["objects"] = objections(json.loads(Path(r["path"]).read_text(encoding="utf-8")).get("eval_info") or {})
-        self.pool = {k: {**c, "objects": "The grader objects: " + base[k]["objects"] if base[k]["objects"] else ""} for k, c in self.cases.items() if self.good(base[k], self.exact)}
+        self.pool = {k: {**c, "last_ended": base[k]["ended"], "objection": base[k]["objects"], "objects": "The grader objects: " + base[k]["objects"] if base[k]["objects"] else ""} for k, c in self.cases.items() if self.good(base[k], self.exact)}
         self.part = divide(self.pool)
         self.sets = {w: spread(self.pool, ts, SEED, SAMPLES.get(self.bench, SAMPLE)) for w, ts in self.part.items()}
         self.weight = {w: shares({k: c for k, c in self.pool.items() if c["task"] in ts}) for w, ts in self.part.items()}
@@ -332,8 +343,11 @@ class Lab:
             rows, m = self.measure(code, "fit", {"set": "fit", "s": s, "i": i}, s)
             sys.stderr.write(f"  C session {s} trial {i}: {CL.line(m)}\n")
             return rows, m
+
+        def nothing(code):
+            return all(CL.silent(code, c, C.adapter(self.bench).TOOLS) for c in self.sets["fit"].values())
         return CL.session(self.client, self.bench, self.ctx, TRIALS, run, self.sets["fit"], lambda c: CL.check(c, P.IMPORTS, self.lint), self.d / f"session{s}.json",
-                          [(fit[a], fit[b]) for a, b in CL.pairs_of(fit)] if (self.bench, s) in PAIRED else ())
+                          [(fit[a], fit[b]) for a, b in CL.pairs_of(fit)] if (self.bench, s) in PAIRED else (), nothing)
 
     def lab(self):
         self.prepare()

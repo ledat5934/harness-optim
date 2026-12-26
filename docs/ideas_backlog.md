@@ -2138,3 +2138,10 @@ Phản biện mạnh nhất với kết quả test 23,0% → 51,0% là: phần v
 - **Đọc kết quả:** đạt thì vòng lặp/khâu do pipeline tìm ra có giá trị ngoài việc gọi nhiều hơn. Không đạt thì phải nói rõ trong báo cáo rằng phần tăng ngoài công cụ chưa được chứng minh là hơn gọi thêm. Kết quả không dùng để sửa hay chọn harness.
 
 **Dự đoán của Gemini, ghi trước khi đo:** bản ghép trên 100 câu test 47–52%; trên 300 câu xác nhận 41–46%.
+
+**I-83, sửa phòng thí nghiệm giữa chừng: bản không làm gì không còn là một lần thử (00:1x UTC 2026-12-26, trước mọi bước chọn; tôi chỉ mới thấy số train của 6 lần thử đầu trên AppWorld).** Phiên 1 và 3 nộp liên tiếp hai bản rỗng (`return None`, hoặc điều kiện không bao
+giờ đúng); máy đo vẫn phát lại 100 lượt cho mỗi bản, trả về đúng con số "không làm gì" đã biết, và trừ một trong 8 lần thử. Nay `b4_close.silent` chạy khô khâu mới trên các bước đã lưu, dừng ở lời gọi công cụ hay mô hình đầu tiên:
+- bản không gọi gì ở cuối **mọi** lượt thì trả lại agent kèm lý do, không tính là lần thử; phiên đang chạy được trả lại các lần thử đã mất như vậy (phiên 1: 2, phiên 3: 2);
+- bản chỉ hành động ở một số lượt thì chỉ phát lại các lượt đó, các lượt khác giữ kết quả đã lưu (nhanh hơn, không đổi số đo).
+
+Kiểm tra trên 798 lượt đã phát lại của các bản đã thử: chạy khô và phát lại đồng ý ở 798/798 lượt (417 lượt không làm gì, 381 lượt có). Đây là luật đo, không gợi ý cho agent cơ chế nào. Áp dụng như nhau cho Terminal-Bench 2.

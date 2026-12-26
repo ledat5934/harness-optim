@@ -334,3 +334,41 @@ def test_a_run_the_machine_lost_says_nothing_about_the_part(tmp_path, monkeypatc
     assert len(n) == 5 and row["ok"] and row["lost"] and "error" not in row
     assert not f.all(None, case, {})[0]["ok"]
 
+
+
+def test_a_part_that_does_nothing_is_no_trial(tmp_path):
+    ev = [{"type": "task", "instruction": "do it", "max_steps": 9}, {"type": "step", "tool": "go", "args": {}, "observation": "ok"}, {"type": "step", "tool": "end", "args": {}, "observation": "bye"}]
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps({"events": ev}), encoding="utf-8")
+    c = {"path": str(p), "task_text": "do it", "last_ended": True, "left": 7, "kind": "failed", "ok": False, "objects": ""}
+    head = "def close(task, steps, act, chat, chat_many, tools, left):\n    "
+    q = lambda body, **k: CL.silent(head + body, {**c, **k}, [], 5)
+    assert q("return None")
+    assert q("if steps[-1]['ended']: return\n    act('go')") and not q("if steps[-1]['ended']: return\n    act('go')", last_ended=False)
+    assert q("if left > 7 or steps[0]['ended']: chat('x')")
+    assert not q("chat('x')") and not q("raise ValueError") and not q("chat_many(['a'])")
+    assert not q("try:\n        act('go')\n    except Exception:\n        pass")
+    assert not q("while True:\n        try:\n            act('go')\n        except:\n            pass")
+
+    codes = [head + "return None", head + "act('go')"]
+
+    class Client:
+        n = 0
+
+        def chat(self, msgs, **k):
+            Client.n += 1
+            call = {"id": str(Client.n), "function": {"name": "run_trial", "arguments": json.dumps({"name": "x", "idea": "y", "code": codes[Client.n - 1]})}} if Client.n <= 2 else None
+            return NS(content="done", tool_calls=[call] if call else None)
+    row = {"key": "k", "kind": "failed", "ok": True, "calls": 0, "actions": 1, "tokens": 0, "path": str(p)}
+    ran = []
+    ctx = {"tools": "", "guidance": "", "losses": "", "max_literal": 1, "imports": "", "n_fit": 1, "extra": ""}
+    go = lambda log: CL.session(Client(), "toy", ctx, 1, lambda code, i: (ran.append(code), ([row], CL.estimate([row], {"failed": 1, "kept": 0})))[1], {"k": c}, lambda s: "", log,
+                                nothing=lambda code: CL.silent(code, c, [], 5))
+    done = go(tmp_path / "s.json")
+    assert ran == [codes[1]] and [t["i"] for t in done] == [1]
+    # a session that had counted such a part gets the trial back
+    log = tmp_path / "old.json"
+    log.write_text(json.dumps({"msgs": [{"role": "user", "content": "p"}], "done": [{"i": 1, "name": "x", "idea": "y", "code": codes[0], "stats": {}}], "shown": {}, "over": False}))
+    Client.n = 1
+    done = go(log)
+    assert [(t["i"], bool(t.get("void"))) for t in done] == [(1, True), (2, False)]

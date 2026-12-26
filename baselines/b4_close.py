@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
 import traceback
 import types
 from pathlib import Path
@@ -96,6 +98,36 @@ def apply(src: str, task, steps: list[dict], env, llm, rec, left: int) -> dict:
             raise e
     rec.note("closing_part", left=left, **n)
     return n
+
+
+class Acts(BaseException):
+    """The part asked for a tool call or a model call."""
+
+
+def silent(src: str, c: dict, tools: list, wait=20.0) -> bool:
+    """The part does nothing at the end of the stored run `c` ({"path", "task_text", "last_ended", "left"}): it returns without a tool call or a model
+    call. Found without an environment: up to its first call a part only reads the run, and that is stored. A part that raises is not silent."""
+    seen, over = {"acts": 0, "error": False}, threading.Event()
+
+    def stub(*_, **__):
+        seen["acts"] += 1
+        over.set()
+        if seen["acts"] > 50:  # it catches everything and tries again: this thread is of no more use
+            time.sleep(10 ** 6)
+        raise Acts
+
+    def go():
+        try:
+            steps, ns = saved_steps(json.loads(Path(c["path"]).read_text(encoding="utf-8"))["events"]), {}
+            if steps:
+                steps[-1]["ended"] = c["last_ended"]
+            exec(compile(src, "closing", "exec"), ns)
+            ns["close"](c["task_text"], steps, stub, stub, stub, list(tools), c["left"])
+        except BaseException:  # noqa: BLE001  also Acts, and whatever the part itself raises
+            seen["error"] = True
+        over.set()
+    threading.Thread(target=go, daemon=True).start()
+    return over.wait(wait) and not seen["acts"] and not seen["error"]
 
 
 # ---------------------------------------------------------------- a harness that owns the part
@@ -271,7 +303,8 @@ def close(task, steps, act, chat, chat_many, tools, left):
 ## Your laboratory
 - `run_trial(name, idea, code)`: brings stored runs of {n_fit} training tasks back to their end, runs the part there and grades the result: runs that
   were wrong and runs that were right. You learn the share that is right in each group and what this means for all stored runs, in which the
-  groups have their natural size. {trials} trials. A module that raises on every one of its first runs is sent back and does not count.
+  groups have their natural size. {trials} trials. A module that raises on every one of its first runs is sent back and does not count, and so is
+  one that makes no tool call and no model call at the end of any run: that leaves every run as it is, which is measured already.
 - `show_case(trial, kind)`: one stored run and what the part made of it: the task, the tool calls (shortened), what the grader objects to, the
   part's model calls and tool calls, and the new verdict. `trial` 0 shows stored runs without any part. `kind`: "still_failed", "fixed", "broken"
   (was right, is wrong now), "kept". At most {shows} per trial.
@@ -343,9 +376,9 @@ def show(c: dict, row: dict | None, chars=26000) -> str:
     return "\n".join(t)[:2 * chars]
 
 
-def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_it, log: Path, pairs=()) -> list[dict]:
+def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_it, log: Path, pairs=(), nothing=lambda code: False) -> list[dict]:
     """run(code, i) -> (rows: {"key", "kind", "ok", "path", ...}, stats). cases: {key: case}. pairs: [(wrong case, right case)] of one task each, or
-    nothing. Resumable from `log`."""
+    nothing. nothing(code): the part acts at the end of no run; it is sent back and is not a trial. Resumable from `log`."""
     about = PAIRS.format(n=len(pairs), most=MOST_PAIRS) if pairs else ""
     msgs, done, shown = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, shows=SHOWS, calls=CALLS, pairs=about)}], [], {}
     if log.exists():
@@ -353,11 +386,15 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
         msgs, done, shown = old["msgs"], old["done"], old["shown"]
         if old["over"]:
             return done
+        for t in done:  # sessions that began before such parts were sent back
+            t.setdefault("void", nothing(t["code"]))
 
     def save(over=False):
         tmp = log.with_suffix(".tmp")
         tmp.write_text(json.dumps({"msgs": msgs, "done": done, "shown": shown, "over": over}, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.rename(log)
+
+    left = lambda: trials - sum(not t.get("void") for t in done)
 
     def pick(i, k):
         rows = [{"key": key, "kind": c["kind"], "ok": c["ok"]} for key, c in cases.items()] if i == 0 else run(done[i - 1]["code"], i)[0]
@@ -367,14 +404,16 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
     def answer(name, a):
         if name == "run_trial":
             code = re.sub(r"^```(?:python)?\n|\n```\s*$", "", str(a["code"]))
-            why = "no trials left" if len(done) >= trials else check_it(code)
+            why = "no trials left" if left() <= 0 else check_it(code)
+            if not why and nothing(code):
+                why = f"it makes no tool call and no model call at the end of any of the {len(cases)} runs, so every run stays as the agent left it"
             if not why:
                 rows, s = run(code, len(done) + 1)
                 why = f"it raised on every one of its first {len(rows)} runs: {s['error']}" if s["errors"] == 1 else ""
             if why:
                 return f"not run (this does not count as a trial): {why}"
             done.append({"i": len(done) + 1, "name": str(a["name"]), "idea": str(a["idea"]), "code": code, "stats": s})
-            return f"trial {len(done)}: {line(s)}" + (f"\nfirst error: {s['error']}" if s["error"] else "") + f"\n({trials - len(done)} trials left)"
+            return f"trial {len(done)}: {line(s)}" + (f"\nfirst error: {s['error']}" if s["error"] else "") + f"\n({left()} trials left)"
         if name == "show_pair" and pairs:
             i, seen = int(a["n"]), shown.setdefault("pairs", [])
             if not 1 <= i <= len(pairs):
@@ -407,9 +446,9 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
             if not calls:
                 msgs.append({"role": "assistant", "content": r.content or "(no text)"})
                 idle += 1
-                if len(done) >= trials or idle > 4:
+                if left() <= 0 or idle > 4:
                     break
-                msgs.append({"role": "user", "content": f"{trials - len(done)} trials are left. Continue."})
+                msgs.append({"role": "user", "content": f"{left()} trials are left. Continue."})
                 continue
             msgs.append({"role": "assistant", "content": r.content or "", "tool_calls": calls})
             save()
