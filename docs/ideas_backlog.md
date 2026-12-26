@@ -2404,3 +2404,5 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 - Đăng ký ban đầu: lượt mà container bị dừng 5 lần do hết đĩa thì tính như không có khâu cuối. Đến nay 15 trong 264 lượt (4 bài) rơi vào trường hợp này.
 - Đĩa cạn hôm nay là do lỗi của tôi, không do bài làm: tiến trình của phòng I-85 giữ mở 7,6 GB chỉ mục đã xoá. Đã sửa và lấy lại 7 GB.
 - **Thay đổi duy nhất:** bỏ dấu "mất" của đúng 15 lượt đó và chạy lại một lần, theo cùng luật. Lượt nào vẫn mất thì tính như không có khâu cuối, như cũ. Tôi mới chỉ xem số lượt mất, chưa xem đúng/sai của lượt nào. Các lượt khác giữ nguyên. Bản gốc của bảng được giữ để đối chiếu; khi báo cáo sẽ nêu cả hai cách tính.
+
+**Ghi chú vận hành (tối 2026-12-26 UTC).** Nhật ký của các thí nghiệm Terminal-Bench 2 đã xong (b4mix, b4tb2v8i, b4tb2v8j, b4tb2v8k) đã được nén không mất dữ liệu và đối chiếu từng tệp trước khi bỏ bản gốc; cách khôi phục nằm trong `results/trajectories/terminal_bench2_old.RESTORE.txt`. Không bước nào đang chạy đọc các nhật ký này.
