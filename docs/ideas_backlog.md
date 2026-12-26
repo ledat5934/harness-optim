@@ -2298,3 +2298,5 @@ Mốc không hơn tỉ lệ giải ở AppWorld; TB2 quá ít phiên bản để
 **Test:** chỉ khi có bản mới thắng. 33 task test chính thức × 5 lượt, so một lần với các lượt test đã lưu của pipeline chính, đảo dấu theo task, một phía 0,025.
 **Biết trước:** tập đo nhỏ (24 task, 9 task lúc được lúc không), nên khả năng chọn nhầm là lớn; Gemini cho 20–25% khả năng qua được phép kiểm trên 33 task test. Chạy vì container sẽ rảnh sau I-83 và không chiếm chỗ của việc nào khác.
 **Thứ tự:** sau khi I-83 TB2 xong hẳn. AppWorld chỉ xét sau khi có kết quả ở đây.
+
+**Ghi chú vận hành (09:0x UTC 2026-12-26).** Đĩa còn 500–650 MB, dưới mức 800 MB của bộ canh, nên container TB2 của phòng khâu cuối bị ngắt liên tục (609 lần từ đầu). Mỗi lượt bị ngắt được chạy lại tối đa 5 lần; 38/1165 lượt (4 task, gần hết ở một task nặng) vẫn không chạy được và tính là "không đổi" ở mọi bản. Cách xử lý: nén không mất dữ liệu nhật ký AppWorld cũ (`results/medium_luna6low/trajectories/appworld`, 48.171 tệp, 2,9 GB) thành `appworld.tar.xz`, so từng tệp với bản nén rồi mới bỏ bản gốc. Cách khôi phục ghi trong `appworld.RESTORE.txt` cạnh đó. Muốn chạy lại phân tích AppWorld cũ thì giải nén trước.
