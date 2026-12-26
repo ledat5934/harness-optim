@@ -363,7 +363,7 @@ def test_a_part_that_does_nothing_is_no_trial(tmp_path):
     ran = []
     ctx = {"tools": "", "guidance": "", "losses": "", "max_literal": 1, "imports": "", "n_fit": 1, "extra": ""}
     go = lambda log: CL.session(Client(), "toy", ctx, 1, lambda code, i: (ran.append(code), ([row], CL.estimate([row], {"failed": 1, "kept": 0})))[1], {"k": c}, lambda s: "", log,
-                                nothing=lambda code: CL.silent(code, c, [], 5))
+                                unfit=lambda code: CL.unfit(code, [c], []))
     done = go(tmp_path / "s.json")
     assert ran == [codes[1]] and [t["i"] for t in done] == [1]
     # a session that had counted such a part gets the trial back
@@ -372,3 +372,18 @@ def test_a_part_that_does_nothing_is_no_trial(tmp_path):
     Client.n = 1
     done = go(log)
     assert [(t["i"], bool(t.get("void"))) for t in done] == [(1, True), (2, False)]
+
+
+def test_a_part_that_fails_before_its_first_call_is_no_trial(tmp_path):
+    ev = [{"type": "task", "instruction": "do it", "max_steps": 9}, {"type": "step", "tool": "go", "args": {}, "observation": "ok"}]
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps({"events": ev}), encoding="utf-8")
+    cases = [{"path": str(p), "task_text": "do it", "last_ended": False, "left": n} for n in range(5)]
+    head = "def close(task, steps, act, chat, chat_many, tools, left):\n    "
+    q = lambda body: CL.unfit(head + body, cases, [])
+    why = q("if left < 3: json.dumps(task)\n    act('go')")
+    assert "at the end of 3 of the 5 runs: NameError" in why and "(line 2)" in why
+    assert not q("if left < 2: json.dumps(task)\n    act('go')")  # it fails at 2 of 5: a trial like any other
+    assert not q("act('go')\n    json.dumps(task)")  # what comes after the first call can only be seen by bringing the runs back
+    assert not q("try:\n        act('go')\n    except:\n        json.dumps(task)")
+    assert "no tool call and no model call" in q("if left < 2: json.dumps(task)")

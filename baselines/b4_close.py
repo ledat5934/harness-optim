@@ -104,10 +104,11 @@ class Acts(BaseException):
     """The part asked for a tool call or a model call."""
 
 
-def silent(src: str, c: dict, tools: list, wait=20.0) -> bool:
-    """The part does nothing at the end of the stored run `c` ({"path", "task_text", "last_ended", "left"}): it returns without a tool call or a model
-    call. Found without an environment: up to its first call a part only reads the run, and that is stored. A part that raises is not silent."""
-    seen, over = {"acts": 0, "error": False}, threading.Event()
+def dry(src: str, c: dict, tools: list, wait=20.0) -> str:
+    """What the part does first at the end of the stored run `c` ({"path", "task_text", "last_ended", "left"}): "acts" (a tool call or a model call, or
+    still working after `wait` seconds), "nothing" (it returns without one), or "raises: ..." when it fails before any call. Found without an
+    environment: up to its first call a part only reads the run, and that is stored."""
+    seen, over = {"acts": 0, "error": ""}, threading.Event()
 
     def stub(*_, **__):
         seen["acts"] += 1
@@ -123,11 +124,29 @@ def silent(src: str, c: dict, tools: list, wait=20.0) -> bool:
                 steps[-1]["ended"] = c["last_ended"]
             exec(compile(src, "closing", "exec"), ns)
             ns["close"](c["task_text"], steps, stub, stub, stub, list(tools), c["left"])
-        except BaseException:  # noqa: BLE001  also Acts, and whatever the part itself raises
-            seen["error"] = True
+        except BaseException as e:  # noqa: BLE001  also Acts, and whatever the part itself raises
+            at = [f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename == "closing"]
+            seen["error"] = f"raises: {type(e).__name__}: {str(e)[:200]}" + (f" (line {at[-1]})" if at else "")
         over.set()
     threading.Thread(target=go, daemon=True).start()
-    return over.wait(wait) and not seen["acts"] and not seen["error"]
+    return "acts" if not over.wait(wait) or seen["acts"] else seen["error"] or "nothing"
+
+
+def silent(src: str, c: dict, tools: list, wait=20.0) -> bool:
+    """The part does nothing at the end of this stored run. A part that raises is not silent."""
+    return dry(src, c, tools, wait) == "nothing"
+
+
+def unfit(src: str, cases: list, tools: list) -> str:
+    """Why this part is not worth bringing runs back for, or "". It uses no result of any run: the part acts at the end of none of them, or it fails
+    before its first call at the end of more than half of them (a forgotten import, a wrong field name)."""
+    got = [dry(src, c, tools) for c in cases]
+    bad = [g for g in got if g.startswith("raises")]
+    if 2 * len(bad) > len(got):
+        return f"it fails before any tool call or model call at the end of {len(bad)} of the {len(got)} runs: {max(set(bad), key=bad.count)[8:]}"
+    if all(g != "acts" for g in got):
+        return f"it makes no tool call and no model call at the end of any of the {len(got)} runs, so every run stays as the agent left it"
+    return ""
 
 
 # ---------------------------------------------------------------- a harness that owns the part
@@ -376,9 +395,9 @@ def show(c: dict, row: dict | None, chars=26000) -> str:
     return "\n".join(t)[:2 * chars]
 
 
-def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_it, log: Path, pairs=(), nothing=lambda code: False) -> list[dict]:
+def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_it, log: Path, pairs=(), unfit=lambda code: "") -> list[dict]:
     """run(code, i) -> (rows: {"key", "kind", "ok", "path", ...}, stats). cases: {key: case}. pairs: [(wrong case, right case)] of one task each, or
-    nothing. nothing(code): the part acts at the end of no run; it is sent back and is not a trial. Resumable from `log`."""
+    nothing. unfit(code): why the part is sent back without being a trial, or "". Resumable from `log`."""
     about = PAIRS.format(n=len(pairs), most=MOST_PAIRS) if pairs else ""
     msgs, done, shown = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, shows=SHOWS, calls=CALLS, pairs=about)}], [], {}
     if log.exists():
@@ -387,7 +406,7 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
         if old["over"]:
             return done
         for t in done:  # sessions that began before such parts were sent back
-            t.setdefault("void", nothing(t["code"]))
+            t.setdefault("void", bool(unfit(t["code"])))
 
     def save(over=False):
         tmp = log.with_suffix(".tmp")
@@ -404,9 +423,7 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
     def answer(name, a):
         if name == "run_trial":
             code = re.sub(r"^```(?:python)?\n|\n```\s*$", "", str(a["code"]))
-            why = "no trials left" if left() <= 0 else check_it(code)
-            if not why and nothing(code):
-                why = f"it makes no tool call and no model call at the end of any of the {len(cases)} runs, so every run stays as the agent left it"
+            why = "no trials left" if left() <= 0 else check_it(code) or unfit(code)
             if not why:
                 rows, s = run(code, len(done) + 1)
                 why = f"it raised on every one of its first {len(rows)} runs: {s['error']}" if s["errors"] == 1 else ""

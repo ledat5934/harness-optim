@@ -344,10 +344,10 @@ class Lab:
             sys.stderr.write(f"  C session {s} trial {i}: {CL.line(m)}\n")
             return rows, m
 
-        def nothing(code):
-            return all(CL.silent(code, c, C.adapter(self.bench).TOOLS) for c in self.sets["fit"].values())
+        def unfit(code):
+            return CL.unfit(code, list(self.sets["fit"].values()), C.adapter(self.bench).TOOLS)
         return CL.session(self.client, self.bench, self.ctx, TRIALS, run, self.sets["fit"], lambda c: CL.check(c, P.IMPORTS, self.lint), self.d / f"session{s}.json",
-                          [(fit[a], fit[b]) for a, b in CL.pairs_of(fit)] if (self.bench, s) in PAIRED else (), nothing)
+                          [(fit[a], fit[b]) for a, b in CL.pairs_of(fit)] if (self.bench, s) in PAIRED else (), unfit)
 
     def lab(self):
         self.prepare()

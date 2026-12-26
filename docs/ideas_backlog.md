@@ -2223,3 +2223,9 @@ Mọi số ở trên là phép đo của tôi, không đưa cho agent nào.
 
 **Phiên đọc sổ ghi: bỏ** ở các phòng mở sau này. Không chuyển sang 8 phiên × 4 lần: các bản thắng của phòng công cụ xuất hiện ở lần thử 6–8.
 **Dự đoán của Gemini ghi trước khi đo:** bản ghép trên test 48–52% (điểm giữa 50,0%); khâu cuối TB2 44–48% (45,5%).
+
+### I-83, bước chạy khô bắt thêm lỗi lập trình (04:5x UTC 2026-12-26, giữa phòng TB2; luật không dùng kết quả của lượt nào)
+- **Chuyện gì xảy ra:** lần thử 1 của phiên 2 quên `import json`. Nó hỏng ở 52/54 lượt dựng lại, vẫn bị tính là một lần thử, tốn khoảng một giờ container. Luật cũ chỉ trả lại khi hỏng ở mọi lượt.
+- **Sửa** (`b4_close.dry`, `b4_close.unfit`): chạy khô chương trình ở cuối từng lượt đã lưu. Nếu nó hỏng **trước lệnh gọi đầu tiên** ở hơn nửa số lượt thì trả lại kèm tên lỗi và số dòng, không tính là lần thử. Hỏng sau lệnh gọi đầu tiên thì chỉ thấy được khi dựng lại, nên vẫn tính như cũ.
+- **Áp dụng cho mọi phiên như nhau.** Chạy luật trên các lần đã nộp: phiên 1 lần 1 không bị bắt; phiên 2 lần 1 bị bắt (54/54) và được trả lại lượt thử. Các lượt dựng lại đã xong được giữ.
+- Kiểm thử: `tests/test_b4_close.py`, 21 qua.
