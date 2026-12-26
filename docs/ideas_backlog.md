@@ -2352,3 +2352,27 @@ Bản thắng `s1t5`, trung bình +0,7 điểm: trên H0 44,4 → 45,8%, trên h
 - Ba lần lặp, chạy sau bước chọn của I-85. Không lần nào bị bỏ khỏi báo cáo.
 - **Phép so:** bản do I-85 giao ra so với trung bình ba lần lặp của B1, trên 100 câu test × 3 lượt, một phía 0,025. Đọc một lần khi đủ cả ba.
 - Nếu B1 bằng hoặc hơn thì phải kết luận: phần tăng đến từ quyền mới và người thiết kế mạnh, không phải từ cách tìm của pipeline.
+
+### I-101: TEST CHÍNH THỨC BrowseComp-Plus, 75,3% (14:10 UTC 2026-12-26; đọc một lần, đúng đăng ký)
+Chương trình đầu tiên của phiên 7 (người thiết kế `gpt-6.2-sol` mức `xhigh`; model làm bài và mọi lời gọi bên trong công cụ vẫn là `gpt-6-luna-low`), 100 câu × 3 lượt, 300 lượt không lỗi, một bản đóng băng duy nhất.
+
+| Bản | Đúng | Sai | Không trả lời | Đúng trong số có trả lời |
+|---|---|---|---|---|
+| H0 | 23,0% | 8,3% | 68,7% | 73,4% |
+| bản ghép (I-91) | 56,0% | 15,0% | 29,0% | 78,9% |
+| **I-101, chương trình đầu** | **75,3%** | 14,3% | 10,3% | 84,0% |
+
+- So với H0: **+52,3 điểm** (95% +44,0..+60,7), hơn ở 71 câu, kém ở 3 câu: đạt. So với bản ghép: **+19,3 điểm** (95% +11,3..+27,7), hơn ở 39, kém ở 10: đạt (Holm trên hai phép, một phía 0,025).
+- Không phải do ép đoán: số câu sai không tăng so với bản ghép, và phần tăng so với H0 vẫn là +46,3 điểm nếu mỗi câu sai bị trừ một điểm.
+- Mỗi lượt: 3,6 lần gọi công cụ, 13,1 lần gọi mô hình, 122 nghìn token. Bản ghép dùng khoảng 443 nghìn token mỗi lượt (đo trên câu train của phòng I-85), nên phần hơn không đến từ việc tính nhiều hơn.
+- Đã kiểm tra chương trình: 6.267 ký tự, chỉ dùng json, re, math, Counter; các số từ bốn chữ số đều là giới hạn độ dài; không có tên model, đáp án hay mã tài liệu.
+- Chuỗi ba tập khớp nhau: 82,9% trên 35 câu của phòng (câu đã dùng để đo), 68,9% trên 45 câu chưa thấy, 75,3% trên test.
+
+**Phần không phải do pipeline tự làm:** quyền thay công cụ tìm kiếm bằng một chương trình được gọi mô hình, và việc đổi người thiết kế sang model mạnh, đều do tôi mở. B1, B2, B3 trong bảng chính không có hai thứ này. Vì vậy **chưa được nói "pipeline của ta hơn B1"** trước khi có ba lần lặp B1 cùng quyền, cùng người thiết kế (đã đăng ký, `scripts/b1k_run.sh`).
+**Chưa biết:** vòng lặp của phòng thí nghiệm có thêm gì so với chương trình viết lần đầu không. Lượt thử thứ hai của phiên 7 được 74,3% trên 35 câu, không hơn lượt đầu.
+Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-76; bản chính; bản chính+công cụ; H0+chỉ mục; bản chính+chỉ mục; MR; mỗi bản có và không có khâu chốt; bản ghép; và bản này. Phép xác nhận trên 300 câu khác vẫn phải chạy.
+
+### I-85: sửa đăng ký của bước xác nhận (14:10 UTC, trước khi có lượt xác nhận nào)
+- Thêm H0 làm mốc thứ nhất. Thứ tự: bản giao ra > H0; > bản ghép; > bản ghép với cùng số lần gọi mô hình. Phép sau chỉ đọc khi phép trước đạt.
+- Phép thứ ba bỏ qua nếu bản ghép vốn đã gọi mô hình nhiều hơn: khi đó các lượt của chính bản ghép là đối chứng.
+- Xác nhận chung I-76/I-82 và phép thử sớm I-72 lùi lại sau, vì các bản đó đã kém xa. Chúng không bị bỏ khỏi báo cáo.

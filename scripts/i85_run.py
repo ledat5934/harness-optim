@@ -312,7 +312,7 @@ def confirm(bench):
     if not (WS / bench / "final.json").exists():
         print("no search agent was chosen: nothing to confirm")
         return
-    arms = {REF: merged(bench), "agent": Path(json.loads((WS / bench / "final.json").read_text())["root"])}
+    arms = {"H0": C.H0_ROOT, REF: merged(bench), "agent": Path(json.loads((WS / bench / "final.json").read_text())["root"])}
     seek_rolls(bench, split, ids, arms, range(CONFIRM_ROLLS), WS / bench / "confirm.jsonl", "i85c", I.Meter(I.MODEL))
     print("DONE confirm", flush=True)
 
@@ -329,15 +329,19 @@ def control(bench):
         print("the first comparison has not passed: no control runs")
         return
     x = spent(of(out, "agent"))["calls"] / spent(of(out, REF))["calls"]
+    if x <= 1:
+        print(f"DONE control: the merged harness already makes more model calls ({1 / x:.1f} times as many), its own runs are the control", flush=True)
+        return
     seek_rolls(bench, split, ids, {MORE_CALLS: merged(bench)}, range(CONFIRM_ROLLS), out, "i85c", I.Meter(I.MODEL), {MORE_CALLS: tuple(budget(x))})
     print(f"DONE control, limits {budget(x)}", flush=True)
 
 
 def analyse(bench):
-    """Registered, in this order, the second only if the first passes: agent > merged harness; agent > merged harness with as many model calls."""
+    """Registered, in this order, each only if the one before passes: agent > H0; agent > merged harness; agent > merged harness with as many model calls
+    (not run where the merged harness makes more of them anyway)."""
     ids, out = CONFIRM_IDS[1], WS / bench / "confirm.jsonl"
     v, go = verdicts(out), True
-    for m in (REF, MORE_CALLS):
+    for m in ("H0", REF, *([MORE_CALLS] if MORE_CALLS in v else [])):
         if not go:
             break
         if not (complete(v, m) and complete(v, "agent")):
