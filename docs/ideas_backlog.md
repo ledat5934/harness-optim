@@ -2108,3 +2108,10 @@ Hai phần ba thời gian của một lượt phát lại là nạp thư viện 
 - **Đúng / sai / không trả lời:** pipeline chính 25,0 / 12,7 / 62,3; có khâu chốt 28,2 / 25,7 / 46,2. Khâu này trả lời thêm 16% số lượt, trong đó khoảng 1/5 là đúng. Nếu một câu trả lời sai bị trừ 0,5 điểm thì khâu này làm giảm điểm (−3,3; 95% −5,8 đến −0,8). Bảng điểm của
   BrowseComp-Plus không trừ điểm câu sai, nên kết luận GO giữ nguyên, nhưng phải nêu điều này khi báo cáo.
 
+## I-94 PHÒNG THÍ NGHIỆM GHÉP NHIỀU LẦN THỬ (nháp 00:0x UTC 2026-12-26; phép thử loại sớm đăng ký trước khi chạy)
+**Vì sao.** Trên 45 câu chưa thấy, H0 + công cụ mới đúng 30,7% một lượt, nhưng ít nhất một trong ba lượt đúng là 44,0%. Một lượt chỉ dùng trung vị 4–5 trong 25 lần gọi công cụ, nên ba lần thử độc lập nằm vừa trong **một** lượt chính thức. Lấy đáp án
+xuất hiện nhiều nhất không giúp gì (31,1%). Pipeline chưa có chỗ nào để tìm cách ghép nhiều lần thử: khâu chốt I-77 chỉ thấy một lần thử, vòng lặp I-92 phải đo bằng lượt chạy trọn nên nhiễu.
+**Cách làm (nếu mở).** Agent viết `join(question, attempts, chat, chat_many)`, nhận mọi thứ ba lần thử đã đọc và đã trả lời, trả về một đáp án. Đo trên lượt đã lưu, theo cặp với một lần thử của cùng câu, không tìm kiếm lại.
+**Phép thử loại sớm** (`scripts/i94_probe.py`, phép thử của tôi, không đưa cho agent nào): 35 câu các phiên được thấy, 3 lượt đã lưu mỗi câu. (b) một lần gọi đọc lại đơn giản trên từng lượt; (c) cùng lời gọi đó trên cả ba lượt gộp lại, lặp ba lần.
+**Chỉ mở nếu (c) − (b) ≥ 5 điểm.** Đang hỏi ý kiến Gemini (vòng 64).
+
