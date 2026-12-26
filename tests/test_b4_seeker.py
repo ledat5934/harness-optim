@@ -348,3 +348,27 @@ def test_a_module_builds_rankings_that_live_with_the_parent(tmp_path, monkeypatc
     p.close()
     out = S.analyse("print(corpus.index([('a', 'blue')]).rank('blue', 3))", [], None, CORPUS)
     assert "[('a', 0.9)]" in out and not list(tmp_path.glob("run*"))
+
+
+def test_a_module_that_is_being_prepared_does_not_hold_up_the_others(monkeypatch):
+    import threading
+    started, go, made = threading.Event(), threading.Event(), []
+
+    class Slow:
+        def __init__(self, job, corpus):
+            made.append(job["src"])
+            self.p = types.SimpleNamespace(poll=lambda: None)
+            if job["src"] == "slow":
+                started.set()
+                assert go.wait(10)
+    monkeypatch.setattr(S, "Proc", Slow)
+    monkeypatch.setattr(S, "_LIVE", {})
+    ts = [threading.Thread(target=S.live, args=("slow", "corpus")) for _ in range(3)]
+    for t in ts:
+        t.start()
+    assert started.wait(10)
+    assert S.live("quick", "corpus") is S.live("quick", "corpus")  # returns while the slow one is still being prepared
+    go.set()
+    for t in ts:
+        t.join(10)
+    assert sorted(made) == ["quick", "slow"]

@@ -376,11 +376,14 @@ class Proc:
 
 
 _LIVE: dict[str, Proc] = {}
+_ONE: dict[str, threading.Lock] = {}
 _LOCK = threading.Lock()
 
 
 def live(src: str, corpus=None) -> Proc:
     with _LOCK:
+        one = _ONE.setdefault(src, threading.Lock())
+    with one:  # a lock for each module: preparing one may take many minutes, and the runs of the others go on meanwhile
         p = _LIVE.get(src)
         if p is None or p.p.poll() is not None:
             p = _LIVE[src] = Proc({"src": src}, corpus or T.bcp_corpus())
