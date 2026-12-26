@@ -2393,4 +2393,4 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 - Trung bình ba bản không kém bản cuối I-85 giao ra quá 5 điểm: phải viết rõ rằng phòng thí nghiệm không thêm được gì đo được, phần tăng đến từ quyền mới cộng kiến thức sẵn có của người thiết kế.
 
 **Ghi nhanh (14:40 UTC 2026-12-26).** Phiên 8, độc lập với phiên 7, có chương trình đầu tiên cũng đạt 29/35 = 82,9% trên câu của phòng. Vậy mức này không phải do may mắn của một phiên. Bản đó sẽ đo trên 45 câu chưa thấy cùng bản đầu của phiên 9 (`unseen`). Còn 250 câu train của BrowseComp-Plus chưa dùng ở bất kỳ bước nào, đủ cho một vòng phòng thí nghiệm mới mà không đụng tới 300 câu xác nhận.
-**Nhật ký cũ** của các thí nghiệm đã xong (b4mix, I-67, I-68) trên BrowseComp-Plus đang được nén không mất dữ liệu để lấy chỗ đĩa; cách khôi phục nằm trong `results/trajectories/browsecomp_plus_old.RESTORE.txt`.
+**Nhật ký cũ** của các thí nghiệm đã xong (b4mix, I-67, I-68) trên BrowseComp-Plus đã được nén không mất dữ liệu (19.404 tệp còn 164 MB, đối chiếu từng tệp trước khi bỏ bản gốc); cách khôi phục nằm trong `results/trajectories/browsecomp_plus_old.RESTORE.txt`.
