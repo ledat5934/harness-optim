@@ -2192,3 +2192,34 @@ Với harness pipeline chính, đa số chỉ hơn khoảng 1 điểm trên AppW
 - Bản cao nhất trên train (57,1%) mất 19 điểm khi sang câu mới, trong khi điểm xuất phát mất 10 điểm; bản thắng là bản đứng thứ ba trên train. Chọn trên câu không phiên nào thấy đã đổi người thắng.
 - Bản thắng ngắn (khoảng 1.100 ký tự) và dùng trung vị 4 lần gọi công cụ, không dùng nhiều tính toán. Đây là phần pipeline tự tìm từ H0 + công cụ của chính nó.
 - Hai bản của phiên đọc sổ ghi không bản nào đi tiếp.
+
+## Vòng 65 với Gemini và hai phép kiểm tra không tốn token (02:4x–02:5x UTC 2026-12-26)
+**AppWorld: dừng tìm thêm.** Ba phòng thí nghiệm và ba phép đếm không tìm thêm được gì trên 83,8%. Gemini và tôi cùng kết luận: không còn ý tưởng ở mức pipeline có khả năng thực tế cho +3 điểm. Kết quả giữ nguyên: H0 74,5% → 83,8%.
+
+**Vòng lặp mới trượt ở đâu** (`scripts/i89_where.py BENCH .../i92/.../unseen.jsonl`, 45 câu chưa thấy, 135 lượt mỗi bản):
+| | Đúng | Gặp tài liệu bằng chứng | Có đáp án trong chữ đã đọc | Đúng khi đã có đáp án trong chữ |
+|---|---|---|---|---|
+| H0 + công cụ | 30,4% | 54,8% | 44,4% | 62% |
+| s3t2 (thắng) | 39,3% | 55,6% | 47,4% | 80% |
+| s1t5 | 37,8% | 66,7% | 49,6% | 80% |
+| s2t6 | 35,6% | 66,7% | 55,6% | 67% |
+
+Bản thắng tăng nhờ kết luận đúng hơn từ những gì đã đọc, không nhờ tìm được nhiều hơn. 44% số lượt của nó không gặp bằng chứng nào và sai hết.
+
+**Bằng chứng nằm ở hạng mấy trong những lượt không gặp nó** (`scripts/i98_depth.py`; công cụ chỉ trả về 5 tài liệu đầu; lấy hạng tốt nhất qua mọi câu truy vấn của lượt):
+| | Số lượt không gặp | Hạng 6–20 | 21–50 | 51–200 | Ngoài 200 |
+|---|---|---|---|---|---|
+| H0 + công cụ | 61/135 | 44% | 16% | 25% | 15% |
+| s3t2 | 60/135 | 37% | 13% | 25% | 25% |
+| s1t5 | 45/135 | 53% | 20% | 20% | 7% |
+
+Luật dừng của Gemini cho vòng ba của chỉ mục: bỏ nếu dưới 15% lượt trượt có bằng chứng ở hạng 6–50. Đo được 50% số lượt không gặp bằng chứng, tức 22% mọi lượt của bản thắng. Vậy còn chỗ lớn ở khâu xếp hạng, và đó là việc của **I-85** (công cụ được gọi mô hình), không cần mở phòng mới.
+Mọi số ở trên là phép đo của tôi, không đưa cho agent nào.
+
+**Đổi thứ tự (chỉ thứ tự, trước lượt chạy đầu tiên của I-85 và của phép xác nhận chung):** ghép I-82 → đo test bản ghép → **I-85 (phòng, chọn)** → xác nhận chung I-76/I-82 → I-96 và xác nhận I-85. Lý do: phép xác nhận chung tốn hơn một cửa sổ hạn mức và không quyết định gì trong I-85.
+
+**TB2, task không bao giờ giải được là gần đúng hay là bức tường** (`scripts/i98_tb2_walls.py`, 174 lượt train đã lưu, 37 task): 15 task chưa lượt nào giải, 13 luôn giải, 9 lúc được lúc không. Trong 15 task: 7 task chưa lượt nào qua được kiểm tra nào, 7 task có lượt qua từ một nửa số kiểm tra trở lên, 1 task dưới một nửa. Trong 20 lượt trượt của nhóm lúc được lúc không, 13 lượt qua ít nhất một nửa. Vậy khoảng một nửa còn chỗ để làm tiếp; phòng khâu cuối đang nhắm đúng nhóm đó.
+**Điều kiện để tin khâu cuối trên TB2 (Gemini, nhận):** phải hành động ở ít nhất 15–20% lượt trượt của harness cuối. AppWorld cho thấy bản chỉ sửa lượt H0 bỏ cuộc thì vô dụng ở harness cuối. Chỉ dùng để đọc kết quả, không đổi luật chọn.
+
+**Phiên đọc sổ ghi: bỏ** ở các phòng mở sau này. Không chuyển sang 8 phiên × 4 lần: các bản thắng của phòng công cụ xuất hiện ở lần thử 6–8.
+**Dự đoán của Gemini ghi trước khi đo:** bản ghép trên test 48–52% (điểm giữa 50,0%); khâu cuối TB2 44–48% (45,5%).

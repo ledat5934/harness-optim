@@ -1,7 +1,7 @@
 """Where the complete runs of I-89 on the 45 unseen questions (training and validation, never test) still lose: was an evidence document named in
 a result, did the reference answer stand in the text the model read, was the answer right. Prints shares only.
 
-  python scripts/i89_where.py BENCH
+  python scripts/i89_where.py BENCH [runs.jsonl of another laboratory, for example results/i92/BENCH/L/unseen.jsonl]
 """
 from __future__ import annotations
 
@@ -30,15 +30,17 @@ def look(path, evidence, answer) -> dict:
     return {"met": met, "seen": seen, **{t: tools[t] for t in ("search", "get_document")}}
 
 
-def main(bench):
+def main(bench, runs=None):
     import i76_run as R
     from baselines import common as C
     from baselines.b4_oracle import bcp_refs
     ids = R.unseen_ids(bench)
     ev, ref = {t: set(x["evidence"]) for t, x in bcp_refs(ids).items()}, C.adapter(bench).references(ids)
     arms = collections.defaultdict(lambda: collections.defaultdict(list))
-    for r in map(json.loads, open(ROOT / "results" / "i89" / bench / "L" / "runs.jsonl")):
-        arms[r["cand"]][r["task_id"]].append({**look(r["trajectory_path"], ev[r["task_id"]], ref[r["task_id"]]), "ok": bool(r["success"])})
+    for r in map(json.loads, open(runs or ROOT / "results" / "i89" / bench / "L" / "runs.jsonl")):
+        if r.get("error"):
+            continue
+        arms[r.get("cand") or r["method"]][r["task_id"]].append({**look(r["trajectory_path"], ev[r["task_id"]], ref[r["task_id"]]), "ok": bool(r["success"])})
     mean = lambda x: sum(x) / len(x) if x else float("nan")
     over = lambda a, f: mean([mean([f(x) for x in v]) for v in a.values()])  # means over questions
     for name, a in arms.items():
@@ -57,7 +59,7 @@ def main(bench):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:3])
     sys.stdout.flush()
     import os
     os._exit(0)
