@@ -2178,3 +2178,17 @@ Với harness pipeline chính, đa số chỉ hơn khoảng 1 điểm trên AppW
 - **Bỏ bước xác nhận trên 250 task** đã đăng ký: hiệu ứng trên test là 0 nên không còn gì để xác nhận. Đây là bỏ một bản thua, vẫn báo cáo nguyên kết quả trên. AppWorld giữ 83,8%.
 
 **Thứ tự cho TB2 (02:35 UTC):** dừng phần dựng lại 264 lượt test đối chứng ở 94 lượt (chạy tiếp được, chỉ cần khi có bản thắng), mở phòng thí nghiệm ngay.
+
+### I-92: bước chọn xong (02:38 UTC 2026-12-26), bản thắng `s3t2`, vào bước ghép I-82 với tên `lap2`
+45 câu không phiên nào thấy, cùng công cụ chỉ mục của I-89; 6 bản vào, 3 bản đi tiếp tới 3 lượt. Chênh lệch ghép cặp với điểm xuất phát, chỉ mô tả (chọn bản cao nhất trong 6 nên lệch lên; so sánh đăng ký nằm ở 300 câu xác nhận):
+| | Train, 35 câu đã thấy | 45 câu chưa thấy | Hơn điểm xuất phát | Câu tốt hơn / kém hơn | Token mỗi lượt |
+|---|---|---|---|---|---|
+| H0 + công cụ (điểm xuất phát) | 40,0% | 30,4% | | | 23 nghìn |
+| **s3t2** | 48,6% | **39,3%** | +8,9 (+2,2..+16,3) | 10 / 2 | 37 nghìn |
+| s1t5 | 57,1% | 37,8% | +7,4 (−4,4..+18,5) | 12 / 4 | 204 nghìn |
+| s2t6 | 42,9% | 35,6% | +5,2 (−6,7..+16,3) | 13 / 6 | 117 nghìn |
+| s4t6, s5t1, s6t3 (một lượt) | 42,9 / 37,1 / 37,1% | 24,4 / 31,1 / 24,4% | −5,9 / +0,7 / −5,9 | | |
+
+- Bản cao nhất trên train (57,1%) mất 19 điểm khi sang câu mới, trong khi điểm xuất phát mất 10 điểm; bản thắng là bản đứng thứ ba trên train. Chọn trên câu không phiên nào thấy đã đổi người thắng.
+- Bản thắng ngắn (khoảng 1.100 ký tự) và dùng trung vị 4 lần gọi công cụ, không dùng nhiều tính toán. Đây là phần pipeline tự tìm từ H0 + công cụ của chính nó.
+- Hai bản của phiên đọc sổ ghi không bản nào đi tiếp.
