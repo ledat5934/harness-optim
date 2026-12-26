@@ -682,6 +682,7 @@ def llm_composer_factory(client, bench: str, log: list):
                   if s in multi and reg.has(s, n)}
         log.append({"task": task.task_id, "chosen": chosen, "raw": r.content[:200]})
         return chosen
+    composer.mixed_spec = {"kind": "b2", "bench": bench}  # rebuilt as is in a child process (baselines/mixed_exec.py)
     return composer
 
 

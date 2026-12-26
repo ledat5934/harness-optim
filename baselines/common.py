@@ -33,6 +33,8 @@ from benchmarks.common import append_jsonl  # noqa: E402
 from h0.compose import LazyHarness, get_registry  # noqa: E402
 from h0.registry import H0_ROOT  # noqa: E402
 
+# AppWorld episodes in parallel processes (baselines/episode_proc.py): at most this many at once, 0 or 1 = in turn
+AW_PROCS = int(os.environ.get("AW_PROCS", "0"))
 OUT = ROOT / "results"          # per-method result jsonl files; redirected by run_baselines.py --debug
 RUNS = OUT / "runs"
 
@@ -43,7 +45,17 @@ SMOKE = {"name": "smoke", "n_train": 5, "n_val": 3, "n_test": 3, "n_check": 2, "
 # benchmark read from benchmarks/<bench>/test100.json (scripts/make_test_subsets.py). Results go to results/medium/.
 MEDIUM = {"name": "medium", "n_train": 50, "n_val": 30, "n_test": 100, "n_check": 2, "rounds": 5, "workers": 4,
           "k": 3, "test_file": "test100.json"}
-PROTOCOLS = {"smoke": SMOKE, "medium": MEDIUM}
+# Terminal-Bench 2 small trial (comparison with Meta-Harness / ModularRSI on their benchmark): seeded splits from
+# benchmarks/terminal_bench2/splits.json (scripts/make_tb2_splits.py), episodes are minutes long -> few rolls.
+TB2SMALL = {"name": "tb2small", "n_train": 20, "n_val": 10, "n_test": 15, "n_check": 2, "rounds": 2, "workers": 3,
+            "k": 2}
+# Terminal-Bench 2, more tasks (power): tb2small's splits plus the unused tasks dealt by a seeded shuffle into
+# train2 / test2 (scripts/make_tb2_splits.py --extend). The tb2small task lists stay a prefix-free subset.
+TB2MID = {**TB2SMALL, "name": "tb2mid", "n_train": 38, "n_test": 33, "extra": True}
+# Mixed: BrowseComp-Plus + AppWorld (MEDIUM) and Terminal-Bench 2 (TB2MID) as one task pool (benchmarks/mixed): each
+# benchmark keeps its own train / val / test ids; one harness is made for all of them. Rounds and rolls as TB2MID.
+MIXED = {"name": "mixed", "n_train": 138, "n_val": 70, "n_test": 232, "n_check": 2, "rounds": 2, "workers": 3, "k": 2}
+PROTOCOLS = {"smoke": SMOKE, "medium": MEDIUM, "tb2small": TB2SMALL, "tb2mid": TB2MID, "mixed": MIXED}
 
 
 def use_protocol(cfg: dict) -> None:
@@ -69,6 +81,8 @@ SPLITS = {
     "alfworld": {"train": "train", "test": "unseen"},
     "appworld": {"train": "train", "val": "dev", "test": "test_normal"},
     "browsecomp_plus": {"train": "dev", "test": "test"},
+    "terminal_bench2": {"train": "train", "val": "val", "test": "test"},
+    "mixed": {"train": "train", "val": "val", "test": "test"},
 }
 
 
@@ -76,6 +90,8 @@ def protocol_tasks(bench: str, cfg: dict = SMOKE) -> dict[str, tuple[str, list[s
     """Deterministic task ids for train/val/test. Returns {phase: (split, [ids])}."""
     ad = adapter(bench)
     s = SPLITS[bench]
+    if bench == "mixed":  # the table already holds each benchmark's own protocol ids (scripts/make_mixed_tasks.py)
+        return {ph: (ph, ad.list_tasks(ph)[: cfg[f"n_{ph}"]]) for ph in ("train", "val", "test")}
     if bench == "browsecomp_plus" and cfg["n_train"] + cfg["n_val"] > 10:
         tr = ad.list_tasks("dev80")  # the first 10 queries of dev80 are the smoke dev split
     else:
@@ -93,6 +109,11 @@ def _protocol_tasks(bench: str, cfg: dict, ad, s: dict, tr: list[str]) -> dict[s
         train, val = pool[: cfg["n_train"]], pool[cfg["n_train"]: cfg["n_train"] + cfg["n_val"]]
         test = _interleave_types(ad.list_tasks(s["test"]))[: cfg["n_test"]]
         return {"train": (s["train"], train), "val": (s["train"], val), "test": (s["test"], test)}
+    if bench == "terminal_bench2":
+        def ids(ph):
+            extra = ad.list_tasks(f"{s[ph]}2") if cfg.get("extra") and ph != "val" else []
+            return (ad.list_tasks(s[ph]) + extra)[: cfg[f"n_{ph}"]]
+        return {ph: (s[ph], ids(ph)) for ph in ("train", "val", "test")}
     if bench == "appworld":
         train = tr[: cfg["n_train"]]
         val = ad.list_tasks(s["val"])[: cfg["n_val"]]
@@ -121,6 +142,9 @@ def _interleave_types(ids: list[str]) -> list[str]:
     return out
 
 
+PARTS = ("search_tool.py", "search_agent.py", "answer_stage.py", "closing_part.py")  # parts a harness may own besides its slots (I-76, I-85, I-77, I-83)
+
+
 def adapter(bench: str):
     return importlib.import_module(f"benchmarks.{bench}.adapter")
 
@@ -132,7 +156,7 @@ def new_candidate(dest: Path, parent: Path = H0_ROOT, meta: dict | None = None) 
     dest.mkdir(parents=True)
     shutil.copytree(parent / "variants", dest / "variants",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    for f in ("bundle.json", "system_prompt.txt"):
+    for f in ("bundle.json", "system_prompt.txt", *PARTS):
         if (parent / f).exists():
             shutil.copy2(parent / f, dest / f)
     (dest / "meta.json").write_text(json.dumps({"parent": str(parent), **(meta or {})}, indent=1))
@@ -154,7 +178,7 @@ def tree_hash(root: Path) -> str:
     for f in sorted((root / "variants").rglob("*.py")):
         h.update(f.relative_to(root).as_posix().encode())
         h.update(f.read_bytes())
-    for f in ("bundle.json", "system_prompt.txt"):
+    for f in ("bundle.json", "system_prompt.txt", "router.json", *PARTS):  # router.json names its routes' hashes (I-42b)
         if (root / f).exists():
             h.update(f.encode())
             h.update((root / f).read_bytes())
@@ -178,7 +202,7 @@ sys.path.insert(0, {str(ROOT / 'tests')!r})
 import test_h0_offline as t
 from benchmarks.common import run_with_env
 from h0.compose import LazyHarness
-llm = t.FakeLLM([t.FakeResp('', [t.tc(1,'inc',{{}})]), t.FakeResp('', [t.tc(2,'inc',{{}})])] + [t.FakeResp('', [t.tc(9,'inc',{{}})])]*20)
+llm = t.FakeLLM([t.FakeResp('', [t.tc(1,'inc',{{}})]), t.FakeResp('', [t.tc(2,'inc',{{}})])] + [t.FakeResp('', [t.tc(9,'inc',{{}})])]*200)
 r = run_with_env('toy','t1', lambda: t.ToyEnv(), LazyHarness({str(root)!r}), llm, run_tag='gate')
 assert r.error is None, r.error
 print('GATE_OK')
@@ -192,27 +216,50 @@ print('GATE_OK')
 def evaluate(bench: str, split: str, task_ids: list[str], root: Path | str, client, run_tag: str,
              out_jsonl: Path, composer=None, memory=None, workers: int = 3, label: dict | None = None,
              harness_factory: Callable[[], Any] | None = None) -> list[dict]:
+    if bench == "mixed":  # one call per benchmark, each in its own interpreter (baselines/mixed_exec.py)
+        from baselines import mixed_exec as X
+        return X.evaluate(split, task_ids, root, client, run_tag, out_jsonl, composer=composer, memory=memory,
+                          workers=workers, label=label, harness_factory=harness_factory)
     ad = adapter(bench)
+    # the harness content, not only its path: a later pipeline version may build a different response into a root of
+    # the same name, and a resume must not reuse the earlier one's runs (b4_repertoire._evaluate)
+    rh = tree_hash(Path(root)) if Path(root).is_dir() else None
+
+    def record(tid, rd: dict, wall: float) -> dict:
+        rec = {**rd, "split": split, "run_tag": run_tag, "root": str(root), "root_hash": rh, "wall_s": round(wall, 1),
+               "model": getattr(client, "model", None), **(label or {})}
+        append_jsonl(out_jsonl, rec)
+        print(f"    [{run_tag}] {tid[:60]:60s} ok={rec['success']} steps={rec['steps']} tok={rec['tokens']} "
+              f"${rec['cost']:.5f} err={(rec.get('error') or '')[:80]}", flush=True)
+        return rec
 
     def one(tid):
         h = harness_factory() if harness_factory else LazyHarness(root, composer=composer, memory=memory)
         t0 = time.time()
         r = ad.run_episode(tid, h, client, split=split, run_tag=run_tag)
-        rec = {**dataclasses.asdict(r), "split": split, "run_tag": run_tag, "root": str(root),
-               "wall_s": round(time.time() - t0, 1), "model": getattr(client, "model", None), **(label or {})}
+        rd = dataclasses.asdict(r)
         if getattr(h, "last", None) is not None:
-            rec["bundle"] = h.last.bundle
-            rec["composer_meta"] = h.last.meta
-        append_jsonl(out_jsonl, rec)
-        print(f"    [{run_tag}] {tid[:60]:60s} ok={r.success} steps={r.steps} tok={r.tokens} "
-              f"${r.cost:.5f} err={(r.error or '')[:80]}", flush=True)
-        return rec
+            rd["bundle"] = h.last.bundle
+            rd["composer_meta"] = h.last.meta
+        return record(tid, rd, time.time() - t0)
 
+    procs = min(AW_PROCS, workers, len(task_ids))
+    spec = getattr(harness_factory, "proc_spec", None)  # a factory a child process can rebuild from a request
+    if bench == "appworld" and procs > 1 and (harness_factory is None or spec) and composer is None and memory is None:
+        # AppWorld: one process per episode (its main thread), `procs` at a time (baselines/episode_proc.py)
+        from baselines import episode_proc as P
+        got = P.pmap([{"kind": "episode", "bench": bench, "split": split, "task_id": t, "root": str(root),
+                       "run_tag": run_tag, "client": P.client_spec(client), **(spec or {})} for t in task_ids], procs)
+        res = {}
+        for t, rd in zip(task_ids, got):
+            if rd is not None:
+                res[t] = record(t, rd, rd.pop("wall_s", 0.0))
+        return [res[t] if t in res else one(t) for t in task_ids]  # a child that left no result: here, in turn
     if bench == "appworld" or workers <= 1:
         # AppWorld: signal-based timeouts need the main thread, and its safety guard / frozen clock are
-        # process-global, so its episodes run sequentially.
+        # process-global, so in one process its episodes run sequentially.
         return [one(t) for t in task_ids]
-    with ThreadPoolExecutor(max_workers=min(4, workers)) as ex:
+    with ThreadPoolExecutor(max_workers=workers) as ex:
         return list(ex.map(one, task_ids))
 
 

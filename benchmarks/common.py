@@ -64,6 +64,11 @@ class Env(Protocol):
     def close(self) -> None: ...
 
 
+def agent_call(tag) -> bool:
+    """Whether a model call with this tag is a turn of the agent (its reply can act), not an auxiliary call."""
+    return str(tag).startswith("h:") and not str(tag).endswith(":check")
+
+
 class Recorder:
     """Collects a JSON trajectory for one episode; also accumulates token/cost from LLM responses."""
 
@@ -77,6 +82,11 @@ class Recorder:
         self.t0 = time.time()
 
     def llm(self, resp, **kw):
+        # an auxiliary call the harness recorded like an agent turn: marked by the tag its request carried, else a
+        # replay would serve its answer to the agent
+        tag = getattr(resp, "tag", "") or ""
+        if tag and "check" not in kw and not agent_call(tag):
+            kw["check"] = tag
         self.tokens += resp.prompt_tokens + resp.completion_tokens
         self.cost += resp.cost
         self.llm_calls += 1
@@ -123,7 +133,8 @@ def run_with_env(benchmark: str, task_id: str, make_env: Callable[[], Env], harn
         env = make_env()
         task = env.reset()
         instruction = task.instruction
-        rec.note("task", instruction=task.instruction, max_steps=max_steps or task.max_steps)
+        rec.note("task", instruction=task.instruction, max_steps=max_steps or task.max_steps,
+                 finish_tool=getattr(task, "finish_tool", "") or "")
         if max_steps:
             task.max_steps = max_steps
         outcome = harness.run(task, env, llm, rec)
@@ -211,5 +222,12 @@ def instruction_of(rec: dict) -> str:
 
 def append_jsonl(path: Path, rec: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(public_record(rec), default=str) + "\n"
     with io.open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(public_record(rec), default=str) + "\n")
+        try:  # processes may append to one file at once (baselines/mixed_exec.py): one whole line per lock
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        except Exception:
+            pass
+        f.write(line)
+        f.flush()

@@ -1,0 +1,1149 @@
+== B4 v21g2 = v21g replayed whole (code fb890f7 + stack fallback fix), flags as v21g Fri Dec 11 09:24:58 UTC 2026
+shared H0 appworld: train=150 val=90 test=99
+rounds: 3
+  [b4 appworld] finish tool: None; H0 runs ended by: done 150
+[budget] b4[appworld] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=727676
+  [b4 appworld] round 1 rehearsal agent_loop/error_restart_summary: -6 {'none': 4, 'harm': 4, 'help': 2}
+  [b4 appworld] round 1 rehearsal agent_loop/verify_phase_tools: +5 {'help': 5, 'none': 5}
+  [b4 appworld] round 1 rehearsal agent_loop/run_evidence_notes: +6 {'none': 4, 'help': 6}
+  [b4 appworld] round 1 rehearsal context_mgmt/compact_old_observations: +0 {'none': 10}
+  [b4 appworld] round 1 rehearsal verifier/gate_irreversible_action: -1 {'none': 8, 'harm': 1, 'help': 1}
+  [b4 appworld] round 1 rehearsal tool_policy/mark_truncation_and_tail: +3 {'help': 3, 'none': 7}
+  [b4 appworld] round 1 rehearsal tool_policy/repair_python_retries: +0 {'none': 10}
+  [b4 appworld] round 1 rehearsal agent_loop/retry_after_tool_error: +0 {'none': 10}
+  [b4 appworld] round 1 c1 agent_loop/run_evidence_notes: `mode:irreversible_action_without_completeness` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 6} when=`dup_result == 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Records every result without checking whether it duplicates an earlier resul
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Duplicate detection compares result text alone, so identical results from di
+  [b4 appworld] round 1 c1: cover=1.0 shift={'n': 64, 'before': 0.125, 'after': 0.094, 'as_predicted': 2, 'opposite': 0, 'p': 0.25, 'shifted': False} outcome={'W': 14, 'L': 9, 'n': 64, 'p': 0.2024} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c1] effects: tokens: 109273.938 -> 129561.188 (higher in 51, lower in 13 of 64 branches)
+    [c1] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The proposed success benefit is inconclusive, and the edit increased token use substantially (109274 to 129561 on average), with no measured benefit that offsets that cost. It also did not reduce the targeted behavior as predicted, so there is no clear benefit to carry forward for held-out evaluation.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 1 c2 agent_loop/verify_phase_tools: `mode:acted_without_verifying_source` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 18} when=`step_frac >= 0.2 and is_error == 0` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger adds conditions beyond step_frac >= 0.2 and is_error == 0, inclu
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Triggers after any executed non-finish call at the threshold, including erro
+  [b4 appworld] round 1 c2: cover=0.993 shift={'n': 64, 'before': 0.781, 'after': 0.797, 'as_predicted': 8, 'opposite': 9, 'p': 0.6855, 'shifted': False} outcome={'W': 20, 'L': 5, 'n': 64, 'p': 0.002} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c2] effects: steps: 14.844 -> 16.062 (higher in 37, lower in 15 of 64 branches); step_frac: 0.371 -> 0.402 (higher in 37, lower in 15 of 64 branches); loop_frac: 0.371 -> 0.402 (higher in 37, lower in 15 of 64 branches); llm_calls: 14.844 -> 16.078 (higher in 37, lower in 15 of 64 branches); n_actions: 14.844 -> 16.062 (higher in 37, lower in 15 of 64 branches); distinct_actions: 14.781 -> 15.922 (higher in 36, lower in 15 of 64 branches); obs_chars: 49997.328 -> 60016.422 (higher in 38, lower in 24 of 64 branches); tokens: 112949.203 -> 130516.016 (higher in 47, lower in 17 of 64 branches); distinct_results: 14.781 -> 15.906 (higher in 36, lower in 15 of 64 branches); max_tool_streak: 14.844 -> 16.062 (higher in 37, lower in 15 of 64 branches)
+    [c2] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'Training runs show a reliable success gain: 20 branches passed more hidden checks versus 5 that passed fewer, with a mean improvement of +0.08 and one-sided sign-test p = 0.002. The higher token and step costs are acceptable for this measured benefit; the unintended increase in the predicted behavior does not outweigh the success gain.', 'votes': {'adopt': 2, 'reject': 1}} -> admitted
+  [b4 appworld] round 1 c3 tool_policy/mark_truncation_and_tail: `mode:unverified_source` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 3} when=`result_chars > 6000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.914, 'in_success': 0.835}
+    [c3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only above the configurable limit (default 8000 characters), rather tha
+  [b4 appworld] round 1 c3: cover=0.853 shift={'n': 64, 'before': 0.906, 'after': 0.875, 'as_predicted': 7, 'opposite': 5, 'p': 0.3872, 'shifted': False} outcome={'W': 13, 'L': 16, 'n': 64, 'p': 0.7709} -> HARMFUL: behaviour did NOT change as predicted, more losses than wins
+  [b4 appworld] round 1 c4 agent_loop/retry_after_tool_error: `steps` up obs={'mean_success': 13.774, 'mean_fail': 15.457, 'mixed_tasks': 18, 'agree': 11, 'disagree': 6, 'score': 0.294} when=`is_error == 1 and steps_left > 1` {'runs': 120, 'n_runs': 150, 'in_failed': 0.8, 'in_success': 0.8}
+    [c4] attempt 0: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c4] attempt 1: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c4] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c4] attempt 3: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 1 c4: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> DEAD CODE: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_p
+  [b4 appworld] round 1 c5 tool_policy/repair_python_retries: `n_errors` down obs={'mean_success': 0.948, 'mean_fail': 0.971, 'mixed_tasks': 18, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`is_error == 1` {'runs': 120, 'n_runs': 150, 'in_failed': 0.8, 'in_success': 0.8}
+    [c5] attempt 0: the component raised on 68 of 150 saved runs replayed under it, e.g.: AttributeError: 'RepairPythonRetries' object has no attribute '_remove_disallowed_import'
+    [c5] attempt 1: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c5] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c5] attempt 3: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 1 c5: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> DEAD CODE: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_p
+  [b4 appworld] round 1 c6 verifier/gate_irreversible_action: `mode:irreversible_action_without_completeness` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 6} when=`is_error == 1` {'runs': 120, 'n_runs': 150, 'in_failed': 0.8, 'in_success': 0.8}
+    [c6] attempt 0: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c6] attempt 1: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c6] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c6] attempt 3: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 1 c6: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> DEAD CODE: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_p
+  [b4 appworld] round 1 c7 agent_loop/error_restart_summary: `stale_streak` down obs={'mean_success': 0.07, 'mean_fail': 0.143, 'mixed_tasks': 18, 'agree': 4, 'disagree': 1, 'score': 0.6} when=`is_error or calls_since_new >= 2` {'runs': 120, 'n_runs': 150, 'in_failed': 0.8, 'in_success': 0.8}
+    [c7] attempt 0: generalisation gate: use of __import__() is not allowed
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The error test only recognizes a small set of markers in short results, and 
+    [c7] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- A single restart_used flag prevents acting on later qualifying errors or dup
+    [c7] attempt 3: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+    [c7] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart is limited to the first trigger in the run, so it does not act a
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart condition runs after every qualifying call, including repeated e
+    [c7] attempt 2: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+    [c7] attempt 3: the edit works but is too narrow: it changed 10 of 149 saved runs, while its precondition `is_error or calls_since_new >= 2` holds at 143 of 2125 executed calls
+  [b4 appworld] round 1 c7: cover=0.067 shift={'n': 20, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 6, 'L': 5, 'n': 20, 'p': 0.5} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c7] effects: steps: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); step_frac: 0.443 -> 0.426 (higher in 0, lower in 8 of 20 branches); loop_frac: 0.443 -> 0.426 (higher in 0, lower in 8 of 20 branches); llm_calls: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); n_actions: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); distinct_actions: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); obs_chars: 40225.6 -> 39609.7 (higher in 2, lower in 13 of 20 branches); tokens: 146996.7 -> 209504.8 (higher in 20, lower in 0 of 20 branches); distinct_results: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches); max_tool_streak: 17.7 -> 17.05 (higher in 0, lower in 8 of 20 branches)
+    [c7] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'The predicted stale-streak behavior did not change, and the small, statistically inconclusive success difference does not establish a benefit. Tokens increased on every branch (146,996.7 to 209,504.8 on average), with no measured success gain to justify the added cost and complexity.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 1 c8 context_mgmt/compact_old_observations: `tokens` down obs={'mean_success': 88406.687, 'mean_fail': 126498.429, 'mixed_tasks': 18, 'agree': 7, 'disagree': 11, 'score': -0.222} when=`history_chars >= 20000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.886, 'in_success': 0.843}
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts only tool-role messages, not all results of the run (including user-r
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold remains true after it is crossed, so every subsequent build re
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The compaction marker disables compaction at all later steps, even as new re
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The threshold is checked against result text, but compaction only occurs whe
+    [c8] attempt 2: the edit works but is too narrow: it changed 2 of 149 saved runs, while its precondition `history_chars >= 20000` holds at 1075 of 2125 executed calls, in 128 o
+    [c8] attempt 3: the edit works but is too narrow: it changed 2 of 149 saved runs, while its precondition `history_chars >= 20000` holds at 1075 of 2125 executed calls, in 128 o
+  [b4 appworld] round 1 c8: cover=0.013 shift={'n': 4, 'before': 503821.5, 'after': 463980.5, 'as_predicted': 2, 'opposite': 2, 'p': 0.6875, 'shifted': False} outcome={'W': 2, 'L': 0, 'n': 4, 'p': 0.25} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c8] effects: (no feature changed clearly)
+    [c8] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'Token use fell from 503821.5 to 463980.5 across four branches, but only two moved in the predicted direction, so the measured benefit is not clear enough to justify added harness complexity. No feature changed clearly, and the success gains were too small to distinguish from noise.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'adopt': 1, 'reject': 2}} -> rejected
+  [b4 appworld] round 1 c2 vs blind equal-steps rule: {'needed': False, 'why': 'no final-answer tool'}
+  [b4 appworld] round 1: [('c1', 'agent_loop', 'INCONCLUSIVE'), ('c2', 'agent_loop', 'SUPPORTED and MERGED (held-out runs agree) (behaviour did NOT change as predicted)'), ('c3', 'tool_policy', 'HARMFUL'), ('c4', 'agent_loop', 'DEAD CODE'), ('c5', 'tool_policy', 'DEAD CODE'), ('c6', 'verifier', 'DEAD CODE'), ('c7', 'agent_loop', 'INCONCLUSIVE'), ('c8', 'context_mgmt', 'INCONCLUSIVE')] -> merged c2 (agent_loop/verify_phase_tools): train=0.800 val=0.733 (val over all 2 branches per touched run: 0.711)
+[budget] b4[appworld] round 2 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=727676
+  [b4 appworld] round 2 rehearsal agent_loop/extract_long_result: +4 {'none': 3, 'help': 6, 'harm': 1}
+  [b4 appworld] round 2 rehearsal agent_loop/batch_page_fetch: +1 {'none': 6, 'harm': 1, 'help': 3}
+  [b4 appworld] round 2 rehearsal agent_loop/evidence_lookup: +3 {'none': 7, 'help': 3}
+  [b4 appworld] round 2 rehearsal tool_policy/python_tool_schema: +3 {'none': 7, 'help': 3}
+  [b4 appworld] round 2 rehearsal tool_policy/dedupe_exact_retry: +2 {'none': 8, 'help': 2}
+  [b4 appworld] round 2 rehearsal agent_loop/restart_after_error: +2 {'help': 2, 'none': 8}
+  [b4 appworld] round 2 rehearsal context_mgmt/result_integrity_notes: +4 {'none': 6, 'help': 4}
+  [b4 appworld] round 2 rehearsal verifier/flag_untrusted_evidence: +0 {'none': 10}
+  [b4 appworld] round 2 c9 agent_loop/extract_long_result: `check_calls` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 19, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`result_chars > 6000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.933, 'in_success': 0.833}
+    [c9] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses the formatted observation string rather than measuring the executed cal
+    [c9] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The helper receives selected candidate lines rather than the full result, an
+    [c9] attempt 2: generalisation gate: import of 'concurrent.futures' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib'
+  [b4 appworld] round 2 c9: cover=0.853 shift={'n': 64, 'before': 0.0, 'after': 1.0, 'as_predicted': 64, 'opposite': 0, 'p': 0.0, 'shifted': True} outcome={'W': 15, 'L': 9, 'n': 64, 'p': 0.1537} -> INCONCLUSIVE: behaviour changed as predicted, gain too small to tell from noise
+    [c9] effects: llm_calls: 16.25 -> 17.75 (higher in 33, lower in 20 of 64 branches); obs_chars: 46753.5 -> 46197.859 (higher in 38, lower in 26 of 64 branches); check_calls: 0.0 -> 1.0 (higher in 64, lower in 0 of 64 branches)
+    [c9] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit reliably adds one helper-model call per changed branch, but the measured success gain is inconclusive and the available measurements show no clear reduction in tokens, steps, or tool-result characters. Its only clear effect is extra harness complexity and model calls, so there is no measured benefit to justify adoption.', 'claim': {'behaviour': 'check_calls', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 2 c10 context_mgmt/result_integrity_notes: `mode:unverified_source` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 10} when=`result_chars > 6000 or is_error == 1` {'runs': 149, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 0.992}
+    [c10] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses `len(text) > max_obs_chars` as an incompleteness signal rather than the
+    [c10] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger ignores result_chars > 6000 unless a truncation marker or mid-st
+  [b4 appworld] round 2 c10: cover=0.993 shift={'n': 64, 'before': 0.844, 'after': 0.688, 'as_predicted': 15, 'opposite': 5, 'p': 0.0207, 'shifted': True} outcome={'W': 15, 'L': 15, 'n': 64, 'p': 0.5722} -> REFUTED: behaviour changed as predicted, success did not
+    [c10] effects: steps: 15.984 -> 17.703 (higher in 37, lower in 22 of 64 branches); step_frac: 0.4 -> 0.443 (higher in 37, lower in 22 of 64 branches); loop_frac: 0.4 -> 0.443 (higher in 37, lower in 22 of 64 branches); llm_calls: 16.0 -> 17.734 (higher in 37, lower in 22 of 64 branches); n_actions: 15.984 -> 17.703 (higher in 37, lower in 22 of 64 branches); distinct_actions: 15.766 -> 17.484 (higher in 35, lower in 22 of 64 branches); tokens: 134720.609 -> 179235.594 (higher in 44, lower in 20 of 64 branches); distinct_results: 15.812 -> 17.469 (higher in 35, lower in 22 of 64 branches); max_tool_streak: 15.984 -> 17.703 (higher in 37, lower in 22 of 64 branches)
+    [c10] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit reduced unverified-source behavior, but the measured success change was neutral and the edit increased tokens, steps, and calls rather than reducing cost. The behavioral improvement alone is not a sufficient measured benefit to justify adding harness complexity.', 'claim': {'behaviour': 'mode:unverified_source', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 2 c11 agent_loop/evidence_lookup: `stale_streak` down obs={'mean_success': 0.083, 'mean_fail': 0.167, 'mixed_tasks': 19, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`history_chars > 20000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.833, 'in_success': 0.858}
+    [c11] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The tool is offered only once per run, so after one search it disappears eve
+    [c11] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The lookup tool is offered on every step after the threshold, including when
+    [c11] attempt 2: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/medium_luna6low/runs/b4v8g2/appworld/roots/c11_a2/
+  [b4 appworld] round 2 c11: cover=0.853 shift={'n': 64, 'before': 0.141, 'after': 0.141, 'as_predicted': 2, 'opposite': 3, 'p': 0.8125, 'shifted': False} outcome={'W': 13, 'L': 11, 'n': 64, 'p': 0.4194} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c11] effects: (no feature changed clearly)
+    [c11] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit did not produce its predicted behavioral change, and neither success nor any other feature showed a clear benefit. The small, balanced grade changes are consistent with run-to-run noise, so there is no measured value to justify the added harness complexity.', 'claim': {'behaviour': 'stale_streak', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 2 c12 tool_policy/python_tool_schema: `distinct_tools` up obs={'mean_success': 1.0, 'mean_fail': 1.0, 'mixed_tasks': 19, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c12] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c12] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code only adds tool schemas; it does not implement inspect_results or ha
+    [c12] attempt 2: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c12] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code only exposes schemas; parse delegates all responses to native.parse
+    [c12] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The policy unconditionally exposes the tools based on the native tool list r
+    [c12] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 2 c12: cover=1.0 shift={'n': 64, 'before': 1.0, 'after': 1.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 16, 'L': 16, 'n': 64, 'p': 0.57} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c12] effects: (no feature changed clearly)
+    [c12] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit changed every run, but distinct_tools did not increase at all, so its stated mechanism did not produce the predicted benefit. There was no reliable success gain and no measured cost reduction or other benefit to justify the added complexity.', 'claim': {'behaviour': 'distinct_tools', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 2 c13 tool_policy/dedupe_exact_retry: `repeat_ratio` down obs={'mean_success': 0.006, 'mean_fail': 0.02, 'mixed_tasks': 19, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`is_repeat == 1` {'runs': 16, 'n_runs': 150, 'in_failed': 0.2, 'in_success': 0.083}
+    [c13] attempt 0: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c13] attempt 1: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c13] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+    [c13] attempt 3: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 2 c13: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> DEAD CODE: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_p
+  [b4 appworld] round 2 c14 agent_loop/restart_after_error: `stale_streak` down obs={'mean_success': 0.083, 'mean_fail': 0.167, 'mixed_tasks': 19, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`is_error == 1 and steps_left > 1` {'runs': 117, 'n_runs': 150, 'in_failed': 0.767, 'in_success': 0.783}
+    [c14] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Error detection only checks four message prefixes, rather than whether the r
+    [c14] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The error predicate is narrower than the stated is_error precondition becaus
+  [b4 appworld] round 2 c14: cover=1.0 shift={'n': 64, 'before': 0.172, 'after': 0.672, 'as_predicted': 4, 'opposite': 36, 'p': 1.0, 'shifted': False} outcome={'W': 13, 'L': 13, 'n': 64, 'p': 0.5775} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c14] effects: steps: 15.656 -> 16.969 (higher in 37, lower in 16 of 64 branches); step_frac: 0.391 -> 0.424 (higher in 37, lower in 16 of 64 branches); loop_frac: 0.391 -> 0.424 (higher in 37, lower in 16 of 64 branches); llm_calls: 15.672 -> 16.969 (higher in 36, lower in 16 of 64 branches); n_actions: 15.656 -> 16.969 (higher in 37, lower in 16 of 64 branches); distinct_actions: 15.391 -> 16.234 (higher in 37, lower in 22 of 64 branches); repeat_ratio: 0.017 -> 0.045 (higher in 38, lower in 8 of 64 branches); obs_chars: 40692.656 -> 52102.016 (higher in 53, lower in 11 of 64 branches); tokens: 127676.234 -> 129405.203 (higher in 23, lower in 41 of 64 branches); distinct_results: 15.438 -> 16.203 (higher in 36, lower in 22 of 64 branches); max_tool_streak: 15.656 -> 16.969 (higher in 37, lower in 16 of 64 branches); stale_streak: 0.172 -> 0.672 (higher in 36, lower in 4 of 64 branches)
+    [c14] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit does not reduce stale streaks as hypothesized: the mean rises from 0.172 to 0.672, with 36 branches higher and only 4 lower. Success shows no reliable gain, and the measured changes otherwise increase steps and tool-result volume, so there is no clear benefit to justify the added complexity.', 'claim': {'behaviour': 'stale_streak', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 2: [('c9', 'agent_loop', 'INCONCLUSIVE'), ('c10', 'context_mgmt', 'REFUTED'), ('c11', 'agent_loop', 'INCONCLUSIVE'), ('c12', 'tool_policy', 'INCONCLUSIVE'), ('c13', 'tool_policy', 'DEAD CODE'), ('c14', 'agent_loop', 'INCONCLUSIVE')] -> no candidate admitted
+[budget] b4[appworld] round 3 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=727676
+  [b4 appworld] round 3 rehearsal agent_loop/batch_python_inspect: +6 {'none': 4, 'help': 6}
+  [b4 appworld] round 3 rehearsal agent_loop/evidence_query_pad: +4 {'none': 6, 'help': 4}
+  [b4 appworld] round 3 rehearsal agent_loop/recover_no_call_turn: +0 {'none': 10}
+  [b4 appworld] round 3 rehearsal tool_policy/python_schema_for_batch: +6 {'help': 6, 'none': 4}
+  [b4 appworld] round 3 rehearsal tool_policy/mark_omission_metadata: +5 {'none': 2, 'help': 7, 'harm': 1}
+  [b4 appworld] round 3 rehearsal context_mgmt/pin_first_actionable_res: +1 {'none': 9, 'help': 1}
+  [b4 appworld] round 3 rehearsal verifier/require_supported_final: +0 {'none': 10}
+  [b4 appworld] round 3 rehearsal agent_loop/batch_python_calls: +3 {'none': 7, 'help': 3}
+  [b4 appworld] round 3 rehearsal agent_loop/result_filter_tool: +0 {'none': 7, 'help': 2, 'harm': 1}
+  [b4 appworld] round 3 rehearsal agent_loop/gather_then_mutate: +0 {'none': 7, 'help': 2, 'harm': 1}
+  [b4 appworld] round 3 rehearsal tool_policy/python_schema_guidance: +1 {'none': 9, 'help': 1}
+  [b4 appworld] round 3 rehearsal tool_policy/preserve_result_boundari: +8 {'none': 2, 'help': 8}
+  [b4 appworld] round 3 rehearsal context_mgmt/pin_recent_evidence: +0 {'none': 7, 'harm': 1, 'help': 2}
+  [b4 appworld] round 3 c15 tool_policy/preserve_result_boundari: `obs_chars` down obs={'mean_success': 45438.725, 'mean_fail': 45073.367, 'mixed_tasks': 19, 'agree': 9, 'disagree': 10, 'score': -0.053} when=`result_chars > 6000` {'runs': 128, 'n_runs': 150, 'in_failed': 0.933, 'in_success': 0.833}
+    [c15] attempt 0: generalisation gate: use of __import__() is not allowed
+    [c15] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- For JSON arrays, the omission marker is the literal string "..." inside the 
+    [c15] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- For JSON arrays, the formatter searches for the first '[' anywhere in the te
+  [b4 appworld] round 3 c15: cover=0.853 shift={'n': 64, 'before': 46258.281, 'after': 46997.859, 'as_predicted': 32, 'opposite': 32, 'p': 0.5497, 'shifted': False} outcome={'W': 14, 'L': 8, 'n': 64, 'p': 0.1431} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c15] effects: (no feature changed clearly)
+    [c15] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit did not reduce tool-result characters: mean obs_chars increased from 46,241 to 47,279, contrary to the predicted direction. Success gains were not statistically reliable, and no other feature changed clearly, so there is no measured benefit to justify the added complexity.', 'claim': {'behaviour': 'obs_chars', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 3 c16 agent_loop/batch_python_inspect: `distinct_results` up obs={'mean_success': 14.508, 'mean_fail': 17.033, 'mixed_tasks': 19, 'agree': 11, 'disagree': 8, 'score': 0.158} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c16] attempt 0: generalisation gate: use of eval() is not allowed
+    [c16] attempt 1: generalisation gate: import of 'ast' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib', 'functools', 
+    [c16] attempt 2: generalisation gate: use of compile() is not allowed
+    [c16] attempt 3: generalisation gate: use of eval() is not allowed
+  [b4 appworld] round 3 c16: cover=None shift=None outcome={'W': None, 'L': None, 'n': None, 'p': None} -> NOT BUILT: generalisation gate: use of eval() is not allowed
+  [b4 appworld] round 3 c17 tool_policy/python_schema_for_batch: `distinct_tools` up obs={'mean_success': 1.0, 'mean_fail': 1.0, 'mixed_tasks': 19, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c17] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- the code acts when `Adds batch_python whenever the native tools include exec
+    [c17] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Adds batch_python from the start of the run rather than only when step >= 1 
+    [c17] attempt 2: the edit changed nothing in any of 149 saved runs replayed under it: its condition never held, or its action left every model request and every executed action 
+  [b4 appworld] round 3 c17: cover=1.0 shift={'n': 64, 'before': 1.0, 'after': 1.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 16, 'L': 13, 'n': 64, 'p': 0.3555} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c17] effects: (no feature changed clearly)
+    [c17] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit changed every run, but did not increase distinct_tools as predicted or clearly change any other measured feature. Success gains were not statistically reliable, and no lower-cost or other measured benefit supports the added harness complexity.', 'claim': {'behaviour': 'distinct_tools', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 3 c18 agent_loop/evidence_query_pad: `repeat_ratio` down obs={'mean_success': 0.006, 'mean_fail': 0.02, 'mixed_tasks': 19, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c18] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Search is available from the first model call, including before any executed
+    [c18] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The query tool is offered only after evidence has been collected, so it is u
+  [b4 appworld] round 3 c18: cover=1.0 shift={'n': 64, 'before': 0.014, 'after': 0.012, 'as_predicted': 6, 'opposite': 6, 'p': 0.6128, 'shifted': False} outcome={'W': 13, 'L': 11, 'n': 64, 'p': 0.4194} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c18] effects: steps: 15.812 -> 14.875 (higher in 19, lower in 35 of 64 branches); step_frac: 0.395 -> 0.372 (higher in 19, lower in 35 of 64 branches); loop_frac: 0.395 -> 0.372 (higher in 19, lower in 35 of 64 branches); llm_calls: 15.828 -> 14.875 (higher in 19, lower in 35 of 64 branches); n_actions: 15.812 -> 14.875 (higher in 19, lower in 35 of 64 branches); distinct_actions: 15.594 -> 14.703 (higher in 19, lower in 34 of 64 branches); obs_chars: 41985.297 -> 39621.234 (higher in 26, lower in 38 of 64 branches); tokens: 131006.641 -> 116661.109 (higher in 19, lower in 45 of 64 branches); distinct_results: 15.641 -> 14.703 (higher in 19, lower in 35 of 64 branches); max_tool_streak: 15.812 -> 14.875 (higher in 19, lower in 35 of 64 branches)
+    [c18] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The predicted reduction in repeat_ratio was small and inconclusive, and the edit did not produce a reliable success gain. Although tokens and steps decreased on average, the evidence does not establish a clear cost benefit against run-to-run variation, so the measured effects do not justify the added harness complexity.', 'claim': {'behaviour': 'repeat_ratio', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 3 c19 agent_loop/recover_no_call_turn: `loop_frac` up obs={'mean_success': 0.365, 'mean_fail': 0.432, 'mixed_tasks': 19, 'agree': 12, 'disagree': 7, 'score': 0.263} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c19] attempt 0: generalisation gate: use of __import__() is not allowed
+    [c19] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Recovery runs on no-action replies at any step, not only when step >= 1 -> g
+    [c19] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Recovery is gated by state.step >= 1, so it does not run on no-action turns 
+    [c19] attempt 3: the edit works but is too narrow: it changed 1 of 149 saved runs, while its precondition `step >= 1` holds at 2272 of 2272 executed calls, in 150 of 150 saved r
+    [c19] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Recovery runs only when the normal parser returns no actions, but is not exp
+    [c19] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Recovery runs on no-action replies even before step 1, rather than only when
+  [b4 appworld] round 3 c19: cover=0.993 shift={'n': 64, 'before': 0.409, 'after': 0.423, 'as_predicted': 28, 'opposite': 24, 'p': 0.3389, 'shifted': False} outcome={'W': 14, 'L': 7, 'n': 64, 'p': 0.0946} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c19] effects: (no feature changed clearly)
+    [c19] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit changed nearly every run, but produced no clearly changed feature and no reliable success gain: the net graded-check improvement was +7 with p = 0.0835. No measured efficiency or other benefit offsets the added complexity, and loop_frac moved up rather than demonstrating a benefit.', 'claim': {'behaviour': 'loop_frac', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 appworld] round 3 c20 agent_loop/gather_then_mutate: `repeat_ratio` down obs={'mean_success': 0.006, 'mean_fail': 0.02, 'mixed_tasks': 19, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`step >= 1` {'runs': 150, 'n_runs': 150, 'in_failed': 1.0, 'in_success': 1.0}
+    [c20] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code gates mutation on fewer than four distinct successful results, not 
+    [c20] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code never checks the stated step >= 1 precondition -> apply the hold on
+  [b4 appworld] round 3 c20: cover=0.993 shift={'n': 64, 'before': 0.013, 'after': 0.009, 'as_predicted': 4, 'opposite': 4, 'p': 0.6367, 'shifted': False} outcome={'W': 15, 'L': 9, 'n': 64, 'p': 0.1537} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c20] effects: steps: 16.109 -> 15.453 (higher in 13, lower in 32 of 64 branches); step_frac: 0.403 -> 0.386 (higher in 13, lower in 32 of 64 branches); loop_frac: 0.403 -> 0.386 (higher in 13, lower in 32 of 64 branches); llm_calls: 16.125 -> 15.469 (higher in 13, lower in 33 of 64 branches); n_actions: 16.109 -> 15.453 (higher in 13, lower in 32 of 64 branches); distinct_actions: 15.891 -> 15.297 (higher in 13, lower in 31 of 64 branches); obs_chars: 44778.969 -> 43691.094 (higher in 19, lower in 45 of 64 branches); tokens: 137483.188 -> 126332.453 (higher in 15, lower in 49 of 64 branches); distinct_results: 15.938 -> 15.297 (higher in 13, lower in 31 of 64 branches); max_tool_streak: 16.109 -> 15.453 (higher in 13, lower in 32 of 64 branches)
+    [c20] review: {'decision': 'adopt', 'benefit': 'efficiency', 'reason': 'Success showed no measured net loss, while tokens fell from 137,483 to 126,332 per run, a substantial reduction. The hypothesized behavior change was inconclusive, but the measured cost reduction is a clear benefit to validate on held-out tasks.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'reject': 1, 'adopt': 2}} -> admitted
+  [b4 appworld] round 3 c20 vs blind equal-steps rule: {'needed': False, 'why': 'no final-answer tool'}
+  [b4 appworld] round 3: [('c15', 'tool_policy', 'SUPPORTED on training runs (behaviour did NOT change as predicted)'), ('c16', 'agent_loop', 'NOT BUILT'), ('c17', 'tool_policy', 'INCONCLUSIVE'), ('c18', 'agent_loop', 'INCONCLUSIVE'), ('c19', 'agent_loop', 'SUPPORTED on training runs (behaviour did NOT change as predicted)'), ('c20', 'agent_loop', 'INCONCLUSIVE')] -> no merge
+  [b4 appworld] lessons: 8 kept, 0 dropped (12 pairs, 4 never-solved)
+    [b4v8g2_appworld_c19_rev_a2_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_c19_rev_a2_bake1] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_c19_rev_a2_bake2] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_c9_a3_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_c9_a3_bake1] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_c9_a3_bake2] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_c15_a3_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_c15_a3_bake1] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_c15_a3_bake2] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessons1f4e28_on_a2164e8a_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessons1f4e28_on_a2164e8a_bake1] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessons1f4e28_on_a2164e8a_bake2] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonse01f72_on_a2164e8a_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonse01f72_on_a2164e8a_bake1] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonse01f72_on_a2164e8a_bake2] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonse01f72_on_a2164e8a_train] resume: 50 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake1] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake2] resume: 30 cached, 0 to run
+  [b4 appworld] lessons revision: {'train_runs': 50, 'train_solve': 0.86, 'lessons': 8, 'workflows': 16, 'score': 0.8971, 'solve': 0.8222, 'n': 90, 'chosen': True}
+    [b4v8g2_appworld_prune_agent_loop0_on_dea2da7e_974f30_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_prune_context_mgmts_on_dea2da7e_974f30_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake0_fresh] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_prune_agent_loop0_on_dea2da7e_974f30_bake1] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake1_fresh] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_prune_agent_loop0_on_dea2da7e_974f30_bake2] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake2_fresh] resume: 30 cached, 0 to run
+  [b4 appworld] backfit: {"harness": "bake_lessonseefcd9_on_a2164e8a", "without": [{"piece": "agent_loop:c2_verify_phase_tools", "score": 0.8885, "solve": 0.8, "n": 90}, {"piece": "context_mgmt:system text", "score": 0.8344, "solve": 0.7, "n": 30, "raced_out": 1}], "fresh": {"score": 0.8953, "solve": 0.8222, "n": 90}}
+[budget] b4[appworld] signature round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=727676
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_sigtrain0] resume: 50 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_sigtrain1] resume: 50 cached, 0 to run
+  [b4 appworld] signature round 1: {'runs': 100, 'score': 0.87} {'runs': 250, 'failed': 48, 'commits': 250, 'admitted': 1, 'families': {'wording': 1}, 'current_failed': 13, 'gone': 0}; kept [('wording', 14.739)]
+  [b4 appworld] signature round 1 decisive states: {'runs': 7, 'eligible': 7, 'forks': 46, 'live': 46, 'early': 2, 'cases': 6, 'v_by_point': {'0.08': 0.25, '0.25': 0.429, '0.50': 0.357, '0.75': 0.286}, 'at_frac': [0.73, 0.8, 0.27, 0.57, 0.12, 0.25]}
+    [l1a] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Tests only ending-call arguments instead of string values from every action'
+    [l1a] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger is checked only in on_ending, so matching non-finish actions do 
+    [l1b] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The recovery message is generic and does not include evidence from the run -
+    [l1b] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The message includes only the last two distinct tool outputs and a 240-chara
+    [l1a2] attempt 0: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1a2] attempt 1: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1a2] attempt 2: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1a2] attempt 3: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1b2] attempt 0: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1b2] attempt 1: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1b2] attempt 2: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1a3] attempt 0: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1a3] attempt 1: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1a3] attempt 2: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1a3] attempt 3: the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action u
+    [l1b3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Checkpoint is inserted at message index 1 on every active step, so prior che
+    [l1b3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The checkpoint is rebuilt from tool calls in messages, but the current execu
+  [b4 appworld] signature round 1 screen: {'l1a': {'forks': 8, 'failed': 8, 'solved': 0, 'W': 1, 'L': 0, 'net': 0.667, 'pass': True, 'raw': {'W': 1, 'L': 0}, 'delta': 0.667, 'se': 0.0, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 8, 'failed': 0, 'solved': 0}, 'touched': {'flagged': 8, 'failed': 0, 'solved': 0}}, 'l1b': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 2, 'L': 0, 'net': 0.425, 'pass': True, 'raw': {'W': 2, 'L': 0}, 'delta': 0.425, 'se': 0.255, 'missing': 0, 'mean_diff': {'flagged': 0.042, 'failed': 0.05, 'solved': 0.0}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 3, 'failed': 6, 'solved': 70}}, 'l1b2': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 2, 'L': 0, 'net': 1.375, 'pass': True, 'raw': {'W': 2, 'L': 0}, 'delta': 1.375, 'se': 0.714, 'missing': 0, 'mean_diff': {'flagged': 0.229, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 6, 'failed': 7, 'solved': 87}}, 'l1b3': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 4, 'L': 0, 'net': 2.425, 'pass': True, 'raw': {'W': 3, 'L': 0}, 'delta': 2.425, 'se': 0.217, 'missing': 0, 'mean_diff': {'flagged': 0.208, 'failed': 0.3, 'solved': 0.0}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 3, 'failed': 6, 'solved': 70}}}
+  [b4 appworld] signature round 1 footprint gate: {'saved_runs': 240, 'l1b3': {'touched': 196, 'faithful': 239, 'coverage': 0.996, 'share': 0.82, 'raced': True}, 'l1b2': {'touched': 240, 'faithful': 240, 'coverage': 1.0, 'share': 1.0, 'raced': True}, 'l1a': {'touched': 25, 'faithful': 239, 'coverage': 0.996, 'share': 0.105, 'raced': True}, 'l1b': {'touched': 196, 'faithful': 239, 'coverage': 0.996, 'share': 0.82, 'raced': True}}
+    [b4v8g2_appworld_l1a_a2_fec_k0_a81ab937] 37a8675_1                                ok=False was=False branched=True at=13/13 tok=173488 err=
+    [b4v8g2_appworld_l1a_a2_fec_k0_12a1a554] 37a8675_2                                ok=False was=False branched=True at=15/15 tok=191290 err=
+    [b4v8g2_appworld_l1a_a2_fec_k0_7712c4c5] 37a8675_3                                ok=False was=False branched=True at=14/14 tok=226755 err=
+    [b4v8g2_appworld_l1a_a2_fec_k0_6dc7a5b0] 37a8675_1                                ok=False was=False branched=True at=11/11 tok=142867 err=
+    [b4v8g2_appworld_l1a_a2_fec_k0_f803c70c] 37a8675_2                                ok=False was=False branched=True at=8/8 tok=159250 err=
+    [b4v8g2_appworld_l1a_a2_fec_k0_835ec864] 37a8675_3                                ok=False was=False branched=True at=14/14 tok=173456 err=
+    [b4v8g2_appworld_l1a_a2_fec_k1_a81ab937] 37a8675_1                                ok=False was=False branched=True at=13/13 tok=156570 err=
+    [b4v8g2_appworld_l1a_a2_fec_k1_12a1a554] 37a8675_2                                ok=False was=False branched=True at=15/15 tok=239508 err=
+    [b4v8g2_appworld_l1a_a2_fec_k1_7712c4c5] 37a8675_3                                ok=False was=False branched=True at=14/14 tok=210739 err=
+    [b4v8g2_appworld_l1a_a2_fec_k1_6dc7a5b0] 37a8675_1                                ok=False was=False branched=True at=11/11 tok=178222 err=
+    [b4v8g2_appworld_l1a_a2_fec_k1_f803c70c] 37a8675_2                                ok=False was=False branched=True at=8/8 tok=218898 err=
+    [b4v8g2_appworld_l1a_a2_fec_k1_835ec864] 37a8675_3                                ok=False was=False branched=True at=14/14 tok=191635 err=
+  [b4 appworld] signature round 1 FEC: {"runs": 240, "judged": ["l1a"], "z": 1.282, "passed": ["l1a"], "rows": {"l1b3": {"map": {"runs": 240, "forkable": 239, "coverage": 0.996, "touched": 196, "share": 0.82, "terminal": 0, "at_first_call": 0, "median_position": 0.67, "remaining": 63.47}, "cost": {"fec": 190.41, "cap": 180.0}}, "l1b2": {"map": {"runs": 240, "forkable": 240, "coverage": 1.0, "touched": 240, "share": 1.0, "terminal": 0, "at_first_call": 0, "median_position": 0.09, "remaining": 217.59}, "cost": {"fec": 652.77, "cap": 180.0}}, "l1a": {"map": {"runs": 240, "forkable": 239, "coverage": 0.996, "touched": 25, "share": 0.105, "terminal": 25, "at_first_call": 0, "median_position": 1.0, "remaining": 0.0}, "cost": {"fec": 0.0, "cap": 180.0}, "est": {"kind": "resample", "n": 239, "missing": 0, "delta_runs": 2.517, "delta": 0.0105, "se": 0.005, "W": 5, "L": 1}, "forks": 50, "controls": 0, "solve": {"kind": "resample", "n": 239, "missing": 0, "delta_runs": 3.0, "delta": 0.0126, "se": 0.0059, "W": 5, "L": 0}, "pooled": 0}, "l1b": {"map": {"runs": 240, "forkable": 239, "coverage": 0.996, "touched": 196, "share": 0.82, "terminal": 0, "at_first_call": 0, "median_position": 0.67, "remaining": 63.11}, "cost": {"fec": 189.33, "cap": 180.0}}}}
+    [b4v8g2_appworld_l1b3_a2_bake0] 50e1ac9_1                                                    ok=True steps=9 tok=73736 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 50e1ac9_2                                                    ok=True steps=8 tok=59564 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 50e1ac9_3                                                    ok=True steps=10 tok=100377 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] fac291d_1                                                    ok=True steps=7 tok=49573 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] fac291d_2                                                    ok=True steps=8 tok=58336 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] fac291d_3                                                    ok=True steps=7 tok=50374 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 530b157_1                                                    ok=True steps=16 tok=256684 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 530b157_2                                                    ok=True steps=13 tok=177202 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 530b157_3                                                    ok=True steps=13 tok=171056 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 4ec8de5_1                                                    ok=True steps=7 tok=51637 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 4ec8de5_2                                                    ok=True steps=8 tok=58291 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 4ec8de5_3                                                    ok=True steps=7 tok=51920 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] b119b1f_1                                                    ok=True steps=16 tok=133073 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] b119b1f_2                                                    ok=True steps=15 tok=152876 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] b119b1f_3                                                    ok=True steps=16 tok=132253 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] d4e9306_1                                                    ok=True steps=8 tok=65712 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] d4e9306_2                                                    ok=True steps=12 tok=126155 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] d4e9306_3                                                    ok=True steps=10 tok=82113 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 0d8a4ee_1                                                    ok=False steps=8 tok=68814 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 0d8a4ee_2                                                    ok=True steps=13 tok=145896 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 0d8a4ee_3                                                    ok=True steps=11 tok=115092 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 37a8675_1                                                    ok=False steps=13 tok=155467 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 37a8675_2                                                    ok=False steps=6 tok=46998 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 37a8675_3                                                    ok=False steps=10 tok=99020 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 3ab5b8b_1                                                    ok=True steps=10 tok=93453 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 3ab5b8b_2                                                    ok=False steps=11 tok=130891 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] 3ab5b8b_3                                                    ok=False steps=12 tok=124033 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] df61dc5_1                                                    ok=True steps=11 tok=110588 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] df61dc5_2                                                    ok=True steps=10 tok=112090 $0.00000 err=
+    [b4v8g2_appworld_l1b3_a2_bake0] df61dc5_3                                                    ok=True steps=13 tok=167574 $0.00000 err=
+    [b4v8g2_appworld_l1b2_a3_bake0] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_l1b_a2_bake0] 50e1ac9_1                                                    ok=False steps=40 tok=658080 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 50e1ac9_2                                                    ok=True steps=17 tok=183608 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 50e1ac9_3                                                    ok=True steps=8 tok=59239 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] fac291d_1                                                    ok=True steps=7 tok=49805 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] fac291d_2                                                    ok=True steps=8 tok=58422 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] fac291d_3                                                    ok=True steps=8 tok=69829 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 530b157_1                                                    ok=True steps=17 tok=259060 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 530b157_2                                                    ok=True steps=14 tok=167248 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 530b157_3                                                    ok=False steps=40 tok=897017 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 4ec8de5_1                                                    ok=True steps=7 tok=51231 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 4ec8de5_2                                                    ok=True steps=8 tok=64032 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 4ec8de5_3                                                    ok=True steps=8 tok=56902 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] b119b1f_1                                                    ok=True steps=13 tok=102498 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] b119b1f_2                                                    ok=True steps=18 tok=198421 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] b119b1f_3                                                    ok=False steps=40 tok=511597 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] d4e9306_1                                                    ok=False steps=40 tok=814489 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] d4e9306_2                                                    ok=False steps=40 tok=616337 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] d4e9306_3                                                    ok=False steps=40 tok=712760 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 0d8a4ee_1                                                    ok=True steps=26 tok=433523 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 0d8a4ee_2                                                    ok=True steps=17 tok=210799 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 0d8a4ee_3                                                    ok=True steps=20 tok=286028 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 37a8675_1                                                    ok=False steps=22 tok=332887 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 37a8675_2                                                    ok=True steps=34 tok=655222 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 37a8675_3                                                    ok=False steps=37 tok=614006 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 3ab5b8b_1                                                    ok=False steps=40 tok=714818 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 3ab5b8b_2                                                    ok=True steps=27 tok=362081 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] 3ab5b8b_3                                                    ok=False steps=40 tok=572145 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] df61dc5_1                                                    ok=False steps=40 tok=637421 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] df61dc5_2                                                    ok=True steps=18 tok=272892 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake0] df61dc5_3                                                    ok=True steps=22 tok=354543 $0.00000 err=
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake0_fresh] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_l1b_a2_bake1] 50e1ac9_1                                                    ok=True steps=12 tok=130650 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 50e1ac9_2                                                    ok=True steps=24 tok=287065 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 50e1ac9_3                                                    ok=True steps=27 tok=357028 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] fac291d_1                                                    ok=True steps=16 tok=179682 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] fac291d_2                                                    ok=True steps=7 tok=49559 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] fac291d_3                                                    ok=False steps=40 tok=681384 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 530b157_1                                                    ok=False steps=40 tok=942035 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 530b157_2                                                    ok=False steps=40 tok=843513 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 530b157_3                                                    ok=False steps=40 tok=879010 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 4ec8de5_1                                                    ok=True steps=27 tok=415768 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 4ec8de5_2                                                    ok=True steps=8 tok=58284 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 4ec8de5_3                                                    ok=True steps=7 tok=59358 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] b119b1f_1                                                    ok=True steps=24 tok=269923 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] b119b1f_2                                                    ok=False steps=40 tok=572343 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] b119b1f_3                                                    ok=False steps=40 tok=567408 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] d4e9306_1                                                    ok=False steps=40 tok=730838 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] d4e9306_2                                                    ok=False steps=40 tok=693244 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] d4e9306_3                                                    ok=True steps=11 tok=114496 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 0d8a4ee_1                                                    ok=True steps=16 tok=202084 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 0d8a4ee_2                                                    ok=True steps=25 tok=369664 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 0d8a4ee_3                                                    ok=True steps=16 tok=212895 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 37a8675_1                                                    ok=True steps=19 tok=276269 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 37a8675_2                                                    ok=False steps=21 tok=290632 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 37a8675_3                                                    ok=False steps=8 tok=80659 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 3ab5b8b_1                                                    ok=True steps=21 tok=271686 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 3ab5b8b_2                                                    ok=True steps=19 tok=258575 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] 3ab5b8b_3                                                    ok=False steps=22 tok=332603 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] df61dc5_1                                                    ok=False steps=40 tok=717680 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] df61dc5_2                                                    ok=True steps=10 tok=99684 $0.00000 err=
+    [b4v8g2_appworld_l1b_a2_bake1] df61dc5_3                                                    ok=False steps=40 tok=683137 $0.00000 err=
+    [b4v8g2_appworld_l1b2_a3_bake1] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake1_fresh] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_l1b2_a3_bake2] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_bake_lessonseefcd9_on_a2164e8a_bake2_fresh] resume: 30 cached, 0 to run
+  [b4 appworld] signature round 1: {"round": 1, "harness": "bake_lessonseefcd9_on_a2164e8a", "train": {"runs": 100, "score": 0.87}, "mined": {"runs": 250, "failed": 48, "commits": 250, "admitted": 1, "families": {"wording": 1}, "current_failed": 13, "gone": 0}, "signatures": [{"family": "wording", "when": "", "code": "import re\n_WORDS = re.compile(r\"\\b(?:fail|status)\\b\", re.I)\n\n\ndef signature_holds(commit_text: str) -> bool:\n    \"\"\"The ending call's arguments (string values joined by newlines) use one of the words.\"\"\"\n    return bool(_WORDS.search(commit_text or \"\"))\n", "lexicon": ["fail", "status"], "text": "the arguments of the call that ends the run use one of these words: \"fail\", \"status\"", "stats": {"flagged": 17, "tasks": 11, "fail_flagged": 1.0, "fail_plain": 0.133, "halves": [{"flagged": 5, "fail_flagged": 1.0, "fail_plain": 0.061}, {"flagged": 12, "fail_flagged": 1.0, "fail_plain": 0.203}], "admitted": true, "failed_flagged": 17, "actionable": 1.0, "current_failed_flagged": 8}, "score": 14.739}], "mcv": {"runs": 7, "eligible": 7, "forks": 46, "live": 46, "early": 2, "cases": 6, "v_by_point": {"0.08": 0.25, "0.25": 0.429, "0.50": 0.357, "0.75": 0.286}, "at_frac": [0.73, 0.8, 0.27, 0.57, 0.12, 0.25]}, "built": [{"id": "l1a", "slot": "agent_loop", "kind": "phases", "name": "failure_signature_recove", "touched": 8, "n": 99, "family": "wording", "guard": true, "confine": {"target": 8, "inside": 8, "early": 0, "outside": 0, "precision": 1.0, "recall": 1.0}}, {"id": "l1b", "slot": "age
+[budget] b4[appworld] signature round 2 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=729508
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 82e2fac_1                                                    ok=True steps=8 tok=57033 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 82e2fac_2                                                    ok=True steps=8 tok=53497 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 82e2fac_3                                                    ok=True steps=7 tok=49207 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 692c77d_1                                                    ok=True steps=11 tok=108493 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 692c77d_2                                                    ok=True steps=10 tok=89579 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 692c77d_3                                                    ok=True steps=11 tok=110055 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 2a163ab_1                                                    ok=True steps=7 tok=54687 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 2a163ab_2                                                    ok=True steps=12 tok=115749 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 2a163ab_3                                                    ok=True steps=14 tok=162376 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 6104387_1                                                    ok=True steps=18 tok=184380 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 6104387_2                                                    ok=True steps=15 tok=160866 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 6104387_3                                                    ok=True steps=15 tok=148782 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 29caf6f_1                                                    ok=True steps=13 tok=148433 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 29caf6f_2                                                    ok=True steps=13 tok=147406 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 29caf6f_3                                                    ok=True steps=12 tok=121125 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] afc0fce_1                                                    ok=True steps=11 tok=106643 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] afc0fce_2                                                    ok=False steps=14 tok=161022 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] afc0fce_3                                                    ok=True steps=15 tok=171623 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 287e338_1                                                    ok=True steps=6 tok=37566 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 287e338_2                                                    ok=True steps=8 tok=55532 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 287e338_3                                                    ok=True steps=6 tok=37185 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 27e1026_1                                                    ok=True steps=10 tok=78834 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 27e1026_2                                                    ok=True steps=10 tok=93227 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 27e1026_3                                                    ok=True steps=10 tok=89891 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 22cc237_1                                                    ok=False steps=19 tok=303514 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 22cc237_2                                                    ok=True steps=12 tok=148068 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 22cc237_3                                                    ok=True steps=17 tok=229243 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] d0b1f43_1                                                    ok=True steps=9 tok=82398 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] d0b1f43_2                                                    ok=True steps=11 tok=120564 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] d0b1f43_3                                                    ok=True steps=9 tok=77310 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] b7a9ee9_1                                                    ok=True steps=11 tok=96520 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] b7a9ee9_2                                                    ok=True steps=10 tok=81608 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] b7a9ee9_3                                                    ok=True steps=12 tok=100275 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 76f2c72_1                                                    ok=False steps=8 tok=67790 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 76f2c72_2                                                    ok=False steps=10 tok=79327 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 76f2c72_3                                                    ok=True steps=6 tok=36602 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 34d9492_1                                                    ok=True steps=12 tok=113093 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 34d9492_2                                                    ok=True steps=11 tok=96469 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 34d9492_3                                                    ok=True steps=12 tok=99338 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] ce359b5_1                                                    ok=True steps=10 tok=90340 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] ce359b5_2                                                    ok=True steps=11 tok=104890 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] ce359b5_3                                                    ok=True steps=12 tok=115884 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] b0a8eae_1                                                    ok=False steps=40 tok=1045975 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] b0a8eae_2                                                    ok=False steps=40 tok=890136 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] b0a8eae_3                                                    ok=False steps=19 tok=278711 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 229360a_1                                                    ok=True steps=13 tok=131243 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 229360a_2                                                    ok=True steps=10 tok=90076 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 229360a_3                                                    ok=True steps=12 tok=108982 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 7d7fbf6_1                                                    ok=True steps=12 tok=88453 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain0] 7d7fbf6_2                                                    ok=True steps=10 tok=69599 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 82e2fac_1                                                    ok=True steps=7 tok=49841 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 82e2fac_2                                                    ok=True steps=8 tok=52334 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 82e2fac_3                                                    ok=True steps=7 tok=48318 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 692c77d_1                                                    ok=True steps=14 tok=146532 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 692c77d_2                                                    ok=True steps=12 tok=110458 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 692c77d_3                                                    ok=True steps=12 tok=122430 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 2a163ab_1                                                    ok=True steps=12 tok=110764 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 2a163ab_2                                                    ok=True steps=14 tok=142004 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 2a163ab_3                                                    ok=True steps=11 tok=102686 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 6104387_1                                                    ok=True steps=14 tok=137158 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 6104387_2                                                    ok=True steps=15 tok=166786 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 6104387_3                                                    ok=True steps=16 tok=171228 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 29caf6f_1                                                    ok=True steps=13 tok=140249 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 29caf6f_2                                                    ok=True steps=11 tok=104805 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 29caf6f_3                                                    ok=True steps=12 tok=129226 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] afc0fce_1                                                    ok=True steps=12 tok=126796 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] afc0fce_2                                                    ok=True steps=10 tok=99004 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] afc0fce_3                                                    ok=True steps=12 tok=130939 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 287e338_1                                                    ok=True steps=8 tok=52792 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 287e338_2                                                    ok=True steps=7 tok=43894 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 287e338_3                                                    ok=True steps=6 tok=38161 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 27e1026_1                                                    ok=True steps=7 tok=55015 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 27e1026_2                                                    ok=True steps=10 tok=79783 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 27e1026_3                                                    ok=True steps=10 tok=81889 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 22cc237_1                                                    ok=True steps=16 tok=241384 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 22cc237_2                                                    ok=True steps=13 tok=175234 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 22cc237_3                                                    ok=False steps=18 tok=268157 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] d0b1f43_1                                                    ok=True steps=10 tok=87269 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] d0b1f43_2                                                    ok=True steps=8 tok=66834 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] d0b1f43_3                                                    ok=True steps=10 tok=92234 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] b7a9ee9_1                                                    ok=True steps=11 tok=91111 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] b7a9ee9_2                                                    ok=True steps=10 tok=93657 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] b7a9ee9_3                                                    ok=True steps=10 tok=83273 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 76f2c72_1                                                    ok=False steps=19 tok=238499 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 76f2c72_2                                                    ok=False steps=13 tok=117776 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 76f2c72_3                                                    ok=True steps=6 tok=37780 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 34d9492_1                                                    ok=True steps=12 tok=108033 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 34d9492_2                                                    ok=True steps=12 tok=103672 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 34d9492_3                                                    ok=True steps=10 tok=85578 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] ce359b5_1                                                    ok=True steps=12 tok=104183 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] ce359b5_2                                                    ok=True steps=13 tok=129698 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] ce359b5_3                                                    ok=True steps=10 tok=88876 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] b0a8eae_1                                                    ok=False steps=14 tok=169971 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] b0a8eae_2                                                    ok=False steps=40 tok=1013312 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] b0a8eae_3                                                    ok=False steps=17 tok=224648 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 229360a_1                                                    ok=True steps=10 tok=99101 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 229360a_2                                                    ok=True steps=14 tok=133489 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 229360a_3                                                    ok=True steps=13 tok=130012 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 7d7fbf6_1                                                    ok=True steps=10 tok=69389 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_sigtrain1] 7d7fbf6_2                                                    ok=True steps=10 tok=67171 $0.00000 err=
+  [b4 appworld] signature round 2: {'runs': 100, 'score': 0.87} {'runs': 350, 'failed': 61, 'commits': 347, 'admitted': 1, 'families': {'wording': 1}, 'current_failed': 13, 'gone': 0}; kept [('wording', 18.612)]
+    [b4v8g2_appworld_l1a_a2_mcv0_k0_88188075] afc0fce_2                                ok=False was=False branched=True at=4/14 tok=162184 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k0_b9cc5b3a] 76f2c72_2                                ok=False was=False branched=True at=3/13 tok=347518 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k0_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=5/19 tok=176166 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k0_e6199345] 22cc237_1                                ok=True was=False branched=True at=5/19 tok=204988 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k0_84d9b5f7] 22cc237_3                                ok=True was=False branched=True at=4/18 tok=227813 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k0_ab97db09] 76f2c72_1                                ok=False was=False branched=True at=2/9 tok=423241 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k0_c52c6d1a] 76f2c72_2                                ok=False was=False branched=True at=2/10 tok=47765 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k1_88188075] afc0fce_2                                ok=False was=False branched=True at=4/14 tok=129009 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k1_b9cc5b3a] 76f2c72_2                                ok=False was=False branched=True at=3/13 tok=55742 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k1_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=5/19 tok=113679 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k1_e6199345] 22cc237_1                                ok=True was=False branched=True at=5/19 tok=219603 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k1_84d9b5f7] 22cc237_3                                ok=False was=False branched=True at=4/18 tok=204466 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k1_ab97db09] 76f2c72_1                                ok=False was=False branched=True at=2/9 tok=80824 err=
+    [b4v8g2_appworld_l1a_a2_mcv0_k1_c52c6d1a] 76f2c72_2                                ok=False was=False branched=True at=2/10 tok=47604 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k0_88188075] afc0fce_2                                ok=False was=False branched=True at=7/14 tok=147181 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k0_b9cc5b3a] 76f2c72_2                                ok=False was=False branched=True at=6/13 tok=55733 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k0_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=10/19 tok=564511 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k0_e6199345] 22cc237_1                                ok=False was=False branched=True at=10/19 tok=233862 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k0_84d9b5f7] 22cc237_3                                ok=False was=False branched=True at=9/18 tok=230260 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k0_ab97db09] 76f2c72_1                                ok=True was=False branched=True at=4/9 tok=38706 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k0_c52c6d1a] 76f2c72_2                                ok=False was=False branched=True at=5/10 tok=47082 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k1_88188075] afc0fce_2                                ok=False was=False branched=True at=7/14 tok=146203 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k1_b9cc5b3a] 76f2c72_2                                ok=False was=False branched=True at=6/13 tok=55568 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k1_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=10/19 tok=664749 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k1_e6199345] 22cc237_1                                ok=False was=False branched=True at=10/19 tok=210766 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k1_84d9b5f7] 22cc237_3                                ok=False was=False branched=True at=9/18 tok=254642 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k1_ab97db09] 76f2c72_1                                ok=False was=False branched=True at=4/9 tok=92430 err=
+    [b4v8g2_appworld_l1a_a2_mcv1_k1_c52c6d1a] 76f2c72_2                                ok=False was=False branched=True at=5/10 tok=221633 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k0_88188075] afc0fce_2                                ok=False was=False branched=True at=10/14 tok=160831 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k0_b9cc5b3a] 76f2c72_2                                ok=False was=False branched=True at=10/13 tok=188873 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k0_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=14/19 tok=434509 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k0_e6199345] 22cc237_1                                ok=False was=False branched=True at=14/19 tok=274256 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k0_84d9b5f7] 22cc237_3                                ok=False was=False branched=True at=14/18 tok=264946 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k0_ab97db09] 76f2c72_1                                ok=False was=False branched=True at=7/9 tok=58269 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k0_c52c6d1a] 76f2c72_2                                ok=False was=False branched=True at=8/10 tok=79268 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k1_88188075] afc0fce_2                                ok=False was=False branched=True at=10/14 tok=160866 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k1_b9cc5b3a] 76f2c72_2                                ok=False was=False branched=True at=10/13 tok=116074 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k1_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=14/19 tok=359564 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k1_e6199345] 22cc237_1                                ok=False was=False branched=True at=14/19 tok=274272 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k1_84d9b5f7] 22cc237_3                                ok=False was=False branched=True at=14/18 tok=219939 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k1_ab97db09] 76f2c72_1                                ok=False was=False branched=True at=7/9 tok=120032 err=
+    [b4v8g2_appworld_l1a_a2_mcv2_k1_c52c6d1a] 76f2c72_2                                ok=False was=False branched=True at=8/10 tok=79344 err=
+    [b4v8g2_appworld_l1a_a2_mcve_k0_88188075] afc0fce_2                                ok=True was=False branched=True at=1/14 tok=147746 err=
+    [b4v8g2_appworld_l1a_a2_mcve_k0_b9cc5b3a] 76f2c72_2                                ok=False was=False branched=True at=1/13 tok=96549 err=
+    [b4v8g2_appworld_l1a_a2_mcve_k0_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=2/19 tok=802620 err=
+    [b4v8g2_appworld_l1a_a2_mcve_k0_c52c6d1a] 76f2c72_2                                ok=False was=False branched=True at=1/10 tok=115729 err=
+    [b4v8g2_appworld_l1a_a2_mcve_k1_88188075] afc0fce_2                                ok=True was=False branched=True at=1/14 tok=147020 err=
+    [b4v8g2_appworld_l1a_a2_mcve_k1_b9cc5b3a] 76f2c72_2                                ok=False was=False branched=True at=1/13 tok=88977 err=
+    [b4v8g2_appworld_l1a_a2_mcve_k1_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=2/19 tok=54797 err=
+    [b4v8g2_appworld_l1a_a2_mcve_k1_c52c6d1a] 76f2c72_2                                ok=True was=False branched=True at=1/10 tok=140865 err=
+  [b4 appworld] signature round 2 decisive states: {'runs': 7, 'eligible': 7, 'forks': 50, 'live': 50, 'early': 4, 'cases': 5, 'v_by_point': {'0.08': 0.375, '0.25': 0.214, '0.50': 0.071, '0.75': 0.0}, 'at_frac': [0.26, 0.07, 0.44, 0.1, 0.22]}
+    [l2a] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- the code acts when `The first time an ending call's argument text contains t
+    [l2a] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Matches only the words "fail" or "status" in the ending arguments, rather th
+    [l2b] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code prompts on any fourth consecutive call of the same tool, including 
+    [l2b] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Adds an unproductive-result filter beyond same_tool_run >= 4, so it misses s
+    [l2a2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Checks the current request's row args_text, not whether an executed action's
+    [l2a2] attempt 1: generalisation gate: import from 'collections.abc' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib',
+    [l2a2] attempt 2: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/medium_luna6low/runs/b4v8g2/appworld/roots/l2a2_a2
+    [l2a2] attempt 3: generalisation gate: import from 'collections.abc' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib',
+    [l2a3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Matches words in any ending-call arguments rather than tracking executed act
+    [l2a3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires both a matching argument signature and is_finish, rather than track
+    [l2b3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code starts at step_frac <= 0.25 without checking that the request follo
+    [l2b3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Activation uses `step_frac` from the current row and latches forever, rather
+    [b4v8g2_appworld_l2b_a2_k0_88188075] afc0fce_2                                ok=False was=False branched=True at=4/14 tok=116841 err=
+    [b4v8g2_appworld_l2b_a2_k0_e6199345] 22cc237_1                                ok=True was=False branched=True at=4/19 tok=237824 err=
+    [b4v8g2_appworld_l2b_a2_k0_259bfc64] b0a8eae_1                                ok=False was=False branched=True at=4/14 tok=876756 err=
+    [b4v8g2_appworld_l2b_a2_k0_8a416c1c] b0a8eae_2                                ok=False was=False branched=True at=4/41 tok=853491 err=
+    [b4v8g2_appworld_l2b_a2_k0_bfd10c78] b7a9ee9_3                                ok=True was=True branched=True at=4/12 tok=102662 err=
+    [b4v8g2_appworld_l2b_a2_k0_f974016d] ce359b5_3                                ok=True was=True branched=True at=4/12 tok=90124 err=
+    [b4v8g2_appworld_l2b_a2_k0_77ef3de0] 22cc237_3                                ok=True was=True branched=True at=4/17 tok=227668 err=
+    [b4v8g2_appworld_l2b_a2_k0_156ba7bb] 2a163ab_3                                ok=True was=True branched=True at=4/11 tok=118268 err=
+    [b4v8g2_appworld_l2b_a2_k0_e57ad1f3] 7d7fbf6_2                                ok=True was=True branched=True at=4/10 tok=68090 err=
+    [b4v8g2_appworld_l2b_a2_k0_35c647fb] 229360a_1                                ok=True was=True branched=True at=4/10 tok=326065 err=
+    [b4v8g2_appworld_l2b_a2_k0_04eb7de3] d0b1f43_2                                ok=True was=True branched=True at=4/8 tok=67287 err=
+    [b4v8g2_appworld_l2b_a2_k0_f5f5785f] ce359b5_2                                ok=True was=True branched=True at=4/13 tok=146254 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_88188075] afc0fce_2                                ok=False was=False branched=True at=4/14 tok=107965 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_e6199345] 22cc237_1                                ok=True was=False branched=True at=4/19 tok=244631 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_259bfc64] b0a8eae_1                                ok=False was=False branched=True at=4/14 tok=518734 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_8a416c1c] b0a8eae_2                                ok=False was=False branched=True at=4/41 tok=847196 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_bfd10c78] b7a9ee9_3                                ok=True was=True branched=True at=4/12 tok=115248 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_f974016d] ce359b5_3                                ok=True was=True branched=True at=4/12 tok=93824 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_77ef3de0] 22cc237_3                                ok=False was=True branched=True at=4/17 tok=194321 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_156ba7bb] 2a163ab_3                                ok=True was=True branched=True at=4/11 tok=93569 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_e57ad1f3] 7d7fbf6_2                                ok=True was=True branched=True at=4/10 tok=69000 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_35c647fb] 229360a_1                                ok=True was=True branched=True at=4/10 tok=110924 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_04eb7de3] d0b1f43_2                                ok=True was=True branched=True at=4/8 tok=92246 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b_k0_f5f5785f] ce359b5_2                                ok=True was=True branched=True at=4/13 tok=155728 err=
+    [b4v8g2_appworld_l2b3_a2_k0_ab97db09] 76f2c72_1                                ok=False was=False branched=True at=1/9 tok=100275 err=
+    [b4v8g2_appworld_l2b3_a2_k0_e6199345] 22cc237_1                                ok=True was=False branched=True at=1/19 tok=277962 err=
+    [b4v8g2_appworld_l2b3_a2_k0_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=1/19 tok=65092 err=
+    [b4v8g2_appworld_l2b3_a2_k0_8a416c1c] b0a8eae_2                                ok=False was=False branched=True at=1/41 tok=430727 err=
+    [b4v8g2_appworld_l2b3_a2_k0_d431fb6e] 692c77d_3                                ok=True was=True branched=True at=1/12 tok=96373 err=
+    [b4v8g2_appworld_l2b3_a2_k0_96824679] 29caf6f_2                                ok=True was=True branched=True at=1/13 tok=162044 err=
+    [b4v8g2_appworld_l2b3_a2_k0_ca267693] 6104387_3                                ok=True was=True branched=True at=1/15 tok=222899 err=
+    [b4v8g2_appworld_l2b3_a2_k0_b31521af] 34d9492_3                                ok=True was=True branched=True at=1/12 tok=107436 err=
+    [b4v8g2_appworld_l2b3_a2_k0_e29e77fc] ce359b5_1                                ok=True was=True branched=True at=1/10 tok=142411 err=
+    [b4v8g2_appworld_l2b3_a2_k0_4c0348c9] 229360a_3                                ok=True was=True branched=True at=1/12 tok=176263 err=
+    [b4v8g2_appworld_l2b3_a2_k0_9003a795] 287e338_1                                ok=True was=True branched=True at=1/8 tok=50403 err=
+    [b4v8g2_appworld_l2b3_a2_k0_dec41917] 76f2c72_3                                ok=True was=True branched=True at=1/6 tok=41979 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_ab97db09] 76f2c72_1                                ok=False was=False branched=True at=1/9 tok=94049 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_e6199345] 22cc237_1                                ok=True was=False branched=True at=1/19 tok=271488 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_e892be1e] 76f2c72_1                                ok=False was=False branched=True at=1/19 tok=119072 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_8a416c1c] b0a8eae_2                                ok=False was=False branched=True at=1/41 tok=784963 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_d431fb6e] 692c77d_3                                ok=True was=True branched=True at=1/12 tok=100958 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_96824679] 29caf6f_2                                ok=False was=True branched=True at=1/13 tok=142641 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_ca267693] 6104387_3                                ok=True was=True branched=True at=1/15 tok=111006 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_b31521af] 34d9492_3                                ok=True was=True branched=True at=1/12 tok=99265 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_e29e77fc] ce359b5_1                                ok=True was=True branched=True at=1/10 tok=84025 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_4c0348c9] 229360a_3                                ok=True was=True branched=True at=1/12 tok=136404 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_9003a795] 287e338_1                                ok=True was=True branched=True at=1/8 tok=50680 err=
+    [b4v8g2_appworld_l1a_a2_ctl_l2b3_k0_dec41917] 76f2c72_3                                ok=True was=True branched=True at=1/6 tok=36685 err=
+  [b4 appworld] signature round 2 screen: {'l2b': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 4, 'L': 0, 'net': 2.872, 'pass': True, 'raw': {'W': 3, 'L': 0}, 'delta': 2.872, 'se': 1.363, 'missing': 0, 'mean_diff': {'flagged': 0.062, 'failed': 0.15, 'solved': 0.016}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 5, 'failed': 8, 'solved': 87}}, 'l2b3': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 3, 'L': 0, 'net': 5.711, 'pass': True, 'raw': {'W': 2, 'L': 0}, 'delta': 5.711, 'se': 3.68, 'missing': 0, 'mean_diff': {'flagged': 0.062, 'failed': 0.25, 'solved': 0.039}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 5, 'failed': 8, 'solved': 87}}}
+  [b4 appworld] signature round 2 footprint gate: {'saved_runs': 0}
+  [b4 appworld] signature round 2 FEC: {"runs": 0, "judged": [], "z": null, "passed": [], "rows": {"l2b3": {"map": {"runs": 0, "forkable": 0, "coverage": 0.0, "touched": 0, "share": 0.0, "terminal": 0, "at_first_call": 0, "median_position": null, "remaining": 0}, "cost": {"fec": 0, "cap": 6.0}}, "l2b": {"map": {"runs": 0, "forkable": 0, "coverage": 0.0, "touched": 0, "share": 0.0, "terminal": 0, "at_first_call": 0, "median_position": null, "remaining": 0}, "cost": {"fec": 0, "cap": 6.0}}}}
+    [b4v8g2_appworld_l2b3_a2_bake0] 50e1ac9_1                                                    ok=True steps=11 tok=104837 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 50e1ac9_2                                                    ok=True steps=10 tok=92878 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 50e1ac9_3                                                    ok=True steps=8 tok=70494 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] fac291d_1                                                    ok=True steps=8 tok=69662 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] fac291d_2                                                    ok=True steps=7 tok=56795 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] fac291d_3                                                    ok=True steps=7 tok=56244 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 530b157_1                                                    ok=True steps=14 tok=183750 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 530b157_2                                                    ok=True steps=14 tok=199446 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 530b157_3                                                    ok=True steps=17 tok=262224 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 4ec8de5_1                                                    ok=True steps=9 tok=93077 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 4ec8de5_2                                                    ok=True steps=8 tok=66049 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 4ec8de5_3                                                    ok=True steps=8 tok=66739 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] b119b1f_1                                                    ok=True steps=18 tok=200997 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] b119b1f_2                                                    ok=True steps=16 tok=179960 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] b119b1f_3                                                    ok=True steps=10 tok=80641 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] d4e9306_1                                                    ok=True steps=11 tok=112870 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] d4e9306_2                                                    ok=True steps=12 tok=118396 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] d4e9306_3                                                    ok=True steps=8 tok=74073 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 0d8a4ee_1                                                    ok=True steps=14 tok=177246 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 0d8a4ee_2                                                    ok=True steps=13 tok=142365 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 0d8a4ee_3                                                    ok=True steps=13 tok=160868 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 37a8675_1                                                    ok=False steps=17 tok=220368 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 37a8675_2                                                    ok=False steps=14 tok=186718 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 37a8675_3                                                    ok=True steps=20 tok=343066 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 3ab5b8b_1                                                    ok=True steps=13 tok=149770 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 3ab5b8b_2                                                    ok=True steps=11 tok=121150 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] 3ab5b8b_3                                                    ok=False steps=12 tok=123910 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] df61dc5_1                                                    ok=True steps=9 tok=92018 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] df61dc5_2                                                    ok=True steps=11 tok=132726 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake0] df61dc5_3                                                    ok=True steps=11 tok=123870 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 50e1ac9_1                                                    ok=True steps=11 tok=105534 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 50e1ac9_2                                                    ok=True steps=11 tok=101013 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 50e1ac9_3                                                    ok=True steps=10 tok=87145 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] fac291d_1                                                    ok=True steps=7 tok=54247 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] fac291d_2                                                    ok=True steps=7 tok=54534 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] fac291d_3                                                    ok=True steps=8 tok=65873 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 530b157_1                                                    ok=True steps=14 tok=163058 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 530b157_2                                                    ok=True steps=13 tok=156024 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 530b157_3                                                    ok=True steps=13 tok=148661 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 4ec8de5_1                                                    ok=True steps=7 tok=56132 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 4ec8de5_2                                                    ok=True steps=12 tok=122058 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 4ec8de5_3                                                    ok=True steps=11 tok=85877 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] b119b1f_1                                                    ok=True steps=12 tok=89803 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] b119b1f_2                                                    ok=True steps=17 tok=153886 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] b119b1f_3                                                    ok=True steps=14 tok=105341 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] d4e9306_1                                                    ok=True steps=10 tok=89303 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] d4e9306_2                                                    ok=True steps=10 tok=88689 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] d4e9306_3                                                    ok=True steps=13 tok=124695 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 0d8a4ee_1                                                    ok=True steps=11 tok=93787 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 0d8a4ee_2                                                    ok=True steps=12 tok=121282 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 0d8a4ee_3                                                    ok=True steps=13 tok=135918 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 37a8675_1                                                    ok=False steps=19 tok=238692 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 37a8675_2                                                    ok=False steps=14 tok=128424 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 37a8675_3                                                    ok=False steps=16 tok=178027 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 3ab5b8b_1                                                    ok=True steps=10 tok=93232 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 3ab5b8b_2                                                    ok=True steps=11 tok=86854 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] 3ab5b8b_3                                                    ok=False steps=12 tok=103657 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] df61dc5_1                                                    ok=True steps=12 tok=133169 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] df61dc5_2                                                    ok=True steps=12 tok=124633 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake0] df61dc5_3                                                    ok=True steps=12 tok=127998 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 50e1ac9_1                                                    ok=True steps=13 tok=119355 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 50e1ac9_2                                                    ok=True steps=10 tok=86437 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 50e1ac9_3                                                    ok=True steps=10 tok=86386 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] fac291d_1                                                    ok=True steps=7 tok=49696 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] fac291d_2                                                    ok=True steps=7 tok=49450 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] fac291d_3                                                    ok=True steps=7 tok=49479 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 530b157_1                                                    ok=True steps=11 tok=113087 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 530b157_2                                                    ok=True steps=14 tok=175017 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 530b157_3                                                    ok=False steps=11 tok=114802 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 4ec8de5_1                                                    ok=True steps=8 tok=57903 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 4ec8de5_2                                                    ok=True steps=7 tok=48017 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 4ec8de5_3                                                    ok=True steps=10 tok=84844 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] b119b1f_1                                                    ok=True steps=18 tok=147696 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] b119b1f_2                                                    ok=True steps=20 tok=210007 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] b119b1f_3                                                    ok=True steps=15 tok=113679 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] d4e9306_1                                                    ok=True steps=10 tok=82157 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] d4e9306_2                                                    ok=True steps=9 tok=70056 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] d4e9306_3                                                    ok=True steps=13 tok=133744 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 0d8a4ee_1                                                    ok=True steps=14 tok=152464 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 0d8a4ee_2                                                    ok=True steps=13 tok=130723 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 0d8a4ee_3                                                    ok=True steps=13 tok=122760 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 37a8675_1                                                    ok=False steps=32 tok=592767 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 37a8675_2                                                    ok=False steps=20 tok=255224 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 37a8675_3                                                    ok=False steps=17 tok=197470 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 3ab5b8b_1                                                    ok=True steps=15 tok=134843 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 3ab5b8b_2                                                    ok=True steps=11 tok=84802 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] 3ab5b8b_3                                                    ok=False steps=13 tok=109219 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] df61dc5_1                                                    ok=True steps=12 tok=114806 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] df61dc5_2                                                    ok=True steps=14 tok=146530 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] df61dc5_3                                                    ok=True steps=13 tok=129272 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 50e1ac9_1                                                    ok=True steps=10 tok=110120 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 50e1ac9_2                                                    ok=True steps=10 tok=94691 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 50e1ac9_3                                                    ok=True steps=11 tok=113674 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] fac291d_1                                                    ok=True steps=7 tok=60405 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] fac291d_2                                                    ok=True steps=13 tok=137548 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] fac291d_3                                                    ok=True steps=8 tok=63803 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 530b157_1                                                    ok=True steps=16 tok=242396 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 530b157_2                                                    ok=True steps=13 tok=188567 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 530b157_3                                                    ok=True steps=14 tok=204425 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 4ec8de5_1                                                    ok=False steps=7 tok=62114 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 4ec8de5_2                                                    ok=True steps=8 tok=68830 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 4ec8de5_3                                                    ok=True steps=8 tok=65583 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] b119b1f_1                                                    ok=True steps=13 tok=112919 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] b119b1f_2                                                    ok=True steps=13 tok=133851 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] b119b1f_3                                                    ok=True steps=10 tok=80341 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] d4e9306_1                                                    ok=True steps=9 tok=79880 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] d4e9306_2                                                    ok=True steps=11 tok=116881 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] d4e9306_3                                                    ok=True steps=11 tok=104210 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 0d8a4ee_1                                                    ok=True steps=19 tok=243808 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 0d8a4ee_2                                                    ok=True steps=10 tok=94206 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 0d8a4ee_3                                                    ok=True steps=14 tok=171846 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 37a8675_1                                                    ok=False steps=15 tok=198892 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 37a8675_2                                                    ok=False steps=17 tok=228137 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 37a8675_3                                                    ok=False steps=15 tok=198336 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 3ab5b8b_1                                                    ok=True steps=13 tok=163535 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 3ab5b8b_2                                                    ok=True steps=11 tok=104003 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] 3ab5b8b_3                                                    ok=False steps=13 tok=140062 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] df61dc5_1                                                    ok=True steps=11 tok=126741 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] df61dc5_2                                                    ok=True steps=12 tok=145132 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake1] df61dc5_3                                                    ok=True steps=12 tok=139018 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 50e1ac9_1                                                    ok=True steps=10 tok=85022 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 50e1ac9_2                                                    ok=True steps=8 tok=64377 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 50e1ac9_3                                                    ok=True steps=10 tok=78392 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] fac291d_1                                                    ok=True steps=7 tok=55908 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] fac291d_2                                                    ok=True steps=7 tok=50475 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] fac291d_3                                                    ok=True steps=7 tok=50736 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 530b157_1                                                    ok=True steps=17 tok=210996 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 530b157_2                                                    ok=True steps=15 tok=203696 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 530b157_3                                                    ok=True steps=16 tok=207223 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 4ec8de5_1                                                    ok=True steps=8 tok=64494 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 4ec8de5_2                                                    ok=True steps=8 tok=65642 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 4ec8de5_3                                                    ok=True steps=10 tok=87944 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] b119b1f_1                                                    ok=True steps=15 tok=112841 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] b119b1f_2                                                    ok=True steps=17 tok=164314 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] b119b1f_3                                                    ok=True steps=18 tok=148382 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] d4e9306_1                                                    ok=True steps=9 tok=81571 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] d4e9306_2                                                    ok=True steps=10 tok=79525 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] d4e9306_3                                                    ok=True steps=10 tok=89152 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 0d8a4ee_1                                                    ok=True steps=16 tok=152666 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 0d8a4ee_2                                                    ok=True steps=14 tok=140174 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 0d8a4ee_3                                                    ok=True steps=14 tok=158770 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 37a8675_1                                                    ok=False steps=16 tok=175923 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 37a8675_2                                                    ok=False steps=20 tok=260970 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 37a8675_3                                                    ok=True steps=20 tok=257427 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 3ab5b8b_1                                                    ok=True steps=13 tok=125224 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 3ab5b8b_2                                                    ok=True steps=14 tok=124098 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] 3ab5b8b_3                                                    ok=False steps=11 tok=93630 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] df61dc5_1                                                    ok=True steps=12 tok=115034 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] df61dc5_2                                                    ok=True steps=14 tok=147901 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake1] df61dc5_3                                                    ok=True steps=14 tok=146068 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 50e1ac9_1                                                    ok=True steps=12 tok=107218 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 50e1ac9_2                                                    ok=True steps=11 tok=100324 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 50e1ac9_3                                                    ok=True steps=8 tok=64609 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] fac291d_1                                                    ok=True steps=10 tok=87824 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] fac291d_2                                                    ok=True steps=7 tok=50123 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] fac291d_3                                                    ok=True steps=7 tok=49380 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 530b157_1                                                    ok=True steps=14 tok=189737 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 530b157_2                                                    ok=True steps=13 tok=143806 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 530b157_3                                                    ok=True steps=15 tok=189665 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 4ec8de5_1                                                    ok=True steps=8 tok=61625 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 4ec8de5_2                                                    ok=True steps=9 tok=69015 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 4ec8de5_3                                                    ok=True steps=7 tok=48772 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] b119b1f_1                                                    ok=True steps=10 tok=70084 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] b119b1f_2                                                    ok=True steps=11 tok=93478 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] b119b1f_3                                                    ok=True steps=12 tok=85176 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] d4e9306_1                                                    ok=True steps=10 tok=86252 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] d4e9306_2                                                    ok=True steps=10 tok=80343 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] d4e9306_3                                                    ok=True steps=10 tok=80396 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 0d8a4ee_1                                                    ok=True steps=14 tok=127805 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 0d8a4ee_2                                                    ok=True steps=12 tok=104770 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 0d8a4ee_3                                                    ok=True steps=14 tok=143819 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 37a8675_1                                                    ok=False steps=15 tok=152376 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 37a8675_2                                                    ok=False steps=11 tok=111448 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 37a8675_3                                                    ok=False steps=16 tok=184348 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 3ab5b8b_1                                                    ok=True steps=16 tok=160202 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 3ab5b8b_2                                                    ok=True steps=10 tok=75358 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] 3ab5b8b_3                                                    ok=False steps=12 tok=101787 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] df61dc5_1                                                    ok=True steps=11 tok=108627 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] df61dc5_2                                                    ok=True steps=10 tok=92527 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] df61dc5_3                                                    ok=True steps=12 tok=122315 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 50e1ac9_1                                                    ok=True steps=10 tok=96729 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 50e1ac9_2                                                    ok=True steps=11 tok=95625 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 50e1ac9_3                                                    ok=True steps=10 tok=89805 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] fac291d_1                                                    ok=True steps=12 tok=102407 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] fac291d_2                                                    ok=True steps=7 tok=49685 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] fac291d_3                                                    ok=True steps=12 tok=112432 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 530b157_1                                                    ok=True steps=14 tok=171940 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 530b157_2                                                    ok=True steps=15 tok=186006 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 530b157_3                                                    ok=True steps=16 tok=199925 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 4ec8de5_1                                                    ok=True steps=10 tok=90976 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 4ec8de5_2                                                    ok=True steps=8 tok=61769 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 4ec8de5_3                                                    ok=True steps=8 tok=57926 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] b119b1f_1                                                    ok=True steps=16 tok=135310 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] b119b1f_2                                                    ok=True steps=27 tok=341571 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] b119b1f_3                                                    ok=True steps=12 tok=87429 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] d4e9306_1                                                    ok=True steps=10 tok=93230 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] d4e9306_2                                                    ok=True steps=15 tok=157867 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] d4e9306_3                                                    ok=True steps=12 tok=113776 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 0d8a4ee_1                                                    ok=True steps=14 tok=153400 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 0d8a4ee_2                                                    ok=True steps=13 tok=137865 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 0d8a4ee_3                                                    ok=True steps=17 tok=184258 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 37a8675_1                                                    ok=False steps=19 tok=235471 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 37a8675_2                                                    ok=False steps=15 tok=176474 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 37a8675_3                                                    ok=True steps=16 tok=190427 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 3ab5b8b_1                                                    ok=True steps=15 tok=166942 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 3ab5b8b_2                                                    ok=True steps=10 tok=77961 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] 3ab5b8b_3                                                    ok=False steps=11 tok=95308 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] df61dc5_1                                                    ok=True steps=10 tok=90252 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] df61dc5_2                                                    ok=True steps=12 tok=138019 $0.00000 err=
+    [b4v8g2_appworld_l2b_a2_bake2] df61dc5_3                                                    ok=True steps=20 tok=259629 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 50e1ac9_1                                                    ok=True steps=10 tok=90180 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 50e1ac9_2                                                    ok=True steps=11 tok=109599 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 50e1ac9_3                                                    ok=True steps=9 tok=77061 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] fac291d_1                                                    ok=True steps=6 tok=46209 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] fac291d_2                                                    ok=True steps=7 tok=56745 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] fac291d_3                                                    ok=True steps=8 tok=73801 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 530b157_1                                                    ok=True steps=14 tok=199968 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 530b157_2                                                    ok=True steps=15 tok=203655 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 530b157_3                                                    ok=True steps=17 tok=272811 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 4ec8de5_1                                                    ok=True steps=7 tok=63346 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 4ec8de5_2                                                    ok=True steps=6 tok=47375 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 4ec8de5_3                                                    ok=True steps=8 tok=77787 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] b119b1f_1                                                    ok=True steps=14 tok=124397 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] b119b1f_2                                                    ok=True steps=12 tok=120349 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] b119b1f_3                                                    ok=True steps=16 tok=151665 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] d4e9306_1                                                    ok=True steps=10 tok=99627 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] d4e9306_2                                                    ok=True steps=10 tok=92146 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] d4e9306_3                                                    ok=True steps=10 tok=94385 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 0d8a4ee_1                                                    ok=True steps=12 tok=141733 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 0d8a4ee_2                                                    ok=True steps=14 tok=178545 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 0d8a4ee_3                                                    ok=True steps=13 tok=170415 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 37a8675_1                                                    ok=False steps=20 tok=273331 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 37a8675_2                                                    ok=False steps=15 tok=181870 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 37a8675_3                                                    ok=True steps=20 tok=303657 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 3ab5b8b_1                                                    ok=True steps=10 tok=107139 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 3ab5b8b_2                                                    ok=True steps=13 tok=141787 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] 3ab5b8b_3                                                    ok=True steps=15 tok=180644 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] df61dc5_1                                                    ok=True steps=12 tok=135312 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] df61dc5_2                                                    ok=True steps=12 tok=150344 $0.00000 err=
+    [b4v8g2_appworld_l2b3_a2_bake2] df61dc5_3                                                    ok=True steps=12 tok=146823 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 50e1ac9_1                                                    ok=True steps=8 tok=60314 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 50e1ac9_2                                                    ok=True steps=10 tok=81198 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 50e1ac9_3                                                    ok=True steps=8 tok=67237 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] fac291d_1                                                    ok=True steps=8 tok=59331 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] fac291d_2                                                    ok=True steps=5 tok=33443 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] fac291d_3                                                    ok=True steps=8 tok=66089 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 530b157_1                                                    ok=True steps=13 tok=134223 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 530b157_2                                                    ok=True steps=18 tok=232808 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 530b157_3                                                    ok=True steps=13 tok=147076 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 4ec8de5_1                                                    ok=True steps=8 tok=67709 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 4ec8de5_2                                                    ok=True steps=6 tok=47029 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 4ec8de5_3                                                    ok=True steps=8 tok=62866 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] b119b1f_1                                                    ok=True steps=14 tok=104073 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] b119b1f_2                                                    ok=True steps=17 tok=157964 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] b119b1f_3                                                    ok=True steps=15 tok=115731 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] d4e9306_1                                                    ok=True steps=8 tok=59121 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] d4e9306_2                                                    ok=True steps=11 tok=90149 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] d4e9306_3                                                    ok=True steps=8 tok=67713 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 0d8a4ee_1                                                    ok=True steps=14 tok=145024 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 0d8a4ee_2                                                    ok=True steps=11 tok=99042 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 0d8a4ee_3                                                    ok=True steps=13 tok=129094 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 37a8675_1                                                    ok=False steps=14 tok=148798 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 37a8675_2                                                    ok=False steps=14 tok=150974 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 37a8675_3                                                    ok=False steps=15 tok=155497 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 3ab5b8b_1                                                    ok=True steps=10 tok=92911 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 3ab5b8b_2                                                    ok=True steps=13 tok=109164 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] 3ab5b8b_3                                                    ok=False steps=12 tok=124001 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] df61dc5_1                                                    ok=True steps=11 tok=96256 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] df61dc5_2                                                    ok=True steps=10 tok=104211 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] df61dc5_3                                                    ok=True steps=14 tok=144678 $0.00000 err=
+  [b4 appworld] signature round 2: {"round": 2, "harness": "l1a_a2", "train": {"runs": 100, "score": 0.87}, "mined": {"runs": 350, "failed": 61, "commits": 347, "admitted": 1, "families": {"wording": 1}, "current_failed": 13, "gone": 0}, "signatures": [{"family": "wording", "when": "", "code": "import re\n_WORDS = re.compile(r\"\\b(?:fail|status)\\b\", re.I)\n\n\ndef signature_holds(commit_text: str) -> bool:\n    \"\"\"The ending call's arguments (string values joined by newlines) use one of the words.\"\"\"\n    return bool(_WORDS.search(commit_text or \"\"))\n", "lexicon": ["fail", "status"], "text": "the arguments of the call that ends the run use one of these words: \"fail\", \"status\"", "stats": {"flagged": 23, "tasks": 12, "fail_flagged": 0.957, "fail_plain": 0.111, "halves": [{"flagged": 7, "fail_flagged": 1.0, "fail_plain": 0.05}, {"flagged": 16, "fail_flagged": 0.938, "fail_plain": 0.172}], "admitted": true, "failed_flagged": 22, "actionable": 1.0, "current_failed_flagged": 5}, "score": 18.612}], "mcv": {"runs": 7, "eligible": 7, "forks": 50, "live": 50, "early": 4, "cases": 5, "v_by_point": {"0.08": 0.375, "0.25": 0.214, "0.50": 0.071, "0.75": 0.0}, "at_frac": [0.26, 0.07, 0.44, 0.1, 0.22]}, "not_built": [{"id": "l2a", "why": "after its rewrites the edit still acts beyond its trigger: it changed 8 saved runs, 1 of them where and after the trigger holds (precision 0.125, needed 0.5)"}, {"id": "l2a2", "why": "after its rewrites the edit still acts beyond its trigger: it changed 8 saved runs, 1 of the
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 50e1ac9_1                                                    ok=True steps=9 tok=68332 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 50e1ac9_2                                                    ok=True steps=7 tok=52387 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 50e1ac9_3                                                    ok=True steps=11 tok=86892 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] fac291d_1                                                    ok=True steps=7 tok=49234 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] fac291d_2                                                    ok=True steps=7 tok=49908 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] fac291d_3                                                    ok=True steps=11 tok=85647 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 530b157_1                                                    ok=True steps=13 tok=122837 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 530b157_2                                                    ok=True steps=16 tok=187742 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 530b157_3                                                    ok=True steps=11 tok=104467 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 4ec8de5_1                                                    ok=True steps=7 tok=50685 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 4ec8de5_2                                                    ok=True steps=7 tok=49414 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 4ec8de5_3                                                    ok=True steps=8 tok=60007 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] b119b1f_1                                                    ok=True steps=19 tok=143535 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] b119b1f_2                                                    ok=False steps=12 tok=103391 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] b119b1f_3                                                    ok=True steps=19 tok=179540 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] d4e9306_1                                                    ok=True steps=11 tok=96804 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] d4e9306_2                                                    ok=True steps=8 tok=57903 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] d4e9306_3                                                    ok=True steps=10 tok=78557 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 0d8a4ee_1                                                    ok=True steps=12 tok=115792 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 0d8a4ee_2                                                    ok=True steps=10 tok=83716 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 0d8a4ee_3                                                    ok=True steps=9 tok=73754 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 37a8675_1                                                    ok=False steps=14 tok=148211 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 37a8675_2                                                    ok=False steps=11 tok=102629 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 37a8675_3                                                    ok=False steps=9 tok=75888 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 3ab5b8b_1                                                    ok=False steps=12 tok=108239 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 3ab5b8b_2                                                    ok=True steps=11 tok=81273 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] 3ab5b8b_3                                                    ok=False steps=10 tok=75967 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] df61dc5_1                                                    ok=True steps=10 tok=88424 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] df61dc5_2                                                    ok=True steps=10 tok=99356 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake0] df61dc5_3                                                    ok=True steps=8 tok=68523 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 50e1ac9_1                                                    ok=True steps=12 tok=79452 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 50e1ac9_2                                                    ok=True steps=13 tok=94295 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 50e1ac9_3                                                    ok=True steps=16 tok=130279 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] fac291d_1                                                    ok=True steps=11 tok=62409 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] fac291d_2                                                    ok=True steps=11 tok=62310 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] fac291d_3                                                    ok=True steps=11 tok=57732 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 530b157_1                                                    ok=True steps=16 tok=127988 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 530b157_2                                                    ok=True steps=16 tok=115785 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 530b157_3                                                    ok=True steps=13 tok=107950 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 4ec8de5_1                                                    ok=True steps=11 tok=72412 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 4ec8de5_2                                                    ok=True steps=13 tok=82615 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 4ec8de5_3                                                    ok=False steps=18 tok=119738 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] b119b1f_1                                                    ok=True steps=21 tok=133481 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] b119b1f_2                                                    ok=True steps=17 tok=111293 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] b119b1f_3                                                    ok=True steps=14 tok=61542 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] d4e9306_1                                                    ok=True steps=12 tok=66661 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] d4e9306_2                                                    ok=True steps=15 tok=100064 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] d4e9306_3                                                    ok=True steps=10 tok=51629 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 0d8a4ee_1                                                    ok=False steps=13 tok=61313 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 0d8a4ee_2                                                    ok=True steps=16 tok=86142 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 0d8a4ee_3                                                    ok=True steps=21 tok=209454 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 37a8675_1                                                    ok=False steps=21 tok=176926 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 37a8675_2                                                    ok=False steps=31 tok=342971 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 37a8675_3                                                    ok=True steps=25 tok=222132 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 3ab5b8b_1                                                    ok=False steps=17 tok=156947 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 3ab5b8b_2                                                    ok=False steps=23 tok=227152 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] 3ab5b8b_3                                                    ok=False steps=15 tok=110056 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] df61dc5_1                                                    ok=True steps=11 tok=62761 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] df61dc5_2                                                    ok=False steps=14 tok=126154 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake0] df61dc5_3                                                    ok=False steps=15 tok=117739 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake0_fresh] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 50e1ac9_1                                                    ok=True steps=10 tok=81247 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 50e1ac9_2                                                    ok=True steps=11 tok=88025 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 50e1ac9_3                                                    ok=True steps=8 tok=60548 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] fac291d_1                                                    ok=False steps=9 tok=66593 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] fac291d_2                                                    ok=True steps=7 tok=49448 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] fac291d_3                                                    ok=True steps=8 tok=56843 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 530b157_1                                                    ok=True steps=14 tok=169182 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 530b157_2                                                    ok=True steps=10 tok=91345 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 530b157_3                                                    ok=True steps=15 tok=171150 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 4ec8de5_1                                                    ok=True steps=7 tok=56987 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 4ec8de5_2                                                    ok=True steps=8 tok=56808 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 4ec8de5_3                                                    ok=True steps=9 tok=71518 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] b119b1f_1                                                    ok=True steps=15 tok=109253 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] b119b1f_2                                                    ok=True steps=17 tok=128518 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] b119b1f_3                                                    ok=True steps=15 tok=103645 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] d4e9306_1                                                    ok=True steps=11 tok=86528 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] d4e9306_2                                                    ok=True steps=12 tok=118944 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] d4e9306_3                                                    ok=True steps=9 tok=68363 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 0d8a4ee_1                                                    ok=True steps=11 tok=95505 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 0d8a4ee_2                                                    ok=True steps=11 tok=92457 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 0d8a4ee_3                                                    ok=True steps=11 tok=100090 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 37a8675_1                                                    ok=False steps=11 tok=92104 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 37a8675_2                                                    ok=False steps=11 tok=102332 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 37a8675_3                                                    ok=False steps=13 tok=107304 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 3ab5b8b_1                                                    ok=True steps=13 tok=117566 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 3ab5b8b_2                                                    ok=True steps=10 tok=73840 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] 3ab5b8b_3                                                    ok=False steps=11 tok=84235 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] df61dc5_1                                                    ok=True steps=8 tok=63677 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] df61dc5_2                                                    ok=False steps=9 tok=87827 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake1] df61dc5_3                                                    ok=True steps=13 tok=115165 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 50e1ac9_1                                                    ok=True steps=13 tok=87059 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 50e1ac9_2                                                    ok=True steps=13 tok=87219 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 50e1ac9_3                                                    ok=True steps=16 tok=137327 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] fac291d_1                                                    ok=True steps=11 tok=59796 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] fac291d_2                                                    ok=True steps=13 tok=77802 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] fac291d_3                                                    ok=True steps=13 tok=83359 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 530b157_1                                                    ok=True steps=17 tok=143754 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 530b157_2                                                    ok=True steps=18 tok=144304 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 530b157_3                                                    ok=True steps=16 tok=119739 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 4ec8de5_1                                                    ok=True steps=11 tok=60105 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 4ec8de5_2                                                    ok=True steps=14 tok=98618 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 4ec8de5_3                                                    ok=False steps=13 tok=74062 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] b119b1f_1                                                    ok=True steps=21 tok=113559 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] b119b1f_2                                                    ok=True steps=18 tok=85634 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] b119b1f_3                                                    ok=True steps=18 tok=92512 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] d4e9306_1                                                    ok=True steps=12 tok=70556 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] d4e9306_2                                                    ok=True steps=14 tok=82470 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] d4e9306_3                                                    ok=True steps=13 tok=81967 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 0d8a4ee_1                                                    ok=True steps=24 tok=157889 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 0d8a4ee_2                                                    ok=True steps=18 tok=113831 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 0d8a4ee_3                                                    ok=True steps=16 tok=114808 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 37a8675_1                                                    ok=False steps=18 tok=127869 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 37a8675_2                                                    ok=False steps=29 tok=299004 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 37a8675_3                                                    ok=False steps=18 tok=119958 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 3ab5b8b_1                                                    ok=False steps=12 tok=65860 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 3ab5b8b_2                                                    ok=False steps=17 tok=118352 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] 3ab5b8b_3                                                    ok=False steps=15 tok=113281 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] df61dc5_1                                                    ok=True steps=11 tok=67831 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] df61dc5_2                                                    ok=True steps=15 tok=139067 $0.00000 err=
+    [b4v8g2_appworld_prune_context_mgmts_on_1974c7ce_e368ad_bake1] df61dc5_3                                                    ok=True steps=13 tok=97039 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake1_fresh] resume: 30 cached, 0 to run
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 50e1ac9_1                                                    ok=True steps=10 tok=84738 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 50e1ac9_2                                                    ok=True steps=8 tok=62260 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 50e1ac9_3                                                    ok=True steps=8 tok=59552 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] fac291d_1                                                    ok=True steps=7 tok=49555 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] fac291d_2                                                    ok=True steps=8 tok=59858 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] fac291d_3                                                    ok=True steps=7 tok=49785 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 530b157_1                                                    ok=True steps=17 tok=194361 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 530b157_2                                                    ok=True steps=15 tok=152790 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 530b157_3                                                    ok=True steps=16 tok=180137 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 4ec8de5_1                                                    ok=True steps=8 tok=61060 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 4ec8de5_2                                                    ok=True steps=7 tok=53091 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 4ec8de5_3                                                    ok=True steps=7 tok=50540 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] b119b1f_1                                                    ok=True steps=10 tok=67375 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] b119b1f_2                                                    ok=True steps=15 tok=104631 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] b119b1f_3                                                    ok=True steps=14 tok=95738 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] d4e9306_1                                                    ok=True steps=9 tok=67950 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] d4e9306_2                                                    ok=True steps=9 tok=67188 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] d4e9306_3                                                    ok=True steps=10 tok=76999 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 0d8a4ee_1                                                    ok=True steps=12 tok=116273 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 0d8a4ee_2                                                    ok=True steps=10 tok=85836 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 0d8a4ee_3                                                    ok=True steps=11 tok=94972 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 37a8675_1                                                    ok=False steps=7 tok=49446 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 37a8675_2                                                    ok=False steps=14 tok=127026 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 37a8675_3                                                    ok=False steps=11 tok=94548 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 3ab5b8b_1                                                    ok=True steps=14 tok=132153 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 3ab5b8b_2                                                    ok=True steps=13 tok=126824 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] 3ab5b8b_3                                                    ok=True steps=13 tok=123307 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] df61dc5_1                                                    ok=True steps=10 tok=87102 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] df61dc5_2                                                    ok=True steps=10 tok=97128 $0.00000 err=
+    [b4v8g2_appworld_prune_agent_loop0_on_1974c7ce_e368ad_bake2] df61dc5_3                                                    ok=True steps=10 tok=95223 $0.00000 err=
+    [b4v8g2_appworld_l1a_a2_bake2_fresh] resume: 30 cached, 0 to run
+  [b4 appworld] backfit: {"harness": "l1a_a2", "without": [{"piece": "agent_loop:l1a_failure_signature_recove", "score": 0.8984, "solve": 0.8333, "n": 90}, {"piece": "context_mgmt:system text", "score": 0.8641, "solve": 0.7333, "n": 60, "raced_out": 2}], "fresh": {"score": 0.9174, "solve": 0.8556, "n": 90}}
+  [b4 appworld] bake-off: {'incumbent': {'score': 0.8486, 'solve': 0.7333, 'n': 90}, 'rolls': 3, 'chosen': 'lessons+wf:r2+l1a', 'need': 0.0237, 'c19': {'score': 0.8388, 'solve': 0.7111, 'n': 90, 'net_on_forks': 7, 'kind': 'edit', 'guard': 'fewer full solves than the incumbent'}, 'c9': {'score': 0.8423, 'solve': 0.6889, 'n': 90, 'net_on_forks': 6, 'kind': 'edit', 'guard': 'fewer full solves than the incumbent'}, 'c15': {'score': 0.8414, 'solve': 0.7, 'n': 90, 'net_on_forks': 6, 'kind': 'edit', 'guard': 'fewer full solves than the incumbent'}, 'lessons': {'score': 0.8451, 'solve': 0.6889, 'n': 90, 'net_on_forks': None, 'kind': 'lessons', 'guard': 'fewer full solves than the incumbent'}, 'lessons+wf': {'score': 0.8777, 'solve': 0.7778, 'n': 90, 'net_on_forks': None, 'kind': 'lessons'}, 'need_pre': 0.0217, 'lessons+wf:r2': {'train_runs': 50, 'train_solve': 0.86, 'lessons': 8, 'workflows': 16, 'score': 0.8971, 'solve': 0.8222, 'n': 90, 'chosen': True}, 'backfit': {'passes': [{'harness': 'bake_lessonseefcd9_on_a2164e8a', 'without': [{'piece': 'agent_loop:c2_verify_phase_tools', 'score': 0.8885, 'solve': 0.8, 'n': 90}, {'piece': 'context_mgmt:system text', 'score': 0.8344, 'solve': 0.7, 'n': 30, 'raced_out': 1}], 'fresh': {'score': 0.8953, 'solve': 0.8222, 'n': 90}}]}, 'sigboost': {'rounds': [{'round': 1, 'harness': 'bake_lessonseefcd9_on_a2164e8a', 'train': {'runs': 100, 'score': 0.87}, 'mined': {'runs': 250, 'failed': 48, 'commits': 250, 'admitted': 1, 'families': {'wording': 1}, 'current_failed': 13, 'gone': 0}, 'signatures': [{'family': 'wording', 'when': '', 'code': 'import re\n_WORDS = re.compile(r"\\b(?:fail|status)\\b", re.I)\n\n\ndef signature_holds(commit_text: str) -> bool:\n    """The ending call\'s arguments (string values joined by newlines) use one of the words."""\n    return bool(_WORDS.search(commit_text or ""))\n', 'lexicon': ['fail', 'status'], 'text': 'the arguments of the call that ends the run use one of these words: "fail", "status"', 'stats': {'flagged': 17, 'tasks': 11, 'fail_flagged': 1.0, 'fail_plain': 0.133, 'halves': [{'flagged': 5, 'fail_flagged': 1.0, 'fail_plain': 0.061}, {'flagged': 12, 'fail_flagged': 1.0, 'fail_plain': 0.203}], 'admitted': True, 'failed_flagged': 17, 'actionable': 1.0, 'current_failed_flagged': 8}, 'score': 14.739}], 'mcv': {'runs': 7, 'eligible': 7, 'forks': 46, 'live': 46, 'early': 2, 'cases': 6, 'v_by_point': {'0.08': 0.25, '0.25': 0.429, '0.50': 0.357, '0.75': 0.286}, 'at_frac': [0.73, 0.8, 0.27, 0.57, 0.12, 0.25]}, 'built': [{'id': 'l1a', 'slot': 'agent_loop', 'kind': 'phases', 'name': 'failure_signature_recove', 'touched': 8, 'n': 99, 'family': 'wording', 'guard': True, 'confine': {'target': 8, 'inside': 8, 'early': 0, 'outside': 0, 'precision': 1.0, 'recall': 1.0}}, {'id': 'l1b', 'slot': 'agent_loop', 'kind': 'phases', 'name': 'interrupt_long_repeat_st', 'touched': 79, 'n': 100, 'family': 'decisive', 'guard': True, 'confine': {'target': 92, 'inside': 79, 'early': 0, 'outside': 0, 'precision': 1.0, 'recall': 0.859}}, {'id': 'l1b2', 'slot': 'agent_loop', 'kind': 'tool results', 'name': 'preserve_large_tool_resu', 'touched': 100, 'n': 100, 'family': 'decisive', 'guard': True, 'confine': {'target': 100, 'inside': 100, 'early': 0, 'outside': 0, 'precision': 1.0, 'recall': 1.0}}, {'id': 'l1b3', 'slot': 'agent_loop', 'kind': 'context', 'name': 'early_repeated_query_che', 'touched': 79, 'n': 100, 'family': 'decisive', 'guard': True, 'confine': {'target': 92, 'inside': 79, 'early': 0, 'outside': 0, 'precision': 1.0, 'recall': 0.859}}], 'not_built': [{'id': 'l1a2', 'why': "the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_python']; any"}, {'id': 'l1a3', 'why': "the edit changed nothing in any of 99 saved runs replayed under it: its condition never held, or its action left every model request and every executed action unchanged. Make the condition one that holds on ordinary runs of this harness. The model is offered only these tools: ['execute_python']; any"}], 'screen': {'l1a': {'forks': 8, 'failed': 8, 'solved': 0, 'W': 1, 'L': 0, 'net': 0.667, 'pass': True, 'raw': {'W': 1, 'L': 0}, 'delta': 0.667, 'se': 0.0, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 8, 'failed': 0, 'solved': 0}, 'touched': {'flagged': 8, 'failed': 0, 'solved': 0}}, 'l1b': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 2, 'L': 0, 'net': 0.425, 'pass': True, 'raw': {'W': 2, 'L': 0}, 'delta': 0.425, 'se': 0.255, 'missing': 0, 'mean_diff': {'flagged': 0.042, 'failed': 0.05, 'solved': 0.0}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 3, 'failed': 6, 'solved': 70}}, 'l1b2': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 2, 'L': 0, 'net': 1.375, 'pass': True, 'raw': {'W': 2, 'L': 0}, 'delta': 1.375, 'se': 0.714, 'missing': 0, 'mean_diff': {'flagged': 0.229, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 6, 'failed': 7, 'solved': 87}}, 'l1b3': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 4, 'L': 0, 'net': 2.425, 'pass': True, 'raw': {'W': 3, 'L': 0}, 'delta': 2.425, 'se': 0.217, 'missing': 0, 'mean_diff': {'flagged': 0.208, 'failed': 0.3, 'solved': 0.0}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 3, 'failed': 6, 'solved': 70}}}, 'fp_gate': {'saved_runs': 240, 'l1b3': {'touched': 196, 'faithful': 239, 'coverage': 0.996, 'share': 0.82, 'raced': True}, 'l1b2': {'touched': 240, 'faithful': 240, 'coverage': 1.0, 'share': 1.0, 'raced': True}, 'l1a': {'touched': 25, 'faithful': 239, 'coverage': 0.996, 'share': 0.105, 'raced': True}, 'l1b': {'touched': 196, 'faithful': 239, 'coverage': 0.996, 'share': 0.82, 'raced': True}}, 'fec': {'runs': 240, 'judged': ['l1a'], 'z': 1.282, 'passed': ['l1a'], 'rows': {'l1b3': {'map': {'runs': 240, 'forkable': 239, 'coverage': 0.996, 'touched': 196, 'share': 0.82, 'terminal': 0, 'at_first_call': 0, 'median_position': 0.67, 'remaining': 63.47}, 'cost': {'fec': 190.41, 'cap': 180.0}}, 'l1b2': {'map': {'runs': 240, 'forkable': 240, 'coverage': 1.0, 'touched': 240, 'share': 1.0, 'terminal': 0, 'at_first_call': 0, 'median_position': 0.09, 'remaining': 217.59}, 'cost': {'fec': 652.77, 'cap': 180.0}}, 'l1a': {'map': {'runs': 240, 'forkable': 239, 'coverage': 0.996, 'touched': 25, 'share': 0.105, 'terminal': 25, 'at_first_call': 0, 'median_position': 1.0, 'remaining': 0.0}, 'cost': {'fec': 0.0, 'cap': 180.0}, 'est': {'kind': 'resample', 'n': 239, 'missing': 0, 'delta_runs': 2.517, 'delta': 0.0105, 'se': 0.005, 'W': 5, 'L': 1}, 'forks': 50, 'controls': 0, 'solve': {'kind': 'resample', 'n': 239, 'missing': 0, 'delta_runs': 3.0, 'delta': 0.0126, 'se': 0.0059, 'W': 5, 'L': 0}, 'pooled': 0}, 'l1b': {'map': {'runs': 240, 'forkable': 239, 'coverage': 0.996, 'touched': 196, 'share': 0.82, 'terminal': 0, 'at_first_call': 0, 'median_position': 0.67, 'remaining': 63.11}, 'cost': {'fec': 189.33, 'cap': 180.0}}}}, 'vs_fresh': {'score': 0.8953, 'solve': 0.8222, 'n': 90, 'rolls': 3, 'need': 0.0272}, 'val': [{'id': 'l1a', 'score': 0.9098, 'solve': 0.8418, 'n': 239, 'rolls': None, 'out_at': None, 'base': (0.8993, 0.8292), 'need': 0.0064, 'fec': True}, {'id': 'l1b3', 'score': 0.8822, 'solve': 0.8, 'n': 30, 'rolls': 1, 'out_at': 1, 'raced_out': 1}, {'id': 'l1b2', 'score': 0.9074, 'solve': 0.8667, 'n': 90, 'rolls': 3, 'out_at': None}, {'id': 'l1b', 'score': 0.8834, 'solve': 0.6, 'n': 60, 'rolls': 2, 'out_at': 2, 'raced_out': 2}], 'confirm': {'pass': True, 'skipped': 'judged footprint-exactly at a family-wise bound'}, 'chosen': 'l1a'}, {'round': 2, 'harness': 'l1a_a2', 'train': {'runs': 100, 'score': 0.87}, 'mined': {'runs': 350, 'failed': 61, 'commits': 347, 'admitted': 1, 'families': {'wording': 1}, 'current_failed': 13, 'gone': 0}, 'signatures': [{'family': 'wording', 'when': '', 'code': 'import re\n_WORDS = re.compile(r"\\b(?:fail|status)\\b", re.I)\n\n\ndef signature_holds(commit_text: str) -> bool:\n    """The ending call\'s arguments (string values joined by newlines) use one of the words."""\n    return bool(_WORDS.search(commit_text or ""))\n', 'lexicon': ['fail', 'status'], 'text': 'the arguments of the call that ends the run use one of these words: "fail", "status"', 'stats': {'flagged': 23, 'tasks': 12, 'fail_flagged': 0.957, 'fail_plain': 0.111, 'halves': [{'flagged': 7, 'fail_flagged': 1.0, 'fail_plain': 0.05}, {'flagged': 16, 'fail_flagged': 0.938, 'fail_plain': 0.172}], 'admitted': True, 'failed_flagged': 22, 'actionable': 1.0, 'current_failed_flagged': 5}, 'score': 18.612}], 'mcv': {'runs': 7, 'eligible': 7, 'forks': 50, 'live': 50, 'early': 4, 'cases': 5, 'v_by_point': {'0.08': 0.375, '0.25': 0.214, '0.50': 0.071, '0.75': 0.0}, 'at_frac': [0.26, 0.07, 0.44, 0.1, 0.22]}, 'not_built': [{'id': 'l2a', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 8 saved runs, 1 of them where and after the trigger holds (precision 0.125, needed 0.5)'}, {'id': 'l2a2', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 8 saved runs, 1 of them where and after the trigger holds (precision 0.125, needed 0.5)'}, {'id': 'l2b2', 'why': 'no measured precondition for the decisive states: `when` = `step_frac <= 0.05 and history_chars <= 3000` holds between the state and the next resampled point in 1 of 5 decisive states the pipeline measured; it must hold in at least 3. State the situation those states share (the features at each stat'}, {'id': 'l2a3', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 8 saved runs, 1 of them where and after the trigger holds (precision 0.125, needed 0.5)'}], 'built': [{'id': 'l2b', 'slot': 'agent_loop', 'kind': 'control', 'name': 'break_repetitive_tool_ru', 'touched': 100, 'n': 100, 'family': 'decisive', 'guard': True, 'confine': {'target': 100, 'inside': 100, 'early': 0, 'outside': 0, 'precision': 1.0, 'recall': 1.0}}, {'id': 'l2b3', 'slot': 'agent_loop', 'kind': 'context', 'name': 'retain_initial_evidence', 'touched': 100, 'n': 100, 'family': 'decisive', 'guard': True, 'confine': {'target': 100, 'inside': 100, 'early': 0, 'outside': 0, 'precision': 1.0, 'recall': 1.0}}], 'screen': {'l2b': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 4, 'L': 0, 'net': 2.872, 'pass': True, 'raw': {'W': 3, 'L': 0}, 'delta': 2.872, 'se': 1.363, 'missing': 0, 'mean_diff': {'flagged': 0.062, 'failed': 0.15, 'solved': 0.016}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 5, 'failed': 8, 'solved': 87}}, 'l2b3': {'forks': 12, 'failed': 4, 'solved': 8, 'W': 3, 'L': 0, 'net': 5.711, 'pass': True, 'raw': {'W': 2, 'L': 0}, 'delta': 5.711, 'se': 3.68, 'missing': 0, 'mean_diff': {'flagged': 0.062, 'failed': 0.25, 'solved': 0.039}, 'pairs': {'flagged': 2, 'failed': 2, 'solved': 8}, 'touched': {'flagged': 5, 'failed': 8, 'solved': 87}}}, 'fp_gate': {'saved_runs': 0}, 'fec': {'runs': 0, 'judged': [], 'z': None, 'passed': [], 'rows': {'l2b3': {'map': {'runs': 0, 'forkable': 0, 'coverage': 0.0, 'touched': 0, 'share': 0.0, 'terminal': 0, 'at_first_call': 0, 'median_position': None, 'remaining': 0}, 'cost': {'fec': 0, 'cap': 6.0}}, 'l2b': {'map': {'runs': 0, 'forkable': 0, 'coverage': 0.0, 'touched': 0, 'share': 0.0, 'terminal': 0, 'at_first_call': 0, 'median_position': None, 'remaining': 0}, 'cost': {'fec': 0, 'cap': 6.0}}}}, 'vs_fresh': {'score': 0.9174, 'solve': 0.8556, 'n': 90, 'rolls': 3, 'need': 0.0211}, 'val': [{'id': 'l2b3', 'score': 0.9241, 'solve': 0.8889, 'n': 90, 'rolls': 3, 'out_at': None}, {'id': 'l2b', 'score': 0.9259, 'solve': 0.8889, 'n': 90, 'rolls': 3, 'out_at': None}]}]}, 'backfit_final': {'passes': [{'harness': 'l1a_a2', 'without': [{'piece': 'agent_loop:l1a_failure_signature_recove', 'score': 0.8984, 'solve': 0.8333, 'n': 90}, {'piece': 'context_mgmt:system text', 'score': 0.8641, 'solve': 0.7333, 'n': 60, 'raced_out': 2}], 'fresh': {'score': 0.9174, 'solve': 0.8556, 'n': 90}}]}}
+[budget] b4[appworld] test spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=736970
+    [b4v8g2_appworld_test] 024c982_1                                                    ok=True steps=7 tok=50071 $0.00000 err=
+    [b4v8g2_appworld_test] 024c982_2                                                    ok=True steps=10 tok=89390 $0.00000 err=
+    [b4v8g2_appworld_test] 024c982_3                                                    ok=True steps=11 tok=92671 $0.00000 err=
+    [b4v8g2_appworld_test] 042a9fc_1                                                    ok=True steps=14 tok=171098 $0.00000 err=
+    [b4v8g2_appworld_test] 042a9fc_2                                                    ok=True steps=14 tok=175501 $0.00000 err=
+    [b4v8g2_appworld_test] 042a9fc_3                                                    ok=True steps=12 tok=156039 $0.00000 err=
+    [b4v8g2_appworld_test] 09b0ee6_1                                                    ok=True steps=8 tok=59425 $0.00000 err=
+    [b4v8g2_appworld_test] 09b0ee6_2                                                    ok=True steps=10 tok=75965 $0.00000 err=
+    [b4v8g2_appworld_test] 09b0ee6_3                                                    ok=True steps=11 tok=82611 $0.00000 err=
+    [b4v8g2_appworld_test] 0a9d82a_1                                                    ok=True steps=10 tok=77610 $0.00000 err=
+    [b4v8g2_appworld_test] 0a9d82a_2                                                    ok=True steps=10 tok=72591 $0.00000 err=
+    [b4v8g2_appworld_test] 0a9d82a_3                                                    ok=True steps=12 tok=105576 $0.00000 err=
+    [b4v8g2_appworld_test] 0d01c76_1                                                    ok=True steps=10 tok=80890 $0.00000 err=
+    [b4v8g2_appworld_test] 0d01c76_2                                                    ok=True steps=10 tok=81914 $0.00000 err=
+    [b4v8g2_appworld_test] 0d01c76_3                                                    ok=True steps=11 tok=103302 $0.00000 err=
+    [b4v8g2_appworld_test] 0de03ea_1                                                    ok=False steps=11 tok=91548 $0.00000 err=
+    [b4v8g2_appworld_test] 0de03ea_2                                                    ok=True steps=13 tok=122664 $0.00000 err=
+    [b4v8g2_appworld_test] 0de03ea_3                                                    ok=False steps=10 tok=86036 $0.00000 err=
+    [b4v8g2_appworld_test] 1150ed6_1                                                    ok=True steps=11 tok=89739 $0.00000 err=
+    [b4v8g2_appworld_test] 1150ed6_2                                                    ok=True steps=11 tok=89733 $0.00000 err=
+    [b4v8g2_appworld_test] 1150ed6_3                                                    ok=True steps=12 tok=104158 $0.00000 err=
+    [b4v8g2_appworld_test] 166f4ff_1                                                    ok=True steps=7 tok=51847 $0.00000 err=
+    [b4v8g2_appworld_test] 166f4ff_2                                                    ok=True steps=7 tok=49855 $0.00000 err=
+    [b4v8g2_appworld_test] 166f4ff_3                                                    ok=True steps=7 tok=50330 $0.00000 err=
+    [b4v8g2_appworld_test] 21abae1_1                                                    ok=True steps=7 tok=52710 $0.00000 err=
+    [b4v8g2_appworld_test] 21abae1_2                                                    ok=True steps=7 tok=51282 $0.00000 err=
+    [b4v8g2_appworld_test] 21abae1_3                                                    ok=True steps=7 tok=52719 $0.00000 err=
+    [b4v8g2_appworld_test] 2c544f9_1                                                    ok=False steps=16 tok=200141 $0.00000 err=
+    [b4v8g2_appworld_test] 2c544f9_2                                                    ok=False steps=10 tok=87838 $0.00000 err=
+    [b4v8g2_appworld_test] 2c544f9_3                                                    ok=False steps=13 tok=133209 $0.00000 err=
+    [b4v8g2_appworld_test] 2d9f728_1                                                    ok=True steps=17 tok=243395 $0.00000 err=
+    [b4v8g2_appworld_test] 2d9f728_2                                                    ok=True steps=11 tok=123326 $0.00000 err=
+    [b4v8g2_appworld_test] 2d9f728_3                                                    ok=True steps=12 tok=138981 $0.00000 err=
+    [b4v8g2_appworld_test] 31dc501_1                                                    ok=True steps=12 tok=83248 $0.00000 err=
+    [b4v8g2_appworld_test] 31dc501_2                                                    ok=True steps=9 tok=59801 $0.00000 err=
+    [b4v8g2_appworld_test] 31dc501_3                                                    ok=True steps=9 tok=58015 $0.00000 err=
+    [b4v8g2_appworld_test] 325d6ec_1                                                    ok=True steps=11 tok=87498 $0.00000 err=
+    [b4v8g2_appworld_test] 325d6ec_2                                                    ok=True steps=11 tok=85752 $0.00000 err=
+    [b4v8g2_appworld_test] 325d6ec_3                                                    ok=True steps=18 tok=156645 $0.00000 err=
+    [b4v8g2_appworld_test] 522e5e5_1                                                    ok=True steps=10 tok=91127 $0.00000 err=
+    [b4v8g2_appworld_test] 522e5e5_2                                                    ok=True steps=10 tok=85002 $0.00000 err=
+    [b4v8g2_appworld_test] 522e5e5_3                                                    ok=True steps=8 tok=59857 $0.00000 err=
+    [b4v8g2_appworld_test] 552869a_1                                                    ok=True steps=7 tok=52963 $0.00000 err=
+    [b4v8g2_appworld_test] 552869a_2                                                    ok=True steps=7 tok=52631 $0.00000 err=
+    [b4v8g2_appworld_test] 552869a_3                                                    ok=True steps=8 tok=61357 $0.00000 err=
+    [b4v8g2_appworld_test] 59fae45_1                                                    ok=True steps=10 tok=79022 $0.00000 err=
+    [b4v8g2_appworld_test] 59fae45_2                                                    ok=True steps=15 tok=172117 $0.00000 err=
+    [b4v8g2_appworld_test] 59fae45_3                                                    ok=True steps=8 tok=59883 $0.00000 err=
+    [b4v8g2_appworld_test] 5a83b05_1                                                    ok=True steps=8 tok=51762 $0.00000 err=
+    [b4v8g2_appworld_test] 5a83b05_2                                                    ok=True steps=9 tok=59805 $0.00000 err=
+    [b4v8g2_appworld_test] 5a83b05_3                                                    ok=True steps=7 tok=42714 $0.00000 err=
+    [b4v8g2_appworld_test] 652485c_1                                                    ok=True steps=17 tok=242866 $0.00000 err=
+    [b4v8g2_appworld_test] 652485c_2                                                    ok=False steps=13 tok=157563 $0.00000 err=
+    [b4v8g2_appworld_test] 652485c_3                                                    ok=True steps=17 tok=212140 $0.00000 err=
+    [b4v8g2_appworld_test] 6b6ca61_1                                                    ok=False steps=19 tok=267155 $0.00000 err=
+    [b4v8g2_appworld_test] 6b6ca61_2                                                    ok=False steps=21 tok=321474 $0.00000 err=
+    [b4v8g2_appworld_test] 6b6ca61_3                                                    ok=False steps=20 tok=323467 $0.00000 err=
+    [b4v8g2_appworld_test] 6f4b9a5_1                                                    ok=True steps=11 tok=105923 $0.00000 err=
+    [b4v8g2_appworld_test] 6f4b9a5_2                                                    ok=True steps=11 tok=104256 $0.00000 err=
+    [b4v8g2_appworld_test] 6f4b9a5_3                                                    ok=True steps=12 tok=131964 $0.00000 err=
+    [b4v8g2_appworld_test] 83a7951_1                                                    ok=True steps=15 tok=213011 $0.00000 err=
+    [b4v8g2_appworld_test] 83a7951_2                                                    ok=True steps=20 tok=318029 $0.00000 err=
+    [b4v8g2_appworld_test] 83a7951_3                                                    ok=True steps=18 tok=264035 $0.00000 err=
+    [b4v8g2_appworld_test] 8749218_1                                                    ok=True steps=14 tok=132472 $0.00000 err=
+    [b4v8g2_appworld_test] 8749218_2                                                    ok=True steps=24 tok=333107 $0.00000 err=
+    [b4v8g2_appworld_test] 8749218_3                                                    ok=True steps=11 tok=98284 $0.00000 err=
+    [b4v8g2_appworld_test] 90adc3f_1                                                    ok=True steps=16 tok=187790 $0.00000 err=
+    [b4v8g2_appworld_test] 90adc3f_2                                                    ok=True steps=10 tok=85606 $0.00000 err=
+    [b4v8g2_appworld_test] 90adc3f_3                                                    ok=True steps=14 tok=161297 $0.00000 err=
+    [b4v8g2_appworld_test] 9dabbc9_1                                                    ok=True steps=14 tok=170486 $0.00000 err=
+    [b4v8g2_appworld_test] 9dabbc9_2                                                    ok=False steps=23 tok=321395 $0.00000 err=
+    [b4v8g2_appworld_test] 9dabbc9_3                                                    ok=False steps=12 tok=142487 $0.00000 err=
+    [b4v8g2_appworld_test] b9c5c9a_1                                                    ok=True steps=11 tok=120499 $0.00000 err=
+    [b4v8g2_appworld_test] b9c5c9a_2                                                    ok=True steps=10 tok=96299 $0.00000 err=
+    [b4v8g2_appworld_test] b9c5c9a_3                                                    ok=True steps=16 tok=191275 $0.00000 err=
+    [b4v8g2_appworld_test] bde252e_1                                                    ok=False steps=17 tok=271429 $0.00000 err=
+    [b4v8g2_appworld_test] bde252e_2                                                    ok=False steps=16 tok=266201 $0.00000 err=
+    [b4v8g2_appworld_test] bde252e_3                                                    ok=False steps=21 tok=371098 $0.00000 err=
+    [b4v8g2_appworld_test] c77c005_1                                                    ok=True steps=10 tok=90409 $0.00000 err=
+    [b4v8g2_appworld_test] c77c005_2                                                    ok=True steps=7 tok=59874 $0.00000 err=
+    [b4v8g2_appworld_test] c77c005_3                                                    ok=True steps=11 tok=98244 $0.00000 err=
+    [b4v8g2_appworld_test] d18139b_1                                                    ok=True steps=13 tok=140422 $0.00000 err=
+    [b4v8g2_appworld_test] d18139b_2                                                    ok=False steps=18 tok=225235 $0.00000 err=
+    [b4v8g2_appworld_test] d18139b_3                                                    ok=True steps=17 tok=217634 $0.00000 err=
+    [b4v8g2_appworld_test] d194965_1                                                    ok=True steps=16 tok=188905 $0.00000 err=
+    [b4v8g2_appworld_test] d194965_2                                                    ok=True steps=13 tok=164010 $0.00000 err=
+    [b4v8g2_appworld_test] d194965_3                                                    ok=True steps=14 tok=177581 $0.00000 err=
+    [b4v8g2_appworld_test] dac78d9_1                                                    ok=False steps=7 tok=45749 $0.00000 err=
+    [b4v8g2_appworld_test] dac78d9_2                                                    ok=True steps=7 tok=44901 $0.00000 err=
+    [b4v8g2_appworld_test] dac78d9_3                                                    ok=True steps=6 tok=38706 $0.00000 err=
+    [b4v8g2_appworld_test] fd1f8fa_1                                                    ok=True steps=10 tok=91919 $0.00000 err=
+    [b4v8g2_appworld_test] fd1f8fa_2                                                    ok=True steps=14 tok=152200 $0.00000 err=
+    [b4v8g2_appworld_test] fd1f8fa_3                                                    ok=True steps=13 tok=130658 $0.00000 err=
+    [b4v8g2_appworld_test] ff58e36_1                                                    ok=True steps=16 tok=191938 $0.00000 err=
+    [b4v8g2_appworld_test] ff58e36_2                                                    ok=True steps=14 tok=145169 $0.00000 err=
+    [b4v8g2_appworld_test] ff58e36_3                                                    ok=True steps=14 tok=127134 $0.00000 err=
+    [b4v8g2_appworld_test] ffe6d5e_1                                                    ok=False steps=11 tok=112005 $0.00000 err=
+    [b4v8g2_appworld_test] ffe6d5e_2                                                    ok=True steps=11 tok=116415 $0.00000 err=
+    [b4v8g2_appworld_test] ffe6d5e_3                                                    ok=True steps=12 tok=120637 $0.00000 err=
+  [b4 appworld] test_branch: {'base': 0.7576, 'est': 0.7576, 'gain': 0.0, 'n': 99, 'touched': 0, 'task_wins': 0, 'task_losses': 0, 'task_p': 1.0, 'branch': {'W': 0, 'L': 0, 'n': 0, 'p': 1.0, 'Wt': 0, 'Lt': 0}, 'errors': 0, 'tokens': 0, 'k': 0, 'map': {'n': 99, 'unfaithful': 0, 'errors': 0, 'touched': 99, 'coverage': 1.0, 'terminal': 0, 'at_first_call': 99, 'median_position': 0.0, 'touched_failing': 1.0, 'touched_passing': 1.0}}
+DONE appworld tag done, test=0.8282828282828283 merged=['c2', 'lessons+wf:r2+l1a(bakeoff)'] test_branch={'base': 0.7576, 'est': 0.7576, 'gain': 0.0, 'n': 99, 'touched': 0, 'task_wins': 0, 'task_losses': 0, 'task_p': 1.0, 'branch': {'W': 0, 'L': 0, 'n': 0, 'p': 1.0, 'Wt': 0, 'Lt': 0}, 'errors': 0, 'tokens': 0, 'k': 0, 'map': {'n': 99, 'unfaithful': 0, 'errors': 0, 'touched': 99, 'coverage': 1.0, 'terminal': 0, 'at_first_call': 99, 'median_position': 0.0, 'touched_failing': 1.0, 'touched_passing': 1.0}}
