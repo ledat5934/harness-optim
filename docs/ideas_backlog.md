@@ -2502,3 +2502,7 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 - Bản tốt nhất hơn H0 6,0 điểm, vừa qua ngưỡng đã đăng ký (5 điểm), nên vòng hai chạy. Cả ba bản đứng đầu đều giảm khi đo thêm, đúng như khi chọn bản cao nhất từ một lượt.
 - Khoảng cách tới harness của pipeline chính vẫn là 18 điểm. Trên AppWorld, người thiết kế mạnh viết lại cả vòng lặp trong một bước **không** cho mức tăng như ở công cụ tìm kiếm của BrowseComp-Plus.
 
+### Tình trạng lúc 23:51 UTC 2026-12-26
+- Cả ba tài khoản cùng chạm hạn mức 5 giờ, mở lại lần lượt 23:52, 00:17 và 01:46 UTC. Hạn mức tuần còn 22/35/49% (tổng 106 điểm, lúc 22:16 là 121).
+- I-85 bước chọn: xong 3 trong 7 cách của lượt đầu. I-83 trên Terminal-Bench 2: khâu cuối can thiệp ở 117 trong 264 lượt test, còn thiếu 15 lượt đối chứng. I-100 AppWorld: ứng viên đầu của vòng hai 50,0% trên 28 lượt, dưới H0 (58,3%).
+
