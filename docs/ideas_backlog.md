@@ -2406,3 +2406,8 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 - **Thay đổi duy nhất:** bỏ dấu "mất" của đúng 15 lượt đó và chạy lại một lần, theo cùng luật. Lượt nào vẫn mất thì tính như không có khâu cuối, như cũ. Tôi mới chỉ xem số lượt mất, chưa xem đúng/sai của lượt nào. Các lượt khác giữ nguyên. Bản gốc của bảng được giữ để đối chiếu; khi báo cáo sẽ nêu cả hai cách tính.
 
 **Ghi chú vận hành (tối 2026-12-26 UTC).** Nhật ký của các thí nghiệm Terminal-Bench 2 đã xong (b4mix, b4tb2v8i, b4tb2v8j, b4tb2v8k) đã được nén không mất dữ liệu và đối chiếu từng tệp trước khi bỏ bản gốc; cách khôi phục nằm trong `results/trajectories/terminal_bench2_old.RESTORE.txt`. Không bước nào đang chạy đọc các nhật ký này.
+
+**Ghi nhanh (19:30 UTC 2026-12-26).**
+- **Phòng I-85** (35 câu của phòng, mỗi câu một lượt): phiên 7 đã hết 7 lượt thử, tốt nhất 91,4% (hai chương trình cùng mức; lượt cuối 88,6%); phiên 8 sau 5 lượt vẫn là 82,9% của chương trình đầu; phiên 9 sau 5 lượt là 85,7%. Chỉ phiên 9 cho thấy mức tăng rõ sau chương trình đầu (48,6 → 85,7%).
+- **I-100 AppWorld**, vòng một: ứng viên thứ tư 71,4%, thứ năm 67,9% (28 bài train khó, một lượt; H0 58,3%, harness của pipeline chính 82,1%). Còn một ứng viên.
+- **Hạn mức:** từ lúc hạn mức tuần được làm mới (25/12 22:50 UTC) đã dùng khoảng 1.420 triệu token đầu vào, tức khoảng 9 triệu cho mỗi điểm phần trăm; còn 145 điểm trên ba tài khoản, khoảng 1.250 triệu. Ước lượng cho các bước đã đăng ký (chọn và xác nhận I-85, ba lần lặp B1K, phép so `versus`) là 1.300 đến 1.900 triệu. Vậy lần lặp cuối của B1K và phép so với B1 có thể phải chờ hạn mức mới (2027-01-01 22:50 UTC). Thứ tự và số lượt đã đăng ký không đổi.
