@@ -101,7 +101,7 @@ class Whole(J.Lab):
                 m = self.stats(s, rs)
                 sys.stderr.write(f"  W session {s} trial {i} {name[:50]}: {S.line(m)}\n")
                 return rs, m
-            return LB.session(self.client, self.bench, ctx, TRIALS, self.lint, run, self.ms, len(self.ids), P.IMPORTS,
+            return LB.session(getattr(self, "writer", None) or self.client, self.bench, ctx, TRIALS, self.lint, run, self.ms, len(self.ids), P.IMPORTS,
                               self.d / f"session{s}.json", runs_of=lambda i: self.runs(s, i, 0), spec=S.Solve,
                               enough=lambda: self.full(s), **self.seen(s))
         with ThreadPoolExecutor(len(ss)) as ex:

@@ -6,7 +6,8 @@ again, now from the harness that has the new tool, instead of keeping a loop tha
                                             a trial is one complete run per laboratory question
   python scripts/i92_run.py choose BENCH    the best program of each session against the starting point on the 45 questions no session saw -> final.json;
                                             the merge step (I-82) takes it as one more base
-env: I92_WS (default results/i92), I69_WORKERS (per session). Task ids and texts are never printed.
+env: I92_WS (default results/i92), I69_WORKERS (per session), I92_DESIGNER ("model:effort": who writes the programs, I-102; the model that does the
+tasks stays the same). Task ids and texts are never printed.
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ WS = Path(os.environ.get("I92_WS", C.ROOT / "results" / "i92"))
 FREE, READERS, W.TRIALS = 4, 2, int(os.environ.get("I92_TRIALS", "7"))  # sessions that know nothing of each other / that read their notes
 SESSIONS = FREE + READERS
 ALLOW = float(os.environ.get("I92_TOKENS", "30e6"))  # the capacity of one session: a physical limit, no program is judged by it
+DESIGNER = os.environ.get("I92_DESIGNER", "")
 BASE_ROLLS, ROLLS, KEPT, BASE = 3, 3, 3, "H0" + U.TOOL
 PAIRED, MOST_PAIRS = (2, 4, 6), 12  # sessions that may also look at a wrong and a right run of the same question / how many of these pairs
 ZERO = """Trial 0 is the harness you start from: `show_run(0, kind)` shows one of its {n} runs on the training tasks, at most {most} of them.
@@ -56,6 +58,7 @@ class Lap(W.Whole):
 
     def __init__(self, bench):
         self.start = start(bench)
+        self.writer = I.Designer(*DESIGNER.split(":")) if DESIGNER else None
         super().__init__(bench)
         self.ctx["code"] += f"\n\n### FILE: {T.FILE} (answers the calls of `search`; not yours to change)\n{(self.start / T.FILE).read_text(encoding='utf-8')}"
 
@@ -129,7 +132,8 @@ class Lap(W.Whole):
         base = I.acc(self.h0)
         for t in ts:
             print(f"  s{t['s']}t{t['i']} {t['name'][:60]}: {S.line({k: v for k, v in t['stats'].items() if k != 'left'})}", flush=True)
-        print(f"DONE lab, {len(ts)} trials, the starting point solves {base:.1%}, tokens {self.client.used}", flush=True)
+        print(f"DONE lab, {len(ts)} trials, the starting point solves {base:.1%}, tokens {self.client.used}"
+              + (f", of the designer {self.writer.used}" if self.writer else ""), flush=True)
 
 
 def notes(ts, n) -> str:
