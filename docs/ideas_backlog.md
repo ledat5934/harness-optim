@@ -2384,3 +2384,10 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 - **Chọn:** hai bản đầu cùng harness của pipeline chính, chạy cạnh nhau trên cả 50 task train × 3 lượt mới. Bản cao nhất thắng; hoà thì giữ harness cũ.
 - **Test:** chỉ khi có bản mới thắng. So một lần với các lượt test đã lưu của harness pipeline chính (83,8%), một phía 0,025.
 - **Biết trước:** harness của pipeline chính đã giải 90% task train, nên trên cả 50 task chỉ còn khoảng 10 điểm để hơn.
+
+### Gemini vòng 69 và đối chứng "viết không nhìn dữ liệu", ĐĂNG KÝ (14:18 UTC 2026-12-26, trước bản nháp đầu tiên)
+**Gemini:** ba điểm yếu lớn nhất của con số 75,3%: (1) luật chơi khác H0 và B1–B3 cũ (một lần gọi `search` chạy nhiều truy vấn bên trong và gọi mô hình), (2) mới có một chương trình của một phiên, và 100 câu test đã được đọc nhiều đợt, (3) chưa tách được phần của pipeline khỏi khả năng viết mã một lần của model mạnh. Đề nghị cho bước sau: ghép công cụ mới với các vòng lặp đã có (bước chọn của I-85 đã làm việc này trong bản ghép và trong H0; bước ghép I-82 lần hai sẽ làm đủ), và luật tự dừng khi số câu train còn sai quá ít.
+**Đối chứng `blind`** (`scripts/i101_run.py blind`): cùng người thiết kế, cùng chữ mô tả giao diện và giới hạn mà phiên 9 nhận, nhưng **không** có câu hỏi, lượt chạy, số đo hay công cụ có sẵn nào. Viết ba bản độc lập; bản bị từ chối được gửi lại kèm lý do, nhiều nhất ba lần, như trong phòng. Cả ba bản đo trong H0 (cùng khâu cuối như phiên 7) trên 45 câu chưa phiên nào thấy × 2 lượt. Tính cả ba, không bỏ bản nào; bản bị từ chối đến cùng tính như không có công cụ mới.
+**Cách đọc, định trước** (mỗi bản 90 lượt, sai số khoảng ±6 điểm, nên đây là mô tả):
+- Trung bình ba bản thấp hơn trung bình các bản đầu của phiên 7, 8, 9 từ 8 điểm trở lên: xem dữ liệu trước khi viết có ích.
+- Trung bình ba bản không kém bản cuối I-85 giao ra quá 5 điểm: phải viết rõ rằng phòng thí nghiệm không thêm được gì đo được, phần tăng đến từ quyền mới cộng kiến thức sẵn có của người thiết kế.

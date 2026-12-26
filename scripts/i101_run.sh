@@ -1,5 +1,5 @@
 #!/bin/bash
-# I-101. usage: i101_run.sh unseen|test|analyse BENCH
+# I-101. usage: i101_run.sh unseen|blind|test|analyse BENCH
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 export APPWORLD_ROOT=${APPWORLD_ROOT:-/root/appworld_root} RESULTS_SUFFIX=luna6low APPWORLD_EXPERIMENT="i101"
