@@ -2266,3 +2266,35 @@ Mọi số ở trên là phép đo của tôi, không đưa cho agent nào.
 - **Lần thử không hành động ở lượt nào thì không tính** (mở rộng luật cũ, vốn chỉ áp dụng khi cũng không hỏi mô hình). Agent vẫn được xem mô hình đã trả lời gì. Tối đa bằng số lần thử của phiên, sau đó vẫn tính. Áp dụng cho mọi phiên, kể cả các lần đã qua; bước chọn vẫn trên task chưa phiên nào thấy.
 - Kiểm thử: `tests/test_b4_close.py`, 24 qua.
 - **Bước test của TB2 theo cùng cách** (trước khi có bản thắng nào): nghe mọi lượt test đã lưu, chỉ dựng lại (có và không có khâu cuối) những lượt mà khâu cuối hành động. Lượt không hành động giữ điểm đã lưu, nên phép so đã đăng ký không đổi. Cờ "lượt đã kết thúc" suy từ lượt đã lưu, khớp 168/168 lượt train và 90/94 lượt test đã dựng. Chạy lại báo cáo AppWorld bằng mã mới cho đúng kết quả cũ (83,8 → 83,8).
+
+## I-99 GHÉP CHÉO HAI VÒNG LẶP: KHÔNG MỞ (07:1x UTC 2026-12-26, lượt đã lưu của bước ghép, 45 câu train chưa thấy, không tốn token)
+**Ý.** MR gặp bằng chứng nhiều nhất (75,6% lượt), vòng hai I-92 kết luận tốt nhất khi đã đọc được đáp án (84% so với 69%). Một chương trình có cả hai điểm mạnh có thể cao hơn cả hai.
+**Phép thử** (`scripts/i99_cross.py`): so trên **cùng câu**, vì vòng hai chỉ gặp bằng chứng ở câu dễ hơn.
+- 24 câu mà cả hai đều có lượt đã đọc được đáp án: MR 66,7%, vòng hai 71,2%, chênh +4,6 điểm (−6,5 đến +16,5). Phần lớn chênh lệch 84/69 là do chọn câu.
+- Trần của một chương trình gặp bằng chứng như MR và kết luận như vòng hai trên từng câu: 47,0% so với 43,7% (chưa có khâu chốt). Khâu chốt đã thêm 5,6 điểm ở đúng chỗ này.
+**Kết luận:** bỏ. Chỗ còn mất của MR + công cụ: 24,4% lượt không gặp bằng chứng (0% đúng), 21,9% gặp nhưng không có đáp án trong chữ đã đọc (30,5% đúng), 53,7% có đáp án (69% đúng). I-85 nhắm vào hai nhóm đầu.
+
+## Vòng 66 với Gemini (07:1x UTC 2026-12-26)
+- Đồng ý bỏ I-99. Đề nghị thử nhánh thắng ở BrowseComp-Plus trên hai benchmark kia, sau một phép loại sớm. Ước tính của Gemini: TB2 +1 đến +4 điểm, xác suất tăng thật từ 3 điểm trở lên khoảng 35%; AppWorld +0,5 đến +2, xác suất 15–20%.
+- Cảnh báo: mốc "số kiểm tra qua được" dễ đánh lừa.
+- Phản biện mạnh nhất với con số 56,0%: B1–B3 không có quyền đổi công cụ; MR mới chạy một lần; khâu chốt có thể chỉ là ép đoán; các mảnh đã được đo trên 100 câu test. Trả lời bằng các phép đã đăng ký: xác nhận 300 câu, I-89b (B1 cùng quyền, ba lần lặp), I-96 (đối chứng cùng lượng tính toán, có lệnh đọc lại). **Thêm khi báo cáo:** ba tỉ lệ đúng / sai mà vẫn khẳng định / bỏ trống.
+
+**Mốc trung gian có dẫn đường được không** (`scripts/i100_guide.py`, lượt train đã lưu, không tốn token). Tương quan giữa điểm của một phiên bản harness trên một nửa số task với tỉ lệ giải trên nửa kia:
+| | Dùng tỉ lệ giải | Dùng tỉ lệ kiểm tra qua được |
+|---|---|---|
+| AppWorld, 19 phiên bản, 1695 lượt | +0,39 (+0,09 đến +0,64) | +0,32 (−0,01 đến +0,59) |
+| Terminal-Bench 2, 6 phiên bản, 320 lượt | −0,05 (−0,76 đến +0,70) | −0,03 (−0,80 đến +0,72) |
+
+Mốc không hơn tỉ lệ giải ở AppWorld; TB2 quá ít phiên bản để nói gì. Vậy bỏ phần mốc, chỉ dùng nhánh R.
+
+## I-100 AGENT TÌM TÀI LIỆU + SỬA ĐỔI LỚN TRÊN TERMINAL-BENCH 2, ĐĂNG KÝ (07:4x UTC 2026-12-26, trước lượt chạy đầu tiên)
+**Vì sao.** Bước ghép trên BrowseComp-Plus chọn vòng lặp của nhánh này, không chọn vòng lặp của pipeline chính. Nhánh này chưa từng chạy ở nơi khác. Đề bài, giới hạn, bước dựng và chỉnh **giữ nguyên như I-69 nhánh R**; bắt đầu từ H0.
+**Đổi gì so với I-69** (`scripts/i100_run.py`):
+- **Task để đo:** các task train mà không phải lượt đã lưu nào cũng giải được (mã tự chọn): 24/37 task có image trên máy. H0 giải 18,8% trong số đó (48 lượt), harness của pipeline chính 16,0%. 13 task luôn giải chỉ quay lại ở bước chọn.
+- Hai vòng (6 ứng viên mới; rồi 3 mới, 2 bản sửa của bản đầu, 1 của bản nhì) thay cho ba. Ba bản đầu mỗi vòng đủ 3 lượt.
+- **Luật dừng sau vòng một:** bản đầu (đủ 3 lượt) phải hơn H0 trên cùng task ít nhất 5 điểm, nếu không thì dừng.
+- Lượt hỏng do cổng gọi hay do hết chỗ đĩa thì chạy lại. Hoà điểm thì lấy bản có trước, không xét token.
+**Chọn:** hai bản đầu (đủ 3 lượt và hơn H0) cùng harness của pipeline chính chạy cạnh nhau trên cả 37 task train × 3 lượt mới. Bản cao nhất thắng; hoà thì giữ harness cũ. Bước này đo lại nên bỏ được phần may rủi của lượt chạy, nhưng vẫn trên task đã dùng để tìm (image của task val không vừa máy).
+**Test:** chỉ khi có bản mới thắng. 33 task test chính thức × 5 lượt, so một lần với các lượt test đã lưu của pipeline chính, đảo dấu theo task, một phía 0,025.
+**Biết trước:** tập đo nhỏ (24 task, 9 task lúc được lúc không), nên khả năng chọn nhầm là lớn; Gemini cho 20–25% khả năng qua được phép kiểm trên 33 task test. Chạy vì container sẽ rảnh sau I-83 và không chiếm chỗ của việc nào khác.
+**Thứ tự:** sau khi I-83 TB2 xong hẳn. AppWorld chỉ xét sau khi có kết quả ở đây.

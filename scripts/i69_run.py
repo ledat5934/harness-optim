@@ -107,7 +107,7 @@ class Search:
         for x in self.h0:
             by[x["task_id"]].append(bool(x["success"]))
         share = collections.Counter("always" if all(v) else "never" if not any(v) else "sometimes" for v in by.values())
-        brief = (P.run_facts(self.h0, fmap, budget) + f"\n  of {len(by)} tasks (3 runs each) the harness solves "
+        brief = (P.run_facts(self.h0, fmap, budget) + f"\n  of {len(by)} tasks ({round(len(self.h0) / max(1, len(by)))} runs each) the harness solves "
                  f"{share['always']} always, {share['sometimes']} sometimes, {share['never']} never\n"
                  + (f"  {self.ms.text(self.h0)}\n" if self.ms else "")
                  + "  averages per run:\n" + P.feat_table(self.h0, fmap) + "\n  what the columns mean:\n"
