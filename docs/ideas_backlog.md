@@ -2108,10 +2108,33 @@ Hai phần ba thời gian của một lượt phát lại là nạp thư viện 
 - **Đúng / sai / không trả lời:** pipeline chính 25,0 / 12,7 / 62,3; có khâu chốt 28,2 / 25,7 / 46,2. Khâu này trả lời thêm 16% số lượt, trong đó khoảng 1/5 là đúng. Nếu một câu trả lời sai bị trừ 0,5 điểm thì khâu này làm giảm điểm (−3,3; 95% −5,8 đến −0,8). Bảng điểm của
   BrowseComp-Plus không trừ điểm câu sai, nên kết luận GO giữ nguyên, nhưng phải nêu điều này khi báo cáo.
 
-## I-94 PHÒNG THÍ NGHIỆM GHÉP NHIỀU LẦN THỬ (nháp 00:0x UTC 2026-12-26; phép thử loại sớm đăng ký trước khi chạy)
-**Vì sao.** Trên 45 câu chưa thấy, H0 + công cụ mới đúng 30,7% một lượt, nhưng ít nhất một trong ba lượt đúng là 44,0%. Một lượt chỉ dùng trung vị 4–5 trong 25 lần gọi công cụ, nên ba lần thử độc lập nằm vừa trong **một** lượt chính thức. Lấy đáp án
-xuất hiện nhiều nhất không giúp gì (31,1%). Pipeline chưa có chỗ nào để tìm cách ghép nhiều lần thử: khâu chốt I-77 chỉ thấy một lần thử, vòng lặp I-92 phải đo bằng lượt chạy trọn nên nhiễu.
-**Cách làm (nếu mở).** Agent viết `join(question, attempts, chat, chat_many)`, nhận mọi thứ ba lần thử đã đọc và đã trả lời, trả về một đáp án. Đo trên lượt đã lưu, theo cặp với một lần thử của cùng câu, không tìm kiếm lại.
-**Phép thử loại sớm** (`scripts/i94_probe.py`, phép thử của tôi, không đưa cho agent nào): 35 câu các phiên được thấy, 3 lượt đã lưu mỗi câu. (b) một lần gọi đọc lại đơn giản trên từng lượt; (c) cùng lời gọi đó trên cả ba lượt gộp lại, lặp ba lần.
-**Chỉ mở nếu (c) − (b) ≥ 5 điểm.** Đang hỏi ý kiến Gemini (vòng 64).
+## Vòng 64 với Gemini (00:05 UTC 2026-12-26): I-94, I-95 không mở; đăng ký đối chứng I-96
+**I-94, phòng thí nghiệm ghép nhiều lần thử: KHÔNG MỞ, chưa chạy gì.** Ý tưởng: H0 + công cụ mới đúng 30,7% một lượt nhưng ít nhất một trong ba lượt đúng là 44,0% (45 câu chưa thấy), và một lượt chỉ dùng 4–5 trong 25 lần gọi; agent sẽ viết
+chương trình ghép ba lần thử. Tôi đã đăng ký một phép thử loại sớm (một lần gọi đọc lại trên ba lượt so với trên một lượt) rồi bỏ trước khi chạy, vì phản biện sau đúng: phép thử đó chỉ cho biết ba lượt có hơn một lượt không, không cho biết **agent**
+có viết được gì hơn chính lời gọi đơn giản ấy không; I-77 vừa cho thấy là không (28,2% so với 29,3%). Thêm nữa, I-92 đã được quyền viết cả vòng lặp, gồm cả việc thử nhiều lần. Chỉ xem lại nếu I-92 không chọn được bản nào.
 
+**Vì sao phòng I-77 không hơn một lời gọi đơn giản (Gemini, tôi đồng ý, chưa kiểm tra):** chỉ khoảng 6–7 câu trong 35 câu là câu có thể sửa được; phòng bắt đầu từ "không có gì" nên bản nào cũng trông như tiến bộ. Đề nghị cho mọi phòng mở sau này: bắt đầu
+từ bản đơn giản nhất làm được việc, và chỉ tính là đóng góp phần hơn bản ấy.
+
+**I-95, phòng "bọc công cụ + chuẩn bị tài liệu API" cho AppWorld: KHÔNG MỞ.** Gemini đề nghị nếu I-83 thất bại, với phép thử không tốn token: mở nếu dấu hiệu quan sát được ở công cụ chiếm ít nhất 35–40% lượt trượt. Đo bằng `scripts/i95_count.py` trên 535 lượt **train**
+đã lưu (78 lượt trượt; 26 task có cả lượt đúng và lượt trượt). Cột cuối cùng cần thiết, vì dấu hiệu mà lượt đúng cũng có thì không giải thích được gì:
+| Dấu hiệu | Lượt trượt, 26 task | Lượt đúng, cùng task |
+|---|---|---|
+| API có nhiều trang nhưng không bao giờ truyền số trang | 35% | 39% |
+| Gọi API chưa từng xem tài liệu | 60% | 72% |
+| Có bước báo lỗi | 48% | 46% |
+| Ghi xong không đọc lại gì trước khi nộp | 37% | 27% |
+| Thiếu một API ghi mà mọi lượt đúng đều dùng | 18% | – |
+| Dùng một API ghi mà không lượt đúng nào dùng | 8% | – |
+
+Không dấu hiệu nào đạt ngưỡng (thiếu hoặc thừa API: 25%). Lượt trượt làm việc giống hệt lượt đúng ở mọi thứ công cụ có thể thấy; cái sai nằm ở nội dung (22/78 chỉ sai đáp án, 28/78 sai đúng một kiểm tra trạng thái). Kết quả này trùng với I-78 (0/5 phiên tìm
+được mốc). Giới hạn: đọc mã tĩnh, không thấy vòng lặp qua biến; mẫu nhỏ. Các số này là của tôi, không đưa cho agent nào.
+
+**I-96 ĐỐI CHỨNG CÙNG LƯỢNG TÍNH TOÁN (đăng ký 00:2x UTC 2026-12-26, trước khi có bản do bước ghép giao ra và trước mọi lượt xác nhận chung; `scripts/i96_compute.py`).**
+Phản biện mạnh nhất với kết quả test 23,0% → 51,0% là: phần vượt trên H0 + công cụ (35,7%) có thể chỉ do gọi nhiều hơn (khoảng 159 nghìn token một lượt so với 25 nghìn). Ba đối chứng đang chờ không trả lời câu này.
+- **Đối chứng (tôi viết, không vào harness nào):** H0 + công cụ thắng thử lại từ đầu tối đa 4 lần, tổng không quá 25 lần gọi công cụ như mọi lượt khác, rồi một lần gọi đơn giản (`scripts/i77_plain.py`) đọc hết những gì các lần thử đã đọc và trả lời. Bốn lần thử = 2 lượt của
+  lần xác nhận chung + 2 lượt mới; mỗi câu trả lời hai lần, bắt đầu từ lần thử khác nhau.
+- **So sánh đăng ký duy nhất:** harness do bước ghép giao ra trừ đối chứng, 300 câu xác nhận, một phía 0,025. Các nhánh khác chỉ mô tả.
+- **Đọc kết quả:** đạt thì vòng lặp/khâu do pipeline tìm ra có giá trị ngoài việc gọi nhiều hơn. Không đạt thì phải nói rõ trong báo cáo rằng phần tăng ngoài công cụ chưa được chứng minh là hơn gọi thêm. Kết quả không dùng để sửa hay chọn harness.
+
+**Dự đoán của Gemini, ghi trước khi đo:** bản ghép trên 100 câu test 47–52%; trên 300 câu xác nhận 41–46%.
