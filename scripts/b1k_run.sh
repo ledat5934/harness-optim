@@ -4,5 +4,6 @@
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 export RESULTS_SUFFIX=luna6low B1_TOOL=2 B1_DESIGNER=${B1_DESIGNER:-cx/gpt-6.2-sol:xhigh} BCP_JVM_HEAP=3g B1_SEED=${1:-0} LLM_TIMEOUT=600 LLM_CONCURRENCY=${LLM_CONCURRENCY:-20} PYTHONPATH=$PWD PYTHONUNBUFFERED=1
+export BCP_INDEX_KEEP_MB=${BCP_INDEX_KEEP_MB:-5000}  # finished indexes may take this much disk together
 export JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:G1PeriodicGCInterval=60000"  # an idle JVM gives its memory back
 exec /root/bcp-venv/bin/python -W ignore scripts/run_baselines.py --protocol medium --bench browsecomp_plus --method b1

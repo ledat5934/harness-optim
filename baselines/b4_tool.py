@@ -46,7 +46,7 @@ READ = 8000                      # characters of a result the starting harness l
 MIN_SHOWN = 200                  # a document counts as shown when this much of its snippet can be read (or all of it)
 CALL_S, PREPARE_S, CODE_S = 30, 1800, 600
 INDEX_S, INDEX_MB, INDEX_N = 3600, 1000, 6_000_000   # limits of a `prepare` that builds rankings: seconds, disk, entries
-KEEP_MB, FREE_MB = 2500, 700     # disk that finished indexes may take together / that must stay free
+KEEP_MB, FREE_MB = int(os.environ.get("BCP_INDEX_KEEP_MB", 2500)), 700     # disk that finished indexes may take together / that must stay free
 ADDERS = 3   # threads that hand entries to an index
 MEAN_S = 3.0                     # a tool slower than this per query is not accepted
 MAX_RSS = 5 * 2 ** 30
@@ -123,11 +123,24 @@ class Index:
     def __reduce__(self):
         return Index, (self.path,)
 
-    def rank(self, query, k=5, k1=0.9, b=0.4):
+    def open(self):
+        """From here on it answers even if its folder is removed to make room."""
         from jnius import autoclass
         with self.lock:
             if self.s is None:
                 self.s = autoclass("io.anserini.search.SimpleSearcher")(self.path)
+        return self
+
+    def close(self):
+        """The disk space of a removed folder comes back only now."""
+        with self.lock:
+            if self.s is not None:
+                self.s.close()
+            self.s = self.now = None
+
+    def rank(self, query, k=5, k1=0.9, b=0.4):
+        self.open()
+        with self.lock:
             if self.now != (k1, b):
                 self.s.set_bm25(float(k1), float(b))
                 self.now = (k1, b)

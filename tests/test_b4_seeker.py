@@ -2,6 +2,7 @@
 import json
 import threading
 import types
+from pathlib import Path
 
 import pytest
 
@@ -357,7 +358,7 @@ def test_a_module_that_is_being_prepared_does_not_hold_up_the_others(monkeypatch
     class Slow:
         def __init__(self, job, corpus):
             made.append(job["src"])
-            self.p = types.SimpleNamespace(poll=lambda: None)
+            self.p, self.folder = types.SimpleNamespace(poll=lambda: None), Path(job["src"])
             if job["src"] == "slow":
                 started.set()
                 assert go.wait(10)
@@ -372,6 +373,44 @@ def test_a_module_that_is_being_prepared_does_not_hold_up_the_others(monkeypatch
     for t in ts:
         t.join(10)
     assert sorted(made) == ["quick", "slow"]
+
+
+def test_an_unused_module_gives_back_the_space_of_a_removed_index_and_a_used_one_keeps_it_open(tmp_path, monkeypatch):
+    state, made = {}, []
+
+    class Index:
+        def __init__(self, path):
+            self.path = str(path)
+
+        def open(self):
+            state[Path(self.path).name] = "open"
+            return self
+
+        def close(self):
+            state[Path(self.path).name] = "closed"
+
+    class Fake:
+        def __init__(self, job, corpus):
+            made.append(job["src"])
+            self.p, self.folder = types.SimpleNamespace(poll=lambda: None), tmp_path / f"{job['src']}s"
+            (tmp_path / f"{job['src']}s_ix0").mkdir(exist_ok=True)
+
+        def close(self):
+            pass
+    monkeypatch.setattr(T, "DATA", tmp_path)
+    monkeypatch.setattr(T, "Index", Index)
+    monkeypatch.setattr(S, "Proc", Fake)
+    for n in ("_LIVE", "_OPEN", "_ONE"):
+        monkeypatch.setattr(S, n, {})
+    a, b, c = (S.live(x, "corpus") for x in "abc")
+    assert state == {"as_ix0": "open", "bs_ix0": "open", "cs_ix0": "open"}  # before the first search
+    for x in "ab":
+        (tmp_path / f"{x}s_ix0").rmdir()
+    a.used -= S.IDLE_S + 1
+    c.used -= S.IDLE_S + 1  # its folder is still there: closing it would free nothing
+    S.live("d", "corpus")
+    assert state == {"as_ix0": "closed", "bs_ix0": "open", "cs_ix0": "open", "ds_ix0": "open"} and set(S._LIVE) == {"b", "c", "d"}
+    assert S.live("a", "corpus") is not a and made == ["a", "b", "c", "d", "a"] and state["as_ix0"] == "open"
 
 
 def test_a_walk_through_the_collection_gets_documents_in_groups():

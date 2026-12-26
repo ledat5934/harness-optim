@@ -399,8 +399,26 @@ class Proc:
 
 
 _LIVE: dict[str, Proc] = {}
+IDLE_S = 1800  # seconds without a run after which a module may be ended to free its disk space; the next run starts it again
 _ONE: dict[str, threading.Lock] = {}
 _LOCK = threading.Lock()
+
+
+def _rest(now=None):
+    """Ends the modules that no run has asked for `IDLE_S` and whose indexes were removed to make room: open here, those still fill the disk."""
+    now = now or time.time()
+    for src, p in list(_LIVE.items()):
+        one, name = _ONE[src], p.folder.name + "_ix"
+        opened = [x for x in list(_OPEN) if Path(x).name.startswith(name)]
+        if now - p.used < IDLE_S or not opened or all(Path(x).is_dir() for x in opened) or not one.acquire(blocking=False):
+            continue
+        try:
+            _LIVE.pop(src, None)
+            p.close()
+            for x in opened:
+                _OPEN.pop(x).close()
+        finally:
+            one.release()
 
 
 def live(src: str, corpus=None) -> Proc:
@@ -409,9 +427,14 @@ def live(src: str, corpus=None) -> Proc:
     with one:  # a lock for each module: preparing one may take many minutes, and the runs of the others go on meanwhile
         p = _LIVE.get(src)
         if p is None or p.p.poll() is not None:
+            _rest()
             if corpus is None:
                 build(src)
-            p = _LIVE[src] = Proc({"src": src}, corpus or T.bcp_corpus())
+            p = Proc({"src": src}, corpus or T.bcp_corpus())
+            for x in map(str, T.DATA.glob(p.folder.name + "_ix*")):  # another process may remove them before the first search
+                _OPEN.setdefault(x, T.Index(x)).open()
+            _LIVE[src] = p
+        p.used = time.time()
         return p
 
 
