@@ -2399,3 +2399,8 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 - **Phép so với B1 đã có mã** (`scripts/i101_run.py versus`, viết trước khi có lần lặp B1 nào): bản I-85 giao ra và bản cuối của ba lần lặp B1 chạy cạnh nhau, 100 câu test × 3 lượt mỗi bản; ba lần lặp được tính ngang nhau; thiếu bất kỳ bản nào thì không chạy, thiếu bất kỳ lượt nào thì không in kết quả.
 - **Đối chứng `blind`** bị máy dừng lúc 16:33 vì hết bộ nhớ, khi đã có hai bản nháp và chưa có lượt đo nào. Hai bản nháp được giữ; hàng đợi chạy tiếp bản thứ ba. Các kịch bản của công cụ tìm kiếm nay cho Java trả lại bộ nhớ khi rảnh; cách đo không đổi.
 - **Phòng I-85**, trên 35 câu của phòng: phiên 7 (5 lượt thử) 82,9 / 74,3 / 85,7 / 91,4 / 80,0%; phiên 8 (3 lượt) 82,9 / 82,9 / 80,0%; phiên 9 (3 lượt; phiên này không được thấy công cụ I-76) 48,6 / 77,1 / 85,7%. Đây là số trên câu dùng để tìm, một lượt mỗi câu; chưa kết luận được gì trước bước chọn trên 45 câu chưa thấy.
+
+### I-83, test Terminal-Bench 2: chạy lại các lượt mất vì máy (17:24 UTC 2026-12-26, trước khi có ai đọc kết quả)
+- Đăng ký ban đầu: lượt mà container bị dừng 5 lần do hết đĩa thì tính như không có khâu cuối. Đến nay 15 trong 264 lượt (4 bài) rơi vào trường hợp này.
+- Đĩa cạn hôm nay là do lỗi của tôi, không do bài làm: tiến trình của phòng I-85 giữ mở 7,6 GB chỉ mục đã xoá. Đã sửa và lấy lại 7 GB.
+- **Thay đổi duy nhất:** bỏ dấu "mất" của đúng 15 lượt đó và chạy lại một lần, theo cùng luật. Lượt nào vẫn mất thì tính như không có khâu cuối, như cũ. Tôi mới chỉ xem số lượt mất, chưa xem đúng/sai của lượt nào. Các lượt khác giữ nguyên. Bản gốc của bảng được giữ để đối chiếu; khi báo cáo sẽ nêu cả hai cách tính.
