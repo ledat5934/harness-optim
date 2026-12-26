@@ -2158,3 +2158,13 @@ Kiểm tra trên 798 lượt đã phát lại của các bản đã thử: chạ
 Với harness pipeline chính, đa số chỉ hơn khoảng 1 điểm trên AppWorld; trên TB2 phần lớn task hoặc luôn đúng hoặc luôn sai (9 và 9 trong 19 task train), nên thử lại cùng một cách không giúp được. Muốn tăng nhiều hơn phải có bước chọn biết lượt nào đúng, và I-78, I-95 không tìm thấy dấu hiệu nào như vậy. Số TB2 ít task nên chỉ là gợi ý.
 
 **I-92, nhiễu của một lần thử (01:0x UTC 2026-12-26, trước bước chọn, 36 lần thử đủ 35 câu).** Trung bình các bản 35,3% (thấp hơn mức nền 40,0%), độ lệch giữa các bản 8,4 điểm. Nhiễu do chạy lại cùng câu, tính từ 3 lượt của mức nền, chỉ khoảng 4 điểm, nên khoảng 3/4 khác biệt giữa các bản là thật **trên 35 câu này**; bản 57,1% kéo về trung bình còn khoảng 52%. Điều chưa biết là nó có đúng trên câu khác không; bước chọn trên 45 câu chưa thấy sẽ trả lời. Đa số bản viết lại kém hơn điểm xuất phát, nên phải giữ điểm xuất phát làm một ứng viên (đã có trong luật).
+
+**I-92, phòng thí nghiệm xong (01:52 UTC 2026-12-26; số train trên 35 câu đã thấy, chỉ mô tả).** Mức nền H0 + công cụ mới 40,0%.
+| | Số bản đủ 35 câu | Trung bình | Cao nhất | Số bản trên nền |
+|---|---|---|---|---|
+| 4 phiên tự do | 26 | 36,5% | 57,1% | 8 |
+| 2 phiên đọc sổ ghi của các phiên trước | 14 | 32,2% | 37,1% | 0 |
+
+Đọc sổ ghi không giúp, có vẻ còn hại: không bản nào của hai phiên này vượt nền, dù sổ có cả bản 57,1%. Chỉ 2 phiên nên chưa phải kết luận, nhưng không có lý do mở thêm phiên đọc sổ. Cả hai mức tốt (54,3% và 57,1%) đều thuộc phiên 1.
+
+**I-83 AppWorld, bốn phiên xong (01:5x UTC).** 32 lần thử có hiệu lực, thêm 4 bản rỗng được trả lại. Bản tốt nhất 86,4% so với 85,3%. Phiên 1 và 4 không sửa được lượt sai nào ở bất kỳ lần thử nào; chỉ phiên 2 (có xem cặp lượt sai/đúng) sửa được tới 15% lượt sai nhưng thường làm hỏng số lượt đúng tương đương. Phiên 4 cũng có cặp mà không sửa được gì, nên chưa thể nói nhờ cặp.
