@@ -2411,3 +2411,20 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 - **Phòng I-85** (35 câu của phòng, mỗi câu một lượt): phiên 7 đã hết 7 lượt thử, tốt nhất 91,4% (hai chương trình cùng mức; lượt cuối 88,6%); phiên 8 sau 5 lượt vẫn là 82,9% của chương trình đầu; phiên 9 sau 5 lượt là 85,7%. Chỉ phiên 9 cho thấy mức tăng rõ sau chương trình đầu (48,6 → 85,7%).
 - **I-100 AppWorld**, vòng một: ứng viên thứ tư 71,4%, thứ năm 67,9% (28 bài train khó, một lượt; H0 58,3%, harness của pipeline chính 82,1%). Còn một ứng viên.
 - **Hạn mức:** từ lúc hạn mức tuần được làm mới (25/12 22:50 UTC) đã dùng khoảng 1.420 triệu token đầu vào, tức khoảng 9 triệu cho mỗi điểm phần trăm; còn 145 điểm trên ba tài khoản, khoảng 1.250 triệu. Ước lượng cho các bước đã đăng ký (chọn và xác nhận I-85, ba lần lặp B1K, phép so `versus`) là 1.300 đến 1.900 triệu. Vậy lần lặp cuối của B1K và phép so với B1 có thể phải chờ hạn mức mới (2027-01-01 22:50 UTC). Thứ tự và số lượt đã đăng ký không đổi.
+
+### I-101, đối chứng "viết một lần, không nhìn dữ liệu": XONG (20:50 UTC 2026-12-26)
+45 câu train chưa phiên nào thấy, 2 lượt mỗi câu, cùng harness H0 + khâu đọc cố định:
+
+| Bản | Đúng |
+|---|---|
+| Viết một lần, bản 1 / 2 / 3 | 72,2 / 67,8 / 68,9% (trung bình 69,6%) |
+| Chương trình đầu của phiên 7 (đã xem dữ liệu) | 68,9% |
+| Bản ghép cũ | 49,3% |
+| H0 | 16,3% |
+
+- Trung bình ba bản trừ bản đầu phiên 7: +0,7 điểm, 95% −4,8 đến +6,7. **Ở chương trình đầu, xem dữ liệu trước khi viết không cho thấy ích lợi nào.** Cách đọc đã đăng ký (so với trung bình các bản đầu của phiên 7, 8, 9, và với bản cuối I-85 giao ra) chờ hai phép đo còn lại.
+- **Phải nói khi báo cáo 75,3%:** phần tăng so với H0 đến từ quyền viết công cụ gọi mô hình cộng khả năng viết mã của người thiết kế mạnh. Chưa có bằng chứng rằng phòng thí nghiệm thêm được gì.
+- Câu nào trượt gần như không phụ thuộc chương trình (`scripts/i101_where.py`, bốn bản × 2 lượt): 30 câu đúng 97,1% số lượt, 15 câu đúng 14,2%. Trong 103 lượt trượt ở 15 câu khó: 48 lượt không gặp tài liệu bằng chứng lẫn đáp án, 26 lượt có liệt kê tài liệu nhưng đáp án không nằm trong chữ đọc được, 22 lượt có cả hai mà vẫn sai, 7 lượt gặp đáp án ở tài liệu khác. Số này chỉ để chẩn đoán và viết báo cáo, không đưa cho agent nào.
+- **Bài học cho pipeline:** khi bản hiện tại đã làm đúng phần lớn câu của phòng, hai phần ba số lượt đo rơi vào câu mà bản nào cũng làm được; bảy lượt thử của phiên 8 không tách nổi nhau (77 đến 89%) là vì vậy.
+- **Đính chính ghi nhanh 14:40:** 250 câu "chưa dùng" chính là bộ câu của phép xác nhận I-85, nên không thể vừa làm câu train mới vừa làm câu xác nhận.
+
