@@ -94,6 +94,8 @@ def futile(done, base: float) -> bool:
 
 
 class Lab(R.Lab):
+    TAG = "i85"
+
     def __init__(self, bench):
         super().__init__(bench)
         self.roots, self.seen = self.d / "roots", {r["path"]: r["own"] for r in I.rows_of(self.d / "own.jsonl")}
@@ -112,7 +114,7 @@ class Lab(R.Lab):
             left = [t for t in ids if t not in {r["task_id"] for r in self.rows(name) if r["k"] == k}]
             if not left:
                 break
-            self.episodes(root, left, f"i85_{name}_k{k}", self.runs_f, {"phase": "lab", "cand": name, "k": k})
+            self.episodes(root, left, f"{self.TAG}_{name}_k{k}", self.runs_f, {"phase": "lab", "cand": name, "k": k})
         return self.read_rows(self.rows(name))
 
     def read_rows(self, rs):

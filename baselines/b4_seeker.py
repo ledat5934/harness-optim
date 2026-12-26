@@ -595,7 +595,7 @@ def line(s: dict) -> str:
     return (f"{s['solved']:.1%} of runs are right ({s['own']:.1%} with the answer the agent's loop wrote); the reference answer was in "
             f"the text the agent could read in {s['answer']:.0%}, an evidence document was listed there in {s['met']:.0%}; {s['searches']} searches per run, "
             f"{s['inner']} model calls per search, {s['errors']:.0%} of the searches raised ({s['runs']} runs of {s['tasks']} questions)"
-            + (f"; first error: {s['error']}" if s["error"] else ""))
+            + (f"; {s['note']}" if s.get("note") else "") + (f"; first error: {s['error']}" if s["error"] else ""))
 
 
 # ---------------------------------------------------------------- the agent

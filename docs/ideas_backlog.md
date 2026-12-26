@@ -2428,3 +2428,30 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 - **Bài học cho pipeline:** khi bản hiện tại đã làm đúng phần lớn câu của phòng, hai phần ba số lượt đo rơi vào câu mà bản nào cũng làm được; bảy lượt thử của phiên 8 không tách nổi nhau (77 đến 89%) là vì vậy.
 - **Đính chính ghi nhanh 14:40:** 250 câu "chưa dùng" chính là bộ câu của phép xác nhận I-85, nên không thể vừa làm câu train mới vừa làm câu xác nhận.
 
+### I-102, phòng thí nghiệm trên câu còn trượt: phép thử sớm, ĐĂNG KÝ (20:56 UTC 2026-12-26, trước khi chạy)
+**Ý tưởng cho pipeline.** Sau mỗi vòng, bộ câu xác nhận đã đọc và chốt trở thành nguồn câu train của vòng sau (không tốn thêm lượt chạy). Vòng sau đo chủ yếu trên những câu mà bản hiện tại còn trượt, thay vì trên câu bất kỳ, nên một lượt đo cho nhiều thông tin hơn. Bộ phận được mở do số liệu quyết định: đa số lượt trượt không có đáp án trong chữ đọc được thì mở công cụ tìm, ngược lại mở khâu chốt.
+
+**Gemini vòng 70** (chỉ gửi ý tưởng và số tổng):
+- Lỗi nặng nhất: một điểm số có trọng số theo tầng bị 15 câu dễ chi phối. Một câu dễ trượt ngẫu nhiên trừ 4,8 điểm, một câu khó cứu được chỉ cộng 0,7 điểm. Tôi tính lại: tầng dễ chiếm khoảng 3/4 phương sai. **Nhận:** chấm hai số riêng, tối ưu trên câu khó, kèm điều kiện không thoái lui trên ít nhất 35 câu dễ.
+- Trước khi mở, kiểm xem câu khó có cứu được không. **Nhận**, thành phép thử dưới đây.
+- Lần lặp đầu của B1 nên chạy trước I-102, vì nó quyết định điều được phép kết luận. **Nhận.**
+- Dự đoán của Gemini: I-102 với tìm kiếm theo từ khoá thêm khoảng +2,5 điểm trên câu bất kỳ; xác suất đạt từ +4 điểm là 25 đến 30%.
+
+**Phép thử sớm** (`scripts/i102_probe.py`, chỉ để chẩn đoán, không đưa vào harness hay cho agent nào), trên 45 câu chưa thấy, tách 15 câu khó và 30 câu dễ như ở mục trước:
+1. `ceiling`: mô hình nhỏ nhận thẳng câu hỏi và toàn văn các tài liệu bằng chứng, trả lời 2 lần. Chỉ mở I-102 nếu nó đúng từ 50% trở lên ở câu khó.
+2. `wall`: thứ hạng tốt nhất của một tài liệu bằng chứng khi tìm bằng các truy vấn mà các lượt chạy đã viết và bằng chính câu hỏi, sâu tới 1.000. Nếu quá nửa số câu khó không có tài liệu nào trong 1.000 kết quả đầu thì vấn đề là lệch từ vựng, viết lại chương trình tìm khó cứu được.
+
+**Kết quả `ceiling` (20:59 UTC):** nhận thẳng tài liệu bằng chứng, mô hình nhỏ đúng 66,7% ở 15 câu khó (10 câu đúng cả hai lần, 5 câu sai cả hai lần) và 98,3% ở 30 câu dễ. **Qua ngưỡng 50%.** Nếu tìm và đọc được hết bằng chứng, trần trên 45 câu này vào khoảng 88%, so với khoảng 70% hiện nay.
+
+### I-102, thiết kế đầy đủ, ĐĂNG KÝ (21:18 UTC 2026-12-26, trước mọi lượt chạy của phòng)
+Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả hai phép thử sớm không loại nó, và (b) phép xác nhận I-85 đã chạy đủ và phán quyết đã được in, ghi.
+- **Bản hiện tại** = bản I-85 giao ra, do chính pipeline tìm ra từ H0.
+- **Chia câu:** từ các lượt đã lưu của bản hiện tại trên 250 câu xác nhận I-85. "Trượt" = sai cả hai lượt; còn lại là "câu khác". Chia ngẫu nhiên, không trùng: phòng nhận tối đa 40 câu trượt và 35 câu khác; bước chọn nhận tối đa 35 câu trượt và 50 câu khác. Nếu ít câu trượt hơn dự kiến thì chia theo cùng tỉ lệ.
+- **Bộ phận nào được mở:** ở các lượt trượt, nếu từ 50% trở lên không có đáp án trong chữ mô hình đọc được thì mở công cụ tìm; ngược lại mở khâu chốt (khi đó dừng để viết phòng cho khâu chốt).
+- **Phòng:** 3 phiên, mỗi phiên 7 lượt thử, cùng người thiết kế mạnh. Mỗi lượt thử chạy 2 lượt trên câu trượt; chỉ khi hơn bản hiện tại (đo lại bằng 2 lượt mới) mới chạy thêm trên 35 câu khác. Bản nào mất quá 5 điểm ở câu khác thì không đi tiếp. Hai bản đầu mỗi phiên đo đủ 4 lượt câu trượt và 2 lượt câu khác; bản tốt nhất của phiên đi tiếp nếu vẫn hơn.
+- **Chọn:** bản hiện tại, tối đa 3 bản của phòng và 3 bản **viết lại một lần** (đối chứng: cùng người thiết kế, cùng mã xuất phát, không thấy câu hỏi, lượt chạy hay con số nào) chạy cạnh nhau, 3 lượt câu trượt và 2 lượt câu khác. Điểm = trung bình hai nhóm theo tỉ lệ thật trong 250 câu. Đối chứng không được chọn. Bản thắng phải hơn bản hiện tại từ 2 điểm.
+- **Xác nhận:** bản thắng so với bản hiện tại trên 300 câu khác × 2 lượt, đọc một lần, một phía 0,025. Đạt mới được đo test chính thức.
+- **Phòng có ích hay không:** so trung bình các bản của phòng với trung bình ba bản viết lại ở bước chọn; báo cáo dù kết quả ra sao.
+- **Điều đã biết và phải nói:** ý tưởng này đến từ số tổng trên 45 câu train chưa thấy, không từ câu test. 250 câu của I-85 từ nay là câu train; không báo cáo điểm nào của I-102 trên chúng như một kết quả. Bộ 300 câu đã dùng một lần cho phép xác nhận khâu chốt I-77, chưa bản nào của hướng agent tìm kiếm chạy qua.
+- **Thứ tự dùng hạn mức:** chọn và xác nhận I-85, lần lặp đầu của B1, rồi I-102 cùng hai lần lặp còn lại của B1 (phần lớn sau khi hạn mức được làm mới 01/01 22:50 UTC).
+
