@@ -47,6 +47,7 @@ MIN_SHOWN = 200                  # a document counts as shown when this much of 
 CALL_S, PREPARE_S, CODE_S = 30, 1800, 600
 INDEX_S, INDEX_MB, INDEX_N = 3600, 1000, 6_000_000   # limits of a `prepare` that builds rankings: seconds, disk, entries
 KEEP_MB, FREE_MB = 2500, 700     # disk that finished indexes may take together / that must stay free
+ADDERS = 3   # threads that hand entries to an index
 MEAN_S = 3.0                     # a tool slower than this per query is not accepted
 MAX_RSS = 5 * 2 ** 30
 DATA = Path(os.environ.get("B4_TOOL_DATA", ROOT / "results" / "i76" / "data"))
@@ -153,7 +154,7 @@ def in_library():
 
 @functools.lru_cache(1)
 def _adders():
-    return ThreadPoolExecutor(3)
+    return ThreadPoolExecutor(ADDERS)
 
 
 class Hang:
@@ -188,9 +189,13 @@ class Builder:
             raise ValueError(f"more than {self.most} entries")
         docs = [json.dumps({"id": f"{k}\x1f{self.n[0]}_{i}", "contents": t}) for i, (k, t) in enumerate(pairs)]
         with in_library():  # not `addRawDocuments`: it opens a new Java thread pool for every batch, and one of them may never start
-            for _ in _adders().map(self.ix.addRawDocument, docs):
+            for _ in _adders().map(self._some, [docs[i::ADDERS] for i in range(ADDERS)]):  # a task for each thread, not for each entry
                 pass
         self._fits()
+
+    def _some(self, docs):
+        for d in docs:
+            self.ix.addRawDocument(d)
 
     def _fits(self):
         if sum(map(size_mb, self.made)) > INDEX_MB:

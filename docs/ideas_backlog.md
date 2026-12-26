@@ -2331,3 +2331,17 @@ Mốc không hơn tỉ lệ giải ở AppWorld; TB2 quá ít phiên bản để
 
 ### I-83 TB2: bước chọn xong (12:49 UTC 2026-12-26)
 Bản thắng `s1t5`, trung bình +0,7 điểm: trên H0 44,4 → 45,8%, trên harness hiện tại 45,8 → 45,8%. `s3t4` cũng 45,8% và 45,8%. Theo luật (trung bình > 0) `s1t5` sang bước test. Mức tăng rất nhỏ, không kỳ vọng đạt ngưỡng.
+
+### I-101: kết quả trên 45 câu chưa thấy (13:22 UTC 2026-12-26) và vòng 68 với Gemini
+**`s7t1`, bản đầu tiên của phiên 7, trong H0: 68,9% (90 lượt; lượt một 30/45, lượt hai 32/45).** Cùng 45 câu, số đã lưu: bản ghép 49,3%, H0 16,3%. Đạt điều kiện để đo test (hơn bản ghép), nên phép đo test chính thức bắt đầu 13:22 UTC. Mỗi lượt: 15 lần gọi mô hình, 146 nghìn token, 4 lần gọi công cụ.
+
+**Gemini vòng 68, phần tôi nhận:**
+- Nếu bản đầu tiên đã gần bằng bản tốt nhất sau 7 lần thử thì phần vòng lặp của phòng thí nghiệm gần như không đóng góp. Khi đó thứ pipeline làm được là: mở đúng chỗ cho người thiết kế (công cụ tìm kiếm được gọi mô hình và có chỉ mục riêng), và chọn an toàn trên câu chưa thấy. Phải báo cáo đúng như vậy.
+- Đối chứng quan trọng nhất: bản ghép cũ với cùng số truy vấn và cùng số lần gọi mô hình. Một lần gọi `search` mới chạy tới khoảng 20 truy vấn và 3 lần gọi mô hình. I-85 đã đăng ký nhánh `control` (bản ghép được thêm lần gọi mô hình và công cụ); I-96 làm tương tự cho I-82.
+- B1 với cùng người thiết kế, cùng quyền viết công cụ có gọi mô hình và chỉ mục, ba lần lặp.
+- Đối chứng viết một lần khi KHÔNG được xem câu train: `s7t1` đã chạy 6 chương trình phân tích và xem 1 lượt trước khi viết, nên chưa phải "không dữ liệu".
+- Ở 83%, sai số chuẩn của một lượt trên 35 câu là khoảng 6 điểm, nên các lần thử sau khó phân biệt với nhiễu. Hướng xử lý: vòng sau dùng thêm câu train mới thay vì đo lại 35 câu cũ.
+**Phần đã kiểm tra lại:** mốc H0 24,3% trên 35 câu và `s7t1` đều có cùng khâu đọc lại cuối (H0 của phòng); số do chính vòng lặp viết ra cũng là 82,9%, nên khâu đó không góp phần. Người thiết kế có thể đã biết các bài báo về đúng loại benchmark này từ trước; không loại trừ được, phải nêu.
+**Hai benchmark còn lại:** Gemini đề nghị cho người thiết kế mạnh viết cả vòng lặp (`solve`), xem cặp lượt đúng/lượt trượt của cùng một bài, phép thử rẻ nhất là bản đầu tiên của 3 phiên. I-100 (nghiên cứu tài liệu + sửa đổi lớn trên TB2) chạy trước với cùng người thiết kế.
+
+**Vận hành.** Dựng chỉ mục trong cùng tiến trình với các lượt chạy mất 12–20 phút và có khoá chung bắt mọi phiên chờ. Đã sửa: khoá riêng cho từng chương trình, lấy tài liệu theo lô, dựng trong tiến trình riêng. Nội dung chương trình nhận được không đổi.
