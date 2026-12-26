@@ -372,3 +372,26 @@ def test_a_module_that_is_being_prepared_does_not_hold_up_the_others(monkeypatch
     for t in ts:
         t.join(10)
     assert sorted(made) == ["quick", "slow"]
+
+
+def test_a_walk_through_the_collection_gets_documents_in_groups():
+    asked, n = [], S.AHEAD * 2 + 7
+
+    class Line:
+        def put(self, d):
+            asked.append(d)
+
+        def get(self):
+            d = asked[-1]
+            return {"v": [f"d{i}" for i in range(n)] if "ids" in d else [f"text of {x}" for x in d["texts"]] if "texts" in d else f"text of {d['text']}"}
+    w = S.Worker(Line())
+    w.clock.start(30)
+    assert w.corpus.text("d5") == "text of d5" and asked == [{"text": "d5"}]
+    ids = list(w.corpus.ids())
+    assert [w.corpus.text(d) for d in ids] == [f"text of d{i}" for i in range(n)]
+    assert [len(d["texts"]) for d in asked[2:]] == [S.AHEAD, S.AHEAD, 7]
+    assert w.corpus.text("d106") == "text of d106" and len(asked) == 5  # still at hand
+    assert w.corpus.text("d50") == "text of d50" and w.corpus.text("d3") == "text of d3" and w.corpus.text("other") == "text of other"
+    assert asked[5:] == [{"text": "d50"}, {"text": "d3"}, {"text": "other"}]
+    assert [w.corpus.text(d) for d in ids[4:9]] == [f"text of d{i}" for i in range(4, 9)]
+    w.clock.stop()

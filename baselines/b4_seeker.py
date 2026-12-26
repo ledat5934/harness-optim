@@ -44,6 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILE = "search_agent.py"         # in a harness root; it takes the place of a `search_tool.py`
 CALLS, RUN_CALLS = 8, 60          # model calls in one call of `search` / in one run of the agent
 CODE_CALLS = 60                  # model calls of one analysis program
+AHEAD = 50   # documents sent along when a program walks through the collection
 CALL_S, PREPARE_S, CODE_S = 60, 1800, 900   # the program's own time, without the model's
 MAX_MEM = 3 * 2 ** 30
 MAX_CHARS = 600000               # characters of one request to the model
@@ -166,7 +167,8 @@ class Worker:
     def __init__(self, link):
         self.link, self.clock, self.calls, self.rest = link, Clock(), 0, float("inf")
         ask = lambda d, charged=True: self.clock.away(lambda: self._ask(d), charged)
-        self.corpus = T.Corpus(lambda q, k=5: [tuple(x) for x in ask({"rank": [str(q), int(k)]})], lambda d: ask({"text": str(d)}), lambda: iter(ask({"ids": 1})), T._no_index)
+        self.corpus = T.Corpus(lambda q, k=5: [tuple(x) for x in ask({"rank": [str(q), int(k)]})], self.text, self.ids, T._no_index)
+        self.asked, self.at, self.last, self.near = ask, {}, -1, {}
         Ranking.ask, self.made = staticmethod(ask), []
 
         def index(items):
@@ -184,6 +186,25 @@ class Worker:
             self.calls, self.rest = self.calls - len(batch), self.rest - len(batch)
             return [types.SimpleNamespace(content=x) for x in ask({"chat": batch, "temperature": temperature, "max_tokens": max_tokens}, False)] if batch else []
         self.many, self.one = many, lambda m, temperature=None, max_tokens=None: many([m], temperature, max_tokens)[0]
+
+    def ids(self):
+        self.order = self.asked({"ids": 1})
+        self.at, self.last = {str(d): i for i, d in enumerate(self.order)}, -1
+        return iter(self.order)
+
+    def text(self, d):
+        """One document; a program that walks through the collection in order gets the next ones along with it."""
+        d = str(d)
+        if d in self.near:
+            self.last = self.at[d]
+            return self.near[d]
+        i = self.at.get(d)
+        if i is None or i != self.last + 1:
+            self.last = -2 if i is None else i
+            return self.asked({"text": d})
+        some = [str(x) for x in self.order[i:i + AHEAD]]
+        self.near, self.last = dict(zip(some, self.asked({"texts": some}))), i
+        return self.near[d]
 
     def _ask(self, d):
         self.link.put(d)
@@ -313,7 +334,7 @@ def serve(link: Link, corpus, chat, folder=None) -> dict:
         if "done" in m:
             return m["done"]
         try:
-            v = (corpus.rank(*m["rank"]) if "rank" in m else corpus.text(m["text"]) if "text" in m else list(corpus.ids()) if "ids" in m
+            v = (corpus.rank(*m["rank"]) if "rank" in m else corpus.text(m["text"]) if "text" in m else [corpus.text(d) for d in m["texts"]] if "texts" in m else list(corpus.ids()) if "ids" in m
                  else _ranked(*m["irank"]) if "irank" in m else index(m["index"]) if "index" in m else chat(m["chat"], m["temperature"], m["max_tokens"]))
         except Exception as e:
             if type(e).__name__ in ("LLMError", "BudgetExceeded"):
@@ -338,6 +359,8 @@ class Proc:
                                   stdout=null, stderr=null, cwd=ROOT, env={k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASS", k)})
         other.close()
         big = T.builds(job.get("src") or job["code"])
+        if big:  # a build makes very many short calls and waits for the interpreter after each; the runs of other modules go on beside it
+            sys.setswitchinterval(5e-4)
         self.folder = T.DATA / (T.cache_of(job["src"]).stem + "s" if "src" in job else f"run{self.p.pid}")
         kept = self.folder.with_suffix(".seek")
         if big and "src" in job:
