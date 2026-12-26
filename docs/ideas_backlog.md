@@ -2102,3 +2102,9 @@ Xác nhận một lần, 300 câu × 2 lượt đã lưu, cùng một lượt c�
 Hai phần ba thời gian của một lượt phát lại là nạp thư viện của AppWorld. Giờ một tiến trình nạp sẵn (chưa mở thế giới nào, chưa đọc task nào) rồi mỗi lượt là một bản nhân của nó (`EPISODE_WARM=1`, `baselines/episode_proc.py`). Đối chiếu 67 lượt train: 0 lượt khác
 (đúng/sai, từng bước, danh sách kiểm tra trượt). Phòng thí nghiệm đi từ khoảng 5 lên khoảng 25–50 lượt mỗi phút. Phép đo không đổi.
 
+### I-77, hai phép đo mô tả sau phép xác nhận (00:0x UTC 2026-12-26, cùng 600 lượt của pipeline chính)
+- **Đối chứng: một lần gọi đọc lại do tôi viết (`scripts/i77_plain.py`)** 25,0 → 29,3; khâu do agent viết 28,2; chênh lệch −1,2 (95% −3,0 đến +0,7), hơn ở 11 câu, kém ở 18 câu. Vậy **chưa có bằng chứng phòng thí nghiệm viết ra khâu tốt hơn một lần gọi đơn giản**.
+  Phần tăng đến từ việc có khâu này ở đúng chỗ, không phải từ lời giải riêng của agent. Bản của tôi không vào harness nào.
+- **Đúng / sai / không trả lời:** pipeline chính 25,0 / 12,7 / 62,3; có khâu chốt 28,2 / 25,7 / 46,2. Khâu này trả lời thêm 16% số lượt, trong đó khoảng 1/5 là đúng. Nếu một câu trả lời sai bị trừ 0,5 điểm thì khâu này làm giảm điểm (−3,3; 95% −5,8 đến −0,8). Bảng điểm của
+  BrowseComp-Plus không trừ điểm câu sai, nên kết luận GO giữ nguyên, nhưng phải nêu điều này khi báo cáo.
+
