@@ -2472,3 +2472,18 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 **I-100 AppWorld:** ứng viên thứ tư tụt từ 71,4% (một lượt) xuống 60,7% sau 3 lượt (84 lượt chạy); thứ hai 66,1% và thứ năm 66,1% sau 2 lượt. H0 58,3%.
 **I-102, phép thử `wall`:** lần chạy đầu bị chính giới hạn 25 phút của tôi cắt trước khi in kết quả; đang chạy lại, chỉ đổi cách đọc để không nạp toàn văn tài liệu.
 
+**I-102, kết quả `wall` (22:15 UTC 2026-12-26):** số câu có ít nhất một tài liệu bằng chứng trong các kết quả đầu, theo truy vấn tốt nhất:
+
+| Nhóm câu, truy vấn | 5 kết quả đầu | 50 | 200 | 1.000 |
+|---|---|---|---|---|
+| Khó (15), truy vấn các lượt chạy đã viết | 10 | 12 | 14 | 15 |
+| Khó (15), chính câu hỏi | 0 | 1 | 2 | 7 |
+| Dễ (30), truy vấn các lượt chạy đã viết | 28 | 29 | 30 | 30 |
+| Dễ (30), chính câu hỏi | 1 | 2 | 6 | 15 |
+
+- **Không bị loại:** câu khó nào cũng có tài liệu bằng chứng trong 1.000 kết quả đầu của một truy vấn nào đó. Tìm theo từ khoá vẫn tới được tài liệu; phần còn thiếu là viết đúng truy vấn ổn định và lấy đúng đoạn. Dự đoán của Gemini rằng lệch từ vựng là nguyên nhân chính không được ủng hộ.
+- Giới hạn: đây là tài liệu bằng chứng bất kỳ, chưa chắc là tài liệu chứa đáp án; truy vấn gộp từ 8 lượt chạy nên một lượt riêng lẻ khó đạt mức này.
+- Cả hai phép thử sớm đều qua, nên I-102 mở khi phép xác nhận I-85 đã được đọc.
+
+**I-100 AppWorld:** ứng viên thứ hai 64,3% sau 3 lượt (H0 58,3%), qua ngưỡng +5 điểm để có vòng hai; ứng viên thứ năm còn thiếu một lượt.
+
