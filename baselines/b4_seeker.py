@@ -583,11 +583,12 @@ def search(query, question, state, corpus, data, chat, chat_many):
 - `show_run(trial, kind)`: one run of a trial: the question, every call with the model calls your module made and what it returned (shortened),
   and the answers. `trial` 0 shows runs without your module. `kind`: "wrong_unread" (wrong, the reference answer was in no result), "wrong_read" (wrong,
   although it was in a result), "right". At most {shows} per trial.
-{base_line}
+{pushed}{base_line}
 The only goal is the share of runs that are right on other questions than these. Tokens and model calls cost nothing within the limits.
 Differences of a few points between trials are noise; use what the runs show.
 Investigate first. Use all {trials} trials, then answer in plain text what you learned."""
 SHOWS = 5
+PUSHED = "- After every trial you also get, without asking, how it compares question by question with the runs without your module, and some of its wrong runs.\n"
 
 
 def tools():
@@ -629,10 +630,28 @@ def show(row: dict, evidence, chars=26000) -> str:
     return "\n".join(t)[:chars + 8000]
 
 
-def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of, run_code, check_it, check_code, evidence: dict, log: Path) -> list[dict]:
+def pushed(rows, base, evidence, n: int) -> str:
+    """What the agent gets after a trial without asking: questions won and lost against the runs without its module, and up to `n` wrong runs of each
+    kind, first those of questions that were mostly right without it."""
+    was: dict = {}
+    for r in base:
+        was.setdefault(r["task"], []).append(bool(r["ok"]))
+    was = {t: sum(v) / len(v) for t, v in was.items()}
+    p = lambda r: was.get(r["task"], 0)
+    out = [f"Right now, but right in less than half of the runs without your module: {sum(r['ok'] and p(r) < .5 for r in rows)} questions. "
+           f"Wrong now, but right in at least half of them: {sum(not r['ok'] and p(r) >= .5 for r in rows)}."]
+    for k in ("wrong_unread", "wrong_read"):
+        for r in sorted((r for r in rows if kind(r) == k), key=lambda r: (-p(r), r["task"]))[:n]:
+            out.append(f"--- a run of this trial ({k}; without your module {p(r):.0%} of the runs on this question were right)\n{show(r, evidence[r['task']], 14000)}")
+    return "\n\n".join(out)
+
+
+def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of, run_code, check_it, check_code, evidence: dict, log: Path,
+            push: int = 0, enough=lambda done: False) -> list[dict]:
     """run(code, i) -> (rows, stats), or Dead: sent back; rows_of(i, code) -> rows of trial i (0: the harness as it was). Resumable from `log`.
+    push: wrong runs of each kind that are shown after every trial without being asked for; enough(done): the session ends before its last trial.
     Returns the trials."""
-    msgs = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, codes=codes, shows=SHOWS, calls=CALLS, run_calls=RUN_CALLS, code_calls=CODE_CALLS, base=BASE, read=T.READ,
+    msgs = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, codes=codes, shows=SHOWS, pushed=PUSHED if push else "", calls=CALLS, run_calls=RUN_CALLS, code_calls=CODE_CALLS, base=BASE, read=T.READ,
                                                      show=T.SHOW, call_s=CALL_S, prepare_min=PREPARE_S // 60, code_min=CODE_S // 60, max_chars=MAX_CHARS,
                                                      index_n=T.INDEX_N // 10 ** 6, index_mb=T.INDEX_MB, index_min=T.INDEX_S // 60)}]
     done, used, shown = [], 0, {}
@@ -649,6 +668,8 @@ def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of
 
     idle = 0
     for _ in range(10 * trials + 3 * codes):
+        if enough(done):
+            break
         last = msgs[-1]
         if last["role"] == "assistant" and last.get("tool_calls"):  # interrupted while these ran
             calls = last["tool_calls"]
@@ -677,14 +698,14 @@ def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of
                     why = "no trials left" if len(done) >= trials else check_it(code)
                     if not why:
                         try:
-                            _, s = run(code, len(done) + 1)
+                            rows, s = run(code, len(done) + 1)
                         except Dead as e:
                             why = str(e)
                     if why:
                         t = f"not measured (this does not count as a trial): {why}"
                     else:
                         done.append({"i": len(done) + 1, "name": str(a["name"]), "idea": str(a["idea"]), "code": code, "stats": s})
-                        t = f"trial {len(done)}: {line(s)}\n({trials - len(done)} trials left)"
+                        t = f"trial {len(done)}: {line(s)}\n({trials - len(done)} trials left)" + ("\n\n" + pushed(rows, rows_of(0, ""), evidence, push) if push else "")
                 elif f == "show_run":
                     i, k = int(a["trial"]), str(a["kind"])
                     pool, n = [r for r in rows_of(i, done[i - 1]["code"] if i else "") if kind(r) == k] if 0 <= i <= len(done) else [], shown.get(str(i), 0)

@@ -31,12 +31,16 @@ from baselines import b4_seeker as S  # noqa: E402
 I, R, K, A, G, P, T, C, M = U.I, U.R, U.K, U.A, U.G, U.P, U.T, U.C, U.M
 J = R.J
 WS = Path(os.environ.get("I85_WS", C.ROOT / "results" / "i85"))
-SESSIONS, AT_ONCE, TRIALS, CODES = 6, 3, int(os.environ.get("I85_TRIALS", "7")), int(os.environ.get("I85_CODES", "12"))
+SESSIONS, AT_ONCE, TRIALS, CODES = 9, 3, int(os.environ.get("I85_TRIALS", "7")), int(os.environ.get("I85_CODES", "12"))
 BASE_ROLLS, ROLLS, AGAIN, SMOKE, SENT_BACK = 4, 2, 2, 3, 3   # AGAIN: trials of a session that get a second roll, after its last trial
-HOSTS = {1: "merged", 2: "H0", 3: "H0", 4: "merged", 5: "H0", 6: "H0"}   # the harness a session's trials run in, if a gain in H0 carries over (`hosts`)
+HOSTS = {1: "merged", 2: "H0", 3: "H0", 4: "merged", 5: "H0", 6: "H0", 7: "H0", 8: "H0", 9: "H0"}   # the harness a session's trials run in, if a gain in H0 carries over (`hosts`)
 CARRIES = 0.5
-STARTED = (1, 2, 4, 5)           # sessions that are shown the best tool of I-76; the others are shown the original only
+STARTED = (1, 2, 4, 5, 7, 8)     # sessions that are shown the best tool of I-76; the others are shown the original only
 PER_SESSION, FIRST, KEPT, MORE = 1, 1, 3, 3    # finalists of a session / rolls of every arm / arms that go on / their extra rolls
+# I-101: sessions whose agent is a stronger model than the one that does the tasks: (model, reasoning level); PUSH: wrong runs of each kind it gets after a
+# trial without asking. The model of the runs and of every call inside a module stays the same.
+DESIGNER, PUSH = dict.fromkeys((7, 8, 9), ("cx/gpt-6.2-sol", "xhigh")), 1
+FUTILE = (4, 0.15)               # a session ends after that many trials if its best one is still that far below its own starting harness
 CONFIRM_ROLLS, ALPHA, REF, MORE_CALLS = 2, 0.025, "merged", "merged, more calls"
 _lock = threading.Lock()
 
@@ -72,7 +76,8 @@ def hosts(bench) -> dict:
         f.write_text(json.dumps({"gains": g, "hosts": HOSTS if same else dict.fromkeys(HOSTS, "merged")}))
     d = json.loads(f.read_text())
     print(f"  the tool of I-76 adds {({k: round(x, 3) for k, x in d['gains'].items()}) or 'nothing that was measured'}; sessions work in {d['hosts']}", flush=True)
-    return {int(k): x for k, x in d["hosts"].items()}
+    old = {int(k): x for k, x in d["hosts"].items()}
+    return {s: old.get(s, h if "H0" in old.values() else "merged") for s, h in HOSTS.items()}  # sessions added later follow the same rule
 
 
 START = """The pipeline's search for tools that cannot call the model found this module (its `search` gets no `question`, `chat` or `chat_many`):
@@ -82,6 +87,10 @@ START = """The pipeline's search for tools that cannot call the model found this
 
 """
 LAST = "After the loop a fixed last step, which is not yours, gives the final answer from the complete results of all tool calls. "
+
+
+def futile(done, base: float) -> bool:
+    return len(done) >= FUTILE[0] and max(t["stats"]["solved"] for t in done) < base - FUTILE[1]
 
 
 class Lab(R.Lab):
@@ -176,9 +185,15 @@ class Lab(R.Lab):
             "start": start, "max_steps": self.ctx["max_steps"], "base_line": f"Without your module: {S.line(b)}.",
             "brief": self.pctx["brief"] if host == "H0" else "The agent works in a harness that the pipeline has already improved: " + S.line(b) + ".",
             "last_step": LAST if (Path(self.hosts[host]) / A.FILE).exists() else ""}
-        done = S.session(self.client, self.bench, ctx, TRIALS, CODES, run, rows_of, lambda c: S.analyse(c, self.examples, self.client.chat),
+        writer = I.Designer(*DESIGNER[s]) if s in DESIGNER else self.client
+        done = S.session(writer, self.bench, ctx, TRIALS, CODES, run, rows_of, lambda c: S.analyse(c, self.examples, self.client.chat),
                          lambda c: S.check(c, P.IMPORTS, self.lint, self.docids), lambda c: T.safe(c, P.IMPORTS), self.D["evidence"],
-                         self.d / f"seek_session{s}.json")
+                         self.d / f"seek_session{s}.json", PUSH if s in DESIGNER else 0, lambda d: futile(d, b["solved"]))
+        if s in DESIGNER:
+            sys.stderr.write(f"  K session {s}: its agent used {writer.used} tokens\n")
+        if futile(done, b["solved"]):
+            sys.stderr.write(f"  K session {s} ended after {len(done)} trials, far below its starting harness\n")
+            return done
         for t in sorted(done, key=lambda t: -t["stats"]["solved"])[:AGAIN]:
             name = self.name(s, t["i"], t["code"])
             for k in range(ROLLS):
@@ -194,6 +209,8 @@ class Lab(R.Lab):
         ts, final = [{**t, "id": f"s{s}t{t['i']}"} for s, d in enumerate(got, 1) for t in d], []
         for s in range(1, SESSIONS + 1):
             b = S.measure(base[self.host[s]])["solved"]
+            if self.host[s] == "H0" and "H0+tool" in base:  # the merged harness has a tool at least as good as this one already
+                b = max(b, S.measure(base["H0+tool"])["solved"])
             mine = [t for t in ts if t["id"].startswith(f"s{s}t") and "again" in t and t["again"]["solved"] > b]
             final += sorted(mine, key=lambda t: -t["again"]["solved"])[:PER_SESSION]
         for t in ts:

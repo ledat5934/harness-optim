@@ -27,6 +27,7 @@ import i83_run as E  # noqa: E402
 C, G, P = I.C, I.G, I.P
 WS = Path(os.environ.get("I100_WS", C.ROOT / "results" / "i100"))
 MARGIN, FINALISTS, ROLLS, TEST_ROLLS, ALPHA = 0.05, 2, 3, 5, 0.025
+DESIGNER = ("cx/gpt-6.2-sol", "xhigh")   # I-101: the model that reads papers, designs and codes; the model that does the tasks stays the small one
 AGAIN = 6   # a run that the gateway or the machine spoiled says nothing about a harness and is made again, this often
 
 
@@ -76,7 +77,7 @@ class Search(I.Search):
         self.arm, self.bench, self.ms = "R", bench, None
         self.d = WS / bench / "R"
         (self.d / "roots").mkdir(parents=True, exist_ok=True)
-        self.client = I.Meter(I.MODEL)
+        self.client, self.runner = I.Designer(*DESIGNER), I.Meter(I.MODEL)  # who writes the harnesses / who does the tasks in every run
         self.runs_f, self.cards_f = self.d / "runs.jsonl", self.d / "cands.jsonl"
         self.log = open(self.d / "episodes.log", "a")  # holds task ids: never printed
         self.split, every = train(bench)
@@ -93,7 +94,14 @@ class Search(I.Search):
         return [r for r in clean(I.rows_of(self.runs_f)) if r["cand"] == cid]
 
     def roll(self, c, k):
-        episodes(self.bench, self.split, self.ids, c["root"], self.client, f"i100_{c['id']}_k{k}", self.runs_f, {"phase": "search", "cand": c["id"], "k": k}, self.log, c["id"])
+        episodes(self.bench, self.split, self.ids, c["root"], self.runner, f"i100_{c['id']}_k{k}", self.runs_f, {"phase": "search", "cand": c["id"], "k": k}, self.log, c["id"])
+
+    def episodes(self, *a, **k):
+        writer, self.client = self.client, self.runner
+        try:
+            return super().episodes(*a, **k)
+        finally:
+            self.client = writer
 
     def smoke(self, root):
         for _ in range(AGAIN):
@@ -126,7 +134,7 @@ class Search(I.Search):
             return
         I.ROUNDS = rounds
         self.run()
-        print(f"DONE search, tokens {self.client.used}", flush=True)
+        print(f"DONE search, tokens {self.runner.used}, of the designer {self.client.used}", flush=True)
 
 
 def side_by_side(bench, split, ids, arms, rolls, out, tag, client):
@@ -155,7 +163,7 @@ def choose(bench):
         print("DONE choose: no candidate beats H0 on the tasks of the search", flush=True)
         return
     arms, out = {"current": str(E.current(bench))} | {c["id"]: c["root"] for c in top}, WS / bench / "choose.jsonl"
-    side_by_side(bench, split, ids, arms, ROLLS, out, "i100t", s.client)
+    side_by_side(bench, split, ids, arms, ROLLS, out, "i100t", s.runner)
     a = {m: I.acc([r for r in clean(I.rows_of(out)) if r["method"] == m]) for m in arms}
     print("  " + ", ".join(f"{m} {x:.1%}" for m, x in a.items()) + f" on {len(ids)} training tasks, {ROLLS} rolls", flush=True)
     win = max(a, key=lambda m: (a[m], m == "current"))
@@ -163,7 +171,7 @@ def choose(bench):
         print("DONE choose: the main pipeline's harness stays", flush=True)
         return
     (WS / bench / "final.json").write_text(json.dumps({"id": win, "root": arms[win]}))
-    print(f"DONE choose, winner {win}, tokens {s.client.used}", flush=True)
+    print(f"DONE choose, winner {win}, tokens {s.runner.used}", flush=True)
 
 
 def test(bench):

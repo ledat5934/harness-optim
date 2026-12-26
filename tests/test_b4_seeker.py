@@ -269,6 +269,24 @@ def test_session_is_resumable(tmp_path):
     assert "{" not in p.replace('{"docid"', "").replace('{"question"', "") and f"At most {S.CALLS} model calls" in p
 
 
+def test_wrong_runs_are_pushed_after_a_trial_and_a_hopeless_session_ends(tmp_path):
+    good, bad = _stored(tmp_path, "A1", 2, True), _stored(tmp_path, "A2", 0, False)
+    ctx = {"tools": "t", "start": "", "max_steps": 25, "brief": "b", "n_docs": 3, "n_chars": 9, "max_literal": 99, "imports": "re", "n_fit": 2, "last_step": "L.", "base_line": "x"}
+    call = lambda i: {"id": f"c{i}", "type": "function", "function": {"name": "run_trial", "arguments": json.dumps({"name": "n", "idea": "i", "code": S.BASE})}}
+    client = types.SimpleNamespace(chat=lambda msgs, **k: types.SimpleNamespace(content="", tool_calls=[call(len(msgs))]))
+
+    def go(name, **k):
+        return S.session(client, "b", ctx, 5, 1, lambda code, i: ([good, bad], S.measure([good, bad])), lambda i, code: [{**good, "ok": False}, {**bad, "ok": True}], None,
+                         lambda c: "", lambda c: "", {good["task"]: ["d2"], bad["task"]: ["d2"]}, tmp_path / name, **k)
+    assert len(go("a.json", push=1, enough=lambda done: len(done) >= 3)) == 3
+    m = json.loads((tmp_path / "a.json").read_text())["msgs"]
+    said = [x["content"] for x in m if x["role"] == "tool"]
+    assert "without asking" in m[0]["content"] and said[0].count("--- a run of this trial") == 1 and "Right now, but right in less than half" in said[0]
+    assert len(go("b.json")) == 5
+    m = json.loads((tmp_path / "b.json").read_text())["msgs"]
+    assert "without asking" not in m[0]["content"] and "--- a run of this trial" not in str(m)
+
+
 def test_the_host_of_the_sessions_follows_what_the_merge_step_measured(tmp_path, monkeypatch):
     import sys
     from pathlib import Path
@@ -278,11 +296,13 @@ def test_the_host_of_the_sessions_follows_what_the_merge_step_measured(tmp_path,
     v = {"H0": runs(4), "H0+tool": runs(8), "current": runs(6), "current+tool": runs(8)}
     v |= {a + "+answer": x for a, x in v.items()}
     assert X.gains(v) == pytest.approx({"H0": .2, "current": .1})
+    runs_of = lambda *xs: [{"stats": {"solved": x}} for x in xs]
+    assert X.futile(runs_of(.1, .2, .37, .1), .586) and not X.futile(runs_of(.1, .2, .37), .586) and not X.futile(runs_of(.1, .1, .1, .1), .243)
     v["MR"] = runs(9)
     monkeypatch.setattr(X, "WS", tmp_path)
     monkeypatch.setattr(X.I, "Meter", lambda m: None)
     monkeypatch.setattr(X.U, "parts", lambda b: ({}, None, None))
-    for name, cur, want in (("a", 8, {s: "merged" if s in (1, 4) else "H0" for s in range(1, 7)}), ("b", 7, dict.fromkeys(range(1, 7), "merged"))):
+    for name, cur, want in (("a", 8, {s: "merged" if s in (1, 4) else "H0" for s in range(1, 10)}), ("b", 7, dict.fromkeys(range(1, 10), "merged"))):
         w = v | {"current+tool": runs(cur), "current+tool+answer": runs(cur)}
         monkeypatch.setattr(X.U, "verdicts", lambda *a: w)
         assert X.hosts(name) == want

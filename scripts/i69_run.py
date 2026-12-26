@@ -44,6 +44,18 @@ class Meter(llm_mod.LLM):
         return r
 
 
+class Designer(Meter):
+    """The model that writes the parts, at its own reasoning level"""
+
+    def __init__(self, model, effort):
+        super().__init__(model, timeout=900)
+        self.effort = effort
+
+    def chat(self, messages, *a, **k):
+        k["reasoning"] = k.get("reasoning") or {"effort": self.effort}
+        return super().chat(messages, *a, **k)
+
+
 def rows_of(f):
     return [json.loads(l) for l in open(f)] if Path(f).exists() else []
 

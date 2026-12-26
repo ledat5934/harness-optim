@@ -36,7 +36,7 @@ def test_the_search_stops_after_the_first_round_without_a_clear_leader(R, monkey
     class S(R.Search):
         def __init__(self, best):
             self.ids, self.h0, self.best = ["a"], [row("a", True), row("b", False)], best
-            self.client = type("C", (), {"used": 0})()
+            self.client = self.runner = type("C", (), {"used": 0})()
 
         def run(self):
             calls.append(len(R.I.ROUNDS))
@@ -61,3 +61,22 @@ def test_a_tie_goes_to_the_earlier_candidate_not_to_the_cheaper_one(R, tmp_path,
     more = {"trajectory_path": str(traj), "steps": 1}
     s.runs_f.write_text("".join(json.dumps({**row("t", ok, cand=c), "tokens": n, **more}) + "\n" for c, ok, n in (("a", False, 1), ("b", True, 900), ("c", True, 5))))
     assert [c["id"] for c in s.ranked()[0]] == ["b", "c", "a"]
+
+
+def test_the_designer_writes_and_the_small_model_runs_the_tasks(R, monkeypatch):
+    s, seen = R.Search.__new__(R.Search), []
+    s.client, s.runner = "designer", "small"
+    monkeypatch.setattr(R.I.Search, "episodes", lambda self, *a: seen.append(self.client))
+    s.episodes("root")
+    assert seen == ["small"] and s.client == "designer"
+
+
+def test_the_reasoning_level_of_the_designer_is_sent_with_every_call(R, monkeypatch):
+    got = []
+    monkeypatch.setattr(R.I.llm_mod.LLM, "chat", lambda self, messages, *a, **k: got.append(k["reasoning"]))
+    d = R.I.Designer.__new__(R.I.Designer)
+    d.effort = "xhigh"
+    d.chat([], None, "tag")
+    d.chat([], reasoning=None)
+    d.chat([], reasoning={"enabled": False})
+    assert got == [{"effort": "xhigh"}] * 2 + [{"enabled": False}]
