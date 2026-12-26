@@ -36,12 +36,12 @@ BASE_ROLLS, ROLLS, AGAIN, SMOKE, SENT_BACK = 4, 2, 2, 3, 3   # AGAIN: trials of 
 HOSTS = {1: "merged", 2: "H0", 3: "H0", 4: "merged", 5: "H0", 6: "H0", 7: "H0", 8: "H0", 9: "H0"}   # the harness a session's trials run in, if a gain in H0 carries over (`hosts`)
 CARRIES = 0.5
 STARTED = (1, 2, 4, 5, 7, 8)     # sessions that are shown the best tool of I-76; the others are shown the original only
-PER_SESSION, FIRST, KEPT, MORE = 1, 1, 3, 3    # finalists of a session / rolls of every arm / arms that go on / their extra rolls
+PER_SESSION, FIRST, KEPT, MORE = 1, 1, 4, 3    # finalists of a session / rolls of every arm / arms that go on / their extra rolls
 # I-101: sessions whose agent is a stronger model than the one that does the tasks: (model, reasoning level); PUSH: wrong runs of each kind it gets after a
 # trial without asking. The model of the runs and of every call inside a module stays the same.
 DESIGNER, PUSH = dict.fromkeys((7, 8, 9), ("cx/gpt-6.2-sol", "xhigh")), 1
 FUTILE = (4, 0.15)               # a session ends after that many trials if its best one is still that far below its own starting harness
-CONFIRM_ROLLS, ALPHA, REF, MORE_CALLS = 2, 0.025, "merged", "merged, more calls"
+CONFIRM_ROLLS, ALPHA, REF, MORE_CALLS, IN_H0 = 2, 0.025, "merged", "merged, more calls", " in H0"
 _lock = threading.Lock()
 
 
@@ -264,10 +264,16 @@ def of(out, arm):
     return [r for r in M.clean(I.rows_of(out)).values() if r["method"] == arm]
 
 
+def placed(bench, final) -> dict:
+    """Every finalist in the merged harness, and also where the sessions in H0 measured it: a loop found for a weaker tool may stand in its way."""
+    homes = {"": merged(bench), IN_H0: A.root_of(reader(bench), WS / bench / "roots" / "h0", C.H0_ROOT)}
+    return {t["id"] + x: S.root_of(t["code"], WS / bench / "roots" / (t["id"] + x.replace(" ", "_")), h) for t in final for x, h in homes.items()}
+
+
 def choose(bench):
     split, ids, client, out = C.protocol_tasks(bench, C.MEDIUM)["train"][0], R.unseen_ids(bench), I.Meter(I.MODEL), WS / bench / "unseen.jsonl"
     final = json.loads((WS / bench / "L" / "lab.json").read_text())["final"]
-    arms = {REF: merged(bench)} | {t["id"]: S.root_of(t["code"], WS / bench / "roots" / t["id"], merged(bench)) for t in final}
+    arms = {REF: merged(bench)} | placed(bench, final)
     seek_rolls(bench, split, ids, arms, range(FIRST), out, "i85u", client)
     f = WS / bench / "kept.json"  # fixed once: a restart must not choose again after more runs
     acc = lambda a: U.solved(verdicts(out)[a])

@@ -2317,3 +2317,17 @@ Mốc không hơn tỉ lệ giải ở AppWorld; TB2 quá ít phiên bản để
 - **Vào bước chọn:** bản viết trong H0 phải hơn cả H0 + công cụ I-76 (40,0%, hai lượt), không chỉ hơn H0. Bản ghép đã có công cụ tốt hơn mức đó.
 **Đo:** trung bình của bản tốt nhất mỗi phiên (hai lượt), 3 phiên mới so với 4 phiên cũ trong H0. Từ +8 điểm trở lên thì dùng người thiết kế này cho các phòng còn lại (vòng lặp, khâu cuối) và chạy lại B1 với cùng người thiết kế trước khi so sánh. Lần thử đầu tiên của mỗi phiên mới coi như đối chứng "viết một lần". Mọi báo cáo phải nói rõ người thiết kế là model khác.
 **I-100 đổi theo (chưa chạy lượt nào):** agent tìm tài liệu, thiết kế và viết mã dùng cùng người thiết kế này. Luật dừng, chọn, test giữ nguyên.
+
+### I-101: bản đầu tiên của người thiết kế mạnh, và ĐĂNG KÝ đo sớm (13:01 UTC 2026-12-26, trước lượt chạy đầu tiên của phép đo này; `scripts/i101_run.py`)
+**Số trong phòng (35 câu agent đã xem, một lượt).** Bản đầu tiên của phiên 7 (`s7t1`) đúng 29/35 = 82,9%, trong harness H0 (24,3%; H0 + công cụ I-76 40,0%; bản ghép 58,6%). Tài liệu bằng chứng hiện ra ở 91% số lượt, đáp án có trong chữ đã đọc ở 78%. Trung vị 2 lần tìm mỗi lượt, 3 lần gọi mô hình trong mỗi lần tìm, 90 nghìn token mỗi lượt.
+**Đã kiểm tra:** chương trình là quy trình chung (cắt tài liệu thành đoạn và dựng chỉ mục; mô hình lập tối đa 12 truy vấn ngắn; đọc đoạn, ghi phát hiện, lập truy vấn tiếp theo các tên vừa gặp; chọn đoạn trích trả về). Không có đáp án, tên riêng hay câu hỏi nào trong mã. Mọi lời gọi khi làm bài là `gpt-6-luna-low`. Người thiết kế không thấy đáp án trong lúc làm bài, nhưng thấy 35 câu này, nên số trên cao hơn thực tế ở mức chưa biết.
+**Phép đo:**
+1. `unseen`: bản đầu tiên của mỗi phiên 7, 8, 9, trong đúng harness của phiên, trên 45 câu chưa phiên nào thấy, 2 lượt. Đây cũng là đối chứng "viết một lần, không có phòng thí nghiệm" của Gemini (vòng 67).
+2. `test`: chỉ khi `s7t1` hơn số đã lưu của bản ghép trên cùng 45 câu (49,3%). Khi đó đo `s7t1`, đóng băng, trên 100 câu test chính thức × 3 lượt như I-91. So với H0 (23,0%) và bản ghép (56,0%), Holm trên hai phép so, một phía 0,025.
+**Ràng buộc:** không số nào ở đây quay lại phòng thí nghiệm. Kết quả test không dùng để chọn, sửa hay dừng bản nào; bản cuối của I-85 vẫn chọn trên 45 câu. Trên 100 câu test này đã đo nhiều phiên bản, nên báo cáo phải kể hết, và phép xác nhận trên câu mới vẫn phải chạy.
+**Phải nói khi so với B1–B3:** người thiết kế là model khác và được đổi công cụ. Chưa được nói "pipeline hơn B1" trước khi B1 có cùng người thiết kế và cùng quyền.
+
+**Sửa bước `choose` của I-85 (trước khi phòng xong, chưa chạy lượt nào).** Mỗi bản vào chung kết được đo ở hai nơi: trong bản ghép (như đã đăng ký) và trong chính H0 của phiên. Lý do: vòng lặp của bản ghép được tìm cho công cụ yếu hơn, gọi tìm kiếm nhiều lần, có thể không hợp với công cụ mới. Số bản đi tiếp sau lượt đầu: 4 thay vì 3. Luật thắng giữ nguyên: đúng nhiều nhất trên 45 câu và phải hơn bản ghép.
+
+### I-83 TB2: bước chọn xong (12:49 UTC 2026-12-26)
+Bản thắng `s1t5`, trung bình +0,7 điểm: trên H0 44,4 → 45,8%, trên harness hiện tại 45,8 → 45,8%. `s3t4` cũng 45,8% và 45,8%. Theo luật (trung bình > 0) `s1t5` sang bước test. Mức tăng rất nhỏ, không kỳ vọng đạt ngưỡng.
