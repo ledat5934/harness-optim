@@ -47,9 +47,14 @@ def check(src: str, imports, lint=lambda s: None) -> str:
     return T.safe(src, imports) or lint(src) or ("" if re.search(SIGNATURE, src, re.M) else "the module does not define `close`")
 
 
-def apply(src: str, task, steps: list[dict], env, llm, rec, left: int) -> dict:
-    """Runs the part in the environment as it is. Returns statistics; a part that raises leaves the state it had reached."""
-    n, fault = {"calls": 0, "tokens": 0, "actions": 0}, []
+def _plain(r) -> dict:
+    return {"content": r.content or "", "tool_calls": r.tool_calls or None, "prompt_tokens": r.prompt_tokens, "completion_tokens": r.completion_tokens}
+
+
+def apply(src: str, task, steps: list[dict], env, llm, rec, left: int, given=(), heard: list | None = None) -> dict:
+    """Runs the part in the environment as it is. Returns statistics; a part that raises leaves the state it had reached. `heard` collects the
+    replies of the model, one entry per `chat` or `chat_many`; `given`: such entries, which answer the first requests (see `rehearse`)."""
+    n, fault, given = {"calls": 0, "tokens": 0, "actions": 0}, [], list(given)
     fin = getattr(task, "finish_tool", "") or None
     getattr(llm, "_go_live", lambda: None)()  # a client that serves a saved run has nothing for the part
 
@@ -76,15 +81,28 @@ def apply(src: str, task, steps: list[dict], env, llm, rec, left: int) -> dict:
         n["tokens"] += r.prompt_tokens + r.completion_tokens
         return r
 
+    def replies(ask, many):
+        """What the model says to one request of the part, or to one batch"""
+        if given and isinstance(given[0], list) == many:
+            got = given.pop(0)
+            rs = [types.SimpleNamespace(**r, cost=0.0) for r in (got if many else [got])]
+            n["calls"] += len(rs)
+            n["tokens"] += sum(r.prompt_tokens + r.completion_tokens for r in rs)
+        else:
+            given.clear()
+            rs = ask()
+        if heard is not None:
+            heard.append([_plain(r) for r in rs] if many else _plain(rs[0]))
+        for r in rs:
+            rec.llm(r, step=rec.steps, check="closing_part")
+        return rs
+
     def chat(messages, tools=None, tool_choice=None, temperature=None, max_tokens=None):
-        r = one(messages, tools, tool_choice, temperature, max_tokens)
-        rec.llm(r, step=rec.steps, check="closing_part")
+        r = replies(lambda: [one(messages, tools, tool_choice, temperature, max_tokens)], False)[0]
         return types.SimpleNamespace(content=r.content or "", tool_calls=r.tool_calls or None)
 
     def chat_many(batch, temperature=None, max_tokens=None):
-        rs = pooled(lambda m: one(m, None, None, temperature, max_tokens), batch)
-        for r in rs:
-            rec.llm(r, step=rec.steps, check="closing_part")
+        rs = replies(lambda: pooled(lambda m: one(m, None, None, temperature, max_tokens), batch), True)
         return [types.SimpleNamespace(content=r.content or "", tool_calls=None) for r in rs]
     ns: dict = {}
     try:
@@ -149,6 +167,56 @@ def unfit(src: str, cases: list, tools: list) -> str:
     return ""
 
 
+def rehearse(src: str, c: dict, task, llm, texts=None, wait=7200.0) -> dict | None:
+    """The part at the end of the stored run `c` with the model but without an environment, up to its first tool call: {"acts", "given": the
+    replies it had got by then, "meta": statistics, "events": its model calls}. A part that returns without a tool call leaves the run as it is stored,
+    so that the run need not be brought back; the others are, and get `given` first. `texts`: [(result, ended)] of every call as the part will
+    read them, if not as stored. None: a fault of the gateway."""
+    from benchmarks.common import Recorder
+    got, over, box = [], threading.Event(), {"acts": 0}
+    rec = Recorder(task.benchmark, "", "")
+
+    class Env:
+        def step(self, tool, args):
+            stop()
+
+    class Llm:
+        model = getattr(llm, "model", None)
+
+        def chat(self, *a, **k):
+            if box["acts"]:
+                stop()
+            return llm.chat(*a, **k)
+
+    def stop():
+        box["acts"] += 1
+        over.set()
+        if box["acts"] > 50:  # it catches everything and tries again: this thread is of no more use
+            time.sleep(10 ** 6)
+        raise Acts
+
+    def go():
+        try:
+            steps = saved_steps(json.loads(Path(c["path"]).read_text(encoding="utf-8"))["events"])
+            if texts is not None:
+                for s, (text, ended) in zip(steps, texts, strict=True):
+                    s["text"], s["ended"] = text, ended
+            elif steps:
+                steps[-1]["ended"] = c["last_ended"]
+            box["meta"] = apply(src, task, steps, Env(), Llm(), rec, c["left"], heard=got)
+        except Acts:
+            pass
+        except Exception as e:  # noqa: BLE001  the gateway
+            box["fault"] = e
+        over.set()
+    threading.Thread(target=go, daemon=True).start()
+    done = over.wait(wait)
+    given = list(got)
+    if box["acts"] or not done:
+        return {"acts": True, "given": given, "meta": {}, "events": []}
+    return None if "fault" in box else {"acts": False, "given": given, "meta": box["meta"], "events": rec.events}
+
+
 # ---------------------------------------------------------------- a harness that owns the part
 class Watch:
     """Keeps what the part will be told about a run: every executed tool call with its result and what the model wrote before it."""
@@ -204,10 +272,10 @@ def saved_steps(events: list[dict]) -> list[dict]:
 class Reopen:
     """A harness that brings a stored run back by executing its tool calls again, then runs the part (none: nothing more).
     `kept`: the environment starts in the state that a run brought back earlier had at its end ({"path": that run, "ended": per call});
-    then no call is executed again."""
+    then no call is executed again. `given`: what the model said to the part in `rehearse`."""
 
-    def __init__(self, path: str, src: str | None, kept: dict | None = None):
-        self.path, self.src, self.kept, self.last = path, src, kept, None
+    def __init__(self, path: str, src: str | None, kept: dict | None = None, given=()):
+        self.path, self.src, self.kept, self.given, self.last = path, src, kept, given, None
 
     def run(self, task, env, llm, rec):
         from baselines.b4_diff import volatile_norm
@@ -236,7 +304,7 @@ class Reopen:
         meta = {"steps": len(old), "same": same, "ended": bool(old and old[-1]["ended"])}
         self.at_the_end(env)
         if self.src:
-            meta |= apply(self.src, task, old, env, llm, rec, max(0, task.max_steps - sum(s["tool"] != fin for s in old)))
+            meta |= apply(self.src, task, old, env, llm, rec, max(0, task.max_steps - sum(s["tool"] != fin for s in old)), self.given)
         self.last = types.SimpleNamespace(bundle={}, meta={"closing": meta})
         return LoopOutcome("reopened", len(old), llm_calls=meta.get("calls", 0))
 
@@ -265,6 +333,11 @@ def reproduced(r: dict, before: bool) -> bool:
     return not r.get("error") and bool(c) and c["same"] == c["steps"] and bool(r["success"]) == bool(before)
 
 
+def acted(r: dict) -> bool:
+    """The part made a tool call at the end of this run. Rows from before this was written down: of a run that was lost nothing is known."""
+    return bool(r.get("acted", r["actions"] or r["ok"] != r.get("before", r["ok"])))
+
+
 def estimate(rows: list[dict], weight: dict) -> dict:
     """rows: {"kind", "ok", "calls", "actions", ...}; `weight`: the share of each kind among all stored runs (a mean over tasks)."""
     s = {k: [r["ok"] for r in rows if r["kind"] == k] for k in KINDS}
@@ -273,7 +346,7 @@ def estimate(rows: list[dict], weight: dict) -> dict:
     return {**{k: round(v, 4) for k, v in share.items()}, "solved": round(sum(weight[k] * share[k] for k in KINDS), 4), "before": round(weight["kept"], 4),
             "runs": len(rows), "n": {k: len(v) for k, v in s.items()}, "errors": round(len(err) / n, 3), "error": err[0] if err else "",
             "calls": round(sum(r["calls"] for r in rows) / n, 1), "actions": round(sum(r["actions"] for r in rows) / n, 1),
-            "tokens": int(sum(r["tokens"] for r in rows) / n)}
+            "tokens": int(sum(r["tokens"] for r in rows) / n), "acted": round(sum(acted(r) for r in rows) / n, 3)}
 
 
 def line(s: dict) -> str:
@@ -323,7 +396,7 @@ def close(task, steps, act, chat, chat_many, tools, left):
 - `run_trial(name, idea, code)`: brings stored runs of {n_fit} training tasks back to their end, runs the part there and grades the result: runs that
   were wrong and runs that were right. You learn the share that is right in each group and what this means for all stored runs, in which the
   groups have their natural size. {trials} trials. A module that raises on every one of its first runs is sent back and does not count, and so is
-  one that makes no tool call and no model call at the end of any run: that leaves every run as it is, which is measured already.
+  one that makes no tool call at the end of any run: that leaves every run as it is, which is measured already.
 - `show_case(trial, kind)`: one stored run and what the part made of it: the task, the tool calls (shortened), what the grader objects to, the
   part's model calls and tool calls, and the new verdict. `trial` 0 shows stored runs without any part. `kind`: "still_failed", "fixed", "broken"
   (was right, is wrong now), "kept". At most {shows} per trial.
@@ -405,15 +478,17 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
         msgs, done, shown = old["msgs"], old["done"], old["shown"]
         if old["over"]:
             return done
-        for t in done:  # sessions that began before such parts were sent back
-            t.setdefault("void", bool(unfit(t["code"])))
+        for t in done:  # from the stored rows, also for sessions that began before this was counted
+            t["stats"] = {**t["stats"], "acted": 0 if unfit(t["code"]) else run(t["code"], t["i"])[1].get("acted", 1)}
 
     def save(over=False):
         tmp = log.with_suffix(".tmp")
         tmp.write_text(json.dumps({"msgs": msgs, "done": done, "shown": shown, "over": over}, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.rename(log)
 
-    left = lambda: trials - sum(not t.get("void") for t in done)
+    def left():
+        """A part that acted at the end of no run measured nothing: it is not a trial, `trials` times at most."""
+        return trials - len(done) + min(trials, sum(t["stats"].get("acted", 1) == 0 for t in done))
 
     def pick(i, k):
         rows = [{"key": key, "kind": c["kind"], "ok": c["ok"]} for key, c in cases.items()] if i == 0 else run(done[i - 1]["code"], i)[0]
@@ -430,7 +505,8 @@ def session(client, bench: str, ctx: dict, trials: int, run, cases: dict, check_
             if why:
                 return f"not run (this does not count as a trial): {why}"
             done.append({"i": len(done) + 1, "name": str(a["name"]), "idea": str(a["idea"]), "code": code, "stats": s})
-            return f"trial {len(done)}: {line(s)}" + (f"\nfirst error: {s['error']}" if s["error"] else "") + f"\n({left()} trials left)"
+            idle = "\nIt made no tool call at the end of any run, so every run stays as the agent left it; this does not count as a trial." if s.get("acted", 1) == 0 else ""
+            return f"trial {len(done)}: {line(s)}" + (f"\nfirst error: {s['error']}" if s["error"] else "") + idle + f"\n({left()} trials left)"
         if name == "show_pair" and pairs:
             i, seen = int(a["n"]), shown.setdefault("pairs", [])
             if not 1 <= i <= len(pairs):

@@ -25,6 +25,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -106,6 +107,31 @@ class Forks:
         self.kept = {r["key"]: r for r in I.rows_of(WS / bench / "kept.jsonl") if not r["why"] and image_there(r["image"])}
         out.parent.mkdir(parents=True, exist_ok=True)
         self.have = {(r["code"], r["key"]): r for r in I.rows_of(out)}
+        self.given: dict = {}  # (part, run) -> what the model said to the part before its first tool call
+
+    def hear(self, src, h, todo: dict, label: dict, workers=8):
+        """The part at the end of these runs with the model but without an environment (`CL.rehearse`). Where it makes no tool call the row is written at
+        once, and the run need not be brought back; the others get the same replies when they are."""
+        ad, d = C.adapter(self.bench), self.out.parent / "heard"
+        d.mkdir(exist_ok=True)
+
+        def one(k):
+            c, state = todo[k], self.kept.get(k)
+            texts = state and [(s["text"], e) for s, e in zip(CL.saved_steps(json.loads(Path(state["path"]).read_text(encoding="utf-8"))["events"]), state["ended"], strict=True)]
+            task = types.SimpleNamespace(benchmark=self.bench, instruction=c["task_text"], tools=ad.TOOLS, finish_tool="finish")
+            r = CL.rehearse(src, c, task, self.client, texts)
+            if r is None:
+                return
+            if r["acts"]:
+                self.given[h, k] = r["given"]
+                return
+            f, m = d / f"{h}_{hashlib.sha1(k.encode()).hexdigest()[:10]}.json", r["meta"]
+            f.write_text(json.dumps({"events": r["events"]}, ensure_ascii=False), encoding="utf-8")
+            self.keep_row({"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"], "path": str(f), "objects": c.get("objection", ""),
+                           "steps": c["used"], "same": c["used"], "ended": c["last_ended"], "calls": m["calls"], "tokens": m["tokens"], "actions": 0, "acted": False,
+                           "heard": True, **label, **({"error": m["error"][:300]} if m.get("error") else {})})
+        with ThreadPoolExecutor(workers) as ex:
+            list(ex.map(one, [k for k in todo if (h, k) not in self.given]))
 
     def raw(self, src, todo: dict, slot: int, workers: int):
         """(key, record) as the runs finish. AppWorld: a process per run, each on an experiment folder of its own."""
@@ -126,7 +152,7 @@ class Forks:
                 finally:
                     slots.put(at)
             state = self.kept.get(k) if src else None  # a run without a part is always brought back by its commands
-            again = CL.Reopen(k, src, state)
+            again = CL.Reopen(k, src, state, self.given.get((h, k), ()))
             with SEATS:
                 r = dataclasses.asdict(C.adapter(self.bench).run_episode(task, again, self.client, split=self.split, run_tag=tag, **({"image": state["image"]} if state else {})))
             return k, {**r, "composer_meta": again.last.meta if again.last else {}}
@@ -144,6 +170,9 @@ class Forks:
                     c = todo.pop(k)
                     self.keep_row({"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"], "path": k, "objects": c.get("objection", ""),
                                    "steps": c["used"], "same": c["used"], "ended": c["last_ended"], "calls": 0, "tokens": 0, "actions": 0, "silent": True, **label})
+            if src is not None and self.bench != "appworld" and all("last_ended" in c for c in todo.values()):
+                self.hear(src, h, todo, label)
+                todo = {k: c for k, c in todo.items() if (h, k) not in self.have}
             if not todo:
                 break
             for k, r in self.raw(src, todo, slot, workers if turn < 2 else 1):  # what the machine could not hold side by side runs alone
@@ -156,7 +185,7 @@ class Forks:
                 n = {x: m.get(x, 0) for x in ("calls", "tokens", "actions")}
                 idle = not err and src is not None and not n["actions"] and not self.handed(r)
                 row = {"code": h, "key": k, "task": c["task"], "kind": c["kind"], "before": c["ok"], "ok": c["ok"] if idle else bool(r["success"]), "path": r["trajectory_path"],
-                       "objects": objections(info), "steps": m.get("steps"), "same": m.get("same"), "ended": m.get("ended"), **n, **label}
+                       "objects": objections(info), "steps": m.get("steps"), "same": m.get("same"), "ended": m.get("ended"), "acted": src is not None and bool(n["actions"] or LOST.search(err) or (not err and self.handed(r))), **n, **label}
                 if LOST.search(err) and src is not None:  # its container was ended for lack of disk space, five times: nothing is known about the part here
                     row |= {"ok": c["ok"], "lost": True}
                 elif err or m.get("error"):
@@ -463,13 +492,22 @@ def testbase(bench):
     print(f"DONE testbase, {len(cs)} runs", flush=True)
 
 
+def ended(path) -> bool:
+    """Had the environment ended the stored run at its last call: the agent handed in, or the time was used up?"""
+    ev = json.loads(Path(path).read_text(encoding="utf-8"))["events"]
+    steps, fin = CL.saved_steps(ev), next((e.get("finish_tool") for e in ev if e["type"] == "task"), None)
+    return bool(steps) and (steps[-1]["tool"] == fin or str(steps[-1]["text"]).startswith("[agent time limit of "))
+
+
 def test(bench):
     os.environ.pop("APPWORLD_TRAIN_CHECKS", None)
     client, d = I.Meter(I.MODEL), WS / bench
     src, rows = CL.source(json.loads((d / "final.json").read_text())["root"]), test_rows(bench)
-    cs = cases_of([("current", r) for r in rows])
-    for f, code in (("test_base.jsonl", None), ("test_part.jsonl", src)):
-        Forks(bench, rows[0]["split"], client, d / f).all(code, cs, {"set": "test"}, 0, 2 * WORKERS)
+    cs = {k: {**c, "last_ended": ended(k), "objection": ""} for k, c in cases_of([("current", r) for r in rows]).items()}
+    part = Forks(bench, rows[0]["split"], client, d / "test_part.jsonl").all(src, cs, {"set": "test"}, 0, 2 * WORKERS)
+    acts = {r["key"] for r in part if CL.acted(r)}  # only for these does it matter whether the environment brings the run back
+    Forks(bench, rows[0]["split"], client, d / "test_base.jsonl").all(None, {k: c for k, c in cs.items() if k in acts}, {"set": "test"}, 0, 2 * WORKERS)
+    print(f"  the part acts at the end of {len(acts)} of {len(cs)} runs", flush=True)
     print(f"DONE test, tokens {client.used}", flush=True)
     report(bench, "test", len(cs))
 
@@ -482,17 +520,17 @@ def report(bench, name, n):
     """One registered comparison: the same runs with and without the part; runs the environment does not bring back count as they were."""
     d = WS / bench
     base, part = ({r["key"]: r for r in I.rows_of(d / f"{name}_{f}.jsonl")} for f in ("base", "part"))
-    if len(part) != n or set(part) != set(base):
+    if len(part) != n or not {k for k, r in part.items() if CL.acted(r) or r.get("lost")} <= set(base):
         print("not complete: no verdict")
         return
-    good = {k: Lab.good(base[k], bench != "terminal_bench2") for k in part}
+    good = {k: k not in base or Lab.good(base[k], bench != "terminal_bench2") for k in part}  # where the part did not act its run stays as stored
     g = gain([{**r, "ok": r["ok"] if good[k] else r["before"]} for k, r in part.items()])
     v, rng = [g["d"][t] for t in sorted(g["d"])], random.Random(0)
     obs = sum(v)
     p = (1 + sum(sum(x if rng.random() < .5 else -x for x in v) >= obs - 1e-9 for _ in range(20000))) / 20001
     bs = sorted(sum(rng.choices(v, k=len(v))) / len(v) for _ in range(5000))
     rs = list(part.values())
-    print(f"{len(rs)} runs of {len(v)} tasks, brought back {sum(good.values())}: {g['before']:.1%} -> {g['after']:.1%}, {obs / len(v):+.1%} (95% {bs[125]:+.1%} to "
+    print(f"{len(rs)} runs of {len(v)} tasks, usable {sum(good.values())}: {g['before']:.1%} -> {g['after']:.1%}, {obs / len(v):+.1%} (95% {bs[125]:+.1%} to "
           f"{bs[4874]:+.1%}), better on {sum(x > 0 for x in v)} tasks, worse on {sum(x < 0 for x in v)}, one-sided p {p:.4f}, threshold {ALPHA}: "
           f"{'pass' if p <= ALPHA else 'no'}; tool calls {sum(r['actions'] for r in rs) / len(rs):.1f}, model calls {sum(r['calls'] for r in rs) / len(rs):.1f}, raised {sum('error' in r for r in rs)}, "
           f"lost by the machine {sum('lost' in r for r in rs)}")

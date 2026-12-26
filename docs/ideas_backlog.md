@@ -2229,3 +2229,40 @@ Mọi số ở trên là phép đo của tôi, không đưa cho agent nào.
 - **Sửa** (`b4_close.dry`, `b4_close.unfit`): chạy khô chương trình ở cuối từng lượt đã lưu. Nếu nó hỏng **trước lệnh gọi đầu tiên** ở hơn nửa số lượt thì trả lại kèm tên lỗi và số dòng, không tính là lần thử. Hỏng sau lệnh gọi đầu tiên thì chỉ thấy được khi dựng lại, nên vẫn tính như cũ.
 - **Áp dụng cho mọi phiên như nhau.** Chạy luật trên các lần đã nộp: phiên 1 lần 1 không bị bắt; phiên 2 lần 1 bị bắt (54/54) và được trả lại lượt thử. Các lượt dựng lại đã xong được giữ.
 - Kiểm thử: `tests/test_b4_close.py`, 21 qua.
+
+### I-82, BƯỚC GHÉP: PIPELINE GIAO RA `MR + công cụ + khâu chốt` (05:5x UTC 2026-12-26)
+45 câu train chưa phiên nào thấy; ba lượt cho mọi bản, ba bản đầu thêm ba lượt; bản cao nhất thắng (luật đã đăng ký, không có người chọn):
+
+| Vòng lặp | Công cụ gốc | + khâu chốt | + công cụ | + công cụ + khâu chốt |
+|---|---|---|---|---|
+| H0 | 16,3 | 20,0 | 33,3 | 37,8 |
+| Pipeline chính (DiffFork) | 24,4 | 28,9 | 42,2 | 44,8 |
+| MR: agent tìm tài liệu + sửa đổi lớn, từ H0 (I-69/I-70) | 28,1 | 35,6 | 43,7 | **49,3** |
+| Vòng hai (I-92) | | | 39,3 | 41,1 |
+
+- **MR thắng dù từng "không đạt"** phép xác nhận riêng ở I-69/I-70 (+4,7 điểm, p = 0,046, ngưỡng 0,0125). Bước ghép vẫn đưa nó vào vì so mọi vòng lặp đã tìm được trên cùng câu.
+- **Vòng hai không vào bản cuối:** ở đây 39,3% (bước chọn I-92 cũng 39,3%), thua hai vòng lặp cũ có cùng công cụ. Vì vậy phép so đã đăng ký của I-92 trên 300 câu không mở.
+- **Công cụ mang sang được:** thêm 17,4 điểm cho H0 và 16,9 điểm cho pipeline chính, nên các phiên I-85 giữ harness nền như đăng ký.
+
+### I-91, BẢN DO BƯỚC GHÉP GIAO RA TRÊN TEST CHÍNH THỨC: 56,0% (06:5x UTC 2026-12-26), CẢ HAI PHÉP SO ĐẠT
+100 câu × 3 lượt, đóng băng trước khi chạy, phân tích một lần, đảo dấu theo câu, một phía, Holm ở mức 0,025:
+
+| So sánh | Chênh lệch (95%) | Câu tốt lên / kém đi | p | Ngưỡng | |
+|---|---|---|---|---|---|
+| Bản ghép (56,0) so với H0 (23,0) | **+33,0 (+25,7 đến +40,3)** | 52 / 1 | < 0,0001 | 0,0125 | đạt |
+| Bản ghép (56,0) so với pipeline chính + công cụ I-76 + khâu chốt của I-80 (41,0) | +15,0 (+8,0 đến +22,3) | 33 / 11 | < 0,0001 | 0,025 | đạt |
+
+- **Kiểm tra:** 300 lượt, 0 lỗi; số lần gọi công cụ trung vị 17, cao nhất 22 (giới hạn 25). Không có khâu chốt: 53 / 48 / 48 (trung bình 49,7); khâu chốt thêm 6,3 điểm.
+- **Phần nào do pipeline tự làm:** cả ba phần (vòng lặp, công cụ, khâu chốt) đều do agent của pipeline viết từ H0, và lần này **cách ghép cũng do pipeline chọn**, trên câu train, không dùng test.
+- **Phần nào không phải:** việc mở quyền sửa công cụ/chỉ mục và mở phòng cho khâu chốt là do tôi. B1–B3 không có quyền này; I-89b đo B1 có cùng quyền.
+- **Số phiên bản đã đo trên 100 câu này:** 12 bản ở I-80/I-91, MR (34,3 và 37,7), bản ghép, cùng các bản ở bảng chính. Bản ghép không được chọn bằng test nên con số của nó không bị chọn lệch lên; phép xác nhận trên 300 câu chưa dùng vẫn chạy như đăng ký.
+- **Dự đoán đã ghi của Gemini** (48–52%, điểm giữa 50,0): thấp hơn kết quả.
+- Kết quả này không quay lại bước nào.
+
+### I-83 TB2: NGHE TRƯỚC, DỰNG SAU (06:5x UTC 2026-12-26, giữa phòng; không đổi cách chấm)
+- **Chuyện gì xảy ra:** từ 03:00 tới 06:45, bộ canh đĩa phải dừng 205 container vì hết chỗ, các lượt đó chạy lại. Trong 7 lần thử đã xong và không hỏng khi chạy khô, 5 lần chỉ hỏi mô hình rồi thôi: không gọi công cụ ở lượt nào, vẫn dựng đủ 54 container.
+- **Sửa** (`b4_close.rehearse`, `Forks.hear`): chương trình chạy trước với mô hình thật nhưng không có container, tới lệnh gọi công cụ đầu tiên. Lượt không hành động giữ kết quả đã lưu. Lượt hành động mới dựng container, và nhận lại đúng các câu trả lời đã có, nên quyết định không đổi giữa hai lần.
+- **Đối chiếu trên 416 lượt đã dựng thật:** khớp 416/416 về việc có hành động hay không và số lần gọi mô hình.
+- **Lần thử không hành động ở lượt nào thì không tính** (mở rộng luật cũ, vốn chỉ áp dụng khi cũng không hỏi mô hình). Agent vẫn được xem mô hình đã trả lời gì. Tối đa bằng số lần thử của phiên, sau đó vẫn tính. Áp dụng cho mọi phiên, kể cả các lần đã qua; bước chọn vẫn trên task chưa phiên nào thấy.
+- Kiểm thử: `tests/test_b4_close.py`, 24 qua.
+- **Bước test của TB2 theo cùng cách** (trước khi có bản thắng nào): nghe mọi lượt test đã lưu, chỉ dựng lại (có và không có khâu cuối) những lượt mà khâu cuối hành động. Lượt không hành động giữ điểm đã lưu, nên phép so đã đăng ký không đổi. Cờ "lượt đã kết thúc" suy từ lượt đã lưu, khớp 168/168 lượt train và 90/94 lượt test đã dựng. Chạy lại báo cáo AppWorld bằng mã mới cho đúng kết quả cũ (83,8 → 83,8).

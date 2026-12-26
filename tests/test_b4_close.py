@@ -150,7 +150,7 @@ def test_session_counts_trials_and_shows_cases(tmp_path):
         def chat(self, msgs, **k):
             t = next(turns)
             return NS(content="ok", tool_calls=[{"id": "1", "function": {"name": t[0], "arguments": json.dumps(t[1])}}] if t else None)
-    row = {"key": "k", "kind": "failed", "ok": True, "path": r.trajectory_path, "calls": 0, "actions": 0, "tokens": 0}
+    row = {"key": "k", "kind": "failed", "ok": True, "path": r.trajectory_path, "calls": 0, "actions": 1, "tokens": 0}
     ctx = {"tools": "", "guidance": "", "losses": CL.losses({"k": {**case, "used": 3, "ended": True}}, 5), "max_literal": 1, "imports": "json", "n_fit": 1, "extra": ""}
     done = CL.session(Client(), "toy", ctx, 1, lambda c, i: ([row], CL.estimate([row], {"failed": 1, "kept": 0})), {"k": case}, lambda c: CL.check(c, {"json"}), tmp_path / "s.json")
     said = [m["content"] for m in json.loads((tmp_path / "s.json").read_text())["msgs"] if m["role"] == "tool"]
@@ -371,7 +371,7 @@ def test_a_part_that_does_nothing_is_no_trial(tmp_path):
     log.write_text(json.dumps({"msgs": [{"role": "user", "content": "p"}], "done": [{"i": 1, "name": "x", "idea": "y", "code": codes[0], "stats": {}}], "shown": {}, "over": False}))
     Client.n = 1
     done = go(log)
-    assert [(t["i"], bool(t.get("void"))) for t in done] == [(1, True), (2, False)]
+    assert [(t["i"], bool(t["stats"]["acted"])) for t in done] == [(1, False), (2, True)]
 
 
 def test_a_part_that_fails_before_its_first_call_is_no_trial(tmp_path):
@@ -387,3 +387,115 @@ def test_a_part_that_fails_before_its_first_call_is_no_trial(tmp_path):
     assert not q("act('go')\n    json.dumps(task)")  # what comes after the first call can only be seen by bringing the runs back
     assert not q("try:\n        act('go')\n    except:\n        json.dumps(task)")
     assert "no tool call and no model call" in q("if left < 2: json.dumps(task)")
+
+
+def _reply(text, calls=None):
+    return NS(content=text, tool_calls=calls, prompt_tokens=3, completion_tokens=1, cost=0.0, tag="")
+
+
+def test_a_part_is_heard_without_an_environment_up_to_its_first_tool_call(tmp_path):
+    from benchmarks.common import Recorder
+    ev = [{"type": "task", "instruction": "do it", "max_steps": 9}, {"type": "step", "tool": "go", "args": {}, "observation": "ok"}]
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps({"events": ev}), encoding="utf-8")
+    c = {"path": str(p), "task_text": "do it", "last_ended": True, "left": 7}
+    task = NS(benchmark="toy", instruction="do it", tools=[], finish_tool="finish", max_steps=9)
+    head = "def close(task, steps, act, chat, chat_many, tools, left):\n    "
+    asked = []
+
+    class Llm:
+        def chat(self, m, **k):
+            asked.append(m[-1]["content"])
+            return _reply(f"answer {len(asked)}")
+    hear = lambda body, **k: CL.rehearse(head + body, c, task, Llm(), **k)
+    r = hear("chat('a')\n    chat_many(['b'])\n    raise ValueError('x')")
+    assert not r["acts"] and r["meta"]["calls"] == 2 and r["meta"]["actions"] == 0 and "ValueError: x" in r["meta"]["error"]
+    assert [e["content"] for e in r["events"] if e["type"] == "llm"] == ["answer 1", "answer 2"] and all(e.get("check") == "closing_part" for e in r["events"] if e["type"] == "llm")
+    assert hear("if steps[0]['text'] == 'other' and not steps[0]['ended']: act('go')", texts=[("other", False)])["acts"]
+    assert not hear("if steps[0]['text'] == 'other' or not steps[0]['ended']: act('go')")["acts"]
+    assert not CL.rehearse(head + "act('go')", {**c, "left": 0}, task, Llm())["acts"]  # no steps are left: the call never reaches an environment
+    assert hear("try:\n        act('go')\n    except:\n        chat('z')")["acts"] and "z" not in asked
+
+    # brought back, it hears the same first and the model only after that
+    asked.clear()
+    src = head + "a = chat('q1').content\n    b = chat_many(['q2', 'q3'])[1].content\n    act('go', {'x': a + b})\n    act('go', {'x': chat('q4').content})"
+    r = CL.rehearse(src, c, task, Llm())
+    assert r["acts"] and asked == ["q1", "q2", "q3"] and [type(g) for g in r["given"]] == [dict, list]
+    made = []
+
+    class Env:
+        def step(self, tool, args):
+            made.append(args["x"])
+            return NS(observation="ok", done=False)
+    rec, first = Recorder("toy", "t", "r"), r["given"][0]["content"] + r["given"][1][1]["content"]
+    n = CL.apply(src, task, [], Env(), Llm(), rec, 7, json.loads(json.dumps(r["given"])))
+    assert asked == ["q1", "q2", "q3", "q4"] and made == [first, "answer 4"] and n["calls"] == 4 and n["tokens"] == 16 and n["actions"] == 2
+    assert sum(e["type"] == "llm" for e in rec.events) == 4
+
+    class LLMError(Exception):
+        pass
+
+    class Down:
+        def chat(self, *a, **k):
+            raise LLMError("gateway")
+    assert CL.rehearse(head + "chat('a')", c, task, Down()) is None
+
+
+def test_runs_at_whose_end_the_part_only_asks_the_model_are_not_brought_back(tmp_path, monkeypatch):
+    import i83_run as R
+    monkeypatch.setattr(R, "WS", tmp_path)
+    monkeypatch.setattr(R.C, "adapter", lambda b: NS(TOOLS=[]))
+    cases = {}
+    for i in range(4):
+        p = tmp_path / f"r{i}.json"
+        p.write_text(json.dumps({"events": [{"type": "task", "instruction": f"q{i}", "max_steps": 9}, {"type": "step", "tool": "go", "args": {}, "observation": "ok"}]}))
+        cases[str(p)] = {"path": str(p), "task_text": f"q{i}", "task": f"t{i}", "kind": "failed", "ok": False, "used": 1, "left": 8, "last_ended": True, "objection": "o"}
+
+    class Llm:
+        def chat(self, m, **k):
+            return _reply("act" if m[-1]["content"] in ("q1", "q2") else "leave it")
+    f = R.Forks("toy", "train", Llm(), tmp_path / "toy" / "trials.jsonl")
+    brought = []
+
+    def raw(src, todo, slot, workers):
+        for k in todo:
+            brought.append((k, f.given[R.hashlib.sha256(src.encode()).hexdigest()[:12], k]))
+            traj = tmp_path / "out.json"
+            traj.write_text(json.dumps({"events": []}))
+            yield k, {"success": True, "trajectory_path": str(traj), "composer_meta": {"closing": {"calls": 1, "tokens": 4, "actions": 1, "steps": 1, "same": 1, "ended": True}}}
+    f.raw = raw
+    src = "def close(task, steps, act, chat, chat_many, tools, left):\n    if chat(task).content == 'act': act('go')\n"
+    rows = f.all(src, cases, {"set": "fit"})
+    assert len(brought) == 2 and all(g[0]["content"] == "act" for _, g in brought)
+    assert [(r["acted"], r["ok"], r["calls"]) for r in rows] == [(False, False, 1), (True, True, 1), (True, True, 1), (False, False, 1)]
+    s = CL.estimate(rows, {"failed": 1, "kept": 0})
+    assert s["acted"] == .5 and s["failed"] == .5
+    assert "leave it" in CL.show({**cases[rows[0]["key"]], "objects": ""}, rows[0])
+    assert len(R.Forks("toy", "train", Llm(), tmp_path / "toy" / "trials.jsonl").all(src, cases, {"set": "fit"})) == 4 and len(brought) == 2
+
+
+def test_parts_that_act_nowhere_do_not_use_up_the_trials(tmp_path):
+    ev = [{"type": "task", "instruction": "do it", "max_steps": 9}, {"type": "step", "tool": "go", "args": {}, "observation": "ok"}]
+    p = tmp_path / "r.json"
+    p.write_text(json.dumps({"events": ev}), encoding="utf-8")
+    c = {"path": str(p), "task_text": "do it", "last_ended": True, "left": 7, "kind": "failed", "ok": False, "objects": ""}
+    ctx = {"tools": "", "guidance": "", "losses": "", "max_literal": 1, "imports": "", "n_fit": 1, "extra": ""}
+    told = []
+
+    class Client:
+        n = 0
+
+        def chat(self, msgs, **k):
+            told.append(msgs[-1]["content"])
+            self.n += 1
+            return NS(content="", tool_calls=[{"id": str(self.n), "function": {"name": "run_trial", "arguments": json.dumps({"name": "x", "idea": "y", "code": f"c{self.n}"})}}])
+
+    def go(acts, name):
+        def run(code, i):
+            row = {"key": "k", "kind": "failed", "ok": False, "calls": 1, "actions": int(acts(i)), "tokens": 0, "path": str(p)}
+            return [row], CL.estimate([row], {"failed": 1, "kept": 0})
+        told.clear()
+        return CL.session(Client(), "toy", ctx, 2, run, {"k": c}, lambda s: "", tmp_path / name)
+    done = go(lambda i: i > 1, "a.json")
+    assert [t["stats"]["acted"] for t in done] == [0, 1, 1] and "does not count as a trial" in told[1] and "(2 trials left)" in told[1] and "(1 trials left)" in told[2]
+    assert len(go(lambda i: False, "b.json")) == 4  # not without end: as often as there are trials, then they count
