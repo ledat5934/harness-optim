@@ -82,8 +82,8 @@ def ceiling(bench):
 def wall(bench):
     from baselines.b4_oracle import bcp_refs
     got, ad = stored(), C.adapter(bench)
-    refs, H, find = bcp_refs(got), hard(got), ad.searcher().search
-    rank = lambda q, ev: next((i for i, h in enumerate(find(str(q)[:4000], DEPTH), 1) if h[0] in ev), None)
+    refs, H, find = bcp_refs(got), hard(got), ad.searcher()._s.search  # the ids alone: the texts of a thousand documents per query take minutes
+    rank = lambda q, ev: next((i for i, h in enumerate(find(str(q)[:4000], DEPTH), 1) if h.docid in ev), None)
     best = {}
     for t, v in got.items():
         qs = {str((e.get("args") or {}).get("query") or "") for r in v for e in json.loads(Path(r["trajectory_path"]).read_text())["events"]

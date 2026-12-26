@@ -2455,3 +2455,20 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 - **Điều đã biết và phải nói:** ý tưởng này đến từ số tổng trên 45 câu train chưa thấy, không từ câu test. 250 câu của I-85 từ nay là câu train; không báo cáo điểm nào của I-102 trên chúng như một kết quả. Bộ 300 câu đã dùng một lần cho phép xác nhận khâu chốt I-77, chưa bản nào của hướng agent tìm kiếm chạy qua.
 - **Thứ tự dùng hạn mức:** chọn và xác nhận I-85, lần lặp đầu của B1, rồi I-102 cùng hai lần lặp còn lại của B1 (phần lớn sau khi hạn mức được làm mới 01/01 22:50 UTC).
 
+### I-85, phòng thí nghiệm XONG (21:47 UTC 2026-12-26) và phần còn lại của I-101
+**Phòng** (35 câu, 2 lượt mỗi câu cho hai bản đầu của mỗi phiên): 58 chương trình đã đo. Bản tốt nhất của từng phiên:
+
+| Phiên | Người thiết kế | Bản tốt nhất |
+|---|---|---|
+| 7 / 8 / 9 | mô hình mạnh | 91,4 / 90,0 / 87,1% (trung bình 89,5%) |
+| 2 / 3 / 5 / 6 | mô hình nhỏ, cùng harness H0 | 38,6 / 24,3 / 35,7 / 17,1% (trung bình 28,9%) |
+
+- Luật đã đăng ký (chênh từ 8 điểm): **chênh 60,6 điểm, đạt.** Người thiết kế mạnh là điều kiện quyết định của phòng này. Phòng vòng lặp với người thiết kế mạnh được phép mở, nhưng xếp sau I-102.
+- Ba bản của phiên 7, 8, 9 vào bước chọn (45 câu chưa thấy, cả trong H0 lẫn trong bản ghép); bước chọn bắt đầu 21:48 UTC.
+
+**Chương trình đầu của mỗi phiên trên 45 câu chưa thấy** (2 lượt): phiên 7 68,9%, phiên 8 66,7%, phiên 9 45,6%; trung bình 60,4%.
+**Đối chiếu với ba bản viết một lần không thấy dữ liệu** (69,6%): bản viết một lần **hơn** 9,3 điểm (95% +4,4 đến +14,1). Cách đọc đã đăng ký là "thấp hơn từ 8 điểm thì xem dữ liệu có ích"; kết quả ngược chiều, nên **xem dữ liệu không giúp chương trình đầu tiên tốt hơn.** Chênh lệch đến từ phiên 9 (chương trình đầu rất đơn giản); chỉ tính phiên 7 và 8 thì chênh 1,9 điểm (95% −2,4 đến +6,1). Nhận xét chỉ tính hai phiên này là sau khi thấy số. Câu hỏi còn lại, các lượt thử sau có giúp gì không, do bước chọn trả lời.
+
+**I-100 AppWorld:** ứng viên thứ tư tụt từ 71,4% (một lượt) xuống 60,7% sau 3 lượt (84 lượt chạy); thứ hai 66,1% và thứ năm 66,1% sau 2 lượt. H0 58,3%.
+**I-102, phép thử `wall`:** lần chạy đầu bị chính giới hạn 25 phút của tôi cắt trước khi in kết quả; đang chạy lại, chỉ đổi cách đọc để không nạp toàn văn tài liệu.
+
