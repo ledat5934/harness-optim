@@ -5,6 +5,8 @@
   python scripts/i101_run.py blind BENCH     the control "written without data": the same designer gets the words of session 9 on what may be written and nothing
                                              of the laboratory (no question, no run, no figure); three programs, the same 45 questions
   python scripts/i101_run.py test BENCH      session 7's first program on the official test questions, if it beat the merged harness on the 45
+  python scripts/i101_run.py versus BENCH    what I-85 delivers next to the three repeats of B1 with the same rights and the same designer, on the official test
+                                             questions, side by side; waits for all of them, one verdict when every run is there
 Nothing measured here goes back to a session, and no version is chosen, changed or stopped by the test. Task ids and texts are never printed.
 """
 from __future__ import annotations
@@ -24,6 +26,7 @@ import i91_test as N  # noqa: E402
 S, U, C, I, Z = X.S, X.U, X.C, X.I, N.Z
 WS = Path(os.environ.get("I101_WS", C.ROOT / "results" / "i101"))
 LAB, ROLLS, TEST_ROLLS, EARLY, DRAFTS = X.WS, 2, Z.ROLLS, "first_s7", 3
+B1K = ("", "s1", "s2")  # the folders of the repeats: b1k, b1ks1, b1ks2
 
 
 def firsts(bench) -> dict:
@@ -148,9 +151,40 @@ def analyse(bench):
     print("DONE test", flush=True)
 
 
+def rivals(bench) -> dict:
+    """name -> root: the harness I-85 delivers and the final harness of every repeat of B1; empty while one of them is missing"""
+    f = [LAB / bench / "final.json"] + [C.RUNS / (f"b1k{s}") / bench / "final.json" for s in B1K]
+    if not all(x.exists() for x in f):
+        return {}
+    return {"lab": Path(json.loads(f[0].read_text())["root"])} | {f"b1{s}": Path(json.loads(x.read_text())["final_root"]) for s, x in zip(B1K, f[1:])}
+
+
+def pooled(v, arms, ids) -> dict:
+    """question -> the verdicts of these arms together: all repeats count the same"""
+    return {t: [x for a in arms for x in v[a][t]] for t in ids}
+
+
+def versus(bench):
+    C.use_protocol(C.MEDIUM)
+    split, qs = Z.test_ids(bench)
+    arms, out = rivals(bench), WS / bench / "versus.jsonl"
+    if not arms:
+        return print("not yet: the delivered harness or a repeat of B1 is missing", flush=True)
+    X.seek_rolls(bench, split, qs, arms, range(TEST_ROLLS), out, "i101v", I.Meter(I.MODEL))
+    v, b1 = X.verdicts(out), [a for a in arms if a != "lab"]
+    if any(len(v[a].get(t, [])) != TEST_ROLLS for a in arms for t in qs):
+        return print("not complete: no verdict", flush=True)
+    for a in arms:
+        s = X.spent(X.of(out, a))
+        print(f"  {a}: {U.solved(v[a]):.1%}; per run {s['calls']:.0f} model calls, {s['tokens']:.0f} tokens, {s['actions']:.0f} tool calls", flush=True)
+    m, lo, hi, p, w, l = Z.compare(v["lab"], pooled(v, b1, qs), qs)
+    print(f"lab - mean of the {len(b1)} repeats of B1: {m:+.1%} (95% {lo:+.1%} to {hi:+.1%}), better on {w}, worse on {l}, one-sided p {p:.4f}: "
+          f"{'pass' if p <= Z.ALPHA else 'no: the gain comes from the right and the designer'}\nDONE versus", flush=True)
+
+
 if __name__ == "__main__":
     cmd, bench = sys.argv[1:3]
     (WS / bench).mkdir(parents=True, exist_ok=True)
-    {"unseen": unseen, "blind": blind, "test": test, "analyse": analyse}[cmd](bench)
+    {"unseen": unseen, "blind": blind, "test": test, "analyse": analyse, "versus": versus}[cmd](bench)
     sys.stdout.flush()
     os._exit(0)  # the module processes end with this one

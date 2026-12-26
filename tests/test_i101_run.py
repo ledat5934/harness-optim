@@ -40,3 +40,16 @@ def test_a_refusal_is_sent_back_and_the_last_one_counts():
     assert len(asked) == 2 and "too slow" in asked[1][-1]
     asked.clear()
     assert draft(W(), "P", lambda c: "no") == ("v4\n", "no") and len(asked) == 4
+
+
+def test_the_repeats_of_b1_count_the_same_and_none_may_be_missing(tmp_path):
+    ns = {"json": json, "Path": Path, "LAB": tmp_path / "lab", "C": SimpleNamespace(RUNS=tmp_path / "runs"), "B1K": ("", "s1", "s2")}
+    exec(SRC[SRC.index("def rivals"):SRC.index("def versus")], ns)
+    files = [tmp_path / "lab/b/final.json"] + [tmp_path / f"runs/b1k{s}/b/final.json" for s in ns["B1K"]]
+    for i, f in enumerate(files):
+        assert ns["rivals"]("b") == {}
+        f.parent.mkdir(parents=True)
+        f.write_text(json.dumps({"root": "/lab"} if i == 0 else {"final_root": f"/b1/{i}"}))
+    assert ns["rivals"]("b") == {"lab": Path("/lab"), "b1": Path("/b1/1"), "b1s1": Path("/b1/2"), "b1s2": Path("/b1/3")}
+    v = {"b1": {"q": [True, True]}, "b1s1": {"q": [False, False]}, "lab": {"q": [True]}}
+    assert ns["pooled"](v, ["b1", "b1s1"], ["q"]) == {"q": [True, True, False, False]}

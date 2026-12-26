@@ -2394,3 +2394,8 @@ Các bản đã đo trên cùng 100 câu này, kể hết: H0; H0+công cụ I-7
 
 **Ghi nhanh (14:40 UTC 2026-12-26).** Phiên 8, độc lập với phiên 7, có chương trình đầu tiên cũng đạt 29/35 = 82,9% trên câu của phòng. Vậy mức này không phải do may mắn của một phiên. Bản đó sẽ đo trên 45 câu chưa thấy cùng bản đầu của phiên 9 (`unseen`). Còn 250 câu train của BrowseComp-Plus chưa dùng ở bất kỳ bước nào, đủ cho một vòng phòng thí nghiệm mới mà không đụng tới 300 câu xác nhận.
 **Nhật ký cũ** của các thí nghiệm đã xong (b4mix, I-67, I-68) trên BrowseComp-Plus đã được nén không mất dữ liệu (19.404 tệp còn 164 MB, đối chiếu từng tệp trước khi bỏ bản gốc); cách khôi phục nằm trong `results/trajectories/browsecomp_plus_old.RESTORE.txt`.
+
+**Ghi nhanh (16:55 UTC 2026-12-26).**
+- **Phép so với B1 đã có mã** (`scripts/i101_run.py versus`, viết trước khi có lần lặp B1 nào): bản I-85 giao ra và bản cuối của ba lần lặp B1 chạy cạnh nhau, 100 câu test × 3 lượt mỗi bản; ba lần lặp được tính ngang nhau; thiếu bất kỳ bản nào thì không chạy, thiếu bất kỳ lượt nào thì không in kết quả.
+- **Đối chứng `blind`** bị máy dừng lúc 16:33 vì hết bộ nhớ, khi đã có hai bản nháp và chưa có lượt đo nào. Hai bản nháp được giữ; hàng đợi chạy tiếp bản thứ ba. Các kịch bản của công cụ tìm kiếm nay cho Java trả lại bộ nhớ khi rảnh; cách đo không đổi.
+- **Phòng I-85**, trên 35 câu của phòng: phiên 7 (5 lượt thử) 82,9 / 74,3 / 85,7 / 91,4 / 80,0%; phiên 8 (3 lượt) 82,9 / 82,9 / 80,0%; phiên 9 (3 lượt; phiên này không được thấy công cụ I-76) 48,6 / 77,1 / 85,7%. Đây là số trên câu dùng để tìm, một lượt mỗi câu; chưa kết luận được gì trước bước chọn trên 45 câu chưa thấy.
