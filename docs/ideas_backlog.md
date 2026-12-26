@@ -2145,3 +2145,16 @@ giờ đúng); máy đo vẫn phát lại 100 lượt cho mỗi bản, trả v�
 - bản chỉ hành động ở một số lượt thì chỉ phát lại các lượt đó, các lượt khác giữ kết quả đã lưu (nhanh hơn, không đổi số đo).
 
 Kiểm tra trên 798 lượt đã phát lại của các bản đã thử: chạy khô và phát lại đồng ý ở 798/798 lượt (417 lượt không làm gì, 381 lượt có). Đây là luật đo, không gợi ý cho agent cơ chế nào. Áp dụng như nhau cho Terminal-Bench 2.
+
+**I-97, nháp nhiều phương án rồi mới ghi (AppWorld, Terminal-Bench 2): KHÔNG MỞ (01:0x UTC 2026-12-26, `scripts/i97_room.py`, lượt train và val đã lưu, không gọi mô hình).** Câu hỏi: cùng một task có lượt đúng có lượt sai, vậy nếu pipeline được quyền cho harness nháp ba lần, so với nhau, rồi mới thay đổi môi trường thì còn bao nhiêu chỗ? Dùng ba lượt độc lập của cùng harness thay cho ba bản nháp:
+| | Số task | Một lượt | Đa số trong 3 lượt | Có ít nhất 1 trong 3 lượt đúng |
+|---|---|---|---|---|
+| AppWorld train, H0 | 50 | 76,7% | 82,0% | 92,0% |
+| AppWorld val, H0 | 30 | 70,0% | 73,3% | 83,3% |
+| AppWorld val, pipeline chính | 30 | 88,9% | 90,0% | 96,7% |
+| TB2 train, pipeline chính | 19 | 49,1% | 47,4% | 52,6% |
+| TB2 val, pipeline chính | 10 | 50,0% | 60,0% | 60,0% |
+
+Với harness pipeline chính, đa số chỉ hơn khoảng 1 điểm trên AppWorld; trên TB2 phần lớn task hoặc luôn đúng hoặc luôn sai (9 và 9 trong 19 task train), nên thử lại cùng một cách không giúp được. Muốn tăng nhiều hơn phải có bước chọn biết lượt nào đúng, và I-78, I-95 không tìm thấy dấu hiệu nào như vậy. Số TB2 ít task nên chỉ là gợi ý.
+
+**I-92, nhiễu của một lần thử (01:0x UTC 2026-12-26, trước bước chọn, 36 lần thử đủ 35 câu).** Trung bình các bản 35,3% (thấp hơn mức nền 40,0%), độ lệch giữa các bản 8,4 điểm. Nhiễu do chạy lại cùng câu, tính từ 3 lượt của mức nền, chỉ khoảng 4 điểm, nên khoảng 3/4 khác biệt giữa các bản là thật **trên 35 câu này**; bản 57,1% kéo về trung bình còn khoảng 52%. Điều chưa biết là nó có đúng trên câu khác không; bước chọn trên 45 câu chưa thấy sẽ trả lời. Đa số bản viết lại kém hơn điểm xuất phát, nên phải giữ điểm xuất phát làm một ứng viên (đã có trong luật).
