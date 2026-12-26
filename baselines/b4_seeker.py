@@ -640,6 +640,24 @@ SHOWS = 5
 PUSHED = "- After every trial you also get, without asking, how it compares question by question with the runs without your module, and some of its wrong runs.\n"
 
 
+def context(ctx, max_steps=25) -> dict:
+    """What `interface` needs, from the same facts as the interface of I-89."""
+    return {k: ctx[k] for k in ("tools", "n_docs", "n_chars", "max_literal", "imports", "n_fit")} | {
+        "start": "", "max_steps": max_steps, "base_line": "", "brief": "", "last_step": ""}
+
+
+def fields() -> dict:
+    return dict(shows=SHOWS, calls=CALLS, run_calls=RUN_CALLS, code_calls=CODE_CALLS, base=BASE, read=T.READ, show=T.SHOW, call_s=CALL_S,
+                prepare_min=PREPARE_S // 60, code_min=CODE_S // 60, max_chars=MAX_CHARS, index_n=T.INDEX_N // 10 ** 6, index_mb=T.INDEX_MB, index_min=T.INDEX_S // 60)
+
+
+def interface(ctx) -> str:
+    """What may be written, without the laboratory: the same words for a baseline that gets the same right."""
+    t = PROMPT.format(**ctx, trials=0, codes=0, pushed="", **fields())
+    start, what = t.index("The original `search` is this module:"), t.index("## What you write")
+    return t[start:t.index("## The agent's runs so far")] + t[what + len("## What you write\n"):t.index("## Your laboratory")]
+
+
 def tools():
     from baselines.b4_bigmove import _tool
     s = {"type": "string"}
@@ -700,9 +718,7 @@ def session(client, bench: str, ctx: dict, trials: int, codes: int, run, rows_of
     """run(code, i) -> (rows, stats), or Dead: sent back; rows_of(i, code) -> rows of trial i (0: the harness as it was). Resumable from `log`.
     push: wrong runs of each kind that are shown after every trial without being asked for; enough(done): the session ends before its last trial.
     Returns the trials."""
-    msgs = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, codes=codes, shows=SHOWS, pushed=PUSHED if push else "", calls=CALLS, run_calls=RUN_CALLS, code_calls=CODE_CALLS, base=BASE, read=T.READ,
-                                                     show=T.SHOW, call_s=CALL_S, prepare_min=PREPARE_S // 60, code_min=CODE_S // 60, max_chars=MAX_CHARS,
-                                                     index_n=T.INDEX_N // 10 ** 6, index_mb=T.INDEX_MB, index_min=T.INDEX_S // 60)}]
+    msgs = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, codes=codes, pushed=PUSHED if push else "", **fields())}]
     done, used, shown = [], 0, {}
     if log.exists():
         old = json.loads(log.read_text(encoding="utf-8"))

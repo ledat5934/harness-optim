@@ -77,3 +77,35 @@ def test_draws_are_spread_evenly_over_the_questions():
                 got[t].append(d)
     assert set(got) == set(ids) and all(len(set(x)) == 2 for x in got.values())
     assert len({frozenset(x) for x in got.values()}) == 6 and plan == ns["assign"](ids, draws)
+
+
+def test_the_right_to_a_tool_that_calls_the_model(monkeypatch, tmp_path):
+    from baselines import b1_freeform as B
+    from baselines import b4_seeker as S
+    monkeypatch.setenv("B1_TOOL", "2")
+    monkeypatch.setenv("B1_DESIGNER", "big:high")
+    B = importlib.reload(B)
+    monkeypatch.setattr(B, "tool_context", lambda: X.ctx(dict(CTX), "x"))
+    try:
+        t = B.tool_section()
+        lab = S.PROMPT.format(**S.context(B.tool_context()), trials=7, codes=9, pushed="", **S.fields())
+        assert "chat_many(batch" in t and "`search_agent.py`" in t and "corpus.index(items)" in t and "laboratory" not in t.lower() and "SECRET" not in t
+        first, second = S.interface(S.context(B.tool_context())).split("A Python module with")
+        assert first.strip() in lab and ("A Python module with" + second).strip() in lab
+        assert B.TAG == "b1k" and B.ALLOWED_TOOL.match("search_agent.py") and not B.ALLOWED_TOOL.match("search_tool.py")
+        lived = []
+        monkeypatch.setattr(S, "live", lived.append)
+        (tmp_path / S.FILE).write_text("def search(query):\n    return []\n")
+        assert "must take" in B.tool_gate(tmp_path) and not lived
+        (tmp_path / S.FILE).write_text(S.BASE)
+        assert B.tool_gate(tmp_path) == "" and lived == [S.BASE]
+        import llm
+        seen = []
+        monkeypatch.setattr(llm.LLM, "__init__", lambda self, **k: seen.append(k))
+        monkeypatch.setattr(llm.LLM, "chat", lambda self, m, *a, **k: seen.append(k))
+        B.designer().chat([], tag="x")
+        assert seen == [{"model": "big", "timeout": 900}, {"tag": "x", "reasoning": {"effort": "high"}}]
+    finally:
+        monkeypatch.delenv("B1_TOOL")
+        monkeypatch.delenv("B1_DESIGNER")
+        importlib.reload(B)

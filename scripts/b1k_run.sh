@@ -1,0 +1,7 @@
+#!/bin/bash
+# B1 with the right to write a search tool that calls the model (the interface and the limits of I-85) and the designer of I-101, from H0, on train and val only.
+# usage: b1k_run.sh [SEED]; writes results/medium_luna6low/runs/b1k[s<SEED>]/browsecomp_plus. No test run.
+cd "$(dirname "$0")/.."
+set -a; . ./.env; set +a
+export RESULTS_SUFFIX=luna6low B1_TOOL=2 B1_DESIGNER=${B1_DESIGNER:-cx/gpt-6.2-sol:xhigh} BCP_JVM_HEAP=3g B1_SEED=${1:-0} LLM_TIMEOUT=600 LLM_CONCURRENCY=${LLM_CONCURRENCY:-20} PYTHONPATH=$PWD PYTHONUNBUFFERED=1
+exec /root/bcp-venv/bin/python -W ignore scripts/run_baselines.py --protocol medium --bench browsecomp_plus --method b1

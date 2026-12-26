@@ -2345,3 +2345,10 @@ Bản thắng `s1t5`, trung bình +0,7 điểm: trên H0 44,4 → 45,8%, trên h
 **Hai benchmark còn lại:** Gemini đề nghị cho người thiết kế mạnh viết cả vòng lặp (`solve`), xem cặp lượt đúng/lượt trượt của cùng một bài, phép thử rẻ nhất là bản đầu tiên của 3 phiên. I-100 (nghiên cứu tài liệu + sửa đổi lớn trên TB2) chạy trước với cùng người thiết kế.
 
 **Vận hành.** Dựng chỉ mục trong cùng tiến trình với các lượt chạy mất 12–20 phút và có khoá chung bắt mọi phiên chờ. Đã sửa: khoá riêng cho từng chương trình, lấy tài liệu theo lô, dựng trong tiến trình riêng. Nội dung chương trình nhận được không đổi.
+
+### I-101: B1 với cùng quyền và cùng người thiết kế, ĐĂNG KÝ (13:39 UTC 2026-12-26, chưa chạy lượt nào; `scripts/b1k_run.sh`)
+**Thay cho I-89b** (B1 chỉ được viết công cụ không gọi mô hình, người thiết kế là model nhỏ; chưa chạy lượt nào), vì pipeline giờ giao ra một thứ khác.
+- B1 giữ nguyên thuật toán (20 vòng, mỗi vòng một ứng viên, 2 lượt trên tập val, xuất phát từ H0). Được thêm: file `search_agent.py` với đúng chữ mô tả giao diện và đúng giới hạn của phòng I-85; hai lời gọi của người đề xuất dùng `gpt-6.2-sol` mức `xhigh`. Model làm bài vẫn là `gpt-6-luna-low`.
+- Ba lần lặp, chạy sau bước chọn của I-85. Không lần nào bị bỏ khỏi báo cáo.
+- **Phép so:** bản do I-85 giao ra so với trung bình ba lần lặp của B1, trên 100 câu test × 3 lượt, một phía 0,025. Đọc một lần khi đủ cả ba.
+- Nếu B1 bằng hoặc hơn thì phải kết luận: phần tăng đến từ quyền mới và người thiết kế mạnh, không phải từ cách tìm của pipeline.

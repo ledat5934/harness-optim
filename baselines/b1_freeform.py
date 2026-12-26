@@ -32,9 +32,12 @@ TASK_CHARS = 1500  # task instruction shown at the top of each trajectory (the r
 
 import os as _os
 SEED = int(_os.environ.get("B1_SEED", "0"))  # independent repeat: only changes output names
-TOOL = _os.environ.get("B1_TOOL") == "1"  # B1 may also write the search tool, with the interface and limits of I-89 (baselines/b4_index.py)
+TOOL = _os.environ.get("B1_TOOL") in ("1", "2")  # B1 may also write the search tool, with the interface and limits of I-89 (baselines/b4_index.py)
+SEEK = _os.environ.get("B1_TOOL") == "2"  # ... or, instead, a search tool that calls the model, with the interface and limits of I-85 (baselines/b4_seeker.py)
+OWN_FILE = "search_agent.py" if SEEK else "search_tool.py"
+DESIGNER = _os.environ.get("B1_DESIGNER", "")  # "model:effort" of who analyses and writes (I-101); every run of a harness keeps the task model
 ROUNDS, VAL_ROLLS = int(_os.environ.get("B1_ROUNDS", "20")), int(_os.environ.get("B1_VAL_ROLLS", "2"))  # with TOOL only: an offline budget near the pipeline's own
-TAG = ("b1t" if TOOL else "b1") + ("" if SEED == 0 else f"s{SEED}")
+TAG = ("b1k" if SEEK else "b1t" if TOOL else "b1") + ("" if SEED == 0 else f"s{SEED}")
 
 
 # ---------------------------------------------------------------- the right to write the search tool (off by default)
@@ -53,9 +56,14 @@ def tool_context() -> dict:
 def tool_section() -> str:
     if not TOOL:
         return ""
-    from baselines import b4_index as X
-    return ("\n\n## THE SEARCH TOOL\n\nBesides the slot files a candidate may hold one more file, `search_tool.py`: it replaces the tool `search` of the environment. "
-            "It is copied from the parent like every other file. Leave it out to keep what the parent has.\n" + X.interface(tool_context()))
+    if SEEK:
+        from baselines import b4_seeker as X
+        ctx = X.context(tool_context())
+    else:
+        from baselines import b4_index as X
+        ctx = tool_context()
+    return (f"\n\n## THE SEARCH TOOL\n\nBesides the slot files a candidate may hold one more file, `{OWN_FILE}`: it replaces the tool `search` of the environment. "
+            "It is copied from the parent like every other file. Leave it out to keep what the parent has.\n" + X.interface(ctx))
 
 
 def tool_gate(cand_dir: Path) -> str:
@@ -63,6 +71,16 @@ def tool_gate(cand_dir: Path) -> str:
     from baselines import b4_comp as P
     from baselines import b4_index as X
     from baselines import b4_tool as T
+    if SEEK:
+        from baselines import b4_seeker as S
+        src = (cand_dir / S.FILE).read_text(encoding="utf-8")
+        why = S.check(src, P.IMPORTS)
+        try:
+            if not why:
+                S.live(src)
+        except T.Dead as e:
+            why = str(e)
+        return why and f"{S.FILE}: {why}"
     f = cand_dir / T.FILE
     src = f.read_text(encoding="utf-8")
     src = src[:-len(X.LIMIT)].rstrip() + "\n" if src.endswith(X.LIMIT) else src
@@ -77,6 +95,18 @@ def tool_gate(cand_dir: Path) -> str:
     except T.Dead as e:
         why = str(e)
     return why and f"search_tool.py: {why}"
+
+
+def designer():
+    if not DESIGNER:
+        return None
+    import llm
+
+    class Writer(llm.LLM):
+        def chat(self, messages, *a, **k):
+            k["reasoning"] = k.get("reasoning") or {"effort": DESIGNER.split(":")[1]}
+            return super().chat(messages, *a, **k)
+    return Writer(model=DESIGNER.split(":")[0], timeout=900)
 
 
 def evaluate(bench, split, ids, root, client, tag, out, workers, label):
@@ -424,7 +454,7 @@ def analyze(bench: str, ws: Path, pool: list[dict], frontier: dict, evidence: li
               f"## Harness implementations (H0 complete, other candidates as diffs vs H0)\n{_pool_code(pool)}\n\n"
               f"## Trajectories (PASS/FAIL labels are the real outcomes)\n{_traces(evidence)}\n"
               + ANALYSIS_FORMAT)
-    r = client.chat([{"role": "user", "content": prompt}], tag=f"b1:analyze:{bench}", max_tokens=6000,
+    r = client.chat([{"role": "user", "content": prompt}], tag=f"b1:analyze:{bench}", max_tokens=32000 if DESIGNER else 6000,
                     fallback_no_reasoning=True)
     (ws / f"analysis_r{round_i}.txt").write_text(r.content, encoding="utf-8")
     pending = extract_json(r.content, key="candidates")
@@ -445,15 +475,15 @@ def analyze(bench: str, ws: Path, pool: list[dict], frontier: dict, evidence: li
 def implement(bench: str, cand_dir: Path, parent_root: Path, cand: dict, client, round_i: int) -> dict:
     """Step 2: one call that writes the candidate's files, then the static gate, one repair call on failure."""
     parent_tree = C.tree_text(parent_root, None)  # uncut: H0 alone is ~19k chars
-    if TOOL and (parent_root / "search_tool.py").exists():
-        parent_tree += "\n\n### FILE: search_tool.py\n" + (parent_root / "search_tool.py").read_text(encoding="utf-8")
+    if TOOL and (parent_root / OWN_FILE).exists():
+        parent_tree += f"\n\n### FILE: {OWN_FILE}\n" + (parent_root / OWN_FILE).read_text(encoding="utf-8")
     base = (f"## Candidate\nname={cand['name']}\nHYPOTHESIS: {cand.get('hypothesis', '')}\n"
             f"CHANGES: {cand.get('changes', '')}\n\n## PARENT files (complete)\n{parent_tree}\n" + tool_section() + IMPLEMENT_FORMAT
-            + ("\n(`### FILE: search_tool.py` is allowed as well.)" if TOOL else ""))
+            + (f"\n(`### FILE: {OWN_FILE}` is allowed as well.)" if TOOL else ""))
     prompt, meta = base, {"gate": "not run"}
     for attempt in range(2):
         C.new_candidate(cand_dir, parent_root, {"method": "b1", "round": round_i, "parent": parent_root.name})
-        r = client.chat([{"role": "user", "content": prompt}], tag=f"b1:implement:{bench}", max_tokens=12000,
+        r = client.chat([{"role": "user", "content": prompt}], tag=f"b1:implement:{bench}", max_tokens=32000 if DESIGNER else 12000,
                         fallback_no_reasoning=True)
         (cand_dir.parent / f"{cand_dir.name}_implement_{attempt}.txt").write_text(r.content, encoding="utf-8")
         written, rejected = apply_files(cand_dir, reply_files(r), *([ALLOWED_TOOL] if TOOL else []))
@@ -463,10 +493,10 @@ def implement(bench: str, cand_dir: Path, parent_root: Path, cand: dict, client,
             prompt = base + "\n\nYour previous answer contained no valid ### FILE blocks. Output the files now."
             continue
         ok, log = C.static_gate(cand_dir)  # validate: import, registry, offline toy run (baselines/common.static_gate)
-        if ok and TOOL and "search_tool.py" in written:
+        if ok and TOOL and OWN_FILE in written:
             log = tool_gate(cand_dir)
             ok = not log
-        unused = unselected_variants(cand_dir, [w for w in written if w != "search_tool.py"]) if ok else []
+        unused = unselected_variants(cand_dir, [w for w in written if w != OWN_FILE]) if ok else []
         if unused:  # loads fine but the new code would never run: same repair path as a gate failure
             ok, log = False, (f"new variant(s) {unused} are not selected by bundle.json, so they would never run. "
                               "Emit `### FILE: bundle.json` selecting them, or move the change into default.py.")
@@ -477,7 +507,7 @@ def implement(bench: str, cand_dir: Path, parent_root: Path, cand: dict, client,
     return {"ok": False, **meta}
 
 
-ALLOWED_TOOL = re.compile(ALLOWED.pattern[:-2] + r"|search_tool\.py)$")
+ALLOWED_TOOL = re.compile(ALLOWED.pattern[:-2] + "|" + re.escape(OWN_FILE) + ")$")
 _REGISTER = re.compile(r"""reg\.register\(\s*["'](\w+)["']\s*,\s*["'](\w+)["']""")
 
 
@@ -515,6 +545,7 @@ def run(bench: str, shared: dict, client, cfg=C.SMOKE, tag: str = "smoke") -> di
     out = C.OUT / f"{TAG}_{bench}.jsonl"
     frontier_path, summary_path = ws / "frontier_val.json", ws / "evolution_summary.jsonl"
     tasks = shared["tasks"]
+    writer = designer() or client
     k = cfg["k"]
     n_train, n_val = len(tasks["train"][1]), len(tasks["val"][1])
     rounds, rolls, state = (ROUNDS, VAL_ROLLS, ws / "state.json") if TOOL else (cfg["rounds"], 1, None)
@@ -554,7 +585,7 @@ def run(bench: str, shared: dict, client, cfg=C.SMOKE, tag: str = "smoke") -> di
         rd = {"round": ri}
         frontier = json.loads(frontier_path.read_text(encoding="utf-8"))
         # propose: step 1 + 3 (analysis, parent choice, pending_eval.json), then step 2 (implementation)
-        an = analyze(bench, ws, pool, frontier, evidence[-MAX_TRAJ_IN_PROMPT:], client, ri, n_train, n_val, k)
+        an = analyze(bench, ws, pool, frontier, evidence[-MAX_TRAJ_IN_PROMPT:], writer, ri, n_train, n_val, k)
         if not an["ok"]:
             rd["result"] = "proposer returned no candidate"
             log["rounds"].append(rd)
@@ -565,7 +596,7 @@ def run(bench: str, shared: dict, client, cfg=C.SMOKE, tag: str = "smoke") -> di
         rd.update(candidate=cand["name"], parent=parent["name"], hypothesis=cand.get("hypothesis"),
                   changes=cand.get("changes"))
         cand_dir = ws / "candidates" / f"r{ri}"
-        impl = implement(bench, cand_dir, parent["root"], cand, client, ri)
+        impl = implement(bench, cand_dir, parent["root"], cand, writer, ri)
         rd["implement"] = {k2: impl[k2] for k2 in ("ok", "written", "gate") if k2 in impl}
         if not impl["ok"]:
             rd["result"] = "rejected at validation"
