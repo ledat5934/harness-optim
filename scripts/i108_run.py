@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import ast
 import collections
+import contextlib
 import datetime
+import fcntl
 import json
 import os
 import random
@@ -44,6 +46,7 @@ GUARDS, UNSEEN = 4, 5              # always-solved tasks in the search / open ta
 LEADERS, FINALISTS, KEPT, VAL_ROLLS, TEST_ROLLS = 6, 3, 2, 4, 8
 STAY = 2                           # versions besides the main one that get the second half of the rolls in the choice
 ALPHA = 0.025
+AHEAD = [("main", 0), ("H0", 0), ("main", 1), ("H0", 1), ("main", 2), ("main", 3)]
 V.ROUNDS, V.LEAD, V.MARGIN = 3, 0.05, 0.05
 V.Search.later = 4                 # after the first 16 steps every 4th writes a new program (ideas from papers), the others change measured ones
 SETTLED = (5, 10)                  # programs / runs after which a task on which every run ended the same tells programs apart no more
@@ -324,6 +327,23 @@ def drop(ids):
         subprocess.run(["docker", "rmi", A.task_config(t)["environment"]["docker_image"]], capture_output=True)
 
 
+@contextlib.contextmanager
+def alone():
+    """Held by `ahead` while it works; the choice waits here before it looks at the same runs."""
+    with open(WS / "ahead.lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def ahead():
+    """The runs of the choice that do not depend on what the search finds: H0 and the harness of today on the unseen training tasks."""
+    os.environ.pop("TB2_TRAIN_CHECKS", None)
+    (split, ids), client = groups()[0], I.Meter(I.MODEL)
+    with alone(), ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda x: N.episodes(BENCH, split, ids, {"H0": C.H0_ROOT, "main": E.current(BENCH)}[x[0]], client, f"i108v_{x[0]}_{x[1]}", WS / "choice.jsonl", *x), AHEAD))
+    say(f"DONE ahead, tokens {client.used}")
+
+
 def choose():
     os.environ.pop("TB2_TRAIN_CHECKS", None)
     out, client, parts = WS / "choice.jsonl", I.Meter(I.MODEL), groups()
@@ -341,8 +361,13 @@ def choose():
 
     def rolls(names, ks, parts, last=None):
         for split, ids in parts:
-            with ThreadPoolExecutor(8) as ex:
-                list(ex.map(lambda x: N.episodes(BENCH, split, ids, arms[x[1]], client, f"i108v_{x[1].replace(' ', '_')}_{x[0]}", out, x[1], x[0]), [(k, a) for k in ks for a in names]))
+            def run(x):
+                if split == "train" and x[::-1] in AHEAD:
+                    with alone():
+                        pass
+                N.episodes(BENCH, split, ids, arms[x[1]], client, f"i108v_{x[1].replace(' ', '_')}_{x[0]}", out, x[1], x[0])
+            with ThreadPoolExecutor(12) as ex:
+                list(ex.map(run, [(k, a) for k in ks for a in names]))
             say(f"  choice: {split} part of {len(ids)} tasks, rolls {ks[0] + 1} to {ks[-1] + 1} of {len(names)} versions done")
             if split != "train" and ids != last:
                 drop(ids)
@@ -378,6 +403,6 @@ if __name__ == "__main__":
     (WS / BENCH).mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     sys.stdout = open(WS / f"{cmd}.log", "a", buffering=1)  # what the runs print holds task ids: into a file that is never shown
-    {"start": start, "search": search, "choose": choose, "test": test}[cmd]()
+    {"start": start, "search": search, "ahead": ahead, "choose": choose, "test": test}[cmd]()
     say(f"  {(time.time() - t0) / 60:.0f} min")
     os._exit(0)
