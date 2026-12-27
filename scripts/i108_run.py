@@ -45,7 +45,7 @@ SURE = 0.8                         # solved at least this often by earlier versi
 GUARDS, UNSEEN = 4, 5              # always-solved tasks in the search / open tasks kept away from the designers
 LEADERS, FINALISTS, KEPT, VAL_ROLLS, TEST_ROLLS = 6, 3, 2, 4, 8
 STAY = 2                           # versions besides the main one that get the second half of the rolls in the choice
-ALPHA = 0.025
+ALPHA, LEAST = 0.025, 3           # the test: one-sided level; rolls that are made whatever the time
 AHEAD = [("main", 0), ("H0", 0), ("main", 1), ("H0", 1), ("main", 2), ("main", 3)]
 V.ROUNDS, V.LEAD, V.MARGIN = 3, 0.05, 0.05
 V.Search.later = 4                 # after the first 16 steps every 4th writes a new program (ideas from papers), the others change measured ones
@@ -318,7 +318,22 @@ def groups() -> list[tuple[str, list]]:
     """The tasks of the choice: training tasks no designer has seen, then the validation tasks in two parts (their images do not fit on the disk together)."""
     split, val = C.protocol_tasks(BENCH, E.CFG[BENCH])["val"]
     parts = [("train", json.loads((WS / "tasks.json").read_text())["unseen"]), (split, val[::2]), (split, val[1::2])]
-    return [(s, [t for t in ids if not large(t)]) for s, ids in parts]
+    return [(s, [t for t in ids if not large(t) and t not in never_fits()]) for s, ids in parts]
+
+
+def never_fits() -> set:
+    """Tasks of the choice whose containers grow until the disk of this machine is full: at least five runs were ended for that, and more than came to
+    a result. Left out for every version; settled once, before the versions that the search found are run."""
+    f = WS / "left_out.json"
+    if not f.exists():
+        ended, done = collections.Counter(), collections.Counter()
+        for r in I.rows_of(WS / "choice.jsonl"):
+            if re.search(r"No such container|RWLayer|disk was full", str(r.get("error") or "")):
+                ended[r["task_id"]] += 1
+            elif not r.get("error"):
+                done[r["task_id"]] += 1
+        f.write_text(json.dumps(sorted(t for t, n in ended.items() if n >= 5 and n > done[t])))
+    return set(json.loads(f.read_text()))
 
 
 def drop(ids):
@@ -390,10 +405,18 @@ def test():
         return say(f"DONE test: {won['id']} stays, its test result is known")
     split, ids = C.protocol_tasks(BENCH, E.CFG[BENCH])["test"]
     client, out = I.Meter(I.MODEL), WS / BENCH / "test.jsonl"
+    last = datetime.datetime.fromisoformat((WS / "test_until").read_text().strip()).replace(tzinfo=datetime.timezone.utc).timestamp()   # set before the first test run
+
+    def roll(k):
+        if k >= LEAST and time.time() > last and not any(r["k"] == k for r in I.rows_of(out)):
+            return 0   # the clock alone decides how many rolls there are; no result is looked at
+        N.episodes(BENCH, split, ids, Path(won["root"]), client, f"i108x_{k}", out, "new", k)
+        say(f"  test roll {k + 1} done")
+        return 1
     with ThreadPoolExecutor(2) as ex:   # two rolls at a time: a few tasks take an hour
-        list(ex.map(lambda k: (N.episodes(BENCH, split, ids, Path(won["root"]), client, f"i108x_{k}", out, "new", k), say(f"  test roll {k + 1} done")), range(TEST_ROLLS)))
+        n = sum(ex.map(roll, range(TEST_ROLLS)))
     N.WS, N.OUT, N.host = WS, R.OUT, E.current   # the registered comparison of I-104 with these runs
-    N.TEST_ROLLS = {**N.TEST_ROLLS, BENCH: TEST_ROLLS}
+    N.TEST_ROLLS = {**N.TEST_ROLLS, BENCH: n}
     N.analyse(BENCH)
     say("DONE test")
 
