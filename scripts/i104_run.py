@@ -32,9 +32,11 @@ from baselines import b4_beside_lab as L  # noqa: E402
 C, G, P = I.C, I.G, I.P
 WS = Path(os.environ.get("I104_WS", C.ROOT / "results" / "i104"))
 DESIGNER = ("cx/gpt-6.2-sol", "xhigh")
-SESSIONS, TRIALS, SEED, ALPHA = 3, int(os.environ.get("I104_TRIALS", "4")), 104, 0.025
+SESSIONS, TRIALS, CHANGES, SEED, ALPHA = 4, 2, 4, 104, 0.025  # free sessions, their trials, trials of the later session that changes the best programs
+AGAIN_K, REPEATED, GIVEN = 10, 2, 3  # the rolls of a second measurement; programs measured twice; programs the later session starts from
 BASE_ROLLS, OPEN_ROLLS, RIGHT, FIRST = 2, 2, {"appworld": 15, "terminal_bench2": 7}, 3
 CHOOSE_ROLLS, TEST_ROLLS, EARLY = 3, {"appworld": 5, "terminal_bench2": 8}, 0.03
+GO_ON = {"appworld": 3, "terminal_bench2": 2}  # programs that reach the choice
 AGAIN = 6
 MEASURE = threading.BoundedSemaphore(int(os.environ.get("I104_TOGETHER", "1")))
 OUT = sys.stdout
@@ -152,7 +154,8 @@ class Lab:
         P.MAX_LITERAL = G.MAX_LITERAL
         return BS.check(src, P.IMPORTS, lambda s: P.lint_code(s, self.linter, [self.bench, self.bench.split("_")[0]]))
 
-    def measure(self, src, s, i):
+    def measure(self, src, again=False):
+        """The runs of a program and their numbers; `again`: with a second, fresh set of runs added."""
         h, out = hashlib.sha256(src.encode()).hexdigest()[:12], self.d / "trials.jsonl"
         root = BS.root_of(src, self.d / "roots" / h, self.root)
         got = lambda: [row(r, self.no) for r in H.clean(I.rows_of(out)) if r["cand"] == h]
@@ -161,37 +164,40 @@ class Lab:
             rows = got()
             if all(r.get("events") and r["errors"] == r["events"] for r in rows):
                 return rows, {}
-            for k, ids in enumerate(self.plan):
+            for k, ids in [(k + j, ids) for j in ((0, AGAIN_K) if again else (0,)) for k, ids in enumerate(self.plan)]:
                 episodes(self.bench, self.split, ids, root, self.client, f"i104_{self.bench}_{h}_{k}", out, h, k)
         rows = sorted((r if "calls" in r else {**r, **dict.fromkeys(("calls", "actions", "texts", "go_on", "events", "errors", "tokens"), 0)} for r in got()), key=lambda r: (r["no"], r["path"]))
         return rows, L.weigh(self.tasks, rows)
 
-    def one(self, s):
+    def one(self, s, given=()):
         writer = I.Designer(*DESIGNER)
 
         def run(code, i):
-            rows, m = self.measure(code, s, i)
+            rows, m = self.measure(code)
             if m:
                 say(f"  session {s} trial {i}: {L.line(m)}")
             return rows, m
-        done = L.session(writer, self.bench, self.ctx, TRIALS, run, self.rows0, self.check, self.d / f"session{s}.json",
-                         enough=lambda done: len(done) >= 2 and self.hopeless())
+        done = L.session(writer, self.bench, self.ctx, CHANGES if given else TRIALS, run, self.rows0, self.check, self.d / f"session{s}.json", given)
         say(f"  session {s} over, its agent used {writer.used} tokens")
-        return done
-
-    def hopeless(self) -> bool:
-        """The registered early stop: two trials of every session, and none better than the harness without a part by EARLY."""
-        got = [json.loads(f.read_text(encoding="utf-8"))["done"] for f in (self.d / f"session{s}.json" for s in range(1, SESSIONS + 1)) if f.exists()]
-        return len(got) == SESSIONS and all(len(d) >= 2 for d in got) and all(t["stats"]["solved"] < t["stats"]["before"] + EARLY for d in got for t in d)
+        return [{**t, "id": f"s{s}t{t['i']}", "s": s} for t in done]
 
     def lab(self):
+        """Independent sessions; the best two programs once more; then one session that may only change the best three."""
         self.prepare()
+        score = lambda t: t["stats"]["solved"]
         with ThreadPoolExecutor(SESSIONS) as ex:
-            got = list(ex.map(self.one, range(1, SESSIONS + 1)))
-        best = [max(({**t, "id": f"s{s}t{t['i']}"} for t in d), key=lambda t: t["stats"]["solved"]) for s, d in enumerate(got, 1) if d]
-        best = [t for t in best if t["stats"]["solved"] > t["stats"]["before"]]
-        (self.d / "lab.json").write_text(json.dumps({"final": best, "all": got}, ensure_ascii=False, indent=1))
-        say(f"DONE lab, {sum(map(len, got))} programs measured, {len(best)} go on" + (", stopped early" if self.hopeless() else "") + f", tokens {self.client.used}")
+            free = [t for d in ex.map(self.one, range(1, SESSIONS + 1)) for t in d]
+        free.sort(key=score, reverse=True)
+        final, later = [], []
+        if any(score(t) >= t["stats"]["before"] + EARLY for t in free):
+            for t in free[:REPEATED]:
+                t["first"], t["stats"] = t["stats"], self.measure(t["code"], again=True)[1]
+                say(f"  {t['id']} with fresh runs added: {L.line(t['stats'])}")
+            free[:REPEATED] = sorted(free[:REPEATED], key=score, reverse=True)
+            later = self.one("L", free[:GIVEN])
+            final = finalists(free, later)[:GO_ON[self.bench]]
+        (self.d / "lab.json").write_text(json.dumps({"final": final, "all": free + later}, ensure_ascii=False, indent=1))
+        say(f"DONE lab, {len(free) + len(later)} programs measured, {len(final)} go on" + ("" if later else ", stopped early") + f", tokens {self.client.used}")
 
     def choose(self):
         final, (split, ids), out = json.loads((self.d / "lab.json").read_text())["final"], unseen(self.bench), self.d / "choose.jsonl"
@@ -212,6 +218,15 @@ class Lab:
             return
         (self.d / "final.json").write_text(json.dumps({"id": win, "root": str(arms[win]), "host": str(self.root)}))
         say(f"DONE choose, winner {win}, tokens {self.client.used}")
+
+
+def finalists(free, later) -> list[dict]:
+    """The best changed program, the best of the programs measured twice and the best of another free session; only what beats the harness without one."""
+    score = lambda t: t["stats"]["solved"]
+    head = free[0]
+    other = next((t for t in free if t["s"] != head["s"]), None)
+    best = max(later, key=score, default=None)
+    return [t for t in (best, head, other) if t and score(t) > t["stats"]["before"]]
 
 
 def control(bench) -> dict:

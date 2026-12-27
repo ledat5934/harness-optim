@@ -81,8 +81,9 @@ def test_a_session_counts_trials_and_can_be_resumed(tmp_path):
 
 
 def test_the_prompt_names_no_benchmark():
-    t = L.PROMPT.format(**CTX, trials=4, shows=1, shows_0=1, searches=1, calls=1, go_on=1)
-    assert not R.G.NAMES.search(t) and "{" not in t.replace('{"', "").replace("{{", "")
+    for how, there in ((L.FREE, ""), (L.BOUND, L.THERE.format(n=1, list="P"))):
+        t = L.PROMPT.format(**CTX, trials=4, shows=1, shows_0=1, searches=1, calls=1, go_on=1, how=how, there=there)
+        assert not R.G.NAMES.search(t) and "{" not in t.replace('{"', "")
 
 
 @pytest.fixture
@@ -111,23 +112,54 @@ def lab(tmp_path, monkeypatch):
 
 def test_a_trial_runs_open_tasks_and_some_right_ones_once_and_never_again(lab):
     code = HEAD + "    if event == 'end':\n        act('finish', {'x': str(len(steps) - 1)})\n"
-    rows, s = lab.measure(code, 1, 1)
+    rows, s = lab.measure(code)
     assert sorted(lab.ran) == [("a", 0), ("a", 1), ("b", 0), ("c", 0)] and s["solved"] == 1.0 and s["before"] == 0.625 and all(r["ok"] for r in rows)
-    assert lab.measure(code, 1, 1)[1] == s and len(lab.ran) == 4
+    assert lab.measure(code)[1] == s and len(lab.ran) == 4
 
 
 def test_a_program_that_always_raises_is_sent_back_after_its_first_runs(lab):
-    rows, s = lab.measure(HEAD + "    1 / 0\n", 1, 1)
+    rows, s = lab.measure(HEAD + "    1 / 0\n")
     assert s == {} and lab.ran == [("c", 0)] and "ZeroDivisionError" in rows[0]["error"]
 
 
-def test_the_early_stop_needs_two_trials_of_every_session(lab):
-    def write(s, gains):
-        (lab.d / f"session{s}.json").write_text(json.dumps({"done": [{"stats": {"solved": 0.5 + g, "before": 0.5}} for g in gains]}))
-    for s in (1, 2, 3):
-        write(s, [0.0, 0.01])
-    assert lab.hopeless()
-    write(2, [0.01])
-    assert not lab.hopeless()
-    write(2, [0.01, 0.04])
-    assert not lab.hopeless()
+def test_a_second_measurement_adds_fresh_runs(lab):
+    code = HEAD + "    if event == 'end':\n        act('finish', {'x': str(len(steps) - 1)})\n"
+    lab.measure(code)
+    rows, s = lab.measure(code, again=True)
+    assert len(rows) == s["runs"] == 8 and sorted(k for _, k in lab.ran) == [0, 0, 0, 1, 10, 10, 10, 11]
+
+
+def test_a_change_must_fit_once_and_keep_most_of_the_program():
+    code = "a = 1\nb = 2\nc = 3\nd = 4\n"
+    assert L.changed(code, [{"old": "b = 2", "new": "b = 5\nx = 1"}]) == "a = 1\nb = 5\nx = 1\nc = 3\nd = 4\n"
+    for bad in ([{"old": " = ", "new": ""}], [{"old": "z", "new": "y"}], [], [{"old": "a = 1", "new": "a = 1"}], [{"old": "a = 1\nb = 2\n", "new": ""}]):
+        with pytest.raises(ValueError):
+            L.changed(code, bad)
+
+
+def test_trials_are_compared_task_by_task():
+    r = lambda no, ok: {"no": no, "ok": ok}
+    assert L.against([r(1, True), r(2, False), r(2, True), r(3, True), r(4, True)], [r(1, False), r(2, True), r(3, True)]) == ([1], [2], 1)
+
+
+def test_the_later_session_starts_from_the_programs_and_only_changes_them(tmp_path):
+    r, lim, m = go(tmp_path, "    return None\n")
+    row = {"path": r.trajectory_path, "ok": False, "no": 1, "steps": 2, "task": "t"}
+    st = lambda x: {**L.weigh({"t": {"open": True, "share": 0.0}}, []), "solved": x}
+    given = [{"id": "s1t2", "s": 1, "i": 2, "name": "A", "idea": "ia", "code": "p = 1\nq = 2\nr = 3\n", "stats": st(0.3)}, {"name": "B", "idea": "ib", "code": "zz\n", "stats": st(0.4)}]
+    run = lambda code, i: ([{**row, "ok": "q = 7" in code}], st(0.9 if "q = 7" in code else 0.1))
+    change = lambda t, old, new: ("change_trial", {"trial": t, "name": "n", "idea": "i", "edits": [{"old": old, "new": new}]})
+    w = Writer([[("run_trial", {"name": "n", "idea": "i", "code": "x"}), ("show_program", {"trial": 2}), change(1, "nope", "x"), change(1, "q = 2", "q = 7")], [change(3, "r = 3", "r = 4")], [change(3, "r = 3", "r = 5")]])
+    done = L.session(w, "toy", CTX, 2, run, [row], lambda c: "", tmp_path / "s.json", given)
+    said = [m["content"] for m in w.asked[-1] if m["role"] == "tool"]
+    assert [d["i"] for d in done] == [3, 4] and done[0]["code"] == "p = 1\nq = 7\nr = 3\n" and "### Trial 2: B" in w.asked[0][0]["content"]
+    assert said[0].startswith("only `change_trial`") and said[1] == "zz\n" and said[2].startswith("error: ") and "Next to trial 2, the best before it, right more often on tasks [1]" in said[3]
+    assert "Next to trial 3" in said[4] and "no trials left" in said[5]
+    assert L.session(Writer([]), "toy", CTX, 2, run, [row], lambda c: "", tmp_path / "s.json", given) == done
+
+
+def test_what_goes_on_to_the_choice():
+    t = lambda i, s, x: {"id": i, "s": s, "stats": {"solved": x, "before": 0.5}}
+    free = [t("a", 1, 0.7), t("b", 1, 0.65), t("c", 2, 0.6), t("d", 3, 0.4)]
+    assert [x["id"] for x in R.finalists(free, [t("e", "L", 0.6), t("f", "L", 0.8)])] == ["f", "a", "c"]
+    assert [x["id"] for x in R.finalists([t("a", 1, 0.55), t("d", 3, 0.4)], [t("e", "L", 0.5)])] == ["a"]

@@ -3,6 +3,10 @@
 The laboratories before this one gave their agent single points of a run and a few shortened cases. Here the program acts in the whole run, so a
 trial is a set of complete runs, and the agent can read any of them in full, list them all and search them.
 The prompt says where the program acts, how to investigate and how it is measured. It names no mechanism and no result of ours.
+
+Two kinds of session. A free one writes programs from nothing. A later one starts from the best programs of the free ones and may only change passages
+of them: in the laboratories before, an agent wrote most of its program anew at every trial, and what one trial had gained the next one lost.
+After every trial both see on which tasks it did better and worse than the best one so far.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ SEARCHES = 40
 CHARS = 40000         # of one view
 MEMORY = 600000       # characters of a session its agent keeps; beyond that the oldest views are left out
 OWN = "beside_part"
+CHANGE = 0.4          # share of a program that one change may replace
 
 
 # ---------------------------------------------------------------- numbers
@@ -48,6 +53,34 @@ def line(s: dict) -> str:
             f"{r['measured']} tasks that they always solve: {r['after']:.0%}. For all training tasks this means {s['solved']:.1%} solved, without the part "
             f"{s['before']:.1%}. Per run the part made {s['calls']} model calls and {s['actions']} tool calls, gave the agent {s['texts']} texts and sent it "
             f"on {s['go_on']} times; it raised in {s['errors']:.0%} of the runs")
+
+
+def against(new: list[dict], old: list[dict]) -> tuple[list[int], list[int], int]:
+    """Task numbers where `new` is right more often than `old` and less often, and the number of tasks where both are the same; tasks of both only."""
+    share = []
+    for rows in (new, old):
+        by: dict = {}
+        for r in rows:
+            by.setdefault(r["no"], []).append(bool(r["ok"]))
+        share.append({k: sum(v) / len(v) for k, v in by.items()})
+    a, b = share
+    both = sorted(set(a) & set(b))
+    return [k for k in both if a[k] > b[k]], [k for k in both if a[k] < b[k]], sum(a[k] == b[k] for k in both)
+
+
+def changed(code: str, edits) -> str:
+    """The program with every `old` passage replaced by its `new` one."""
+    size, out = 0, code
+    for e in edits:
+        old, new = str(e["old"]), str(e["new"])
+        if not old or out.count(old) != 1:
+            raise ValueError(f"the passage {old[:80]!r} occurs {out.count(old) if old else 0} times in the program, it must occur once")
+        out, size = out.replace(old, new), size + len(old)
+    if not edits or out == code:
+        raise ValueError("nothing changes")
+    if size > CHANGE * len(code):
+        raise ValueError(f"the edits replace {size / len(code):.0%} of the program, at most {CHANGE:.0%} in one change")
+    return out
 
 
 # ---------------------------------------------------------------- what the agent sees of a run
@@ -175,9 +208,11 @@ Arguments:
 - Allowed imports: {imports}. No file, network or process access except through `act`.
 
 ## Your laboratory
-- `run_trial(name, idea, code)`: complete runs with your program on training tasks, graded: all tasks that runs without it do not always solve
-  ({n_open} tasks) and some of the {n_right} that they always solve. You learn the share of right runs in each group and what it means for all
-  training tasks. {trials} trials. A module that raises at every event of its first runs is sent back and does not count.
+- {how}: a trial, that is complete runs with your program on training tasks, graded: all tasks that runs without it do not always solve
+  ({n_open} tasks) and some of the {n_right} that they always solve. You learn the share of right runs in each group, what it means for all
+  training tasks, and on which tasks it did better and worse than the best program so far. {trials} trials. A module that raises at every event of its
+  first runs is sent back and does not count.
+- `show_program(trial)`: the program of a trial.
 - `list_runs(trial)`: every run of a trial in one line each: task number, right or wrong, tool calls, what the grader objects to. `trial` 0: stored runs
   of the harness without your program. The same task has the same number everywhere.
 - `show_run(trial, run, first, last)`: one run in full, or only from tool call `first` to `last`. Up to {shows_0} views for trial 0 and {shows} for every other
@@ -185,28 +220,47 @@ Arguments:
 - `search_runs(trial, pattern)`: where a regular expression occurs in the runs of a trial (what the agent wrote, called and read). Up to {searches} times.
 The only goal is the share of runs that are right on other tasks than these. Tokens and model calls cost nothing within the limit.
 Each trial is one or two runs per task, so differences of a few points are noise; use what the runs show.
-{extra}Use all {trials} trials, then answer in plain text what you learned."""
+{extra}{there}Use all {trials} trials, then answer in plain text what you learned."""
+FREE = """`run_trial(name, idea, code)` or `change_trial(trial, name, idea, edits)`, which takes the program of an earlier trial and replaces passages of it
+  (`edits`: a list of {"old": a passage that occurs once, "new": its replacement}; together at most %d%% of the program)""" % (100 * CHANGE)
+BOUND = """`change_trial(trial, name, idea, edits)`: takes the program of an earlier trial and replaces passages of it (`edits`: a list of
+  {"old": a passage that occurs once, "new": its replacement}; together at most %d%% of the program)""" % (100 * CHANGE)
+THERE = """
+## Programs that are there already
+Other agents wrote them in this laboratory, independently of each other. They are trials 1 to {n}; their runs can be listed, shown and searched like
+yours. Your trials are changes of these programs, or of your own changes of them.
+{list}
+"""
 
 
-def tools():
+def tools(bound=False):
     from baselines.b4_bigmove import _tool
     s, i = {"type": "string"}, {"type": "integer"}
-    return [_tool("run_trial", "Measure the program in complete runs on training tasks.", {"name": s, "idea": s, "code": s}, ["name", "idea", "code"]),
+    edits = {"type": "array", "items": {"type": "object", "properties": {"old": s, "new": s}, "required": ["old", "new"]}}
+    run = _tool("run_trial", "Measure the program in complete runs on training tasks.", {"name": s, "idea": s, "code": s}, ["name", "idea", "code"])
+    return [*([] if bound else [run]),
+            _tool("change_trial", "Replace passages of the program of an earlier trial and measure the result as a new trial.",
+                  {"trial": i, "name": s, "idea": s, "edits": edits}, ["trial", "name", "idea", "edits"]),
+            _tool("show_program", "The program of a trial.", {"trial": i}, ["trial"]),
             _tool("list_runs", "One line per run of a trial (0: without a program).", {"trial": i}, ["trial"]),
             _tool("show_run", "Show one run, or a range of its tool calls.", {"trial": i, "run": i, "first": i, "last": i}, ["trial", "run"]),
             _tool("search_runs", "Search the runs of a trial with a regular expression.", {"trial": i, "pattern": s}, ["trial", "pattern"])]
 
 
-def session(client, bench: str, ctx: dict, trials: int, run, base: list[dict], check_it, log: Path, enough=lambda done: False) -> list[dict]:
-    """run(code, i) -> (rows, stats); rows: {"no", "ok", "path", "steps", "calls", ...}. base: the rows of trial 0. enough(done): the session ends
-    before its last trial. Resumable from `log`."""
-    msgs = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, shows=SHOWS, shows_0=SHOWS_0, searches=SEARCHES, calls=BS.CALLS, go_on=BS.GO_ON)}]
-    done, seen = [], {}
+def session(client, bench: str, ctx: dict, trials: int, run, base: list[dict], check_it, log: Path, given=()) -> list[dict]:
+    """run(code, i) -> (rows, stats); rows: {"no", "ok", "path", "steps", "calls", ...}. base: the rows of trial 0. given: programs of other sessions
+    {"name", "idea", "code", "stats"}: they are the first trials, and new ones can only be changes. Returns the new trials. Resumable from `log`."""
+    given = [{**{k: g[k] for k in ("name", "idea", "code", "stats")}, "i": n, "given": True} for n, g in enumerate(given, 1)]
+    there = "\n".join(f"\n### Trial {g['i']}: {g['name']}\n{g['idea']}\n{line(g['stats'])}\n```python\n{g['code']}\n```" for g in given)
+    msgs = [{"role": "user", "content": PROMPT.format(**ctx, trials=trials, shows=SHOWS, shows_0=SHOWS_0, searches=SEARCHES, calls=BS.CALLS, go_on=BS.GO_ON,
+                                                      how=BOUND if given else FREE, there=THERE.format(n=len(given), list=there) if given else "")}]
+    done, seen, trials = list(given), {}, trials + len(given)
+    mine = lambda: [d for d in done if not d.get("given")]
     if log.exists():
         old = json.loads(log.read_text(encoding="utf-8"))
         msgs, done, seen = old["msgs"], old["done"], old["seen"]
         if old["over"]:
-            return done
+            return mine()
 
     def save(over=False):
         tmp = log.with_suffix(".tmp")
@@ -219,16 +273,30 @@ def session(client, bench: str, ctx: dict, trials: int, run, base: list[dict], c
         return base if i == 0 else run(done[i - 1]["code"], i)[0]
 
     def answer(name, a):
-        if name == "run_trial":
-            code = re.sub(r"^```(?:python)?\n|\n```\s*$", "", str(a["code"]))
+        if name == "show_program":
+            i = int(a["trial"])
+            return done[i - 1]["code"] if 1 <= i <= len(done) else f"there is no trial {i}"
+        if name == "run_trial" and given:
+            return "only `change_trial` measures here"
+        if name in ("run_trial", "change_trial"):
+            if name == "change_trial":
+                i = int(a["trial"])
+                if not 1 <= i <= len(done):
+                    return f"there is no trial {i}"
+                code = changed(done[i - 1]["code"], a["edits"])
+            else:
+                code = re.sub(r"^```(?:python)?\n|\n```\s*$", "", str(a["code"]))
             why = "no trials left" if len(done) >= trials else check_it(code)
             if not why:
                 rows, s = run(code, len(done) + 1)
                 why = "" if s else f"it raised at every event of its first {len(rows)} runs: {rows[0]['error']}"
             if why:
                 return f"not measured (this does not count as a trial): {why}"
+            best = max(done, key=lambda t: t["stats"]["solved"], default=None)
+            up, down, same = against(rows, run(best["code"], best["i"])[0]) if best else ([], [], 0)
+            next_to = f"\nNext to trial {best['i']}, the best before it, right more often on tasks {up}, less often on tasks {down}, the same on {same} tasks" if best else ""
             done.append({"i": len(done) + 1, "name": str(a["name"]), "idea": str(a["idea"]), "code": code, "stats": s})
-            return f"trial {len(done)}: {line(s)}" + (f"\nfirst error: {s['error']}" if s["error"] else "") + f"\n({trials - len(done)} trials left)"
+            return f"trial {len(done)}: {line(s)}{next_to}" + (f"\nfirst error: {s['error']}" if s["error"] else "") + f"\n({trials - len(done)} trials left)"
         i = int(a["trial"])
         rows = rows_of(i)
         if name == "list_runs":
@@ -248,13 +316,11 @@ def session(client, bench: str, ctx: dict, trials: int, run, base: list[dict], c
         return t
     idle = 0
     for _ in range(40 * trials):
-        if enough(done):
-            break
         last = msgs[-1]
         if last["role"] == "assistant" and last.get("tool_calls"):  # interrupted while these ran
             calls = last["tool_calls"]
         else:
-            r = client.chat(forget(msgs), tools=tools(), tag=f"b4:{bench}:beside", max_tokens=24000)
+            r = client.chat(forget(msgs), tools=tools(bool(given)), tag=f"b4:{bench}:beside", max_tokens=24000)
             calls = r.tool_calls or []
             if not calls:
                 msgs.append({"role": "assistant", "content": r.content or "(no text)"})
@@ -275,4 +341,4 @@ def session(client, bench: str, ctx: dict, trials: int, run, base: list[dict], c
         msgs += res
         save()
     save(True)
-    return done
+    return mine()

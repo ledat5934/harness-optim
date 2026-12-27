@@ -134,17 +134,22 @@ def blindwide(bench):
         return print("not yet: the confirmation of I-85 is not complete", flush=True)
     host = X.A.root_of(X.reader(bench), WS / bench / "roots" / "host", C.H0_ROOT)
     arms = {h["id"]: host if h["why"] else S.root_of(h["code"], WS / bench / "roots" / h["id"], host) for h in json.loads((WS / bench / "blind.json").read_text())}
-    out = WS / bench / "blindwide.jsonl"
-    X.seek_rolls(bench, split, ids, arms, [0], out, "i101w", I.Meter(I.MODEL))
+    won, out = json.loads((LAB / bench / "final.json").read_text())["id"].replace(X.IN_H0, ""), WS / bench / "blindwide.jsonl"
+    same = won + X.IN_H0  # the delivered program where the three were written for: the same harness around all four
+    X.seek_rolls(bench, split, ids, arms | {same: LAB / bench / "roots" / same.replace(" ", "_")}, [0], out, "i101w", I.Meter(I.MODEL))
     v = X.verdicts(out)
-    if any(len(v[a].get(t, [])) != 1 for a in arms for t in ids):
+    if any(len(v[a].get(t, [])) != 1 for a in (*arms, same) for t in ids):
         return print("not complete: no verdict", flush=True)
-    for a in arms:
+    for a in (*arms, same):
         s = X.spent(X.of(out, a))
         print(f"  {a}: {U.solved(v[a]):.1%}; per run {s['calls']:.0f} model calls, {s['tokens']:.0f} tokens", flush=True)
-    m, lo, hi, p, w, l = Z.compare(done, pooled(v, arms, ids), ids)
-    print(f"  delivered by the pipeline {U.solved(done):.1%} - mean of the {len(arms)} programs written once: {m:+.1%} (95% {lo:+.1%} to {hi:+.1%}), better on {w}, worse on {l}, "
-          f"one-sided p {p:.4f}: {'pass' if p <= Z.ALPHA else 'no: not shown that the trials add anything'}\nDONE blindwide", flush=True)
+    ok = True
+    for name, x in (("delivered by the pipeline", done), (f"its program alone, {same}", v[same])):  # the second counts only if the first passes
+        m, lo, hi, p, w, l = Z.compare(x, pooled(v, arms, ids), ids)
+        ok = ok and p <= Z.ALPHA
+        print(f"  {name} {U.solved(x):.1%} - mean of the {len(arms)} programs written once: {m:+.1%} (95% {lo:+.1%} to {hi:+.1%}), better on {w}, worse on {l}, "
+              f"one-sided p {p:.4f}: {'pass' if ok else 'no'}", flush=True)
+    print("DONE blindwide", flush=True)
 
 
 def test(bench):

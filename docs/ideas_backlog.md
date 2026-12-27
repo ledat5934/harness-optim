@@ -2627,7 +2627,29 @@ Trên 45 câu huấn luyện chưa phiên nào thấy, 4 lượt mỗi câu (phi
 - **So với ba bản viết một lần không thấy dữ liệu** (69,6%): bản thắng +9,8 điểm (95% +0,9 đến +18,7). Theo cách đọc đã đăng ký (kém không quá 5 điểm thì phải viết là phòng không thêm được gì), điều kiện đó không xảy ra. Nhưng con số này là bản cao nhất trong 7 bản đo trên chính 45 câu đó, và bản viết một lần đo trong H0. Đặt cả hai trong H0: bản thắng chỉ +2,0 (95% −2,6 đến +7,0); trung bình bản cuối của ba phiên +3,9 (95% −0,7 đến +9,1). **Vậy chưa có bằng chứng chắc rằng các lần thử của phòng hơn việc viết một lần.**
 - **So với chương trình đầu của chính phiên đó:** trung bình ba phiên +13,1 (95% +7,6 đến +19,3). Các lần thử có cải thiện chương trình, phần lớn ở phiên 9, vốn bắt đầu bằng một chương trình đơn giản.
 
-**`blindwide`, ĐĂNG KÝ (06:45 UTC 2026-12-27; bước xác nhận mới có 14 lượt, chưa đọc kết quả nào):** ba bản viết một lần chạy trên đúng 250 câu xác nhận của I-85, mỗi bản một lượt mỗi câu, trong H0. So bản I-85 giao ra (2 lượt mỗi câu) với trung bình ba bản đó: đảo dấu theo câu, một phía, ngưỡng 0,025, đọc một lần khi đủ lượt. Đạt: toàn bộ pipeline (các lần thử, bước chọn, vòng lặp đã tìm trước đó) hơn hẳn việc nhờ model mạnh viết một lần. Không đạt: phải viết rõ là chưa chứng minh được. Kết quả không dùng để chọn hay sửa bản nào. Chạy sau `DONE confirm`. Khoảng 24 điểm hạn mức.
+**`blindwide`, ĐĂNG KÝ (06:31 UTC 2026-12-27; bước xác nhận mới có 14 lượt, chưa đọc kết quả nào):** ba bản viết một lần chạy trên đúng 250 câu xác nhận của I-85, mỗi bản một lượt mỗi câu, trong H0. So bản I-85 giao ra (2 lượt mỗi câu) với trung bình ba bản đó: đảo dấu theo câu, một phía, ngưỡng 0,025, đọc một lần khi đủ lượt. Đạt: toàn bộ pipeline (các lần thử, bước chọn, vòng lặp đã tìm trước đó) hơn hẳn việc nhờ model mạnh viết một lần. Không đạt: phải viết rõ là chưa chứng minh được. Kết quả không dùng để chọn hay sửa bản nào. Chạy sau `DONE confirm`. Khoảng 24 điểm hạn mức.
 - **Dự đoán:** +4 đến +8 điểm; 65% đạt.
+- **Bổ sung (06:36 UTC, vẫn trước khi xem số xác nhận nào; theo góp ý của Gemini vòng 73):** bản thắng đo trong vòng lặp hiện tại còn ba bản viết một lần đo trong H0, nên phép so trên gộp cả công của vòng lặp. Thêm một bản: chương trình thắng đặt trong đúng H0 đó, 250 câu × 1 lượt (khoảng 6 điểm). Phép so thứ hai: bản này với trung bình ba bản viết một lần, cùng ngưỡng, chỉ tính nếu phép so thứ nhất đạt. Dự đoán +1 đến +5 điểm; 35% đạt.
 
 **Nhường hạn mức:** 06:29 UTC hai trong ba tài khoản lại hết hạn mức 5 giờ. Khi tổng phần còn lại của ba cửa sổ 5 giờ dưới 40% và một phòng của I-103 hay I-104 đang chạy, các phép đo BrowseComp-Plus (xác nhận I-85, `blindwide`, `versus`, I-102) tự dừng chờ. Chỉ đổi thứ tự.
+
+### Gemini vòng 73 và phép đếm trên dữ liệu đã lưu: vì sao các lần thử không cộng dồn (06:33 UTC 2026-12-27)
+**Câu hỏi:** trong một phiên, điểm không tăng dần theo số lần thử (I-103 AppWorld: bản tốt nhất ở lần 1, 3, 7 hoặc 8). Gemini xếp nguyên nhân: (1) mỗi lần viết lại quá rộng nên mất phần đã được, (2) nhiễu của một lần đo, (3) trần của chỗ mở, (4) agent không được cho thấy những lượt nó vừa làm hỏng, (5) kẹt ở khung đầu tiên.
+
+**Đếm trên 27 lần thử đã lưu của I-103 AppWorld** (`scripts/i105_where.py`, không chạy lượt nào; số này không đưa cho agent nào):
+- Hai chương trình liên tiếp chỉ giống nhau 12–48% số dòng. Phòng I-85 cũng vậy (9–27% ở ba phiên cuối). **Mỗi lần thử gần như là một chương trình mới.**
+- Trong 40 lượt trượt, một lần thử cứu trung bình 6,2 lượt, tốt nhất 15; ít nhất một lần thử cứu được: 24. Hai bản trong năm bản tốt nhất gộp lại cứu 15–20. **Chưa chạm trần.**
+- So với bản tốt nhất trước đó, một lần thử cứu thêm 0–9 lượt nhưng mất 1–13 lượt nó đã cứu. Số lượt vốn đúng bị làm hỏng ít (trung bình 0,8 trên 60).
+- Vậy nguyên nhân (1) có bằng chứng rõ, (3) bị bác bỏ; (2) và (4) chưa tách được.
+
+**Góp ý về cách so:** đặt bản viết một lần và bản thắng trong cùng một harness (đã thêm vào `blindwide` ở trên).
+
+### I-104: SỬA ĐĂNG KÝ (06:36 UTC 2026-12-27, trước lượt chạy đầu tiên; chưa có lượt nào kể cả `base`)
+Đổi cách tổ chức phòng, vì kết quả đếm ở trên. Chỗ mở, người thiết kế, bài, cách tính điểm, test và ngưỡng giữ nguyên.
+1. **Rộng trước:** 4 phiên độc lập × 2 lần thử (thay cho 3 phiên × 4).
+2. **Dừng sớm:** nếu không bản nào trong 8 bản hơn bản nền từ 3 điểm thì dừng, không sang bước chọn.
+3. **Đo lại:** hai bản cao nhất được chạy thêm một bộ lượt mới, tính gộp với bộ cũ. Mục đích: không neo vào một bản cao nhờ may mắn.
+4. **Sâu sau:** một phiên mới nhận ba bản tốt nhất (mã, điểm, mọi lượt chạy) và có 4 lần thử, nhưng chỉ được **thay từng đoạn** của một bản đã có, mỗi lần không quá 40% chương trình.
+5. **Sau mỗi lần thử, mọi phiên thấy** bản mới đúng nhiều hơn ở bài nào và ít hơn ở bài nào so với bản tốt nhất trước đó. Phiên tự do cũng được sửa từng đoạn nếu muốn.
+6. **Sang bước chọn:** bản sửa tốt nhất, bản cao nhất trong hai bản đo lại, và bản tốt nhất của một phiên khác (TB2: chỉ hai bản đầu, vì mỗi lượt gần 5 phút); chỉ những bản hơn bản nền.
+Tổng số lần đo tương đương 14 lần thử, so với 12 trước đây. **Cách biết bước 4 có ích không** (mô tả, không quyết định gì): trên bài của bước chọn, bản sửa tốt nhất có hơn bản nó xuất phát không.
