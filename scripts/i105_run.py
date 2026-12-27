@@ -2,6 +2,7 @@
 
   python scripts/i105_run.py search BENCH    the search on the 50 training questions; host: H0 with the fixed reading step
   python scripts/i105_run.py choose BENCH    the leaders on the 30 validation questions, first in H0, then inside the merged harness -> final.json
+  python scripts/i105_run.py rival BENCH     B1 with the same right, model and number of runs (scripts/b1k_run.sh) on the same test questions
   python scripts/i105_run.py test BENCH      the chosen harness on the official test questions, once, next to stored test runs; no result goes back to the search
 env: I105_WS (default results/i105), I69_WORKERS (runs at a time of one program), I105_TOGETHER (steps at a time). Task ids and texts are never printed.
 """
@@ -80,6 +81,7 @@ def adopted(bench) -> tuple[str, str]:
 class Place:
     """The search tool as a place for `b4_evolve`: how a program is checked, tried on stored queries, measured in complete runs and shown."""
     bench, PAPER_CALLS, open_levels = "browsecomp_plus", 12, [1, 2, 3]   # level 0 was searched by the laboratory that found the start
+    whole, fixed, trial = "the complete module without `prepare`", " (it is fixed and stays)", "a few stored inputs"
 
     def __init__(self, bench):
         self.lab = R.Lab(bench)
@@ -226,6 +228,11 @@ class Place:
                 out[r["task_id"], r["k"]] = self.seen[p]
         return list(out.values())
 
+    def rolls(self, i) -> int:
+        """Complete rolls of all questions"""
+        h = {(r["task"], r["k"]) for r in self.rows(i)}
+        return next(k for k in range(99) if any((t, k) not in h for t in self.ids))
+
     def measure(self, i, code, tasks=None, more=0) -> list[dict]:
         """Complete runs on `tasks` (first roll), or `more` further rolls on all questions; what was run before is not run again."""
         with self.lock:
@@ -234,8 +241,7 @@ class Place:
         with lock, self.alive(src):
             root = S.root_of(src, self.d / "roots" / f"{i}_{hashlib.sha256(src.encode()).hexdigest()[:8]}", self.host)
             have = lambda: {(r["task"], r["k"]) for r in self.rows(i)}
-            h = have()
-            full = next(k for k in range(99) if any((t, k) not in h for t in self.ids))
+            full = self.rolls(i)
             todo = [(0, tasks)] if tasks else [(k, self.ids) for k in range(full, min(full + more, MOST))]
             for k, ts in todo:
                 for _ in range(5):  # what the gateway refused is run again
@@ -321,6 +327,29 @@ def test(bench):
     print("DONE test", flush=True)
 
 
+def rival(bench):
+    """Every finished repeat of B1; the comparison is with the mean of the repeats that exist."""
+    import i91_test as N
+    Z = N.Z
+    split, qs = Z.test_ids(bench)
+    arms = {f"b1{s}": Path(json.loads(f.read_text())["final_root"]) for s in ("", "s1", "s2") for f in [C.RUNS / f"b1k{s}" / bench / "final.json"] if f.exists()}
+    out = WS / bench / "rival.jsonl"
+    Q.seek_rolls(bench, split, qs, arms, range(TEST_ROLLS), out, "i105r", I.Meter(I.MODEL))
+    v = Q.verdicts(out)
+    won = json.loads((WS / bench / "final.json").read_text())["id"]
+    if won == "merged":
+        Z.WS = N.MERGED
+        new = Z.table(bench)["merged+answer"]
+    else:
+        new = Q.verdicts(WS / bench / "test.jsonl")["new"]
+    both = {t: [x for a in arms for x in v[a][t]] for t in qs}
+    for a in arms:
+        print(f"  {a}: {U.solved(v[a]):.1%}")
+    m, lo, hi, p, w, l = Z.compare(new, both, qs)
+    print(f"new ({won}) {U.solved(new):.1%}, B1 {U.solved(both):.1%}: {m:+.1%} (95% {lo:+.1%} to {hi:+.1%}), better on {w}, worse on {l}, one-sided p {p:.4f}: {'pass' if p <= ALPHA else 'no'}")
+    print(f"DONE rival, {len(arms)} repeats", flush=True)
+
+
 if __name__ == "__main__":
     cmd, bench = sys.argv[1:3]
     (WS / bench).mkdir(parents=True, exist_ok=True)
@@ -329,7 +358,7 @@ if __name__ == "__main__":
         sys.stderr = open(WS / "search.log", "a", buffering=1)
         search(bench)
     else:
-        {"choose": choose, "test": test}[cmd](bench)
+        {"choose": choose, "test": test, "rival": rival}[cmd](bench)
     for p in S._LIVE.values():
         p.close()
     os._exit(0)

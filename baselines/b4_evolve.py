@@ -33,11 +33,22 @@ IDEAS = 4           # programs named in one call
 PER_IDEA_TABLE = 60
 
 
+# A place also says what a coder must hand in (`whole`), what stays as it is (`fixed`, may be empty) and on what a new program is tried (`trial`).
+
+
 class NoIdeas(RuntimeError):
     pass
 
 
 # ---------------------------------------------------------------- what is known about the programs
+def shares(rows) -> dict:
+    """{task: share of right runs}"""
+    by: dict = {}
+    for r in rows:
+        by.setdefault(r["task"], []).append(bool(r["ok"]))
+    return {t: sum(v) / len(v) for t, v in by.items()}
+
+
 class Archive:
     """programs: id -> {"id", "parent", "from", "idea", "code", "want"}; runs: id -> rows {"task", "k", "ok", "at", ...} (from the place)."""
 
@@ -65,10 +76,7 @@ class Archive:
 
     # -------------------------------------------------------- scores
     def share(self, i) -> dict:
-        by: dict = {}
-        for r in self.rows.get(i, []):
-            by.setdefault(r["task"], []).append(bool(r["ok"]))
-        return {t: sum(v) / len(v) for t, v in by.items()}
+        return shares(self.rows.get(i, []))
 
     def raw(self, i) -> float:
         """The starting program's share of right runs plus the mean difference to it on the tasks both have run."""
@@ -160,8 +168,7 @@ CODE = HEAD + """
 {idea}
 {want}
 
-Write the complete module without `prepare` (it is fixed and stays). You may keep what you need of the program above. Then the pipeline runs it on a few
-stored inputs and shows you what it did. {goal}
+Write {whole}{fixed}. You may keep what you need of the program above. Then the pipeline runs it on {trial} and shows you what it did. {goal}
 Answer with one ```python block."""
 
 CHANGE = HEAD + """
@@ -186,7 +193,7 @@ Answer in this form:
 FAULT: what goes wrong in the runs, where in the program, and why
 CHANGE: what the program does differently now
 ```python
-the complete changed module without `prepare`
+{whole}, changed
 ```"""
 OTHER = """
 ## Another program, measured on the same tasks ({line}); it is right more often on {up} tasks and less often on {down}
@@ -194,13 +201,13 @@ OTHER = """
 {code}
 ```
 """
-SEEN = """The pipeline ran your module on stored inputs:
+SEEN = """The pipeline ran your module on {trial}:
 {dry}
 
 {ask}"""
-FAULTY = "It did not work. Correct it and answer with the complete module (without `prepare`) in one ```python block."
+FAULTY = "It did not work. Correct it and answer with {whole} in one ```python block."
 FINE = """Check every step against what you meant: does each one get the text it needs, does the model's reply contain what the next step reads, does the result help
-the agent? If anything is wrong or can be done better, answer with the complete corrected module (without `prepare`) in one ```python block. If it is as it should be, answer only: OK"""
+the agent? If anything is wrong or can be done better, correct it and answer with {whole} in one ```python block. If it is as it should be, answer only: OK"""
 
 
 def code_of(text: str) -> str:
@@ -291,7 +298,7 @@ class Search:
     # -------------------------------------------------------- programs
     def write(self, msgs, rng, role, old=None, level=None) -> tuple[str, str, str] | None:
         """-> (code, first answer, why the last version was refused); the last version that ran without a fault on stored inputs"""
-        good, first, inputs = None, "", self.place.inputs(rng)
+        good, first, inputs, words = None, "", self.place.inputs(rng), {"whole": self.place.whole, "trial": self.place.trial}
         for turn in range(ROUNDS):
             r = self.chat(msgs, role)
             text = r.content or ""
@@ -300,19 +307,19 @@ class Search:
             if not code:
                 if good:  # OK
                     break
-                ask = "Answer with the complete module in one ```python block."
+                ask = f"Answer with {self.place.whole} in one ```python block."
             else:
                 why = self.place.check(code)
                 if not why and old is not None and kept(old, code) < KEEP:
                     why = f"only {kept(old, code):.0%} of the program remains; at least {KEEP:.0%} must. Change passages and keep the rest."
                 if why:
-                    ask = f"Not accepted: {why}\nAnswer with the complete module (without `prepare`) in one ```python block."
+                    ask = f"Not accepted: {why}\nAnswer with {self.place.whole} in one ```python block."
                 else:
                     dry, fault, use = self.place.dry(code, inputs)
                     if not fault:
                         good = code
                     miss = "" if fault or level is None else self.place.misses(level, use)
-                    ask = SEEN.format(dry=dry, ask=(miss + "\n" if miss else "") + (FAULTY if fault else FINE))
+                    ask = SEEN.format(dry=dry, trial=self.place.trial, ask=(miss + "\n" if miss else "") + (FAULTY if fault else FINE).format(**words))
             msgs += [{"role": "assistant", "content": text or "(no text)"}, {"role": "user", "content": ask}]
         return (good, first) if good else None
 
@@ -320,7 +327,7 @@ class Search:
         x = self.idea(i)
         want = self.place.want(x["level"])
         got = self.write([{"role": "user", "content": CODE.format(
-            place=self.place.text, line=self.place.line(self.a.rows["p0"]), start=self.place.shown(self.a.programs["p0"]["code"]), goal=GOAL, want=want,
+            place=self.place.text, line=self.place.line(self.a.rows["p0"]), start=self.place.shown(self.a.programs["p0"]["code"]), goal=GOAL, want=want, whole=self.place.whole, fixed=self.place.fixed, trial=self.place.trial,
             idea=f"{x['name']}\n{x['program']}")}], rng, "coder", level=x["level"])
         return got and {"parent": "p0", "from": x["from"], "name": x["name"], "idea": f"{x['fault']} | {x['program']}", "want": x["level"], "code": got[0]}
 
@@ -330,7 +337,7 @@ class Search:
         with self.n:
             lock = self.locks.setdefault(up, threading.Lock())
         with lock:  # a program that others descend from is measured again first
-            if len(a.rows[up]) < FULL * self.place.size:
+            if self.place.rolls(up) < FULL:
                 a.runs(up, self.place.measure(up, a.programs[up]["code"], more=1))
         with a.lock:
             tried = []
@@ -345,7 +352,7 @@ class Search:
                 other = OTHER.format(line=self.place.line(a.rows[j]), up=w, down=l, code=self.place.shown(a.programs[j]["code"], full=False))
             old = a.programs[up]["code"]
             prompt = CHANGE.format(place=self.place.text, line=self.place.line(a.rows[up]), code=self.place.shown(old), tried="\n".join(tried[-8:]) or "None yet.",
-                                   other=other, wrong=self.place.wrong(a.rows[up], rng, 3), keep=KEEP, goal=GOAL)
+                                   other=other, wrong=self.place.wrong(a.rows[up], rng, 3), keep=KEEP, goal=GOAL, whole=self.place.whole)
         got = self.write([{"role": "user", "content": prompt}], rng, "changer", old=old)
         if not got:
             return None

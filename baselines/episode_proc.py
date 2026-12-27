@@ -11,6 +11,7 @@ The request names the harness root, the task and the run tag; the result (the re
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 import os
 import subprocess
@@ -265,21 +266,23 @@ def run(req: dict, slot: int) -> dict | None:
         return None
 
 
+_SLOTS, _BUSY = threading.Lock(), set()
+
+
 def pmap(reqs: list[dict], procs: int, base: int = 0) -> list[dict | None]:
-    """Run the requests `procs` at a time, each in its own process on slots base .. base + procs - 1 (a slot never
-    runs two at once)."""
+    """Run the requests `procs` at a time, each in its own process on the lowest slot from `base` up that nobody in this process uses
+    (two calls at the same time never share a slot)."""
     from concurrent.futures import ThreadPoolExecutor
-    from queue import Queue
-    slots: Queue = Queue()
-    for i in range(procs):
-        slots.put(base + i)
 
     def one(rq):
-        s = slots.get()
+        with _SLOTS:
+            s = next(n for n in itertools.count(base) if n not in _BUSY)
+            _BUSY.add(s)
         try:
             return run(rq, s)
         finally:
-            slots.put(s)
+            with _SLOTS:
+                _BUSY.discard(s)
 
     with ThreadPoolExecutor(max_workers=procs) as ex:
         return list(ex.map(one, reqs))

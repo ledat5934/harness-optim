@@ -14,12 +14,16 @@ START = "def f(x):\n    a = x + 1\n    b = a * 2\n    return b  # 40 0\n"
 class Place:
     """A program's quality and level stand in its comment: `# quality level`."""
     bench, text, size, PAPER_CALLS, open_levels = "b", "PLACE", 20, 3, [1, 2]
+    whole, fixed, trial = "the complete module", "", "a few stored inputs"
 
     def __init__(self):
         self.store, self.calls = {}, []
 
     def rows(self, i):
         return list(self.store.get(i, []))
+
+    def rolls(self, i):
+        return len(self.rows(i)) // self.size
 
     def measure(self, i, code, tasks=None, more=0):
         q, lv = map(int, re.search(r"# (\d+) (\d+)", code).groups())

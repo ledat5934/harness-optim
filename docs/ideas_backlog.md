@@ -2702,3 +2702,9 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - Nhận: khoá phần chỉ mục; chia chương trình theo mức dùng quyền đo lúc chạy; bỏ vai điều tra riêng, đẩy thẳng lượt trượt vào ngữ cảnh; bỏ bước đo 5–6 câu; hạn chế việc ghép hai chương trình (chỉ cho xem bản khác, không ép ghép); B1 phải có cùng ngân sách.
 - Không nhận: dùng 135 câu để tìm. B1–B3 chỉ có 50 câu huấn luyện và 30 câu validation; giữ đúng số đó để bảng chính công bằng về dữ liệu.
 - Điểm mới, theo Gemini: phần lớn là ghép các ý đã có (GEPA, AlphaEvolve, successive halving). Phần có thể đứng riêng là tiến hoá theo mức dùng quyền của giao diện cộng với lõi cố định, dành cho trường hợp người thiết kế chính là model nhỏ.
+
+**B1 CÙNG QUYỀN, CÙNG MODEL, CÙNG SỐ LƯỢT CHẠY, ĐĂNG KÝ (07:46 UTC 2026-12-27, thay mọi bản đăng ký B1 trước đó có người thiết kế mạnh; chưa chạy lượt nào):** `scripts/b1k_run.sh`.
+- B1 giữ nguyên thuật toán, xuất phát từ H0, được viết thêm công cụ tìm có gọi model và chỉ mục (đúng giao diện của I-85), mọi vai là luna-low. 75 vòng, khoảng 65 lượt mỗi vòng, tổng gần 5.000 lượt như bước tìm của I-105; ghi lại bản tốt nhất sau từng số vòng để có đường cong theo ngân sách (20 vòng là thiết lập gốc).
+- Chạy sau bước chọn của I-105. Một lần lặp trước; thêm hai lần nếu hạn mức còn đủ. Lần nào đã chạy đều phải báo cáo.
+- Test 100 câu × 3 lượt, một lần. So bản I-105 giao ra với trung bình các lần lặp: đảo dấu theo câu, một phía, 0,025.
+- Nếu B1 bằng hoặc hơn: phải viết rằng phần tăng đến từ quyền mới, không phải từ cách tìm của pipeline.

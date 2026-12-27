@@ -83,3 +83,32 @@ def test_an_appworld_fork_off_the_main_thread_runs_in_a_child_process_on_slots_o
         t.join()
     assert len(seen) == 2 and all(p == 1 and b >= 100 for _, p, b in seen)
     assert len({b for _, _, b in seen}) == 2 and sorted(bases) == sorted(b for _, _, b in seen)
+
+
+def test_two_pmaps_at_once_never_share_a_slot(monkeypatch):
+    busy, lock = set(), threading.Lock()
+
+    def fake_run(req, slot):
+        with lock:
+            assert slot not in busy
+            busy.add(slot)
+        time.sleep(0.005)
+        with lock:
+            busy.discard(slot)
+        return req
+    monkeypatch.setattr(P, "run", fake_run)
+    got = []
+    ts = [threading.Thread(target=lambda j=j: got.append(P.pmap([{"i": i, "j": j} for i in range(12)], 3))) for j in range(3)]
+    [t.start() for t in ts], [t.join() for t in ts]
+    assert len(got) == 3 and all([r["i"] for r in g] == list(range(12)) for g in got)
+
+
+def test_off_the_main_thread_a_single_appworld_episode_goes_to_a_process_and_a_lost_one_is_left_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(C, "AW_PROCS", 4)
+    monkeypatch.setattr(P, "pmap", lambda reqs, procs: [None if r["task_id"] == "b" else {"success": True, "steps": 1, "tokens": 1, "cost": 0.0, "task_id": r["task_id"]} for r in reqs])
+    monkeypatch.setattr(C, "adapter", lambda bench: None)
+    got = {}
+    for ids in (["a"], ["b"]):
+        t = threading.Thread(target=lambda: got.update({ids[0]: C.evaluate("appworld", "train", ids, tmp_path, None, "t", tmp_path / "o.jsonl", workers=2)}))
+        t.start(), t.join()
+    assert [r["task_id"] for r in got["a"]] == ["a"] and got["b"] == []

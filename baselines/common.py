@@ -20,6 +20,7 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -245,7 +246,8 @@ def evaluate(bench: str, split: str, task_ids: list[str], root: Path | str, clie
 
     procs = min(AW_PROCS, workers, len(task_ids))
     spec = getattr(harness_factory, "proc_spec", None)  # a factory a child process can rebuild from a request
-    if bench == "appworld" and procs > 1 and (harness_factory is None or spec) and composer is None and memory is None:
+    off_main = threading.current_thread() is not threading.main_thread()  # there an AppWorld episode cannot run in this process
+    if bench == "appworld" and (procs > 1 or (off_main and procs)) and (harness_factory is None or spec) and composer is None and memory is None:
         # AppWorld: one process per episode (its main thread), `procs` at a time (baselines/episode_proc.py)
         from baselines import episode_proc as P
         got = P.pmap([{"kind": "episode", "bench": bench, "split": split, "task_id": t, "root": str(root),
@@ -254,7 +256,8 @@ def evaluate(bench: str, split: str, task_ids: list[str], root: Path | str, clie
         for t, rd in zip(task_ids, got):
             if rd is not None:
                 res[t] = record(t, rd, rd.pop("wall_s", 0.0))
-        return [res[t] if t in res else one(t) for t in task_ids]  # a child that left no result: here, in turn
+        # a child that left no result: here, in turn; off the main thread the caller has to ask again
+        return [res[t] if t in res else one(t) for t in task_ids if t in res or not off_main]
     if bench == "appworld" or workers <= 1:
         # AppWorld: signal-based timeouts need the main thread, and its safety guard / frozen clock are
         # process-global, so in one process its episodes run sequentially.

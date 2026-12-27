@@ -113,15 +113,15 @@ def pieces(path) -> list[tuple[int, str]]:
     return out
 
 
-def show(row: dict, first=0, last=10 ** 6) -> str:
-    ps = [(i, t) for i, t in pieces(row["path"]) if first <= i <= last]
-    per = max(400, CHARS // max(1, len(ps)))
+def show(row: dict, first=0, last=10 ** 6, chars=None) -> str:
+    ps, chars = [(i, t) for i, t in pieces(row["path"]) if first <= i <= last], chars or CHARS
+    per = max(400, chars // max(1, len(ps)))
     for _ in range(6):  # long pieces share what the short ones leave
         used = sum(min(len(t), per) for _, t in ps)
-        if used >= CHARS or all(len(t) <= per for _, t in ps):
+        if used >= chars or all(len(t) <= per for _, t in ps):
             break
-        per = int(per * min(4, CHARS / max(1, used)))
-    return "\n".join(_cut(t, per) for _, t in ps)[:2 * CHARS] + f"\n[the run was {'right' if row['ok'] else 'wrong'}]" + (
+        per = int(per * min(4, chars / max(1, used)))
+    return "\n".join(_cut(t, per) for _, t in ps)[:2 * chars] + f"\n[the run was {'right' if row['ok'] else 'wrong'}]" + (
         f" The grader: {row['objects']}" if row.get("objects") else "") + (f" [the part raised: {row['error']}]" if row.get("error") else "")
 
 
