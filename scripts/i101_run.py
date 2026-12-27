@@ -4,6 +4,7 @@
                                              questions of every choice; it is also the control "written once, no laboratory"
   python scripts/i101_run.py blind BENCH     the control "written without data": the same designer gets the words of session 9 on what may be written and nothing
                                              of the laboratory (no question, no run, no figure); three programs, the same 45 questions
+  python scripts/i101_run.py blindwide BENCH the same three programs on the 250 confirmation questions of I-85, against the harness it delivers, after its confirmation
   python scripts/i101_run.py test BENCH      session 7's first program on the official test questions, if it beat the merged harness on the 45
   python scripts/i101_run.py versus BENCH    what I-85 delivers next to the three repeats of B1 with the same rights and the same designer, on the official test
                                              questions, side by side; waits for all of them, one verdict when every run is there
@@ -124,6 +125,28 @@ def blind(bench):
     print(f"  mean {sum(U.solved(v[a]) for a in arms) / len(arms):.1%}\nDONE blind", flush=True)
 
 
+def blindwide(bench):
+    """The same three programs, once each, on the confirmation questions of I-85, against what I-85 delivers there: are the trials of the laboratory worth
+    more than the designer's knowledge written down once?"""
+    (split, ids), lab = X.confirm_ids(bench), LAB / bench / "confirm.jsonl"
+    done = X.verdicts(lab).get("agent", {}) if lab.exists() else {}
+    if not all(len(done.get(t, [])) == X.CONFIRM_ROLLS for t in ids):
+        return print("not yet: the confirmation of I-85 is not complete", flush=True)
+    host = X.A.root_of(X.reader(bench), WS / bench / "roots" / "host", C.H0_ROOT)
+    arms = {h["id"]: host if h["why"] else S.root_of(h["code"], WS / bench / "roots" / h["id"], host) for h in json.loads((WS / bench / "blind.json").read_text())}
+    out = WS / bench / "blindwide.jsonl"
+    X.seek_rolls(bench, split, ids, arms, [0], out, "i101w", I.Meter(I.MODEL))
+    v = X.verdicts(out)
+    if any(len(v[a].get(t, [])) != 1 for a in arms for t in ids):
+        return print("not complete: no verdict", flush=True)
+    for a in arms:
+        s = X.spent(X.of(out, a))
+        print(f"  {a}: {U.solved(v[a]):.1%}; per run {s['calls']:.0f} model calls, {s['tokens']:.0f} tokens", flush=True)
+    m, lo, hi, p, w, l = Z.compare(done, pooled(v, arms, ids), ids)
+    print(f"  delivered by the pipeline {U.solved(done):.1%} - mean of the {len(arms)} programs written once: {m:+.1%} (95% {lo:+.1%} to {hi:+.1%}), better on {w}, worse on {l}, "
+          f"one-sided p {p:.4f}: {'pass' if p <= Z.ALPHA else 'no: not shown that the trials add anything'}\nDONE blindwide", flush=True)
+
+
 def test(bench):
     v, ids = X.verdicts(WS / bench / "unseen.jsonl")[EARLY], X.R.unseen_ids(bench)
     assert all(len(v[t]) == ROLLS for t in ids), "the 45 questions first"
@@ -185,6 +208,6 @@ def versus(bench):
 if __name__ == "__main__":
     cmd, bench = sys.argv[1:3]
     (WS / bench).mkdir(parents=True, exist_ok=True)
-    {"unseen": unseen, "blind": blind, "test": test, "analyse": analyse, "versus": versus}[cmd](bench)
+    {"unseen": unseen, "blind": blind, "blindwide": blindwide, "test": test, "analyse": analyse, "versus": versus}[cmd](bench)
     sys.stdout.flush()
     os._exit(0)  # the module processes end with this one

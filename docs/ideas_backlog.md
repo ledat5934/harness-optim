@@ -2612,3 +2612,22 @@ Người thiết kế nhỏ ở I-83: tốt nhất 86,4% sau 36 lần thử. Đ�
 - **Ước tính hạn mức:** AppWorld khoảng 37 điểm, TB2 khoảng 40 điểm nếu đi hết; khoảng 6 và 10 điểm nếu dừng sớm.
 - **Thứ tự:** AppWorld ngay sau I-103 AppWorld; TB2 ngay sau I-103 TB2. I-100 lùi xuống sau cả hai.
 - **Sửa thứ tự (05:12 UTC 2026-12-27):** bước giữ trạng thái TB2 của I-103 xong (81 trên 165 lượt giữ được; dựng lại mọi lượt còn 2,3 giờ thay vì 7,3 giờ). Phòng TB2 của I-103 chạy ngay, song song với AppWorld, vì máy còn rảnh và hai phòng không dùng kết quả của nhau. Luật, cỡ mẫu và cách chọn không đổi. Giữa chừng AppWorld I-103: 19 trên 32 lần thử, cao nhất 90,1% (phiên 1 và phiên 4), trước khi có khâu cuối là 85,3%.
+
+### I-85: bước chọn XONG (06:29 UTC 2026-12-27); đăng ký phép đo `blindwide` trước khi xem số xác nhận nào
+Trên 45 câu huấn luyện chưa phiên nào thấy, 4 lượt mỗi câu (phiên 8: 1 lượt, bị dừng sớm theo luật):
+
+| Bản | Trong vòng lặp hiện tại | Trong H0 | Chương trình đầu tiên của phiên, trong H0 |
+|---|---|---|---|
+| Phiên 9, lần thử 7 (**thắng**) | **79,4%** | 71,7% | 45,6% |
+| Phiên 7, lần thử 4 | 77,8% | 75,6% | 68,9% |
+| Phiên 8, lần thử 7 | 71,1% | 73,3% | 66,7% |
+| Bản của bước ghép cũ | 51,1% | | |
+
+- **Bản thắng so với bản ghép cũ:** +28,3 điểm (95% +16,7 đến +39,4), hơn ở 21 câu, kém ở 1 câu.
+- **So với ba bản viết một lần không thấy dữ liệu** (69,6%): bản thắng +9,8 điểm (95% +0,9 đến +18,7). Theo cách đọc đã đăng ký (kém không quá 5 điểm thì phải viết là phòng không thêm được gì), điều kiện đó không xảy ra. Nhưng con số này là bản cao nhất trong 7 bản đo trên chính 45 câu đó, và bản viết một lần đo trong H0. Đặt cả hai trong H0: bản thắng chỉ +2,0 (95% −2,6 đến +7,0); trung bình bản cuối của ba phiên +3,9 (95% −0,7 đến +9,1). **Vậy chưa có bằng chứng chắc rằng các lần thử của phòng hơn việc viết một lần.**
+- **So với chương trình đầu của chính phiên đó:** trung bình ba phiên +13,1 (95% +7,6 đến +19,3). Các lần thử có cải thiện chương trình, phần lớn ở phiên 9, vốn bắt đầu bằng một chương trình đơn giản.
+
+**`blindwide`, ĐĂNG KÝ (06:45 UTC 2026-12-27; bước xác nhận mới có 14 lượt, chưa đọc kết quả nào):** ba bản viết một lần chạy trên đúng 250 câu xác nhận của I-85, mỗi bản một lượt mỗi câu, trong H0. So bản I-85 giao ra (2 lượt mỗi câu) với trung bình ba bản đó: đảo dấu theo câu, một phía, ngưỡng 0,025, đọc một lần khi đủ lượt. Đạt: toàn bộ pipeline (các lần thử, bước chọn, vòng lặp đã tìm trước đó) hơn hẳn việc nhờ model mạnh viết một lần. Không đạt: phải viết rõ là chưa chứng minh được. Kết quả không dùng để chọn hay sửa bản nào. Chạy sau `DONE confirm`. Khoảng 24 điểm hạn mức.
+- **Dự đoán:** +4 đến +8 điểm; 65% đạt.
+
+**Nhường hạn mức:** 06:29 UTC hai trong ba tài khoản lại hết hạn mức 5 giờ. Khi tổng phần còn lại của ba cửa sổ 5 giờ dưới 40% và một phòng của I-103 hay I-104 đang chạy, các phép đo BrowseComp-Plus (xác nhận I-85, `blindwide`, `versus`, I-102) tự dừng chờ. Chỉ đổi thứ tự.
