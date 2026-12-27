@@ -2524,3 +2524,16 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 - Cùng với AppWorld (83,8 → 83,8%), kết luận của I-83: cho agent viết khâu cuối có công cụ **không** cải thiện được hai benchmark hành động. Harness của pipeline trên hai benchmark này giữ nguyên.
 - 6 lượt môi trường không dựng lại được đúng trạng thái cũ, tính như không đổi theo luật.
 
+### Gemini vòng 71 (01:40 UTC 2026-12-27) và I-103, ĐĂNG KÝ (01:43 UTC, trước lượt chạy đầu tiên)
+**Hỏi:** có nên chạy lại cả vòng lặp chính từ H0 với người thiết kế mạnh không. **Gemini:** chưa. Dự đoán trên test: AppWorld +1,2 điểm (15–20% khả năng từ +3 trở lên), TB2 +2,5 (35–40%). Phép thử sớm phải đo trên lượt của bản hiện tại, cả lượt trượt lẫn lượt đúng, và tính hiệu ứng ròng. Gemini đề nghị cho người thiết kế mạnh viết lại phần bài học và quy trình (bộ phận từng cho điểm lớn nhất trên AppWorld), và dừng I-100 TB2 để nhường hạn mức. Tôi nhận ý thứ nhất làm việc kế tiếp. Ý thứ hai thì không: vòng một của I-100 TB2 chỉ khoảng 25 triệu token (3 điểm hạn mức) và chạy lúc container rảnh.
+
+**I-103: phòng khâu cuối I-83, thay người thiết kế.** Đúng phép đo Gemini yêu cầu đã có sẵn ở I-83: chương trình chạy ở cuối các lượt đã lưu, cả lượt trượt lẫn lượt đúng, chấm bằng số lượt cứu trừ số lượt phá.
+- **Vì sao có thể khác I-83:** 36 chương trình của người thiết kế nhỏ trên AppWorld dài 70–1.600 ký tự, bản đi tiếp gọi model 1–2 lần mỗi lượt dù được phép 60, đa số không đổi gì ở lượt nào (85,3 → 85,3%). Ở I-85, cùng kiểu chương trình ngắn này cho 28,9%, còn người thiết kế mạnh cho 89,5%.
+- **Giữ nguyên** (`scripts/i83_run.py`, `baselines/b4_close.py`): đề bài, giới hạn, số phiên (AppWorld 4, TB2 3), 8 lần thử, tập lượt đã lưu, cách chia task, luật vào bước chọn. Model làm bài và model mà khâu cuối gọi vẫn là model nhỏ. Kết quả ghi ở `results/i103`.
+- **Thay đổi 1:** người viết là `gpt-6.2-sol`, mức `xhigh` (`I83_DESIGNER`).
+- **Thay đổi 2, luật chọn:** bản thắng còn phải tăng trên lượt của harness hiện tại, không chỉ trên lượt H0. Ở I-83, bản thắng chỉ giúp H0 rồi không làm gì trên test.
+- **Test:** chỉ khi có bản thắng, đo một lần trên các lượt test đã lưu của harness hiện tại (AppWorld 99 bài × 5 lượt, TB2 33 task × 8 lượt), đảo dấu theo task, một phía 0,025, như I-83. Đây là lần thứ hai đo chỗ này trên cùng các lượt test, và khi báo cáo phải kể cả lần thứ nhất.
+- **Phải nói khi báo cáo:** khâu cuối được thêm lần gọi model (tối đa 60) và phần lần gọi công cụ agent chưa dùng; B1–B3 không có quyền này và không có người thiết kế này.
+- **Thứ tự:** AppWorld ngay (phòng I-83 tốn 2,4 triệu token, không cần container). TB2 sau I-100 TB2.
+- **Dự đoán của tôi trước khi chạy:** AppWorld test +1 đến +3 điểm, khoảng 35% khả năng đạt ngưỡng; TB2 +1 đến +4, khoảng 25%.
+

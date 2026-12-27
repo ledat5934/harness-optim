@@ -8,7 +8,8 @@
   python scripts/i83_run.py confirm BENCH     complete runs of the main pipeline's harness on unused tasks, then the winner at the end of the same runs
   python scripts/i83_run.py analyse BENCH
   python scripts/i83_run.py test BENCH        the winner at the end of the stored official test rolls of the main pipeline's harness; report
-env: I83_WS (default results/i83), I83_WORKERS. Task ids and texts are never printed.
+env: I83_WS (default results/i83), I83_WORKERS, I83_DESIGNER ("model:effort": who writes the parts, I-103; the model that works on the tasks and
+that a part calls stays the same). Task ids and texts are never printed.
 """
 from __future__ import annotations
 
@@ -53,6 +54,7 @@ TB2 = C.ROOT / "results/tb2mid"
 MAIN = {"appworld": (MED / "runs/b4v8i/appworld/final.json", MED / "b4v8i_appworld.jsonl"),
         "terminal_bench2": (TB2 / "runs/b4tb2v8/terminal_bench2/final.json", TB2 / "b4tb2v8_terminal_bench2.jsonl")}
 CFG = collections.defaultdict(lambda: C.MEDIUM, terminal_bench2=C.TB2MID)
+DESIGNER = os.environ.get("I83_DESIGNER", "")
 KEEP_MB, KEEP_FROM_S, KEEP_ALL_MB = 200, 20, float(os.environ.get("I83_KEEP_ALL_MB", "900"))  # largest state, shortest run and all states together, for `keep`
 BY_HAND = "end_giveup"  # runs of a harness with a rule written by a person (v13) are not material for the pipeline
 _lock = threading.Lock()
@@ -391,8 +393,12 @@ class Lab:
 
         def unfit(code):
             return CL.unfit(code, list(self.sets["fit"].values()), C.adapter(self.bench).TOOLS)
-        return CL.session(self.client, self.bench, self.ctx, TRIALS, run, self.sets["fit"], lambda c: CL.check(c, P.IMPORTS, self.lint), self.d / f"session{s}.json",
+        writer = I.Designer(*DESIGNER.split(":")) if DESIGNER else self.client
+        done = CL.session(writer, self.bench, self.ctx, TRIALS, run, self.sets["fit"], lambda c: CL.check(c, P.IMPORTS, self.lint), self.d / f"session{s}.json",
                           [(fit[a], fit[b]) for a, b in CL.pairs_of(fit)] if (self.bench, s) in PAIRED else (), unfit)
+        if DESIGNER:
+            sys.stderr.write(f"  K session {s}: its agent used {writer.used} tokens\n")
+        return done
 
     def lab(self):
         self.prepare()
@@ -437,7 +443,9 @@ class Lab:
                 print(f"  {t['id']} on {h}: {d['before']:.1%} -> {d['after']:.1%} ({len(rows)} runs of {len(d['d'])} tasks); on tasks no session saw "
                       f"{new['before']:.1%} -> {new['after']:.1%}; raised {sum('error' in r for r in rows)}", flush=True)
         key = lambda t: sum(g[t["id"], h]["after"] - g[t["id"], h]["before"] for h in ("H0", "current"))
-        win = max(final, key=key, default=None)
+        # I-103: a part that changes nothing at the end of runs of the harness it will be added to cannot help there
+        ok = [t for t in final if not DESIGNER or g[t["id"], "current"]["after"] > g[t["id"], "current"]["before"]]
+        win = max(ok, key=key, default=None)
         if win is None or key(win) <= 0:
             print("DONE choose: no part beats doing nothing", flush=True)
             return
