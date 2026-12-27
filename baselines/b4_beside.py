@@ -142,8 +142,12 @@ class Beside:
         for e in self.fault:  # a fault of the gateway is not a result of the part, also when the part itself caught it
             if type(e).__name__ in ("LLMError", "BudgetExceeded"):
                 raise e
-        self.n["texts"] += text is not None
-        return None if text is None else str(text)
+        if text is None:
+            return None
+        self.n["texts"] += 1
+        raw = self.steps[-1]["text"] if name == "result" else ""  # the run records what the agent read; what it replaced is kept here
+        self.rec.note("beside_says", at=name, text=str(text)[:20000], **({"instead_of": raw[:20000]} if name == "result" else {}))
+        return str(text)
 
     # ---- between the host harness and the environment
     def _agent(self, messages, a, k):
