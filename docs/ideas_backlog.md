@@ -2578,3 +2578,8 @@ Người thiết kế nhỏ ở I-83: tốt nhất 86,4% sau 36 lần thử. Đ�
 **Chuẩn bị cho phương án C (I-104), chưa đăng ký, chưa chạy (03:52 UTC 2026-12-27):**
 - Đã có phần chạy `baselines/b4_beside.py` (12 phép kiểm tra trong `tests/test_b4_beside.py`): một chương trình do pipeline viết, được gọi lúc bắt đầu, sau mỗi lần gọi công cụ và khi agent định kết thúc. Nó được gọi model và công cụ; lần gọi công cụ tính chung vào giới hạn của benchmark.
 - **Đếm chỗ còn để tăng (chỉ số đếm):** bản hiện tại trên AppWorld chỉ có 8/50 bài huấn luyện và 6/30 bài kiểm tra từng trượt ít nhất một lần. Quá ít để đo, trừ khi lấy thêm từ 67 bài công khai chưa dùng. Trên TB2 bản hiện tại trượt hơn nửa số lượt, nên nếu chạy C thì TB2 trước.
+
+### Hạn mức tuần được đặt lại sớm; máy khởi động lại (04:35 UTC 2026-12-27)
+- 04:23 UTC nhà cung cấp đặt lại hạn mức tuần của cả ba tài khoản về 100% (trước đó 6/19/33%, lịch cũ là 01/01). Lần đặt lại kế tiếp: 03/01, 04:23 UTC.
+- 04:29 UTC container khởi động lại; các hàng đợi chạy tiếp từ dữ liệu đã ghi, 80 lượt AppWorld ghi sát lúc đó không có lỗi.
+- **Thứ tự:** bước chọn I-85 chạy lại cùng lúc với I-103 AppWorld. I-103 TB2 vẫn sau I-103 AppWorld; I-100 AppWorld sau I-103 AppWorld; I-100 TB2 sau I-103 TB2. Sau bước chọn I-85 là phép xác nhận 250 câu, rồi B1K, I-102 như đã đăng ký. Chỉ đổi thứ tự.
