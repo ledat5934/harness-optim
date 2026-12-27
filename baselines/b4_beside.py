@@ -14,6 +14,7 @@ together. Nothing here says what a part should do.
 """
 from __future__ import annotations
 
+import ast
 import json
 import re
 import traceback
@@ -29,6 +30,8 @@ FILE = "beside_part.py"
 CALLS = 120           # model calls of the part per run
 GO_ON = 6             # times one run may be continued after the agent ended it
 SIGNATURE = r"^def beside\("
+TURNS = 200000        # rounds of all `while` loops of the part per run
+REFUSED = 40          # tool calls beyond the limit after which the part is stopped at this event
 SPENT = "The limit of tool calls of this task is used up; no further tool call is executed."
 
 
@@ -39,6 +42,29 @@ def check(src: str, imports, lint=lambda s: None) -> str:
 def source(root) -> str | None:
     f = Path(root) / FILE
     return f.read_text(encoding="utf-8") if f.exists() else None
+
+
+class _Counted(ast.NodeTransformer):
+    """Every round of a `while` loop is counted: a loop that does not end must end the event, not hang the run."""
+
+    def visit_While(self, node):
+        self.generic_visit(node)
+        tick = ast.copy_location(ast.Expr(ast.Call(ast.Name("_tick", ast.Load()), [], [])), node)
+        node.body.insert(0, ast.fix_missing_locations(tick))
+        return node
+
+
+def module(src: str) -> dict:
+    n = [0]
+
+    def tick():
+        n[0] += 1
+        if n[0] > TURNS:
+            n[0] = 0
+            raise RuntimeError("a while loop does not end")
+    ns: dict = {"_tick": tick}
+    exec(compile(_Counted().visit(ast.parse(src)), "beside", "exec"), ns)
+    return ns
 
 
 def root_of(src: str, dest: Path, parent: Path) -> Path:
@@ -60,13 +86,12 @@ class Beside:
         self.steps, self.said, self.memo, self.fault = [], [], {}, []
         self.told = self.carry = ""                         # its text for the whole run; what the agent was told when it tried to hand in
         self.started = self.over = self.ended = False       # `over`: a hand-in or end signal stands; `ended`: "end" has been asked for it
+        self.refused = 0
         self.aside: list = []                               # hand-ins held back since the agent's last executed call, as the agent sees them
         self.n = {"calls": 0, "tokens": 0, "actions": 0, "events": 0, "texts": 0, "go_on": 0, "errors": 0}
         self.fn = None
         try:
-            ns: dict = {}
-            exec(compile(src, "beside", "exec"), ns)
-            self.fn = ns["beside"]
+            self.fn = module(src)["beside"]
         except Exception as e:  # noqa: BLE001
             self._raised(e)
         part = self
@@ -89,6 +114,10 @@ class Beside:
     def _act(self, tool, args=None):
         args = dict(args or {})
         if tool != self.fin and self.left() <= 0:
+            self.refused += 1
+            if self.refused > REFUSED:
+                self.refused = 0
+                raise RuntimeError("the part goes on calling tools although the limit of tool calls is used up")
             return SPENT
         r = self.real.step(tool, args)
         self.n["actions"] += tool != self.fin

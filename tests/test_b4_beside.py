@@ -150,3 +150,16 @@ def test_the_part_belongs_to_the_harness_and_check(tmp_path):
     root = BS.root_of(HEAD + "    return None\n", tmp_path / "r", C.H0_ROOT)
     assert BS.source(C.new_candidate(tmp_path / "child", root)) and BS.source(C.H0_ROOT) is None
     assert BS.check(HEAD + "    return None\n", P.IMPORTS) == "" and "beside" in BS.check("x = 1\n", P.IMPORTS)
+
+
+def test_a_part_cannot_hang_a_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(BS, "TURNS", 50)
+    with pytest.raises(RuntimeError, match="does not end"):
+        BS.module(HEAD + "    while True:\n        pass\n")["beside"]("start", "", [], None, None, None, [], 5, {})
+    assert BS.module(HEAD + "    n = 0\n    while n < 40:\n        n += 1\n    return str(n)\n")["beside"]("start", "", [], None, None, None, [], 5, {}) == "40"
+
+
+def test_tool_calls_beyond_the_limit_end_the_event():
+    task = TaskSpec(task_id="t", benchmark="toy", instruction="count", initial_observation="", tools=[], guidance="", finish_tool="finish", max_steps=2)
+    part = BS.Beside(HEAD + "    while True:\n        act('add', {})\n", task, None, NS(model="toy"), NS(note=lambda *a, **k: None), lambda: 2)
+    assert part.event("start") is None and part.n["errors"] == 1 and "used up" in part.n["error"]

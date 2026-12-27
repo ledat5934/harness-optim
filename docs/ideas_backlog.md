@@ -2708,3 +2708,33 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - Chạy sau bước chọn của I-105. Một lần lặp trước; thêm hai lần nếu hạn mức còn đủ. Lần nào đã chạy đều phải báo cáo.
 - Test 100 câu × 3 lượt, một lần. So bản I-105 giao ra với trung bình các lần lặp: đảo dấu theo câu, một phía, 0,025.
 - Nếu B1 bằng hoặc hơn: phải viết rằng phần tăng đến từ quyền mới, không phải từ cách tìm của pipeline.
+
+---
+
+# I-106 và I-107: cùng một cách tìm cho chỗ thứ hai, "chương trình đi kèm cả lượt" (08:05 UTC 2026-12-27)
+
+**Ý chính:** động cơ của I-105 (`baselines/b4_evolve.py`) không gắn với công cụ tìm. Mỗi chỗ mở của harness chỉ cần nói: chương trình được viết ra sao, kiểm tra ra sao, thử ra sao, đo ra sao. Pipeline tìm lần lượt từng chỗ, chỗ sau bắt đầu từ phần chỗ trước đã giữ.
+
+**Chỗ thứ hai:** chương trình đi kèm (`baselines/b4_beside.py`, dựng ở I-104, chưa chạy lần nào): được gọi trước lượt nghĩ đầu tiên, sau mỗi kết quả công cụ, và khi agent muốn nộp bài. Nó được gọi model và công cụ, dùng chung giới hạn số lần gọi công cụ với agent. Prompt không gợi ý cơ chế nào. Bốn mức dùng: 0; đến 3; đến 15; đến 120 lần gọi model mỗi lượt.
+
+**Đã sửa trong pipeline:**
+- Hai lần đo AppWorld cùng lúc trước đây có thể dùng chung thư mục tạm; nay không thể.
+- Một chương trình đi kèm có vòng lặp không dừng, hoặc cứ gọi công cụ khi đã hết lượt, bị dừng ở sự kiện đó, không làm treo lượt chạy.
+- Sau lượt đầu, câu mà cả bản xuất phát (4 lượt) và chương trình đều luôn đúng thì không chạy lại ở các lượt sau (bước chọn vẫn chạy mọi câu).
+
+**Gemini vòng 76 (về AppWorld):**
+- Nhận: AppWorld chỉ còn khoảng 16 điểm để tăng, mỗi lượt đắt gấp 5; xác suất thêm được 3 điểm chỉ 5–10%. Dùng hạn mức cho BrowseComp-Plus trước. Giữ cổng: động cơ phải tìm ra được gì đó ở I-105 rồi mới chạy AppWorld.
+- Không nhận: mở rộng tập huấn luyện AppWorld ra ngoài 50 + 30 câu của B1–B3.
+- Để ngỏ: tìm trong harness của vòng chính hay trong H0 cho AppWorld; quyết định sau I-105.
+
+**I-106 (AppWorld): đã dựng và chạy khô (`scripts/i106_run.py`), CHƯA đăng ký, chưa chạy.**
+
+**I-107 (BrowseComp-Plus), ĐĂNG KÝ trước lượt chạy đầu tiên:**
+- **Khi nào chạy:** sau bước chọn của I-105, dù I-105 có ra bản mới hay không.
+- **Bản xuất phát:** H0 + công cụ tìm tốt nhất của I-105 trên 30 câu validation (hoà hoặc không có bản mới thì là công cụ chỉ mục I-89) + khâu chốt bản luna-low của I-77. Chương trình xuất phát là chương trình rỗng.
+- **Tìm:** đúng 50 câu huấn luyện của B1–B3; 80 bước: 32 chương trình mới (4 mức × 8, một nửa ý tưởng từ lượt trượt, một nửa từ bài báo), 48 lần sửa; đo 25 câu → 50 câu → thêm lượt; 6 bản dẫn đầu đo đến 5 lượt. Chạy thử của người viết: 2 lượt trọn vẹn trên câu mà bản xuất phát không phải lúc nào cũng đúng.
+- **Chọn:** 30 câu validation × 4 lượt: 3 bản đầu và bản xuất phát; hai bản cao nhất vào harness mà I-105 giao, cạnh harness đó, 4 lượt. Giao bản cao nhất; hoà thì giữ harness của I-105.
+- **Test:** 100 câu × 3 lượt, một lần, chỉ khi bản giao ra là bản mới. So với H0 và với harness của I-105: một phía, 0,025, Holm. Không quay lại bước nào.
+- **Dự đoán của tôi:** ra bản mới ở bước chọn: 50%; test hơn harness của I-105 ít nhất 3 điểm: 25%.
+- **Phải nói khi báo cáo:** lần đo thứ nhiều trên cùng 100 câu test; validation 30 câu được dùng ở cả I-105 lẫn I-107; quyền viết chương trình đi kèm do tôi mở, B1–B3 không có.
+- **Ước tính:** 40–60 điểm hạn mức cho bước tìm, 20 cho chọn, 15 cho test. Thứ tự hàng đợi: I-105 → I-107 → B1 cùng quyền → AppWorld (nếu qua cổng).

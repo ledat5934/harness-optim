@@ -108,6 +108,8 @@ def pieces(path) -> list[tuple[int, str]]:
         elif k == "step":
             i += 1
             out.append((i, f"[tool call {i} of the agent] {e['tool']} {json.dumps(e.get('args') or {}, ensure_ascii=False)}\n[what it read] {e.get('observation') or ''}"))
+        elif k == "answer_stage":
+            out.append((i + 1, f"[the answer handed in] {e.get('draft') or ''}\n[after the last step of the harness] {e.get('answer') or ''}"))
         elif k == "beside_says":
             out.append((i + 1, f"[the part said at \"{e['at']}\"] {e['text']}" + (f"\n[instead of the result] {e['instead_of']}" if e.get("instead_of") else "")))
     return out

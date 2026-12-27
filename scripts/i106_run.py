@@ -43,11 +43,11 @@ def say(t):
 
 class Place:
     """The companion program as a place for `b4_evolve`."""
-    PAPER_CALLS, open_levels = 12, [1, 2, 3, 0]
+    PAPER_CALLS, open_levels, tag = 12, [1, 2, 3, 0], "i106"
     whole, fixed, trial = "the complete module", "", "two complete tasks"
 
-    def __init__(self, bench):
-        self.bench, self.d, self.host = bench, WS / bench / "L", C.H0_ROOT
+    def __init__(self, bench, ws=WS, host=C.H0_ROOT):
+        self.bench, self.d, self.host = bench, ws / bench / "L", host
         (self.d / "runs").mkdir(parents=True, exist_ok=True)
         self.split, ids = C.protocol_tasks(bench, E.CFG[bench])["train"]
         self.ids, self.client = sorted(ids), I.Meter(I.MODEL)
@@ -55,8 +55,21 @@ class Place:
         self.seen, self.lock, self.locks = {}, threading.Lock(), {}
         self.context()
 
+    def h0_runs(self) -> list[dict]:
+        return [r for h, r in E.stored(self.bench, set(self.ids)) if h == "H0"]
+
+    def describe(self, r) -> dict:
+        """The row of one run."""
+        return {**dict.fromkeys(("calls", "actions", "texts", "go_on", "events", "errors"), 0), **N.row(r, self.no)}
+
+    def harness(self) -> str:
+        return C.tree_text(self.host, None)
+
+    def facts(self) -> str:
+        return E.FACTS.get(self.bench, "")
+
     def context(self):
-        old = [r for h, r in E.stored(self.bench, set(self.ids)) if h == "H0"]
+        old = self.h0_runs()
         ev = [json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))["events"] for r in old]
         head = [e for x in ev for e in x if e["type"] == "task"]
         self.linter = P.B.Linter(sorted({str(e.get("instruction") or "") for e in head}), self.ids, {e["tool"] for x in ev for e in x if e["type"] == "step"})
@@ -64,9 +77,9 @@ class Place:
         text = L.PROMPT.split("## Your laboratory")[0].split("program around a fixed model. ", 1)[1]
         self.text = text.format(
             tools=G.mask("\n".join(f"  {t['function']['name']}({', '.join(t['function']['parameters'].get('properties', {}))}): {t['function']['description']}" for t in ad.TOOLS)),
-            guidance=G.mask(ad.GUIDANCE), harness=G.mask(C.tree_text(self.host, None)), limit=max(int(e.get("max_steps") or 0) for e in head),
+            guidance=G.mask(ad.GUIDANCE), harness=G.mask(self.harness()), limit=max(int(e.get("max_steps") or 0) for e in head),
             fin=f"; the run is handed in with `{fin}`, which does not count" if fin else "", max_literal=G.MAX_LITERAL, imports=", ".join(sorted(P.IMPORTS)),
-            go_on=BS.GO_ON, calls=BS.CALLS).strip() + ("\n" + E.FACTS[self.bench] if self.bench in E.FACTS else "")
+            go_on=BS.GO_ON, calls=BS.CALLS).strip() + ("\n" + self.facts() if self.facts() else "")
 
     # ---------------------------------------------------- texts
     shown = staticmethod(lambda code, full=True: code)
@@ -129,9 +142,8 @@ class Place:
         h = hashlib.sha256(code.encode()).hexdigest()[:12]
         out = self.d / "tries.jsonl"
         with MEASURED:
-            N.episodes(self.bench, self.split, inputs, self.root(code), self.client, f"i106_{self.bench}_try_{h}", out, "try" + h, 0)
-        rows = [N.row(r, self.no) for r in H.clean(I.rows_of(out)) if r["cand"] == "try" + h and r["task_id"] in inputs]
-        rows = [{**dict.fromkeys(("calls", "actions", "texts", "go_on", "events", "errors"), 0), **r} for r in rows]
+            N.episodes(self.bench, self.split, inputs, self.root(code), self.client, f"{self.tag}_{self.bench}_try_{h}", out, "try" + h, 0)
+        rows = [self.describe(r) for r in H.clean(I.rows_of(out)) if r["cand"] == "try" + h and r["task_id"] in inputs]
         return "\n\n".join(f"--- run {i}\n" + G.mask(L.show(r, chars=16000)) for i, r in enumerate(rows, 1)), any(r["errors"] or r["error"] for r in rows), self.mean(rows, "calls")
 
     def halves(self, i):
@@ -148,7 +160,7 @@ class Place:
         for r in H.clean(I.rows_of(self.file(i))):
             p = r["trajectory_path"]
             if p not in self.seen:
-                self.seen[p] = {**dict.fromkeys(("calls", "actions", "texts", "go_on", "events", "errors"), 0), **N.row(r, self.no), "k": r["k"]}
+                self.seen[p] = {**self.describe(r), "k": r["k"]}
             out.append(self.seen[p])
         return out
 
@@ -173,12 +185,12 @@ class Place:
                 ts = ts or self.todo(i, k)
                 if any((t, k) not in h for t in ts):
                     with MEASURED:
-                        N.episodes(self.bench, self.split, ts, self.root(code), self.client, f"i106_{self.bench}_{i}_{k}", self.file(i), i, k)
+                        N.episodes(self.bench, self.split, ts, self.root(code), self.client, f"{self.tag}_{self.bench}_{i}_{k}", self.file(i), i, k)
             return self.rows(i)
 
 
-def search(bench):
-    place = Place(bench)
+def search(bench, place=None):
+    place = place or Place(bench)
     a = V.Archive(place, place.d / "archive.json")
     if "p0" not in a.programs:
         a.add({"id": "p0", "parent": None, "from": "start", "name": "nothing", "idea": "", "want": 0, "code": START})
@@ -232,7 +244,8 @@ def choose(bench):
 
 def test(bench):
     os.environ.pop("APPWORLD_TRAIN_CHECKS", None)
-    won = json.loads((WS / bench / "final.json").read_text())
+    f = WS / bench / "final.json"
+    won = json.loads(f.read_text()) if f.exists() else {"id": "main"}
     if won["id"] == "main":
         return say("DONE test: the harness from before stays, its test result is known")
     split, ids = C.protocol_tasks(bench, E.CFG[bench])["test"]

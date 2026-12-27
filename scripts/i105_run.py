@@ -305,9 +305,15 @@ def choose(bench):
 
 
 # ---------------------------------------------------------------- the official test questions
+def delivered(bench) -> dict:
+    """{"id", "root"} of what `choose` delivered; the merged harness from before if the search had found nothing."""
+    f = WS / bench / "final.json"
+    return json.loads(f.read_text()) if f.exists() else {"id": "merged", "root": str(Q.merged(bench))}
+
+
 def test(bench):
     import i91_test as N
-    Z, won = N.Z, json.loads((WS / bench / "final.json").read_text())
+    Z, won = N.Z, delivered(bench)
     if won["id"] == "merged":
         return print("DONE test: the harness from before stays, its test result is known", flush=True)
     split, qs = Z.test_ids(bench)
@@ -336,7 +342,7 @@ def rival(bench):
     out = WS / bench / "rival.jsonl"
     Q.seek_rolls(bench, split, qs, arms, range(TEST_ROLLS), out, "i105r", I.Meter(I.MODEL))
     v = Q.verdicts(out)
-    won = json.loads((WS / bench / "final.json").read_text())["id"]
+    won = delivered(bench)["id"]
     if won == "merged":
         Z.WS = N.MERGED
         new = Z.table(bench)["merged+answer"]
