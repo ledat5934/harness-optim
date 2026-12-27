@@ -2611,3 +2611,4 @@ Người thiết kế nhỏ ở I-83: tốt nhất 86,4% sau 36 lần thử. Đ�
 - **Dự đoán của tôi:** AppWorld test +1 đến +4 so với bản nền (30% đạt ngưỡng); TB2 +2 đến +6 (25%). Trên TB2, 13 trong 37 task huấn luyện chưa từng được giải trong 40–175 lượt của mọi harness, nên phần tăng được có thể nhỏ.
 - **Ước tính hạn mức:** AppWorld khoảng 37 điểm, TB2 khoảng 40 điểm nếu đi hết; khoảng 6 và 10 điểm nếu dừng sớm.
 - **Thứ tự:** AppWorld ngay sau I-103 AppWorld; TB2 ngay sau I-103 TB2. I-100 lùi xuống sau cả hai.
+- **Sửa thứ tự (05:12 UTC 2026-12-27):** bước giữ trạng thái TB2 của I-103 xong (81 trên 165 lượt giữ được; dựng lại mọi lượt còn 2,3 giờ thay vì 7,3 giờ). Phòng TB2 của I-103 chạy ngay, song song với AppWorld, vì máy còn rảnh và hai phòng không dùng kết quả của nhau. Luật, cỡ mẫu và cách chọn không đổi. Giữa chừng AppWorld I-103: 19 trên 32 lần thử, cao nhất 90,1% (phiên 1 và phiên 4), trước khi có khâu cuối là 85,3%.
