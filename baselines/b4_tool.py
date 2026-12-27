@@ -264,7 +264,7 @@ def prepared_by(src) -> str:
     defs, rest = {}, []
     for n in ast.parse(src).body:
         names = ([n.name] if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else [x.id for t in n.targets for x in ast.walk(t) if isinstance(x, ast.Name)]
-                 if isinstance(n, ast.Assign) else None)
+                 if isinstance(n, ast.Assign) else [(a.asname or a.name).split(".")[0] for a in n.names] if isinstance(n, (ast.Import, ast.ImportFrom)) else None)
         if names is None:
             rest.append(ast.dump(n))
         for x in names or []:

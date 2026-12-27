@@ -2653,3 +2653,52 @@ Trên 45 câu huấn luyện chưa phiên nào thấy, 4 lượt mỗi câu (phi
 5. **Sau mỗi lần thử, mọi phiên thấy** bản mới đúng nhiều hơn ở bài nào và ít hơn ở bài nào so với bản tốt nhất trước đó. Phiên tự do cũng được sửa từng đoạn nếu muốn.
 6. **Sang bước chọn:** bản sửa tốt nhất, bản cao nhất trong hai bản đo lại, và bản tốt nhất của một phiên khác (TB2: chỉ hai bản đầu, vì mỗi lượt gần 5 phút); chỉ những bản hơn bản nền.
 Tổng số lần đo tương đương 14 lần thử, so với 12 trước đây. **Cách biết bước 4 có ích không** (mô tả, không quyết định gì): trên bài của bước chọn, bản sửa tốt nhất có hơn bản nó xuất phát không.
+
+## QUYẾT ĐỊNH CỦA NGƯỜI DÙNG (07:25 UTC 2026-12-27): MỘT MODEL DUY NHẤT CHO MỌI VAI
+Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây model làm bài, agent đọc lỗi, agent viết chương trình, agent chọn đều là `cx/gpt-6-luna-low`, đúng model của B1–B3. Không nâng mức suy luận của vai nào.
+
+**Kết quả chính để so sánh (mọi phần do luna-low viết, xuất phát từ H0):** BrowseComp-Plus 56,0%, AppWorld 83,8%, Terminal-Bench 2 43,0%. Con số 75,3% (test) và 79,4% (45 câu chưa thấy) có người thiết kế mạnh, chỉ được nhắc như kết quả phụ, không bao giờ là kết quả của pipeline.
+
+**Dừng lúc 07:26 UTC, không chạy tiếp:**
+
+| Thí nghiệm | Dừng ở đâu |
+|---|---|
+| I-103 AppWorld (khâu cuối, người thiết kế mạnh) | 29 lần thử, cao nhất 90,1% trên bài của phòng, trước đó 85,3%; chưa chọn, chưa đo test |
+| I-103 TB2 | 508 lượt, cao nhất 43,9%, trước đó 42,0%; chưa chọn, chưa đo test |
+| I-85 xác nhận, `blindwide`, `versus`, B1 với người thiết kế mạnh | xác nhận có 16 lượt, không đọc; còn lại chưa chạy |
+| I-100, I-102 | bỏ |
+
+**Sửa một dòng của bảng `scripts/i84_scout.py`:** dòng "công cụ tìm, model nhỏ +7,6" so cả phiên 1 và 4 (chạy trong harness đã ghép) với nền H0, nên sai. Chỉ tính bốn phiên trong H0: không bản nào hơn H0 + công cụ chỉ mục (40,0%).
+
+**Gemini vòng 74 (trước quyết định trên):** luật thăm dò 4 phiên × 2 lần thử × 40 lượt không phân biệt được +3 với 0 (sai số 7,9 điểm ở TB2, 4,7 ở AppWorld; lấy số cao hơn trong hai lần đã tự tạo +2,5 đến +4,2). Nên tách việc sinh chương trình và việc đo. Nguyên tắc: một chỗ mở có trần cao khi lượt trượt là do thiếu thông tin tại chỗ đó, và cách sửa không đòi model nhỏ tự nhận ra lỗi mà nó đang tin là đúng.
+
+## I-105 NHIỀU BƯỚC NHỎ, MỘT MODEL CHO MỌI VAI
+**Vì sao luna-low viết công cụ tìm kém (đếm từ dữ liệu huấn luyện đã lưu của I-85, 28 chương trình ở bốn phiên trong H0):**
+- Chương trình dài 160–870 ký tự; mỗi lần tìm chỉ gọi model 0–1 lần (một phiên 2 lần) trong khi được phép 8.
+- Mỗi lần thử viết lại gần hết, nên mất luôn công cụ chỉ mục đang tốt: trong harness đã ghép, nền 58,6% mà bản tốt nhất chỉ 37%.
+- Agent hầu như không điều tra: 1 lần chạy mã phân tích trên 12 lần được phép, không xem lượt nào.
+- Cũng model đó, ở phòng chỉ mục (I-89) có 12 lần thử rẻ mỗi phiên thì tìm ra công cụ tăng 16–18 điểm.
+- Một lượt trong H0 chỉ tốn 21 nghìn token, nên có thể đo hàng trăm chương trình thay vì 7 mỗi phiên.
+- Qua 49 chương trình đã đo trọn, tỉ lệ lượt đúng đi sát tỉ lệ lượt mà agent đọc được đáp án (tương quan 0,96 trong nhóm luna-low).
+
+**Pipeline đổi gì** (`baselines/b4_evolve.py`):
+1. **Mỗi lần gọi một việc ngắn, ngữ cảnh sạch.** Ba vai: nêu ý tưởng, viết chương trình, sửa chương trình. Trí nhớ nằm ở bộ tìm kiếm, không nằm trong một cuộc trò chuyện dài.
+2. **Không làm mất phần đã có.** Phần chỉ mục do pipeline tìm ra ở I-89 được giữ cố định; mọi chương trình đều bắt nguồn từ nó.
+3. **Giữ bản tốt nhất ở mỗi mức dùng quyền.** Pipeline đo số lần gọi model mỗi lần tìm lúc chạy, chia bốn mức (0; đến 2; đến 5; đến 8), xin ý tưởng đều cho từng mức còn trống. Pipeline không nói mức nào tốt hơn.
+4. **Ý tưởng từ hai nguồn, luân phiên:** đọc lượt trượt, hoặc tìm và đọc bài báo (agent tìm tài liệu).
+5. **Chạy thử trước khi đo:** 3 lượt truy vấn đã lưu; người viết thấy chương trình của mình đã hỏi gì, nhận gì, trả gì, rồi sửa, tối đa 4 lượt trả lời.
+6. **Sửa từng đoạn:** ít nhất 60% bản cha phải còn; người sửa thấy 3 lượt trượt của bản cha, các thay đổi đã thử trên nó cùng số câu tốt lên và kém đi; một nửa số lần thấy thêm một chương trình khác giải được câu mà bản cha không giải.
+7. **Đo theo chặng:** 25 câu, rồi đủ 50, rồi thêm lượt cho bản dẫn đầu. Điểm là chênh lệch với bản xuất phát trên cùng câu, kéo về điểm của bản cha khi còn ít lượt. Bản được chọn làm cha phải được đo lại trước.
+
+**ĐĂNG KÝ (07:44 UTC 2026-12-27, trước lượt chạy đầu tiên; ba cửa sổ 5 giờ đang cạn, mở lại lúc 09:23 UTC):**
+- **Tìm:** đúng 50 câu huấn luyện của B1–B3, trong H0 có khâu chốt cố định (bản luna-low của I-77). Bản xuất phát: công cụ chỉ mục của I-89, 4 lượt mỗi câu. 112 bước: 48 bước đầu là chương trình mới (3 mức × 16), 64 bước sau là sửa. 6 bước chạy cùng lúc. Cuối cùng 8 bản dẫn đầu được đo đủ 6 lượt mỗi câu.
+- **Chọn:** 30 câu validation, chưa vai nào thấy. 4 bản đầu và bản xuất phát trong H0, 4 lượt mỗi câu; hai bản cao nhất vào harness đã ghép, cạnh harness đã ghép cũ, 4 lượt. Giao bản cao nhất trong tất cả; hoà thì giữ bản cũ.
+- **Test:** 100 câu × 3 lượt, một lần, chỉ khi bản giao ra là bản mới. So với H0 (23,0) và bản ghép cũ (56,0): đảo dấu theo câu, một phía, 0,025, Holm cho hai phép so. Kết quả không quay lại bước nào.
+- **Dự đoán của tôi:** bản tốt nhất trong H0 vượt 50% trên 50 câu huấn luyện: 55%; vượt 60%: 20%. Test hơn 56,0 ít nhất 5 điểm: 25%. (Gemini: 65–75%, 25–35%, 30–40%.)
+- **Phải nói khi báo cáo:** đây là lần đo thứ nhiều trên cùng 100 câu test; bộ tìm kiếm dùng nhiều lượt chạy hơn B1–B3 (khoảng 5.000 lượt H0); quyền viết công cụ có gọi model là do tôi mở; B1–B3 chưa có quyền này. Cần B1 cùng quyền, cùng model, cùng ngân sách (nhiệm vụ riêng, chạy sau).
+- **Ước tính:** 50–60 điểm hạn mức cho bước tìm, khoảng 25 cho bước chọn, 15 cho test; tổng còn khoảng 250 điểm đến 3/1.
+
+**Gemini vòng 75, nhận và không nhận:**
+- Nhận: khoá phần chỉ mục; chia chương trình theo mức dùng quyền đo lúc chạy; bỏ vai điều tra riêng, đẩy thẳng lượt trượt vào ngữ cảnh; bỏ bước đo 5–6 câu; hạn chế việc ghép hai chương trình (chỉ cho xem bản khác, không ép ghép); B1 phải có cùng ngân sách.
+- Không nhận: dùng 135 câu để tìm. B1–B3 chỉ có 50 câu huấn luyện và 30 câu validation; giữ đúng số đó để bảng chính công bằng về dữ liệu.
+- Điểm mới, theo Gemini: phần lớn là ghép các ý đã có (GEPA, AlphaEvolve, successive halving). Phần có thể đứng riêng là tiến hoá theo mức dùng quyền của giao diện cộng với lõi cố định, dành cho trường hợp người thiết kế chính là model nhỏ.
