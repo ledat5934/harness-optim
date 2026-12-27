@@ -2574,3 +2574,7 @@ Người thiết kế nhỏ ở I-83: tốt nhất 86,4% sau 36 lần thử. Đ�
 - **A:** Gemini chỉ ra lỗi nặng nhất là bản hiện tại đã đúng 90% trên tập huấn luyện, nên 36 bài chỉ còn khoảng 4 bài trượt để đo. Tôi đồng ý. Nếu chạy A thì tập đo phải gồm các bài từng trượt, lấy thêm từ 67 bài công khai chưa dùng, và phải nói rõ B1–B3 không có số bài này.
 - **C hợp lý nhất để làm trước:** `close` của I-83/I-103 chỉ là trường hợp riêng (lần gọi cuối cùng). Quyền "được gọi model ngay trong công cụ" là thứ đã cho điểm lớn nhất trên BrowseComp-Plus. Vòng lặp chính hiện chỉ cho sửa giữa lượt bằng luật không gọi model.
 - **Chưa đăng ký phương án nào.** Hạn mức tuần này chỉ đủ cho I-103, nên quyết định sau khi có số của I-103 và trước 01/01.
+
+**Chuẩn bị cho phương án C (I-104), chưa đăng ký, chưa chạy (03:52 UTC 2026-12-27):**
+- Đã có phần chạy `baselines/b4_beside.py` (12 phép kiểm tra trong `tests/test_b4_beside.py`): một chương trình do pipeline viết, được gọi lúc bắt đầu, sau mỗi lần gọi công cụ và khi agent định kết thúc. Nó được gọi model và công cụ; lần gọi công cụ tính chung vào giới hạn của benchmark.
+- **Đếm chỗ còn để tăng (chỉ số đếm):** bản hiện tại trên AppWorld chỉ có 8/50 bài huấn luyện và 6/30 bài kiểm tra từng trượt ít nhất một lần. Quá ít để đo, trừ khi lấy thêm từ 67 bài công khai chưa dùng. Trên TB2 bản hiện tại trượt hơn nửa số lượt, nên nếu chạy C thì TB2 trước.
