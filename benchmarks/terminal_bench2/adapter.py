@@ -462,7 +462,7 @@ class _Seats:
             n = int(Path(os.environ["TB2_SEATS_FILE"]).read_text())
         except (KeyError, OSError, ValueError):
             n = self.n
-        return self.used < n
+        return self.used < n and (self.used == 0 or START_GB <= 0 or _free_gb() >= START_GB)   # running containers grow: none is added when the disk is short
 
     @contextlib.contextmanager
     def seat(self, run_tag: str):
@@ -483,6 +483,7 @@ class _Seats:
 
 
 FIRST = os.environ.get("TB2_FIRST", "")
+START_GB = float(os.environ.get("TB2_START_GB", "0"))
 _SEATS = _Seats(int(os.environ["TB2_SEATS"])) if os.environ.get("TB2_SEATS") else None
 
 
