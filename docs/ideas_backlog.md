@@ -2555,3 +2555,22 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 | 4 | **90,1** · 84,6 · 89,7 | 32% / 100% |
 
 Người thiết kế nhỏ ở I-83: tốt nhất 86,4% sau 36 lần thử. Đây là điểm trên lượt mà phiên được xem, chưa qua bước chọn, nên chưa kết luận.
+
+### Gemini vòng 72 (04:05 UTC 2026-12-27): đọc số giữa chừng của I-103, việc sau I-103
+**Dự đoán của Gemini cho test AppWorld của I-103:** 85,3–87,3% (điểm giữa 86,3; bản hiện tại 83,8), 55–65% khả năng đạt ngưỡng. Lý do co lại từ 90,1: đó là số lớn nhất trong 10 lần thử trên 40 lượt trượt.
+
+**Hai đề nghị đổi luật chọn của I-103, tôi không đổi:**
+- Giữ hai lần thử tốt nhất mỗi phiên và đo lại: luật đã đăng ký vốn làm đúng thế (`PER_SESSION = 2`, bước chọn đo trên bài chưa phiên nào thấy).
+- Loại thẳng bản phá hơn 1% lượt đúng: không nhận. Luật đã đăng ký xét hiệu ứng ròng, và đổi luật khi đã thấy số giữa chừng là sai.
+
+**Sau I-103, Gemini so ba phương án:**
+
+| Phương án | Benchmark | Dự đoán test | Khả năng tăng từ 3 điểm |
+|---|---|---|---|
+| A. Phòng bài học: người thiết kế mạnh viết lại đoạn bài học và quy trình | AppWorld | +1,5 đến +3,5 (chỉ còn +1 đến +2 nếu I-103 đã thắng) | 30–35% (15%) |
+| B. Phòng chương trình chính có dữ liệu, từ bản hiện tại | TB2 | +2 đến +6 | 45–50% |
+| C. Phòng "giữa lượt": chương trình được gọi model ở mỗi lần gọi công cụ, đặt lên bản hiện tại | cả hai | Gemini cho là mạnh nhất, không nêu số | — |
+
+- **A:** Gemini chỉ ra lỗi nặng nhất là bản hiện tại đã đúng 90% trên tập huấn luyện, nên 36 bài chỉ còn khoảng 4 bài trượt để đo. Tôi đồng ý. Nếu chạy A thì tập đo phải gồm các bài từng trượt, lấy thêm từ 67 bài công khai chưa dùng, và phải nói rõ B1–B3 không có số bài này.
+- **C hợp lý nhất để làm trước:** `close` của I-83/I-103 chỉ là trường hợp riêng (lần gọi cuối cùng). Quyền "được gọi model ngay trong công cụ" là thứ đã cho điểm lớn nhất trên BrowseComp-Plus. Vòng lặp chính hiện chỉ cho sửa giữa lượt bằng luật không gọi model.
+- **Chưa đăng ký phương án nào.** Hạn mức tuần này chỉ đủ cho I-103, nên quyết định sau khi có số của I-103 và trước 01/01.
