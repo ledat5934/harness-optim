@@ -2583,3 +2583,31 @@ Người thiết kế nhỏ ở I-83: tốt nhất 86,4% sau 36 lần thử. Đ�
 - 04:23 UTC nhà cung cấp đặt lại hạn mức tuần của cả ba tài khoản về 100% (trước đó 6/19/33%, lịch cũ là 01/01). Lần đặt lại kế tiếp: 03/01, 04:23 UTC.
 - 04:29 UTC container khởi động lại; các hàng đợi chạy tiếp từ dữ liệu đã ghi, 80 lượt AppWorld ghi sát lúc đó không có lỗi.
 - **Thứ tự:** bước chọn I-85 chạy lại cùng lúc với I-103 AppWorld. I-103 TB2 vẫn sau I-103 AppWorld; I-100 AppWorld sau I-103 AppWorld; I-100 TB2 sau I-103 TB2. Sau bước chọn I-85 là phép xác nhận 250 câu, rồi B1K, I-102 như đã đăng ký. Chỉ đổi thứ tự.
+
+### I-104, phòng chương trình đi kèm suốt lượt: ĐĂNG KÝ (04:38 UTC 2026-12-27, trước lượt chạy đầu tiên)
+**Câu hỏi:** nếu pipeline được viết một chương trình đi kèm agent suốt lượt chạy, được gọi model ở mọi bước, thì AppWorld và TB2 có tăng như BrowseComp-Plus đã tăng không? Các phòng trước chỉ mở từng điểm: công cụ tìm kiếm (I-85), câu trả lời (I-77), khâu cuối (I-83, I-103). Vòng lặp chính được sửa giữa lượt nhưng chỉ bằng luật không gọi model.
+
+**Chỗ mở** (`baselines/b4_beside.py`): hàm `beside(event, ...)` được gọi lúc bắt đầu, sau mỗi lần gọi công cụ (trước khi agent đọc kết quả) và khi agent kết thúc. Chữ nó trả về là thứ agent đọc; ở lúc kết thúc, nó có thể cho agent làm tiếp (tối đa 6 lần). Tối đa 120 lần gọi model mỗi lượt. Lần gọi công cụ tính chung với agent vào giới hạn của benchmark. Vòng lặp và mọi phần pipeline đã nhận giữ nguyên.
+
+**Harness nền:** bản hiện tại của vòng lặp chính. Nếu bước chọn của I-103 (chỉ dùng lượt huấn luyện và kiểm tra) giao ra một khâu cuối thì cộng thêm khâu đó.
+
+**Người thiết kế:** `gpt-6.2-sol`, mức `xhigh`; model làm bài và model mà chương trình gọi vẫn là `gpt-6-luna-low`. Đề bài nói chỗ tác động, cách điều tra, cách đo; không nêu cơ chế hay kết quả nào của chúng ta. Công cụ mới so với các phòng trước: liệt kê mọi lượt, đọc trọn một lượt, tìm trong các lượt.
+
+**Phòng** (`scripts/i104_run.py`): 3 phiên độc lập × 4 lần thử. Mỗi lần thử là lượt chạy trọn:
+- bài mà bản nền từng trượt: 2 lượt mỗi bài (1 lượt nếu chưa từng giải được);
+- một số bài bản nền luôn đúng: 15 bài AppWorld, 7 task TB2, 1 lượt mỗi bài.
+
+Điểm là trung bình trên mọi bài huấn luyện, mỗi nhóm giữ đúng tỉ trọng của nó.
+
+| | Bài của phòng | Bài của bước chọn | Test |
+|---|---|---|---|
+| AppWorld | 90 bài train công khai (50 bài cũ + 40 bài chưa dùng) | 57 bài dev công khai, chưa phiên nào thấy | 99 bài × 5 lượt |
+| TB2 | 37 task train có trên máy | chính 37 task đó, lượt chạy mới | 33 task × 8 lượt |
+
+- **Dừng sớm:** cả ba phiên đã có 2 lần thử mà không bản nào hơn bản nền từ 3 điểm trở lên.
+- **Chọn:** bản tốt nhất mỗi phiên (nếu hơn bản nền) và bản nền, chạy song song 3 lượt mỗi bài; bản cao nhất thắng, hoà thì giữ bản nền.
+- **Test:** chỉ khi có bản thắng, một lần, so với lượt test đã lưu của bản nền; đảo dấu theo bài, một phía, ngưỡng 0,025.
+- **Phải nói khi báo cáo:** chương trình có thêm tối đa 120 lần gọi model mỗi lượt; người thiết kế mạnh; trên AppWorld dùng thêm 67 bài công khai mà B1–B3 không dùng; TB2 chọn trên chính task đã luyện.
+- **Dự đoán của tôi:** AppWorld test +1 đến +4 so với bản nền (30% đạt ngưỡng); TB2 +2 đến +6 (25%). Trên TB2, 13 trong 37 task huấn luyện chưa từng được giải trong 40–175 lượt của mọi harness, nên phần tăng được có thể nhỏ.
+- **Ước tính hạn mức:** AppWorld khoảng 37 điểm, TB2 khoảng 40 điểm nếu đi hết; khoảng 6 và 10 điểm nếu dừng sớm.
+- **Thứ tự:** AppWorld ngay sau I-103 AppWorld; TB2 ngay sau I-103 TB2. I-100 lùi xuống sau cả hai.
