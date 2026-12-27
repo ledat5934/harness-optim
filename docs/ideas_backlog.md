@@ -2506,3 +2506,9 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 - Cả ba tài khoản cùng chạm hạn mức 5 giờ, mở lại lần lượt 23:52, 00:17 và 01:46 UTC. Hạn mức tuần còn 22/35/49% (tổng 106 điểm, lúc 22:16 là 121).
 - I-85 bước chọn: xong 3 trong 7 cách của lượt đầu. I-83 trên Terminal-Bench 2: khâu cuối can thiệp ở 117 trong 264 lượt test, còn thiếu 15 lượt đối chứng. I-100 AppWorld: ứng viên đầu của vòng hai 50,0% trên 28 lượt, dưới H0 (58,3%).
 
+### Máy khởi động lại lúc 01:29 UTC 2026-12-27; đổi thứ tự vì hạn mức
+- Mọi hàng đợi chạy tiếp từ chỗ dở, không lượt đã ghi nào bị lỗi.
+- Hạn mức tuần còn 7/35/49% (91 điểm; khoảng 9 triệu token vào mỗi điểm). Ước tính từ lượt đã đo (0,17-0,93 triệu token mỗi lượt): phần còn lại của bước chọn I-85 khoảng 30 điểm, phép xác nhận 250 câu khoảng 55-85 điểm.
+- Vì thế ba lần lặp B1 (B1K) **chờ phép xác nhận của I-85 xong** thay vì bắt đầu ngay sau bước chọn. Chỉ đổi thứ tự; luật, số câu, số lượt và ngưỡng giữ nguyên, và lúc đổi chưa đọc kết quả nào của bước chọn. Hạn mức tuần mới (01/01, 22:50 UTC) đủ cho cả B1K, phép so với B1 và I-102.
+- I-100 AppWorld, vòng hai: ứng viên thứ hai 50,0% (28 lượt), dưới H0 (58,3%); ứng viên thứ ba đang đo.
+
