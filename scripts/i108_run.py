@@ -1,0 +1,266 @@
+"""I-108: the small-step search (baselines/b4_evolve.py) for a program that accompanies the whole run (baselines/b4_beside.py), on Terminal-Bench 2, one
+model in every role, from H0. Rules: docs/ideas_backlog.md. New against I-106, all of it in the pipeline:
+
+  tasks    the training tasks are grouped by how often the pipeline's earlier training runs solved them and how many checks they passed. The search runs where
+           a change can show (sometimes solved, or never solved but partly passed) plus a few that are always solved. The other training tasks are never
+           shown to a designer and serve the choice together with the validation tasks; those where no run passed any check are left out.
+  score    in the search a wrong run counts for the checks it passed beyond those that pass on the untouched state (weight 1 - SOLVED); the choice counts solved runs only
+  checks   the designers read which checks of a TRAINING run failed and why; no program may contain names from them or from the tasks
+  pairs    a wrong run is shown next to a right run of the same program on the same task, where there is one
+
+  python scripts/i108_run.py start      groups the tasks and grades every untouched state once (no model call)
+  python scripts/i108_run.py search     until I108_UNTIL (UTC, "2026-12-27T22:30")
+  python scripts/i108_run.py choose     finalists in H0 and in the main pipeline's harness on tasks no designer has seen -> final.json
+  python scripts/i108_run.py test       the chosen harness on the official test tasks, once
+Task ids and texts are never printed.
+"""
+from __future__ import annotations
+
+import ast
+import collections
+import datetime
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+os.environ.setdefault("I106_WS", str(Path(__file__).resolve().parents[1] / "results" / "i108"))
+
+import i106_run as R  # noqa: E402
+
+BS, C, E, G, H, I, L, N, P, V = R.BS, R.C, R.E, R.G, R.H, R.I, R.L, R.N, R.P, R.V
+BENCH, WS, SEED = "terminal_bench2", R.WS, 108
+SEEDS, STEPS, TOGETHER = int(os.environ.get("I108_SEEDS", "32")), int(os.environ.get("I108_STEPS", "120")), int(os.environ.get("I108_TOGETHER", "8"))
+SOLVED = 0.75                      # weight of a solved run in the score of the search
+SURE = 0.8                         # solved at least this often by earlier versions: nothing to gain there
+GUARDS, UNSEEN = 4, 5              # always-solved tasks in the search / open tasks kept away from the designers
+LEADERS, FINALISTS, KEPT, VAL_ROLLS, TEST_ROLLS = 6, 3, 2, 4, 8
+ALPHA = 0.025
+V.ROUNDS, V.LEAD, V.MARGIN = 3, 0.05, 0.12
+R.MOST = 6
+say = R.say
+
+
+def counts(info) -> tuple[int, int]:
+    t = (info or {}).get("tests") or {}
+    p = t.get("passed", 0)
+    return p, p + t.get("failed", 0) + t.get("error", 0) + t.get("errors", 0)
+
+
+def local() -> list[str]:
+    """The training tasks whose image is on this machine."""
+    from benchmarks.terminal_bench2 import adapter as A
+    have = subprocess.run(["docker", "images", "--format", "{{.Repository}}:{{.Tag}}"], capture_output=True, text=True).stdout.split()
+    return sorted(t for t in C.protocol_tasks(BENCH, E.CFG[BENCH])["train"][1] if A.task_config(t)["environment"]["docker_image"] in have)
+
+
+def earlier() -> dict:
+    """{training task: [(solved, share of checks passed)]} over the stored training runs of the pipeline (H0 and every version it tried)."""
+    ids, seen, out = set(local()), set(), collections.defaultdict(list)
+    for f in (E.TB2 / f"h0_{BENCH}.jsonl", E.MAIN[BENCH][1], C.ROOT / f"results/i100/{BENCH}/R/runs.jsonl"):
+        for r in I.rows_of(f):
+            if r.get("task_id") in ids and not r.get("error") and E.BY_HAND not in str(r.get("root")) and r["trajectory_path"] not in seen:
+                seen.add(r["trajectory_path"])
+                p, n = counts((r.get("extra") or {}).get("eval_info"))
+                out[r["task_id"]].append((bool(r["success"]), 1.0 if r["success"] else p / n if n else 0.0))
+    return out
+
+
+def start():
+    from benchmarks.terminal_bench2.adapter import TB2Env
+    f = WS / "start.json"
+    old = json.loads(f.read_text()) if f.exists() else {}
+
+    def grade(t):
+        env = TB2Env(t)
+        try:
+            env.reset()
+            return counts(env.evaluate()[1])
+        finally:
+            env.close()
+    todo = [t for t in local() if t not in old]
+    with ThreadPoolExecutor(6) as ex:
+        for t, x in zip(todo, ex.map(grade, todo)):
+            old[t] = x
+            f.write_text(json.dumps(old))
+    m, g, rng = (lambda x: sum(x) / len(x)), {"open": [], "sure": [], "closed": []}, random.Random(SEED)
+    for t, v in earlier().items():
+        s, p, (p0, n0) = m([a for a, _ in v]), m([b for _, b in v]), old[t]
+        g["sure" if s >= SURE else "open" if s > 0 or p > (p0 / n0 if n0 else 0) + .02 else "closed"].append((s, p, t))
+    away = lambda xs, n: {xs[int((j + rng.random()) * len(xs) / n)][2] for j in range(n)}   # spread over the range from never to nearly always
+    op, su = sorted(g["open"]), sorted(g["sure"])
+    hidden, guard = away(op, UNSEEN), away(su, GUARDS)
+    inner = sorted([t for *_, t in op if t not in hidden] + list(guard))
+    d = {"search": inner, "unseen": sorted(t for *_, t in op + su if t not in inner), "closed": sorted(t for *_, t in g["closed"])}
+    (WS / "tasks.json").write_text(json.dumps(d))
+    say(f"DONE start: { {k: len(v) for k, v in g.items()} }; search on {len(inner)} tasks ({len(op) - UNSEEN} open, {GUARDS} sure), {len(d['unseen'])} kept for the choice, {len(d['closed'])} not used; untouched states: "
+        f"{sum(x[1] == 0 for x in old.values())} without counts, {sum(x[0] > 0 for x in old.values())} pass some checks")
+
+
+class Place(R.Place):
+    tag, mark, PAPER_CALLS = "i108", "of the score", 12
+
+    def __init__(self, bench=BENCH, ws=WS, host=C.H0_ROOT):
+        self.first = json.loads((WS / "start.json").read_text())
+        super().__init__(bench, ws, host)
+        self.ids = json.loads((WS / "tasks.json").read_text())["search"]
+        self.size, self.no = len(self.ids), {t: i for i, t in enumerate(random.Random(SEED).sample(self.ids, len(self.ids)), 1)}
+        self.names = self.particular()
+
+    # ------------------------------------------------ the score
+    def describe(self, r) -> dict:
+        d = super().describe(r)
+        p, n = counts((r.get("extra") or {}).get("eval_info"))
+        p0, n0 = self.first.get(r["task_id"]) or (0, 0)
+        s0 = p0 / n0 if n0 else 0.0
+        part = 1.0 if d["ok"] else max(0.0, (p / n - s0) / (1 - s0)) if n and s0 < 1 else 0.0
+        return {**d, "part": part, "score": SOLVED * d["ok"] + (1 - SOLVED) * part}
+
+    def line(self, rows) -> str:
+        return super().line(rows).replace(" of runs are right;", f" of runs are right (score {sum(V.shares(rows).values()) / max(1, len(V.shares(rows))):.0%}: a wrong run counts up to "
+                                          f"{1 - SOLVED:.0%} for the checks it passed);", 1)
+
+    def halves(self, i):
+        return self.ids, self.ids
+
+    # ------------------------------------------------ what the designers see
+    def wrong(self, rows, rng, n) -> str:
+        """Wrong runs of different tasks; next to the first that has one, a right run of the same program on the same task."""
+        by = collections.defaultdict(list)
+        for r in rng.sample(rows, len(rows)):
+            by[r["task"]].append(r)
+        bad = [t for t in by if any(not r["ok"] for r in by[t])]
+        both = [t for t in bad if any(r["ok"] for r in by[t])]
+        bad = both[:1] + [t for t in bad if t not in both[:1]]
+        out = []
+        for i, t in enumerate(bad[:n], 1):
+            out.append(f"--- run {i}\n" + G.mask(L.show(next(r for r in by[t] if not r["ok"]), chars=12000)))
+            if t in both[:1]:
+                out.append(f"--- for comparison: another run of the same program on the same task as run {i}, which ended right\n" + G.mask(L.show(next(r for r in by[t] if r["ok"]), chars=8000)))
+        return "\n\n".join(out) or "None."
+
+    # ------------------------------------------------ nothing particular in a program
+    def particular(self) -> set:
+        """Names of files and paths that only one or two of the tasks mention."""
+        from benchmarks.terminal_bench2 import adapter as A
+        n = collections.Counter()
+        for t in self.ids:
+            x = (A.TASK_ROOT / t / "instruction.md").read_text(encoding="utf-8")
+            n.update({w.rstrip(".") for w in re.findall(r"/[\w.\-]+(?:/[\w.\-]+)+|\b[\w\-]{3,}\.[A-Za-z]\w{0,6}\b", x)})
+        return {w.lower() for w, k in n.items() if k <= 2 and len(w) >= 6}
+
+    def leaks(self, texts) -> str:
+        checks = {m for r in list(self.seen.values()) for m in re.findall(r"check ([\w.\[\]:-]+) failed", r.get("objects") or "")}
+        checks = {x.split("[")[0].split(".")[-1].lower() for x in checks}
+        for s in texts:
+            w = set(re.findall(r"/?[\w.\-]+(?:/[\w.\-]+)*", s.lower()))
+            w |= {x.split("/")[-1] for x in w}
+            hit = sorted((w & self.names) | (w & {c for c in checks if len(c) >= 8}))
+            if hit:
+                return f"it names something particular from the runs ({hit[0]}); say what holds for any task"
+        return ""
+
+    def lint_text(self, t):
+        return super().lint_text(t) or self.leaks([t])
+
+    def check(self, code) -> str:
+        bad = super().check(code)
+        if bad:
+            return bad
+        return self.leaks([n.value for n in ast.walk(ast.parse(code)) if isinstance(n, ast.Constant) and isinstance(n.value, str)] + re.findall(r"#(.*)", code))
+
+
+def search():
+    os.environ["TB2_TRAIN_CHECKS"] = "1"
+    place = Place()
+    a = V.Archive(place, place.d / "archive.json")
+    if "p0" not in a.programs:
+        a.add({"id": "p0", "parent": None, "from": "start", "name": "nothing", "idea": "", "want": 0, "code": R.START})
+    a.runs("p0", place.measure("p0", R.START, more=max(0, V.FULL - place.rolls("p0"))))
+    say(f"  start: {place.line(a.rows['p0'])}")
+    until = datetime.datetime.fromisoformat(os.environ["I108_UNTIL"]).replace(tzinfo=datetime.timezone.utc).timestamp()
+    V.Search(place.client, place, a, SEEDS, STEPS, SEED, G.Papers(R.PAPERS, place.lint_text), say).run(TOGETHER, until)
+    lead = lambda n: sorted((i for i in a.measured() if i != "p0"), key=lambda i: -a.est(i))[:n]
+    for _ in range(LEADERS * R.MOST):
+        need = [i for i in lead(LEADERS) if place.rolls(i) < R.MOST]
+        if not need:
+            break
+        with ThreadPoolExecutor(TOGETHER) as ex:
+            for i, rows in zip(need, ex.map(lambda i: place.measure(i, a.programs[i]["code"], more=1), need)):
+                a.runs(i, rows)
+    for i in lead(LEADERS):
+        say(f"  {i} from {a.programs[i]['parent']} ({a.programs[i]['from']}), level {a.level(i)}, estimate {a.est(i):.1%} against {a.est('p0'):.1%}: {place.line(a.rows[i])}")
+    final = [i for i in lead(FINALISTS) if a.est(i) > a.est("p0")]
+    (place.d / "final.json").write_text(json.dumps([{"id": i, "code": a.programs[i]["code"]} for i in final]))
+    say(f"DONE search, {len(a.programs) - 1} programs, {sum(map(len, a.rows.values()))} runs, {len(final)} go on, tokens {place.client.used}")
+
+
+def groups() -> list[tuple[str, list]]:
+    """The tasks of the choice: training tasks no designer has seen, then the validation tasks in two parts (their images do not fit on the disk together)."""
+    split, val = C.protocol_tasks(BENCH, E.CFG[BENCH])["val"]
+    return [("train", json.loads((WS / "tasks.json").read_text())["unseen"]), (split, val[::2]), (split, val[1::2])]
+
+
+def drop(ids):
+    from benchmarks.terminal_bench2 import adapter as A
+    for t in ids:
+        subprocess.run(["docker", "rmi", A.task_config(t)["environment"]["docker_image"]], capture_output=True)
+
+
+def choose():
+    os.environ.pop("TB2_TRAIN_CHECKS", None)
+    out, client, parts = WS / "choice.jsonl", I.Meter(I.MODEL), groups()
+    final = json.loads((WS / BENCH / "L" / "final.json").read_text())
+    if not final:
+        return say("DONE choose: no program beats the start")
+    est, main = [t["id"] for t in final], E.current(BENCH)
+    arms = {"H0": C.H0_ROOT, "main": main} | {t["id"]: BS.root_of(t["code"], WS / "roots" / t["id"], C.H0_ROOT) for t in final} | {
+        f"{t['id']} main": BS.root_of(t["code"], WS / "roots" / f"{t['id']}_main", main) for t in final if t["id"] in est[:KEPT]}
+    for split, ids in parts:
+        for k in range(VAL_ROLLS):
+            with ThreadPoolExecutor(3) as ex:
+                list(ex.map(lambda a: N.episodes(BENCH, split, ids, arms[a], client, f"i108v_{a.replace(' ', '_')}_{k}", out, a, k), arms))
+            say(f"  choice: {split} part of {len(ids)} tasks, roll {k + 1} done")
+        if split != "train":
+            drop(ids)
+    rows, seen = H.clean(I.rows_of(out)), set(parts[0][1])
+    acc = lambda a, keep=lambda t: True: sum(V.shares([{"task": r["task_id"], "ok": r["success"]} for r in rows if r["cand"] == a and keep(r["task_id"])]).values()) / max(
+        1, len({r["task_id"] for r in rows if r["cand"] == a and keep(r["task_id"])}))
+    for a in sorted(arms, key=lambda a: -acc(a)):
+        say(f"  {a}: {acc(a):.1%} (unseen training tasks {acc(a, lambda t: t in seen):.1%}, validation tasks {acc(a, lambda t: t not in seen):.1%}), {VAL_ROLLS} rolls")
+    win = max(arms, key=lambda a: (round(acc(a), 9), a == "main"))
+    (WS / "final.json").write_text(json.dumps({"id": win, "root": str(arms[win])}))
+    say(f"DONE choose, winner {win}, tokens {client.used}")
+
+
+def test():
+    os.environ.pop("TB2_TRAIN_CHECKS", None)
+    f = WS / "final.json"
+    won = json.loads(f.read_text()) if f.exists() else {"id": "main"}
+    if won["id"] in ("main", "H0"):
+        return say(f"DONE test: {won['id']} stays, its test result is known")
+    split, ids = C.protocol_tasks(BENCH, E.CFG[BENCH])["test"]
+    client, out = I.Meter(I.MODEL), WS / BENCH / "test.jsonl"
+    with ThreadPoolExecutor(2) as ex:   # two rolls at a time: a few tasks take an hour
+        list(ex.map(lambda k: (N.episodes(BENCH, split, ids, Path(won["root"]), client, f"i108x_{k}", out, "new", k), say(f"  test roll {k + 1} done")), range(TEST_ROLLS)))
+    N.WS, N.OUT, N.host = WS, R.OUT, E.current   # the registered comparison of I-104 with these runs
+    N.TEST_ROLLS = {**N.TEST_ROLLS, BENCH: TEST_ROLLS}
+    N.analyse(BENCH)
+    say("DONE test")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1]
+    (WS / BENCH).mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    sys.stdout = open(WS / f"{cmd}.log", "a", buffering=1)  # what the runs print holds task ids: into a file that is never shown
+    {"start": start, "search": search, "choose": choose, "test": test}[cmd]()
+    say(f"  {(time.time() - t0) / 60:.0f} min")
+    os._exit(0)

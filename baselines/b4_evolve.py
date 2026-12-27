@@ -22,6 +22,7 @@ import json
 import random
 import re
 import threading
+import time
 from pathlib import Path
 
 ROUNDS = 4          # answers of a coder for one program
@@ -42,10 +43,10 @@ class NoIdeas(RuntimeError):
 
 # ---------------------------------------------------------------- what is known about the programs
 def shares(rows) -> dict:
-    """{task: share of right runs}"""
+    """{task: share of right runs, or the mean score where the place gives its runs one}"""
     by: dict = {}
     for r in rows:
-        by.setdefault(r["task"], []).append(bool(r["ok"]))
+        by.setdefault(r["task"], []).append(float(r.get("score", r["ok"])))
     return {t: sum(v) / len(v) for t, v in by.items()}
 
 
@@ -234,6 +235,7 @@ class Search:
     def __init__(self, client, place, archive: Archive, seeds: int, steps: int, seed: int, papers=None, log=print):
         self.client, self.place, self.a, self.seeds, self.steps, self.seed = client, place, archive, seeds, steps, seed
         self.papers, self.log, self.locks, self.n = papers, log, {}, threading.Lock()
+        self.mark = getattr(place, "mark", "right")
 
     def chat(self, msgs, role, **k):
         return self.client.chat(msgs, tag=f"b4:{self.place.bench}:{role}", max_tokens=16000, **k)
@@ -242,7 +244,7 @@ class Search:
     def tried(self) -> str:
         with self.a.lock:
             ids = [i for i in self.a.programs if i != "p0"][-PER_IDEA_TABLE:]
-            rows = [f"- {self.a.programs[i]['name']}: " + (f"{self.a.raw(i):.0%} right, {self.place.use(self.a.rows[i])}" if self.a.rows.get(i) else "not measured yet") for i in ids]
+            rows = [f"- {self.a.programs[i]['name']}: " + (f"{self.a.raw(i):.0%} {self.mark}, {self.place.use(self.a.rows[i])}" if self.a.rows.get(i) else "not measured yet") for i in ids]
             named = {self.a.programs[i]["name"] for i in ids}
             rows += [f"- {x['name']}: not measured yet" for v in self.a.ideas.values() for x in v if x["name"] not in named]
         return "\n".join(rows[-PER_IDEA_TABLE:]) or "None yet."
@@ -344,7 +346,7 @@ class Search:
             for c in a.children(up):
                 if a.rows.get(c["id"]) and c["from"] == "change":
                     w, l = a.gained(c["id"], up)
-                    tried.append(f"- {c['idea'][:500]}\n  result: {a.raw(c['id']):.0%} right (this program {a.raw(up):.0%}); right more often on {w} tasks, less often on {l}")
+                    tried.append(f"- {c['idea'][:500]}\n  result: {a.raw(c['id']):.0%} {self.mark} (this program {a.raw(up):.0%}); better on {w} tasks, worse on {l}")
             other, rest = "", [j for j in a.measured() if j != up and j != a.programs[up].get("parent") and a.gained(j, up)[0] > 0]
             if rest and rng.random() < .5:
                 j = max(rng.sample(rest, min(8, len(rest))), key=a.est)
@@ -360,7 +362,7 @@ class Search:
         return {"parent": up, "from": "change", "name": (f["CHANGE"] or "change")[:80], "idea": f"{f['FAULT']} | {f['CHANGE']}", "want": None, "code": got[0], "saw": bool(other)}
 
     def step(self, i: int):
-        if str(i) in self.a.steps:
+        if str(i) in self.a.steps or (self.until and time.time() > self.until and f"p{i + 1}" not in self.a.programs):
             return
         rng, name = random.Random(f"{self.seed}s{i}"), f"p{i + 1}"
         if name in self.a.programs:  # interrupted while it was measured
@@ -398,9 +400,12 @@ class Search:
                 a.runs(i, self.place.measure(i, code, more=1))
         return f"{i} from {a.programs[i]['parent']} ({a.programs[i]['from']}), level {a.level(i)}: {a.raw(i):.1%}, {len(a.rows[i])} runs"
 
-    def run(self, at_once: int):
-        """Steps are given out in order; several run at the same time and see what is finished by then."""
+    until = None
+
+    def run(self, at_once: int, until=None):
+        """Steps are given out in order; several run at the same time and see what is finished by then. After `until` (a time) none is started."""
         from concurrent.futures import ThreadPoolExecutor
+        self.until = until
         with ThreadPoolExecutor(at_once) as ex:
             for f in [ex.submit(self.step, i) for i in range(self.steps)]:
                 f.result()

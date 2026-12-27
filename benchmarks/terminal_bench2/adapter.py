@@ -15,6 +15,7 @@ Splits: benchmarks/terminal_bench2/splits.json (scripts/make_tb2_splits.py: seed
 """
 from __future__ import annotations
 
+import contextlib
 import io
 import tarfile
 
@@ -391,14 +392,38 @@ class TB2Env:
                 reward = float(json.loads(r).get("reward", 0))
             except Exception:
                 info["reward_parse_error"] = r[:200]  # no reward file (e.g. a wedged verifier) grades as 0
-        # Only aggregate counts are kept: the hidden tests' messages never reach the trajectory or any proposer.
-        tail = self._read("/logs/verifier/test-stdout.txt")[-400:]
-        counts = {k: int(n) for n, k in re.findall(r"(\d+) (passed|failed|error|errors)\b", tail)}
+        # Only aggregate counts are kept: the hidden tests' messages never reach the trajectory or any proposer. The one exception is asked for by
+        # name and holds for training tasks only (I-108): the names and short messages of the failed checks, for the pipeline's designers.
+        said = self._read("/logs/verifier/test-stdout.txt")
+        counts = {k: int(n) for n, k in re.findall(r"(\d+) (passed|failed|error|errors)\b", said[-400:])}
         info.update({"reward": reward, "tests": counts})
+        if reward < 1 and os.environ.get("TB2_TRAIN_CHECKS") == "1" and self.task_id in {*list_tasks("train"), *list_tasks("train2")}:
+            info["failed_checks"] = failed_checks(said)
         return reward >= 1.0, info
+
+
+def failed_checks(said: str, most=8) -> list[str]:
+    """Of a verifier's output: one line for every failed check, with the first lines of its message."""
+    said = re.sub(r"\x1b\[[0-9;]*m", "", said)
+    out, cur = {}, None
+    for line in said.splitlines():
+        m = re.match(r"_{3,} (?:ERROR at \w+ of )?([\w.\[\]:-]+) _{3,}$", line)
+        if m:
+            cur = out.setdefault(m[1], [])
+        elif cur is not None and line.startswith("E  ") and len(cur) < 4:
+            cur.append(line[2:].strip()[:260])
+        elif line.startswith("==="):
+            cur = None
+    for m in re.finditer(r"^(?:FAILED|ERROR) \S*?::(\S+)(?: - (.*))?$", said, re.M):
+        if not any(k.split(".")[-1] == m[1].split("::")[-1] for k in out):
+            out[m[1]] = [(m[2] or "")[:260]]
+    return [f"check {k} failed: {' / '.join(x for x in v if x)}"[:700] for k, v in list(out.items())[:most]] or [f"the checks ended with: {said.strip()[-500:]}"]
+
+
+_SEATS = threading.BoundedSemaphore(int(os.environ["TB2_SEATS"])) if os.environ.get("TB2_SEATS") else contextlib.nullcontext()  # containers of this process at a time
 
 
 def run_episode(task_id: str, harness, llm, split: str = "train", run_tag: str = "adhoc",
                 max_steps: int | None = None, image: str | None = None) -> Result:
-    return run_with_env(BENCH, task_id, lambda: TB2Env(task_id, image), harness, llm, run_tag=run_tag,
-                        max_steps=max_steps)
+    with _SEATS:
+        return run_with_env(BENCH, task_id, lambda: TB2Env(task_id, image), harness, llm, run_tag=run_tag, max_steps=max_steps)

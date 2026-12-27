@@ -1,0 +1,7 @@
+#!/bin/bash
+# I-108. usage: i108_run.sh start|search|choose|test
+cd "$(dirname "$0")/.."
+set -a; . ./.env; set +a
+export RESULTS_SUFFIX=luna6low TB2_MIN_FREE_GB=0 I106_MEASURE=${I106_MEASURE:-8} I69_WORKERS=${I69_WORKERS:-12} TB2_SEATS=${TB2_SEATS:-12}
+export B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0 LLM_TIMEOUT=600 LLM_CONCURRENCY=${LLM_CONCURRENCY:-32}
+exec /root/bcp-venv/bin/python -W ignore scripts/i108_run.py "$@"

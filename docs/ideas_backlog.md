@@ -2738,3 +2738,36 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - **Dự đoán của tôi:** ra bản mới ở bước chọn: 50%; test hơn harness của I-105 ít nhất 3 điểm: 25%.
 - **Phải nói khi báo cáo:** lần đo thứ nhiều trên cùng 100 câu test; validation 30 câu được dùng ở cả I-105 lẫn I-107; quyền viết chương trình đi kèm do tôi mở, B1–B3 không có.
 - **Ước tính:** 40–60 điểm hạn mức cho bước tìm, 20 cho chọn, 15 cho test. Thứ tự hàng đợi: I-105 → I-107 → B1 cùng quyền → AppWorld (nếu qua cổng).
+
+---
+
+# I-108: tìm bằng nhiều bước nhỏ cho Terminal-Bench 2, đăng ký trước lượt chạy đầu tiên (2026-12-27, 08:4x UTC)
+
+**Vì sao bây giờ:** người dùng yêu cầu làm TB2 trước, nhanh nhất có thể, xong trước chiều 28/12 giờ Việt Nam. I-105, I-107 và B1 cùng quyền tạm dừng (chưa có lượt nào chạy). Mục tiêu: khoảng tăng H0 → bản pipeline giao ra lớn hơn hiện nay (test 35,2% → 43,0%).
+
+**Tình trạng, chỉ từ bài huấn luyện:** qua các lượt cũ của pipeline, 37 bài có image trên máy chia ba nhóm: khoảng 14 bài gần như luôn đúng, 17 bài còn chỗ (lúc đúng lúc sai, hoặc chưa ai giải nhưng đã qua một phần kiểm tra), 6 bài chưa qua được kiểm tra nào. Trước đây mọi lần thử đều chạy cả 38 bài và chỉ nhận tín hiệu đúng/sai, nên hơn nửa số lượt không cho biết gì.
+
+**Pipeline làm gì khác (`scripts/i108_run.py`); mọi vai là một model `luna-low`, bắt đầu từ H0:**
+1. **Chỗ mở:** chương trình đi kèm cả lượt (`b4_beside.py`), cùng động cơ I-105 (`b4_evolve.py`). Prompt không gợi ý cơ chế nào.
+2. **Chọn bài để tìm:** 12 bài còn chỗ + 4 bài luôn đúng làm hàng rào. 5 bài còn chỗ và 10 bài luôn đúng được giữ riêng: không người thiết kế nào thấy chúng, chỉ dùng ở bước chọn. 6 bài chưa lượt nào qua được kiểm tra nào thì bỏ hẳn (mất khoảng 5 phút mỗi lượt mà không cho biết gì). Việc chia nhóm tính tự động từ các lượt huấn luyện đã lưu.
+3. **Điểm khi tìm:** 0,75 × đúng + 0,25 × phần kiểm tra qua thêm so với trạng thái chưa ai làm gì (chấm một lần, không gọi model). Bước chọn và test chỉ tính đúng/sai.
+4. **Định vị lỗi tốt hơn:** ở bài huấn luyện, người thiết kế đọc được kiểm tra nào trượt và thông báo ngắn của nó; một lượt sai được đặt cạnh một lượt đúng của cùng chương trình trên cùng bài, nếu có.
+5. **Chặn học thuộc:** chương trình và ý tưởng bị từ chối nếu chứa tên kiểm tra, hoặc tên file/đường dẫn mà chỉ một hai bài nhắc tới, cộng với bộ lọc cũ.
+6. **Đo:** mỗi chương trình chạy trọn 16 bài một lượt; thêm lượt nếu không kém bản tốt nhất cùng mức quá 5 điểm (dừng ngay nếu kém quá 12 điểm). 6 bản đầu đo đến 6 lượt.
+
+**Quy tắc:**
+- **Tìm:** dừng theo giờ (không mở bước mới sau 20:30 UTC 27/12), tối đa 120 bước, 32 bước đầu là chương trình mới.
+- **Chọn:** 3 bản đầu trong H0, 2 trong số đó đặt vào harness hiện tại, cùng H0 và harness hiện tại; 15 bài huấn luyện chưa ai thấy + 10 bài validation, 4 lượt mới mỗi bài. Giao bản có tỉ lệ đúng cao nhất; hoà thì giữ harness hiện tại.
+- **Test:** 33 bài × 8 lượt, một lần, chỉ khi bản giao ra là bản mới. So với 8 lượt đã lưu của harness hiện tại (43–44%), đảo dấu theo bài, một phía, 0,025. Ghi kèm khoảng tăng so với H0 (35,2%). Không quay lại bước nào, kết quả thế nào cũng báo cáo.
+- Nếu trễ giờ, chỉ được giảm số lượt test từ 8 xuống 5 trước khi lượt test đầu tiên chạy.
+
+**Phải nói khi báo cáo:**
+- B1–B3 không có: thông báo kiểm tra trượt của bài huấn luyện, điểm từng phần, quyền viết chương trình đi kèm, và chừng này lượt chạy.
+- Một bài huấn luyện (thứ 38) không dùng vì image không có trên máy.
+- Cùng 33 bài test đã được đo cho nhiều phiên bản trước.
+
+**Gemini vòng 77 (xác suất đạt từ 46% trên test: 30–40%; từ 50%: 5–10%):**
+- Nhận: tách bài mà người thiết kế không thấy cho bước chọn; trọng số từng phần thấp, trừ phần có sẵn lúc đầu; tìm trong H0 (nhanh gấp 1,8 lần, tỉ lệ đúng trên bài huấn luyện như nhau); bỏ vòng nửa số bài vì một lượt trên 8 bài quá nhiễu; lọc tên riêng trong thông báo kiểm tra.
+- Không nhận: giảm còn 34 chương trình. Thay bằng dừng theo giờ, vì số lượt máy chạy được chưa biết.
+
+**Dự đoán của tôi:** bước chọn giao bản mới: 55%; test từ 46%: 35%; đạt ngưỡng 0,025: 15%.
