@@ -49,4 +49,4 @@ def test_seats_give_short_trials_first(monkeypatch):
             time.sleep(0.05)
         assert order == []
     [t.join(5) for t in ts]
-    assert order == ["c_try_1", "a_0", "b_0"] and seats.free == 1
+    assert order == ["c_try_1", "a_0", "b_0"] and seats.used == 0

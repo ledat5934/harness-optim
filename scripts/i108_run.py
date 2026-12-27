@@ -42,6 +42,7 @@ SOLVED = 0.75                      # weight of a solved run in the score of the 
 SURE = 0.8                         # solved at least this often by earlier versions: nothing to gain there
 GUARDS, UNSEEN = 4, 5              # always-solved tasks in the search / open tasks kept away from the designers
 LEADERS, FINALISTS, KEPT, VAL_ROLLS, TEST_ROLLS = 6, 3, 2, 4, 8
+STAY = 3                           # versions besides the main one that get the second half of the rolls in the choice
 ALPHA = 0.025
 V.ROUNDS, V.LEAD, V.MARGIN = 3, 0.05, 0.05
 V.Search.later = 4                 # after the first 16 steps every 4th writes a new program (ideas from papers), the others change measured ones
@@ -287,19 +288,27 @@ def choose():
     est, main = [t["id"] for t in final], E.current(BENCH)
     arms = {"H0": C.H0_ROOT, "main": main} | {t["id"]: BS.root_of(t["code"], WS / "roots" / t["id"], C.H0_ROOT) for t in final} | {
         f"{t['id']} main": BS.root_of(t["code"], WS / "roots" / f"{t['id']}_main", main) for t in final if t["id"] in est[:KEPT]}
-    for split, ids in parts:
-        for k in range(VAL_ROLLS):
-            with ThreadPoolExecutor(3) as ex:
-                list(ex.map(lambda a: N.episodes(BENCH, split, ids, arms[a], client, f"i108v_{a.replace(' ', '_')}_{k}", out, a, k), arms))
-            say(f"  choice: {split} part of {len(ids)} tasks, roll {k + 1} done")
-        if split != "train":
-            drop(ids)
-    rows, seen = H.clean(I.rows_of(out)), set(parts[0][1])
-    acc = lambda a, keep=lambda t: True: sum(V.shares([{"task": r["task_id"], "ok": r["success"]} for r in rows if r["cand"] == a and keep(r["task_id"])]).values()) / max(
-        1, len({r["task_id"] for r in rows if r["cand"] == a and keep(r["task_id"])}))
-    for a in sorted(arms, key=lambda a: -acc(a)):
-        say(f"  {a}: {acc(a):.1%} (unseen training tasks {acc(a, lambda t: t in seen):.1%}, validation tasks {acc(a, lambda t: t not in seen):.1%}), {VAL_ROLLS} rolls")
-    win = max(arms, key=lambda a: (round(acc(a), 9), a == "main"))
+    seen, half = set(parts[0][1]), VAL_ROLLS // 2
+
+    def acc(a, keep=lambda t: True, below=VAL_ROLLS):
+        rs = [r for r in H.clean(I.rows_of(out)) if r["cand"] == a and keep(r["task_id"]) and r["k"] < below]
+        return sum(V.shares([{"task": r["task_id"], "ok": r["success"]} for r in rs]).values()) / max(1, len({r["task_id"] for r in rs}))
+
+    def rolls(names, ks, parts, last=None):
+        for split, ids in parts:
+            for k in ks:
+                with ThreadPoolExecutor(4) as ex:
+                    list(ex.map(lambda a: N.episodes(BENCH, split, ids, arms[a], client, f"i108v_{a.replace(' ', '_')}_{k}", out, a, k), names))
+                say(f"  choice: {split} part of {len(ids)} tasks, roll {k + 1} of {len(names)} versions done")
+            if split != "train" and ids != last:
+                drop(ids)
+
+    rolls(list(arms), range(half), parts, last=parts[-1][1])
+    good = ["main"] + sorted((a for a in arms if a != "main"), key=lambda a: -acc(a, below=half))[:STAY]   # the others stop after half of the rolls
+    rolls(good, range(half, VAL_ROLLS), parts[::-1])
+    for a in sorted(arms, key=lambda a: (a not in good, -acc(a))):
+        say(f"  {a}: {acc(a):.1%} (unseen training tasks {acc(a, lambda t: t in seen):.1%}, validation tasks {acc(a, lambda t: t not in seen):.1%}), {VAL_ROLLS if a in good else half} rolls")
+    win = max(good, key=lambda a: (round(acc(a), 9), a == "main"))
     (WS / "final.json").write_text(json.dumps({"id": win, "root": str(arms[win])}))
     say(f"DONE choose, winner {win}, tokens {client.used}")
 

@@ -451,25 +451,34 @@ def failed_checks(said: str, most=8) -> list[str]:
 
 
 class _Seats:
-    """At most `n` containers of this process at a time; a run whose tag holds FIRST (a short trial somebody waits for) goes before the others."""
+    """At most `n` containers of this process at a time (the number in the file TB2_SEATS_FILE, if there is one, which may change while it runs);
+    a run whose tag holds FIRST (a short trial somebody waits for) goes before the others."""
 
     def __init__(self, n: int):
-        self.free, self.cond, self.line, self.no = n, threading.Condition(), [], itertools.count()
+        self.n, self.used, self.cond, self.line, self.no = n, 0, threading.Condition(), [], itertools.count()
+
+    def free(self) -> bool:
+        try:
+            n = int(Path(os.environ["TB2_SEATS_FILE"]).read_text())
+        except (KeyError, OSError, ValueError):
+            n = self.n
+        return self.used < n
 
     @contextlib.contextmanager
     def seat(self, run_tag: str):
         with self.cond:
             me = (0 if FIRST and FIRST in run_tag else 1, next(self.no))
             heapq.heappush(self.line, me)
-            self.cond.wait_for(lambda: self.free > 0 and self.line[0] == me)
+            while not (self.line[0] == me and self.free()):
+                self.cond.wait(30)
             heapq.heappop(self.line)
-            self.free -= 1
+            self.used += 1
             self.cond.notify_all()
         try:
             yield
         finally:
             with self.cond:
-                self.free += 1
+                self.used -= 1
                 self.cond.notify_all()
 
 
