@@ -213,7 +213,8 @@ the agent? If anything is wrong or can be done better, correct it and answer wit
 
 
 def code_of(text: str) -> str:
-    m = re.findall(r"```(?:python|py)?[ \t]*\n(.*?)```", text or "", re.S)
+    m = re.findall(r"^[ \t]*```(?:python|py)?[ \t]*\n(.*?)^[ \t]*```[ \t]*$", text or "", re.S | re.M)   # the end mark stands alone: a program may hold ``` in a string
+    m = m or re.findall(r"```(?:python|py)?[ \t]*\n(.*?)```", text or "", re.S)
     return m[-1].strip("\n") + "\n" if m else ""
 
 
@@ -314,13 +315,17 @@ class Search:
                 ask = f"Answer with {self.place.whole} in one ```python block."
                 refused += 1
             else:
-                why = self.place.check(code)
+                why, again = self.place.check(code), False
                 if not why and old is not None and kept(old, code) < KEEP:
+                    again = good is None   # it wrote another program and would hold on to it: asked anew
                     why = f"only {kept(old, code):.0%} of the program remains; at least {KEEP:.0%} must. Change passages and keep the rest."
                 if why:
                     ask = f"Not accepted: {why}\nAnswer with {self.place.whole} in one ```python block."
                     print(f"  {role}: refused ({why[:300]})", flush=True)
                     refused += 1
+                    if again:
+                        msgs, first = msgs[:1], ""
+                        continue
                 else:
                     tried += 1
                     dry, fault, use = self.place.dry(code, inputs)

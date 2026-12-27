@@ -142,7 +142,7 @@ def test_a_program_that_breaks_its_parent_or_the_rules_is_sent_back(tmp_path):
     s.client = Bad()
     msgs = [{"role": "user", "content": "go"}]
     assert s.write(msgs, random.Random(1), "changer", old=START) is None
-    assert "complete module" in msgs[2]["content"] and "no f" in msgs[4]["content"] and "remains" in msgs[6]["content"] and "did not work" in msgs[8]["content"]
+    assert "complete module" in said[1] and "no f" in said[2] and said[3] == "go" and "did not work" in said[4]   # after a rewrite it is asked anew
     assert len(said) == 3 + V.ROUNDS   # answers that never ran do not use up a trial
 
 
@@ -195,3 +195,24 @@ def test_tasks_left_out_because_they_tell_nothing_count_as_no_difference(tmp_pat
     assert a.raw("p1") == 0.25 + 0.75
     place.SAME = True
     assert a.raw("p1") == 0.25 + 3 / 20
+
+
+def test_a_program_may_hold_the_mark_that_ends_a_code_block():
+    code = 'def f():\n    return "```".join(["a", "b"]) if "```\\n" else 1\n'
+    assert V.code_of(f"FAULT: x\n```python\n{code}```\nDone.") == code
+    assert V.code_of("```python\nold = 1\n```\ntext\n```python\nnew = 2\n```") == "new = 2\n"
+    assert V.code_of("```python\nx = 1```") == "x = 1\n"
+
+
+def test_a_rewritten_program_is_asked_for_anew(tmp_path):
+    s, a, place, _ = search(tmp_path)
+    old = START + "".join(f"value_{i} = {i}\n" for i in range(40))
+    asked = []
+
+    def chat(msgs, role, **k):
+        asked.append(len(msgs))
+        t = {1: "```python\ndef f(): pass  # 1 0\n```", 2: f"FAULT: a\nCHANGE: b\n```python\n{old}# more\n```"}.get(len(asked), "OK")
+        return types.SimpleNamespace(content=t, tool_calls=None)
+    s.chat = chat
+    got = s.write([{"role": "user", "content": "x"}], random.Random(0), "changer", old=old)
+    assert got[0].endswith("# more\n") and got[1].startswith("FAULT: a") and asked == [1, 1, 3]

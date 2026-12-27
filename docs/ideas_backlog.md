@@ -2789,3 +2789,6 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - (14:48 UTC) Đo lại hạn mức: Terminal-Bench 2 dùng khoảng 9 điểm tuần mỗi giờ, không phải 1 như ước lượng ban đầu; cửa sổ 5 giờ của ba tài khoản cho tối đa khoảng 9–10 điểm mỗi giờ. Vì vậy:
   - 26 container cùng lúc (số này nay đọc từ một file, đổi được mà không phải chạy lại);
   - bước chọn, đăng ký lại trước khi có lượt chọn nào: 7 bản chạy 2 lượt trên cả 23 bài, rồi chỉ harness hiện tại và 3 bản khác tốt nhất chạy thêm 2 lượt; bản thắng lấy trong 4 bản đủ 4 lượt, bằng nhau thì giữ harness hiện tại. Bớt được khoảng 140 lượt chạy.
+- (15:46 UTC) Hai lỗi của pipeline làm mất 4 bước (16, 17, 22, 28), các bước này được làm lại:
+  - mã có chuỗi ba dấu nháy ngược bị cắt cụt khi đọc câu trả lời, nên 8 trong 9 lần "sai cú pháp" thật ra là chương trình đúng;
+  - khi người sửa viết lại gần hết chương trình (giữ dưới 60%), nó bám vào bản viết lại đó cả 4 lần; nay được hỏi lại từ đầu. Hỏi thử 12 lần trên 4 chương trình: 11 lần giữ đủ.
