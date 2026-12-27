@@ -163,3 +163,35 @@ def test_tool_calls_beyond_the_limit_end_the_event():
     task = TaskSpec(task_id="t", benchmark="toy", instruction="count", initial_observation="", tools=[], guidance="", finish_tool="finish", max_steps=2)
     part = BS.Beside(HEAD + "    while True:\n        act('add', {})\n", task, None, NS(model="toy"), NS(note=lambda *a, **k: None), lambda: 2)
     assert part.event("start") is None and part.n["errors"] == 1 and "used up" in part.n["error"]
+
+
+
+def part(src, model):
+    rec = NS(llm=lambda *a, **k: None, note=lambda *a, **k: None, step=lambda *a, **k: None, steps=0)
+    return BS.Beside(HEAD + src, Env().reset(), Env(), model, rec, lambda: 0)
+
+
+def test_malformed_messages_are_a_fault_of_the_part_not_of_the_gateway():
+    """A batch of tuples once made the gateway answer 500 again and again, and the run was repeated as if the gateway were down."""
+    m = Model()
+    p = part("    chat_many([('hello', None)])\n", m)
+    assert p.event("start") is None and not m.asked
+    assert p.n["errors"] == 1 and "`messages` must be" in p.n["error"]
+
+
+def test_messages_the_gateway_refuses_while_a_plain_question_works():
+    class LLMError(Exception):
+        pass
+
+    class Odd(Model):
+        def chat(self, msgs, **k):
+            if msgs[0]["role"] == "odd" or self.down:
+                raise LLMError("failed after 5 retries: HTTP 500: ")
+            return super().chat(msgs, **k)
+    m = Odd()
+    m.down = False
+    p = part("    chat([{'role': 'odd', 'content': 'x'}])\n", m)
+    assert p.event("start") is None and "refuses these messages" in p.n["error"]
+    m.down = True
+    with pytest.raises(LLMError):   # the gateway itself is down: the run is repeated
+        part("    chat('x')\n", m).event("start")

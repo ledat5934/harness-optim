@@ -142,7 +142,11 @@ class Place:
         h = hashlib.sha256(code.encode()).hexdigest()[:12]
         out = self.d / "tries.jsonl"
         with MEASURED:
-            N.episodes(self.bench, self.split, inputs, self.root(code), self.client, f"{self.tag}_{self.bench}_try_{h}", out, "try" + h, 0)
+            try:
+                N.episodes(self.bench, self.split, inputs, self.root(code), self.client, f"{self.tag}_{self.bench}_try_{h}", out, "try" + h, 0)
+            except RuntimeError as e:
+                last = next((str(r["error"]) for r in reversed(I.rows_of(out)) if r["cand"] == "try" + h and r.get("error")), "")
+                return f"The runs could not be completed ({e}). The last error: {G.mask(last)[:400]}", True, 0.0
         rows = [self.describe(r) for r in H.clean(I.rows_of(out)) if r["cand"] == "try" + h and r["task_id"] in inputs]
         return "\n\n".join(f"--- run {i}\n" + G.mask(L.show(r, chars=16000)) for i, r in enumerate(rows, 1)), any(r["errors"] or r["error"] for r in rows), self.mean(rows, "calls")
 

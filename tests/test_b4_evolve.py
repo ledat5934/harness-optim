@@ -134,7 +134,7 @@ def test_a_program_that_breaks_its_parent_or_the_rules_is_sent_back(tmp_path):
     said = []
 
     class Bad:
-        turns = iter(["no code", "```python\nx = 1\n```", "```python\ndef f(): return 7 # 1 0\n```", "```python\n" + START + "# boom\n```"])
+        turns = iter(["no code", "```python\nx = 1\n```", "```python\ndef f(): return 7 # 1 0\n```", *["```python\n" + START + "# boom\n```"] * V.ROUNDS])
 
         def chat(self, msgs, **k):
             said.append(msgs[-1]["content"])
@@ -143,6 +143,7 @@ def test_a_program_that_breaks_its_parent_or_the_rules_is_sent_back(tmp_path):
     msgs = [{"role": "user", "content": "go"}]
     assert s.write(msgs, random.Random(1), "changer", old=START) is None
     assert "complete module" in msgs[2]["content"] and "no f" in msgs[4]["content"] and "remains" in msgs[6]["content"] and "did not work" in msgs[8]["content"]
+    assert len(said) == 3 + V.ROUNDS   # answers that never ran do not use up a trial
 
 
 def test_the_level_that_was_missed_is_told(tmp_path):

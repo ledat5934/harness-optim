@@ -37,7 +37,7 @@ import i106_run as R  # noqa: E402
 
 BS, C, E, G, H, I, L, N, P, V = R.BS, R.C, R.E, R.G, R.H, R.I, R.L, R.N, R.P, R.V
 BENCH, WS, SEED = "terminal_bench2", R.WS, 108
-SEEDS, STEPS, TOGETHER = int(os.environ.get("I108_SEEDS", "32")), int(os.environ.get("I108_STEPS", "120")), int(os.environ.get("I108_TOGETHER", "8"))
+SEEDS, STEPS, TOGETHER = int(os.environ.get("I108_SEEDS", "32")), int(os.environ.get("I108_STEPS", "120")), int(os.environ.get("I108_TOGETHER", "13"))
 SOLVED = 0.75                      # weight of a solved run in the score of the search
 SURE = 0.8                         # solved at least this often by earlier versions: nothing to gain there
 GUARDS, UNSEEN = 4, 5              # always-solved tasks in the search / open tasks kept away from the designers

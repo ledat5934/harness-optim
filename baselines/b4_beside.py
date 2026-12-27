@@ -31,6 +31,7 @@ CALLS = 120           # model calls of the part per run
 GO_ON = 6             # times one run may be continued after the agent ended it
 SIGNATURE = r"^def beside\("
 TURNS = 200000        # rounds of all `while` loops of the part per run
+TEXT = 100000         # characters of one text of the part at most: a longer one could make every later turn of the agent fail
 REFUSED = 40          # tool calls beyond the limit after which the part is stopped at this event
 SPENT = "The limit of tool calls of this task is used up; no further tool call is executed."
 
@@ -131,9 +132,19 @@ class Beside:
         self.n["calls"] += 1
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
+        if not (isinstance(messages, list) and messages and all(isinstance(m, dict) and m.get("role") and ("content" in m or m.get("tool_calls")) for m in messages)):
+            raise ValueError("`messages` must be a string or a list of {'role': ..., 'content': ...}; `chat_many` takes a list of such messages")
+        ask = lambda ms, **k: self.ask.chat(ms, tag=f"h:{self.task.benchmark}", **k)
         try:
-            r = self.ask.chat(messages, tools=tools, tag=f"h:{self.task.benchmark}", tool_choice=tool_choice, temperature=temperature, max_tokens=max_tokens)
+            r = ask(messages, tools=tools, tool_choice=tool_choice, temperature=temperature, max_tokens=max_tokens)
         except Exception as e:
+            if type(e).__name__ == "LLMError" and re.search(r"HTTP (4\d\d|500)", str(e)):  # the gateway, or what the part sent? a plain question tells
+                try:
+                    ask([{"role": "user", "content": "Answer with OK."}], max_tokens=200)
+                except Exception:  # noqa: BLE001
+                    pass
+                else:
+                    raise ValueError(f"the model refuses these messages or tools: {str(e)[-200:]}") from None
             self.fault.append(e)
             raise
         self.n["tokens"] += r.prompt_tokens + r.completion_tokens
@@ -173,6 +184,7 @@ class Beside:
                 raise e
         if text is None:
             return None
+        text = str(text)[:TEXT]
         self.n["texts"] += 1
         raw = self.steps[-1]["text"] if name == "result" else ""  # the run records what the agent read; what it replaced is kept here
         self.rec.note("beside_says", at=name, text=str(text)[:20000], **({"instead_of": raw[:20000]} if name == "result" else {}))

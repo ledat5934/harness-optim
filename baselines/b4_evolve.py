@@ -301,7 +301,8 @@ class Search:
     def write(self, msgs, rng, role, old=None, level=None) -> tuple[str, str, str] | None:
         """-> (code, first answer, why the last version was refused); the last version that ran without a fault on stored inputs"""
         good, first, inputs, words = None, "", self.place.inputs(rng), {"whole": self.place.whole, "trial": self.place.trial}
-        for turn in range(ROUNDS):
+        tried = refused = 0
+        while tried < ROUNDS and refused <= ROUNDS:   # an answer that never ran does not use up a trial
             r = self.chat(msgs, role)
             text = r.content or ""
             first = first or text
@@ -310,13 +311,17 @@ class Search:
                 if good:  # OK
                     break
                 ask = f"Answer with {self.place.whole} in one ```python block."
+                refused += 1
             else:
                 why = self.place.check(code)
                 if not why and old is not None and kept(old, code) < KEEP:
                     why = f"only {kept(old, code):.0%} of the program remains; at least {KEEP:.0%} must. Change passages and keep the rest."
                 if why:
                     ask = f"Not accepted: {why}\nAnswer with {self.place.whole} in one ```python block."
+                    print(f"  {role}: refused ({why[:300]})", flush=True)
+                    refused += 1
                 else:
+                    tried += 1
                     dry, fault, use = self.place.dry(code, inputs)
                     if not fault:
                         good = code
@@ -366,7 +371,7 @@ class Search:
             return
         rng, name = random.Random(f"{self.seed}s{i}"), f"p{i + 1}"
         if name in self.a.programs:  # interrupted while it was measured
-            note = self.race(name)
+            note = self.raced(name)
         else:
             try:
                 p = self.seed_program(i, rng) if i < self.seeds else self.changed_program(i, rng)
@@ -378,12 +383,18 @@ class Search:
                 note = "a program that exists"
             elif p:
                 self.a.add({**p, "id": name})
-                note = self.race(name)
+                note = self.raced(name)
         with self.a.lock:
             self.a.steps[str(i)] = note
             self.a.save()
             b = self.a.best()
         self.log(f"  step {i}: {note}; best {b} {self.a.est(b):.1%} (measured {self.a.raw(b):.1%}, {len(self.a.rows[b])} runs)")
+
+    def raced(self, i) -> str:
+        try:
+            return self.race(i)
+        except RuntimeError as e:   # its runs could not be made, again and again: what was measured stands
+            return f"{i} from {self.a.programs[i]['parent']}: stopped, {str(e)[:120]}"
 
     def race(self, i) -> str:
         a, code, part = self.a, self.a.programs[i]["code"], self.place.halves(i)
