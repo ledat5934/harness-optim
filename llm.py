@@ -13,6 +13,7 @@ The API key is read from the environment / .env only. It is never logged.
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -20,6 +21,7 @@ import random
 import re
 import threading
 import time
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -238,6 +240,8 @@ class LLM:
             body["reasoning_effort"] = off if reasoning.get("enabled") is False else reasoning.get("effort", "low")
         headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json",
                    "X-Title": "HarnessGraph-smoke"}
+        if "openrouter.ai" not in self.base_url:
+            headers["session_id"] = _conversation(self.model, messages)
         last_err: str | None = None
         t_in = time.time()  # what this call spends before its answering request (queue, quota, retries): provider_waited
         with self._sem:
@@ -391,6 +395,13 @@ def _mark_wait() -> None:
             Path(mark).touch()
         except OSError:
             pass
+
+
+def _conversation(model: str, messages: list[dict]) -> str:
+    """One id per conversation (its first two messages, in this process) for the provider's prompt cache. Without it the
+    gateway sends one id for all conversations of an account, and parallel ones push each other out of the cache."""
+    head = json.dumps([os.getpid(), model, [m.get("content") for m in messages[:2]]], ensure_ascii=False, default=str)
+    return str(uuid.UUID(hashlib.sha256(head.encode("utf-8", "replace")).hexdigest()[:32]))
 
 
 def _quota_reset_s(r) -> float | None:
