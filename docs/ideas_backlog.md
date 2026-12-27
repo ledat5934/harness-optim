@@ -2512,3 +2512,15 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 - Vì thế ba lần lặp B1 (B1K) **chờ phép xác nhận của I-85 xong** thay vì bắt đầu ngay sau bước chọn. Chỉ đổi thứ tự; luật, số câu, số lượt và ngưỡng giữ nguyên, và lúc đổi chưa đọc kết quả nào của bước chọn. Hạn mức tuần mới (01/01, 22:50 UTC) đủ cho cả B1K, phép so với B1 và I-102.
 - I-100 AppWorld, vòng hai: ứng viên thứ hai 50,0% (28 lượt), dưới H0 (58,3%); ứng viên thứ ba đang đo.
 
+### I-83, khâu cuối có công cụ trên Terminal-Bench 2: TEST XONG, KHÔNG ĐẠT (01:37 UTC 2026-12-27)
+264 lượt đã lưu của 33 task test chính thức (8 lượt mỗi task), cùng lượt đó có và không có khâu cuối `s1t5`:
+
+| Cách tính 15 lượt bị máy ngắt | Không khâu cuối | Có khâu cuối | Chênh (95%) | Task tốt lên / xấu đi | p một phía |
+|---|---|---|---|---|---|
+| Đã chạy lại (cách chính, sửa ngày 26/12) | 44,3% | 45,5% | +1,1 (−3,0 đến +5,7) | 4 / 4 | 0,38 |
+| Tính như không có khâu cuối (cách gốc) | 44,3% | 45,8% | +1,5 (−2,3 đến +6,1) | 4 / 4 | 0,32 |
+
+- Ngưỡng đã đăng ký là p ≤ 0,025: cả hai cách đều không đạt. Khâu cuối can thiệp ở 117 lượt; trong 111 lượt môi trường dựng lại được, nó cứu 9 lượt trượt và làm hỏng 6 lượt đúng.
+- Cùng với AppWorld (83,8 → 83,8%), kết luận của I-83: cho agent viết khâu cuối có công cụ **không** cải thiện được hai benchmark hành động. Harness của pipeline trên hai benchmark này giữ nguyên.
+- 6 lượt môi trường không dựng lại được đúng trạng thái cũ, tính như không đổi theo luật.
+
