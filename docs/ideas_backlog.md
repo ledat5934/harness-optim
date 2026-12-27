@@ -2536,4 +2536,5 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 - **Phải nói khi báo cáo:** khâu cuối được thêm lần gọi model (tối đa 60) và phần lần gọi công cụ agent chưa dùng; B1–B3 không có quyền này và không có người thiết kế này.
 - **Thứ tự:** AppWorld ngay (phòng I-83 tốn 2,4 triệu token, không cần container). TB2 sau I-100 TB2.
 - **Dự đoán của tôi trước khi chạy:** AppWorld test +1 đến +3 điểm, khoảng 35% khả năng đạt ngưỡng; TB2 +1 đến +4, khoảng 25%.
+- **Ước tính lại hạn mức (01:48 UTC, từ 69 lượt đo đầu tiên):** chương trình của người thiết kế mạnh gọi model 2–7 lần mỗi lượt, khoảng 70 nghìn token, gấp 3–4 lần ở I-83. Cả phòng 32 lần thử × 100 lượt vào khoảng 220 triệu token (25 điểm hạn mức), không phải vài triệu như tôi đoán. Vẫn chạy: phần thiếu hụt rơi vào phép xác nhận 250 câu của I-85, việc này sẽ chạy nốt sau khi hạn mức tuần mở lại (01/01, 22:50 UTC).
 
