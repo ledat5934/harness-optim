@@ -86,6 +86,7 @@ class Guarded:
             task.max_steps = self.budget[0]
             rec.note("budget", tool_calls=self.budget[0], model_calls=self.budget[1])
         from baselines import b4_answer as A
+        from baselines import b4_beside as BS
         from baselines import b4_close as CL
         from baselines import b4_tool as T
         from baselines import b4_seeker as S
@@ -95,11 +96,15 @@ class Guarded:
         e, m = _limits(env, llm, task, stats, self.budget and self.budget[1])
         src = CL.source(self.h.root)
         w = src and CL.Watch(e, m)  # ... and a part that goes on, with the tools, where the loop ended (I-83)
-        closing = {}
+        closing, (he, hm) = {}, (w.env, w.llm) if w else (e, m)
+        side = BS.source(self.h.root)  # ... and one that accompanies the whole run (I-104)
+        side = side and BS.Beside(side, task, he, hm, rec, lambda: stats["actions"], own=llm)
         try:
-            out = self.h.run(task, w.env if w else e, w.llm if w else m, rec)
+            out = self.h.run(task, side.env if side else he, side.llm if side else hm, rec)
+            if side:
+                closing = {"beside_" + k: v for k, v in side.finish().items()}
             if w:
-                closing = CL.apply(src, task, w.steps, env, llm, rec, max(0, task.max_steps - stats["actions"]))
+                closing |= {"closing_" + k: v for k, v in CL.apply(src, task, w.steps, env, llm, rec, max(0, task.max_steps - stats["actions"])).items()}
             return out
         finally:
             if seek:
@@ -107,7 +112,7 @@ class Guarded:
             self.last = self.h.last
             if self.last is not None:
                 self.last.meta = {**(self.last.meta or {}), "limits": {**stats, **(own or {}), **getattr(part, "n", {}),
-                                                                             **{"closing_" + k: v for k, v in closing.items()}}}
+                                                                             **closing}}
 
 
 def evaluate(bench, split, ids, root, client, tag, out, workers, label, budget=None):
