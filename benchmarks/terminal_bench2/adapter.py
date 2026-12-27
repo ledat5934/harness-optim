@@ -376,13 +376,19 @@ class TB2Env:
             for k in CA_VARS:
                 envargs += ["-e", f"{k}={CA_CT}"]
         _docker("exec", "-u", "root", self.name, "chmod", "+x", "/tests/test.sh", timeout=60)
-        t0 = time.time()
-        try:
-            _docker("exec", *envargs, self.name, "bash", "-c",
-                    "bash /tests/test.sh > /logs/verifier/test-stdout.txt 2>&1", timeout=vt + 60)
-        except subprocess.TimeoutExpired:
-            info["verifier_timeout"] = True
-        info["verifier_wall_s"] = round(time.time() - t0, 1)
+        with _room(self.task_id):
+            t0 = time.time()
+            try:
+                _docker("exec", *envargs, self.name, "bash", "-c",
+                        "bash /tests/test.sh > /logs/verifier/test-stdout.txt 2>&1", timeout=vt + 60)
+            except subprocess.TimeoutExpired:
+                info["verifier_timeout"] = True
+            info["verifier_wall_s"] = round(time.time() - t0, 1)
+            if not info.get("verifier_timeout"):  # a grading that this machine broke off is not a verdict
+                if _docker("inspect", "-f", "{{.State.Running}}", self.name, timeout=60).stdout.strip() != "true":
+                    raise RuntimeError("the container was gone before the grading ended")
+                if "No space left on device" in self._read("/logs/verifier/test-stdout.txt") and _free_gb() < 1.5:
+                    raise RuntimeError("the disk was full while the run was graded")
         r = (self._read("/logs/verifier/reward.txt") or self._read("/logs/verifier/reward.json")).strip()
         reward = 0.0
         try:
@@ -400,6 +406,23 @@ class TB2Env:
         if reward < 1 and os.environ.get("TB2_TRAIN_CHECKS") == "1" and self.task_id in {*list_tasks("train"), *list_tasks("train2")}:
             info["failed_checks"] = failed_checks(said)
         return reward >= 1.0, info
+
+
+_LARGE, _large_lock = re.compile(r"(?<![\w.])(torch|tensorflow|transformers|vllm|jax)\b"), threading.Lock()
+LARGE_GB = float(os.environ.get("TB2_LARGE_GB", "0"))  # > 0: gradings that install a machine-learning library go one at a time and wait for this much free disk
+
+
+@contextlib.contextmanager
+def _room(task_id):
+    files = [f for f in (TASK_ROOT / task_id / "tests").rglob("*") if f.suffix in (".sh", ".py", ".toml", ".txt") and f.stat().st_size < 200_000] if LARGE_GB else []
+    if not any(_LARGE.search(f.read_text(encoding="utf-8", errors="replace")) for f in files):
+        yield
+        return
+    with _large_lock:
+        end = time.time() + 1200
+        while _free_gb() < LARGE_GB and time.time() < end:
+            time.sleep(5)
+        yield
 
 
 def failed_checks(said: str, most=8) -> list[str]:

@@ -2771,3 +2771,5 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - Không nhận: giảm còn 34 chương trình. Thay bằng dừng theo giờ, vì số lượt máy chạy được chưa biết.
 
 **Dự đoán của tôi:** bước chọn giao bản mới: 55%; test từ 46%: 35%; đạt ngưỡng 0,025: 15%.
+
+**I-108, sửa phép đo (09:50 UTC 27/12), ngay sau 64 lượt đầu của H0, trước khi có chương trình nào:** bộ chấm của một bài huấn luyện tải thư viện khoảng 5 GB; đĩa đầy, bộ gác đĩa xoá container giữa lúc chấm, và cả 4 lượt của bài đó bị ghi là "sai". Đã sửa: lần chấm bị máy cắt ngang là lỗi, phải chạy lại, không phải lượt sai; bài có bộ chấm nặng được chấm từng bài một và chờ đủ đĩa trống. 4 dòng hỏng bỏ ra (`p0.not_graded.txt`), chạy lại. Đã kiểm tra các lượt test cũ của TB2 (chỉ đếm tình trạng chấm, không xem đúng sai): 5 trong khoảng 1.700 lượt không có kết luận, không bài nào quá 2 lượt, nên các con số test đã báo cáo không bị ảnh hưởng đáng kể.
