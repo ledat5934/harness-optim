@@ -197,6 +197,15 @@ CHANGE: what the program does differently now
 ```python
 {whole}, changed
 ```"""
+MEND = HEAD + """
+## The program
+```python
+{code}
+```
+
+## Your task
+The pipeline does not accept it as it is: {why}. Rewrite only the passages in question, so that they hold for any task this agent may get; everything else
+must stay as it is, word for word. Answer with {whole} in one ```python block."""
 OTHER = """
 ## Another program, measured on the same tasks ({line}); it is right more often on {up} tasks and less often on {down}
 ```python
@@ -300,7 +309,7 @@ class Search:
         raise NoIdeas(why)
 
     # -------------------------------------------------------- programs
-    def write(self, msgs, rng, role, old=None, level=None) -> tuple[str, str, str] | None:
+    def write(self, msgs, rng, role, old=None, level=None, keep=KEEP, once=False) -> tuple[str, str, str] | None:
         """-> (code, first answer, why the last version was refused); the last version that ran without a fault on stored inputs"""
         good, first, inputs, words = None, "", self.place.inputs(rng), {"whole": self.place.whole, "trial": self.place.trial}
         tried = refused = 0
@@ -316,9 +325,9 @@ class Search:
                 refused += 1
             else:
                 why, again = self.place.check(code), False
-                if not why and old is not None and kept(old, code) < KEEP:
+                if not why and old is not None and kept(old, code) < keep:
                     again = good is None   # it wrote another program and would hold on to it: asked anew
-                    why = f"only {kept(old, code):.0%} of the program remains; at least {KEEP:.0%} must. Change passages and keep the rest."
+                    why = f"only {kept(old, code):.0%} of the program remains; at least {keep:.0%} must. Change passages and keep the rest."
                 if why:
                     ask = f"Not accepted: {why}\nAnswer with {self.place.whole} in one ```python block."
                     print(f"  {role}: refused ({why[:300]})", flush=True)
@@ -331,10 +340,19 @@ class Search:
                     dry, fault, use = self.place.dry(code, inputs)
                     if not fault:
                         good = code
+                        if once:
+                            break
                     miss = "" if fault or level is None else self.place.misses(level, use)
                     ask = SEEN.format(dry=dry, trial=self.place.trial, ask=(miss + "\n" if miss else "") + (FAULTY if fault else FINE).format(**words))
             msgs += [{"role": "assistant", "content": text or "(no text)"}, {"role": "user", "content": ask}]
         return (good, first) if good else None
+
+    def mended(self, i, why) -> dict | None:
+        """The program without the passages that break a rule; it keeps its parent and is measured anew."""
+        p = self.a.programs[i]
+        got = self.write([{"role": "user", "content": MEND.format(place=self.place.text, code=self.place.shown(p["code"]), why=why, whole=self.place.whole)}],
+                         random.Random(f"{self.seed}m{i}"), "mender", old=p["code"], keep=.9, once=True)
+        return got and {**p, "code": got[0]}
 
     def seed_program(self, i, rng) -> dict | None:
         x = self.idea(i)

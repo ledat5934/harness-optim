@@ -65,6 +65,23 @@ def idents(s: str) -> set[str]:
     return {w.lower() for w in WORD.findall(s) if re.search(r"[a-z0-9]_|_[a-z0-9]|[A-Za-z]\.[a-z_]|[a-z][A-Z]|[A-Za-z]\d", w)}
 
 
+CAPITALS = re.compile(r"(?<![\w/.\-])[A-Z][A-Za-z]*[A-Z][A-Za-z]*(?![\w/])")
+
+
+def capitals(s: str) -> set[str]:
+    """Words of three letters or more with at least two capitals: names of formats, programs and protocols, and words written in capitals for weight."""
+    return {w.lower() for w in CAPITALS.findall(s) if len(w) >= 3}
+
+
+def ordinary() -> set[str]:
+    """Words that at least two of the papers read so far write in small letters."""
+    n = collections.Counter()
+    for f in Path(R.PAPERS).rglob("*"):
+        if f.is_file():
+            n.update(set(re.findall(r"(?<![\w/.\-])[a-z]{3,}(?![\w/])", f.read_text(encoding="utf-8", errors="replace"))))
+    return {w for w, k in n.items() if k >= 2}
+
+
 def large(t) -> bool:
     """Its grading fills the disk of this machine: such gradings go one at a time and hold up all the others, so the search and the choice leave the task out."""
     from benchmarks.terminal_bench2 import adapter as A
@@ -129,7 +146,7 @@ class Place(R.Place):
         super().__init__(bench, ws, host)
         self.ids = json.loads((WS / "tasks.json").read_text())["search"]
         self.size, self.no = len(self.ids), {t: i for i, t in enumerate(random.Random(SEED).sample(self.ids, len(self.ids)), 1)}
-        self.names, self.rare = self.particular(), set()
+        self.names, self.rare, self.rare_names = self.particular(), set(), set()
         self.ids = [t for t in self.ids if not large(t)]
         self.size = len(self.ids)
 
@@ -215,11 +232,16 @@ class Place(R.Place):
 
     def learn_rare(self):
         """Code words that occur in the start's runs of only one or two tasks: a program that tells the agent about them is made for those tasks."""
-        by = collections.defaultdict(set)
+        from benchmarks.terminal_bench2 import adapter as A
+        by, caps = collections.defaultdict(set), collections.defaultdict(set)
+        for t in self.ids:
+            caps[t] |= capitals((A.TASK_ROOT / t / "instruction.md").read_text(encoding="utf-8"))
         for r in super().rows("p0"):
-            by[r["task"]] |= idents(L.show(r, chars=10 ** 7))
-        n = collections.Counter(w for s in by.values() for w in s)
-        self.rare = {w for w, k in n.items() if k <= 2}
+            x = L.show(r, chars=10 ** 7)
+            by[r["task"]] |= idents(x)
+            caps[r["task"]] |= capitals(x)
+        few = lambda d: {w for w, k in collections.Counter(w for s in d.values() for w in s).items() if k <= 2}
+        self.rare, self.rare_names = few(by), few(caps) - ordinary()
 
     def leaks(self, texts) -> str:
         checks = {m for r in list(self.seen.values()) for m in re.findall(r"check ([\w.\[\]:-]+) failed", r.get("objects") or "")}
@@ -227,7 +249,7 @@ class Place(R.Place):
         for s in texts:
             w = set(re.findall(r"/?[\w.\-]+(?:/[\w.\-]+)*", s.lower()))
             w |= {x.split("/")[-1] for x in w}
-            hit = sorted((w & self.names) | (w & {c for c in checks if len(c) >= 8}) | (idents(s) & self.rare if " " in s else set()))
+            hit = sorted((w & self.names) | (w & {c for c in checks if len(c) >= 8}) | (idents(s) & self.rare | set(re.findall(r"(?<![\w/.\-])[a-z]{3,}(?![\w/])", s.lower())) & self.rare_names if " " in s else set()))
             if hit:
                 return f"it names something particular from the runs ({hit[0]}); say what holds for any task"
         return ""
@@ -251,16 +273,30 @@ def search():
     a.runs("p0", place.measure("p0", R.START, more=max(0, V.FULL - place.rolls("p0"))))
     say(f"  start: {place.line(a.rows['p0'])}")
     place.learn_rare()
-    for i in [i for i, p in a.programs.items() if i != "p0" and place.leaks([n.value for n in ast.walk(ast.parse(p["code"])) if isinstance(n, ast.Constant) and isinstance(n.value, str)])]:
-        a.programs.pop(i)   # written before this rule: its step is done again; its runs stay in the file under another name
-        a.steps.pop(str(int(i[1:]) - 1), None)
+    lead = lambda n: sorted((i for i in a.measured() if i != "p0"), key=lambda i: -a.est(i))[:n]
+    find = V.Search(place.client, place, a, SEEDS, STEPS, SEED, G.Papers(R.PAPERS, place.lint_text), say)
+    for i, p in list(a.programs.items()):   # written before a rule: its runs do not count any more
+        why = i != "p0" and place.leaks([n.value for n in ast.walk(ast.parse(p["code"])) if isinstance(n, ast.Constant) and isinstance(n.value, str)])
+        if not why:
+            continue
+        new = None
+        if i in lead(LEADERS):   # one of the leaders: the words in question are taken out, and what comes of it is measured as a new program
+            new = find.mended(i, why)
         place.file(i).exists() and place.file(i).rename(place.file(i).with_suffix(".refused.txt"))
-        say(f"  {i}: names something of one or two tasks only, taken out")
+        with a.lock:
+            a.programs.pop(i)
+            a.rows.pop(i, None)
+        if new:
+            a.add({**new, "id": f"{i}m"})
+        say(f"  {i}: names something of one or two tasks only, taken out{', written again without it' if new else ''}")
     a.save()
     f = WS / "until"   # a time written there counts instead of the one in the environment
     until = datetime.datetime.fromisoformat(f.read_text().strip() if f.exists() else os.environ["I108_UNTIL"]).replace(tzinfo=datetime.timezone.utc).timestamp()
-    V.Search(place.client, place, a, SEEDS, STEPS, SEED, G.Papers(R.PAPERS, place.lint_text), say).run(TOGETHER, until)
-    lead = lambda n: sorted((i for i in a.measured() if i != "p0"), key=lambda i: -a.est(i))[:n]
+    with ThreadPoolExecutor(LEADERS) as ex:
+        again = [ex.submit(find.raced, i) for i in a.programs if i.endswith("m")]
+        find.run(TOGETHER, until)
+        for f in again:
+            say(f"  {f.result()}")
     for _ in range(LEADERS * R.MOST):
         need = [i for i in lead(LEADERS) if place.rolls(i) < R.MOST]
         if not need:
