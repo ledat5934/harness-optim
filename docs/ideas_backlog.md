@@ -2778,3 +2778,4 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - Một chương trình gửi tin nhắn sai dạng cho model làm cổng trả lỗi 500; trước đây bị coi là cổng hỏng nên lượt chạy cứ lặp lại. Nay đó là lỗi của chương trình và người viết được báo.
 - Câu trả lời bị từ chối vì luật (câu quá dài, tên riêng) không còn tính vào số lần chạy thử của người viết: bước đầu tiên đã mất trắng vì thế.
 - Chạy song song nhiều hơn: 13 bước, 18 container cùng lúc (trước là 8 và 12), vì CPU rảnh một nửa và hạn mức gần như không tốn. Bước test vẫn theo số lượt đã đăng ký.
+- (11:29 UTC) Thêm luật cho mọi chương trình: chữ trông như mã (có gạch dưới, dấu chấm, số) mà các lượt H0 chỉ gặp ở một hai bài huấn luyện thì không được nằm trong lời nhắc. Lý do: một chương trình (p8) đã chép tên kiểu dữ liệu của đúng một bài vào lời nhắc, trái quy tắc "khái quát hoá". p8 bị bỏ theo luật này, bước của nó làm lại; luật không dùng tới điểm. Lúc đó mới 4 chương trình có lượt đo.

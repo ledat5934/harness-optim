@@ -54,6 +54,14 @@ def counts(info) -> tuple[int, int]:
     return p, p + t.get("failed", 0) + t.get("error", 0) + t.get("errors", 0)
 
 
+WORD = re.compile(r"(?<![\w/.\-])[A-Za-z][\w.]*[A-Za-z0-9_](?![\w/])")
+
+
+def idents(s: str) -> set[str]:
+    """Words that look like code: with an underscore, a dot inside, a capital inside or a digit."""
+    return {w.lower() for w in WORD.findall(s) if re.search(r"[a-z0-9]_|_[a-z0-9]|[A-Za-z]\.[a-z_]|[a-z][A-Z]|[A-Za-z]\d", w)}
+
+
 def local() -> list[str]:
     """The training tasks whose image is on this machine."""
     from benchmarks.terminal_bench2 import adapter as A
@@ -112,7 +120,7 @@ class Place(R.Place):
         super().__init__(bench, ws, host)
         self.ids = json.loads((WS / "tasks.json").read_text())["search"]
         self.size, self.no = len(self.ids), {t: i for i, t in enumerate(random.Random(SEED).sample(self.ids, len(self.ids)), 1)}
-        self.names = self.particular()
+        self.names, self.rare = self.particular(), set()
 
     # ------------------------------------------------ the score
     def describe(self, r) -> dict:
@@ -156,13 +164,21 @@ class Place(R.Place):
             n.update({w.rstrip(".") for w in re.findall(r"/[\w.\-]+(?:/[\w.\-]+)+|\b[\w\-]{3,}\.[A-Za-z]\w{0,6}\b", x)})
         return {w.lower() for w, k in n.items() if k <= 2 and len(w) >= 6}
 
+    def learn_rare(self):
+        """Code words that occur in the start's runs of only one or two tasks: a program that tells the agent about them is made for those tasks."""
+        by = collections.defaultdict(set)
+        for r in self.rows("p0"):
+            by[r["task"]] |= idents(L.show(r, chars=10 ** 7))
+        n = collections.Counter(w for s in by.values() for w in s)
+        self.rare = {w for w, k in n.items() if k <= 2}
+
     def leaks(self, texts) -> str:
         checks = {m for r in list(self.seen.values()) for m in re.findall(r"check ([\w.\[\]:-]+) failed", r.get("objects") or "")}
         checks = {x.split("[")[0].split(".")[-1].lower() for x in checks}
         for s in texts:
             w = set(re.findall(r"/?[\w.\-]+(?:/[\w.\-]+)*", s.lower()))
             w |= {x.split("/")[-1] for x in w}
-            hit = sorted((w & self.names) | (w & {c for c in checks if len(c) >= 8}))
+            hit = sorted((w & self.names) | (w & {c for c in checks if len(c) >= 8}) | (idents(s) & self.rare if " " in s else set()))
             if hit:
                 return f"it names something particular from the runs ({hit[0]}); say what holds for any task"
         return ""
@@ -185,6 +201,13 @@ def search():
         a.add({"id": "p0", "parent": None, "from": "start", "name": "nothing", "idea": "", "want": 0, "code": R.START})
     a.runs("p0", place.measure("p0", R.START, more=max(0, V.FULL - place.rolls("p0"))))
     say(f"  start: {place.line(a.rows['p0'])}")
+    place.learn_rare()
+    for i in [i for i, p in a.programs.items() if i != "p0" and place.leaks([n.value for n in ast.walk(ast.parse(p["code"])) if isinstance(n, ast.Constant) and isinstance(n.value, str)])]:
+        a.programs.pop(i)   # written before this rule: its step is done again; its runs stay in the file under another name
+        a.steps.pop(str(int(i[1:]) - 1), None)
+        place.file(i).exists() and place.file(i).rename(place.file(i).with_suffix(".refused.txt"))
+        say(f"  {i}: names something of one or two tasks only, taken out")
+    a.save()
     until = datetime.datetime.fromisoformat(os.environ["I108_UNTIL"]).replace(tzinfo=datetime.timezone.utc).timestamp()
     V.Search(place.client, place, a, SEEDS, STEPS, SEED, G.Papers(R.PAPERS, place.lint_text), say).run(TOGETHER, until)
     lead = lambda n: sorted((i for i in a.measured() if i != "p0"), key=lambda i: -a.est(i))[:n]
