@@ -64,6 +64,12 @@ def idents(s: str) -> set[str]:
     return {w.lower() for w in WORD.findall(s) if re.search(r"[a-z0-9]_|_[a-z0-9]|[A-Za-z]\.[a-z_]|[a-z][A-Z]|[A-Za-z]\d", w)}
 
 
+def large(t) -> bool:
+    """Its grading fills the disk of this machine: such gradings go one at a time and hold up all the others, so the search and the choice leave the task out."""
+    from benchmarks.terminal_bench2 import adapter as A
+    return A.large(t)
+
+
 def local() -> list[str]:
     """The training tasks whose image is on this machine."""
     from benchmarks.terminal_bench2 import adapter as A
@@ -123,6 +129,8 @@ class Place(R.Place):
         self.ids = json.loads((WS / "tasks.json").read_text())["search"]
         self.size, self.no = len(self.ids), {t: i for i, t in enumerate(random.Random(SEED).sample(self.ids, len(self.ids)), 1)}
         self.names, self.rare = self.particular(), set()
+        self.ids = [t for t in self.ids if not large(t)]
+        self.size = len(self.ids)
 
     # ------------------------------------------------ the score
     def describe(self, r) -> dict:
@@ -150,6 +158,9 @@ class Place(R.Place):
                 who[r["task"]].add(f.stem)
         self.known = (time.time(), {t for t, x in ok.items() if len(set(x)) == 1 and len(who[t]) >= SETTLED[0] and len(x) >= SETTLED[1]})
         return self.known[1]
+
+    def rows(self, i) -> list[dict]:
+        return [r for r in super().rows(i) if r["task"] in self.ids]
 
     def halves(self, i):
         done = self.settled()
@@ -196,7 +207,7 @@ class Place(R.Place):
     def learn_rare(self):
         """Code words that occur in the start's runs of only one or two tasks: a program that tells the agent about them is made for those tasks."""
         by = collections.defaultdict(set)
-        for r in self.rows("p0"):
+        for r in super().rows("p0"):
             by[r["task"]] |= idents(L.show(r, chars=10 ** 7))
         n = collections.Counter(w for s in by.values() for w in s)
         self.rare = {w for w, k in n.items() if k <= 2}
@@ -257,7 +268,8 @@ def search():
 def groups() -> list[tuple[str, list]]:
     """The tasks of the choice: training tasks no designer has seen, then the validation tasks in two parts (their images do not fit on the disk together)."""
     split, val = C.protocol_tasks(BENCH, E.CFG[BENCH])["val"]
-    return [("train", json.loads((WS / "tasks.json").read_text())["unseen"]), (split, val[::2]), (split, val[1::2])]
+    parts = [("train", json.loads((WS / "tasks.json").read_text())["unseen"]), (split, val[::2]), (split, val[1::2])]
+    return [(s, [t for t in ids if not large(t)]) for s, ids in parts]
 
 
 def drop(ids):

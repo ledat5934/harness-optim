@@ -414,10 +414,15 @@ _LARGE, _large_lock = re.compile(r"(?<![\w.])(torch|tensorflow|transformers|vllm
 LARGE_GB = float(os.environ.get("TB2_LARGE_GB", "0"))  # > 0: gradings that install a machine-learning library go one at a time and wait for this much free disk
 
 
+def large(task_id) -> bool:
+    """The grading installs a machine-learning library (5 to 7 GB in the container)."""
+    files = [f for f in (TASK_ROOT / task_id / "tests").rglob("*") if f.suffix in (".sh", ".py", ".toml", ".txt") and f.stat().st_size < 200_000]
+    return any(_LARGE.search(f.read_text(encoding="utf-8", errors="replace")) for f in files)
+
+
 @contextlib.contextmanager
 def _room(task_id):
-    files = [f for f in (TASK_ROOT / task_id / "tests").rglob("*") if f.suffix in (".sh", ".py", ".toml", ".txt") and f.stat().st_size < 200_000] if LARGE_GB else []
-    if not any(_LARGE.search(f.read_text(encoding="utf-8", errors="replace")) for f in files):
+    if not LARGE_GB or not large(task_id):
         yield
         return
     with _large_lock:

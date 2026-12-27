@@ -66,7 +66,7 @@ def safe(src: str, imports) -> str:
     try:
         tree = ast.parse(src)
     except SyntaxError as e:
-        return f"syntax error: {e}"
+        return f"syntax error: {e.msg}, in line {e.lineno}: {(e.text or '').rstrip()[:200]}"
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
             bad = next((a.name for a in n.names if a.name not in imports), None)
