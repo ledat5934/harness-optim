@@ -16,7 +16,9 @@ Splits: benchmarks/terminal_bench2/splits.json (scripts/make_tb2_splits.py: seed
 from __future__ import annotations
 
 import contextlib
+import heapq
 import io
+import itertools
 import tarfile
 
 import json
@@ -443,10 +445,34 @@ def failed_checks(said: str, most=8) -> list[str]:
     return [f"check {k} failed: {' / '.join(x for x in v if x)}"[:700] for k, v in list(out.items())[:most]] or [f"the checks ended with: {said.strip()[-500:]}"]
 
 
-_SEATS = threading.BoundedSemaphore(int(os.environ["TB2_SEATS"])) if os.environ.get("TB2_SEATS") else contextlib.nullcontext()  # containers of this process at a time
+class _Seats:
+    """At most `n` containers of this process at a time; a run whose tag holds FIRST (a short trial somebody waits for) goes before the others."""
+
+    def __init__(self, n: int):
+        self.free, self.cond, self.line, self.no = n, threading.Condition(), [], itertools.count()
+
+    @contextlib.contextmanager
+    def seat(self, run_tag: str):
+        with self.cond:
+            me = (0 if FIRST and FIRST in run_tag else 1, next(self.no))
+            heapq.heappush(self.line, me)
+            self.cond.wait_for(lambda: self.free > 0 and self.line[0] == me)
+            heapq.heappop(self.line)
+            self.free -= 1
+            self.cond.notify_all()
+        try:
+            yield
+        finally:
+            with self.cond:
+                self.free += 1
+                self.cond.notify_all()
+
+
+FIRST = os.environ.get("TB2_FIRST", "")
+_SEATS = _Seats(int(os.environ["TB2_SEATS"])) if os.environ.get("TB2_SEATS") else None
 
 
 def run_episode(task_id: str, harness, llm, split: str = "train", run_tag: str = "adhoc",
                 max_steps: int | None = None, image: str | None = None) -> Result:
-    with _SEATS:
+    with _SEATS.seat(run_tag) if _SEATS else contextlib.nullcontext():
         return run_with_env(BENCH, task_id, lambda: TB2Env(task_id, image), harness, llm, run_tag=run_tag, max_steps=max_steps)

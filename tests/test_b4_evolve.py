@@ -179,3 +179,19 @@ def test_an_interrupted_program_is_measured_not_written_again(tmp_path):
     a.add({"id": "p1", "parent": "p0", "from": "runs", "name": "x", "idea": "", "want": 1, "code": START.replace("40 0", "50 1")})
     s.step(0)
     assert s.client.n == 0 and a.rows["p1"] and "0" in a.steps
+
+
+def test_new_programs_go_on_between_the_changes_when_asked(tmp_path):
+    s, _, _, _ = search(tmp_path, seeds=8)
+    assert s.seed_no(7) == 7 and s.seed_no(8) is None and s.seed_no(29) is None
+    s.later = 4
+    assert [s.seed_no(i) for i in range(7, 17)] == [7, 8, None, None, None, 9, None, None, None, 10]
+
+
+def test_tasks_left_out_because_they_tell_nothing_count_as_no_difference(tmp_path):
+    s, a, place, _ = search(tmp_path)
+    a.rows = {"p0": [{"task": t, "k": 0, "ok": t < 5, "lv": 0} for t in range(20)], "p1": [{"task": t, "k": 0, "ok": True, "lv": 1} for t in range(4, 8)]}
+    a.programs["p1"] = {"id": "p1", "parent": "p0"}
+    assert a.raw("p1") == 0.25 + 0.75
+    place.SAME = True
+    assert a.raw("p1") == 0.25 + 3 / 20

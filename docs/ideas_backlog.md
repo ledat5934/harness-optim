@@ -2779,3 +2779,8 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - Câu trả lời bị từ chối vì luật (câu quá dài, tên riêng) không còn tính vào số lần chạy thử của người viết: bước đầu tiên đã mất trắng vì thế.
 - Chạy song song nhiều hơn: 13 bước, 18 container cùng lúc (trước là 8 và 12), vì CPU rảnh một nửa và hạn mức gần như không tốn. Bước test vẫn theo số lượt đã đăng ký.
 - (11:29 UTC) Thêm luật cho mọi chương trình: chữ trông như mã (có gạch dưới, dấu chấm, số) mà các lượt H0 chỉ gặp ở một hai bài huấn luyện thì không được nằm trong lời nhắc. Lý do: một chương trình (p8) đã chép tên kiểu dữ liệu của đúng một bài vào lời nhắc, trái quy tắc "khái quát hoá". p8 bị bỏ theo luật này, bước của nó làm lại; luật không dùng tới điểm. Lúc đó mới 4 chương trình có lượt đo.
+- (13:15 UTC) Chia lại lượt chạy, vì sau 95 phút chỉ có 3 bước xong: trung bình mỗi lượt chờ chỗ 10–20 phút, chạy thật 3–10 phút. Sửa trong pipeline, không nhìn vào chương trình nào:
+  - bài mà mọi lượt của ít nhất 5 chương trình (ít nhất 10 lượt) đều cùng kết quả (toàn đúng hoặc toàn sai) thì chỉ chạy cho chương trình đang gần bản tốt nhất; với chương trình khác, bài đó tính là "không chênh";
+  - lượt chạy thử của người viết được xếp trước các lượt đo;
+  - sau 16 bước đầu viết mới (4 mức × 4), cứ 4 bước thì 3 bước sửa một chương trình đã đo, 1 bước viết mới từ bài báo (trước là 32 bước đầu viết mới). Với tốc độ này, giữ 32 thì sẽ không kịp có bước sửa nào;
+  - được chạy tiếp phần bài "đã ngã ngũ" và thêm lượt nếu không kém bản tốt nhất cùng mức quá 5 điểm (trước là 12 điểm cho phần đầu).

@@ -37,13 +37,15 @@ import i106_run as R  # noqa: E402
 
 BS, C, E, G, H, I, L, N, P, V = R.BS, R.C, R.E, R.G, R.H, R.I, R.L, R.N, R.P, R.V
 BENCH, WS, SEED = "terminal_bench2", R.WS, 108
-SEEDS, STEPS, TOGETHER = int(os.environ.get("I108_SEEDS", "32")), int(os.environ.get("I108_STEPS", "120")), int(os.environ.get("I108_TOGETHER", "13"))
+SEEDS, STEPS, TOGETHER = int(os.environ.get("I108_SEEDS", "16")), int(os.environ.get("I108_STEPS", "120")), int(os.environ.get("I108_TOGETHER", "13"))
 SOLVED = 0.75                      # weight of a solved run in the score of the search
 SURE = 0.8                         # solved at least this often by earlier versions: nothing to gain there
 GUARDS, UNSEEN = 4, 5              # always-solved tasks in the search / open tasks kept away from the designers
 LEADERS, FINALISTS, KEPT, VAL_ROLLS, TEST_ROLLS = 6, 3, 2, 4, 8
 ALPHA = 0.025
-V.ROUNDS, V.LEAD, V.MARGIN = 3, 0.05, 0.12
+V.ROUNDS, V.LEAD, V.MARGIN = 3, 0.05, 0.05
+V.Search.later = 4                 # after the first 16 steps every 4th writes a new program (ideas from papers), the others change measured ones
+SETTLED = (5, 10)                  # programs / runs after which a task on which every run ended the same tells programs apart no more
 R.MOST = 6
 say = R.say
 
@@ -113,7 +115,7 @@ def start():
 
 
 class Place(R.Place):
-    tag, mark, PAPER_CALLS = "i108", "of the score", 12
+    tag, mark, PAPER_CALLS, SAME = "i108", "of the score", 12, True
 
     def __init__(self, bench=BENCH, ws=WS, host=C.H0_ROOT):
         self.first = json.loads((WS / "start.json").read_text())
@@ -135,8 +137,35 @@ class Place(R.Place):
         return super().line(rows).replace(" of runs are right;", f" of runs are right (score {sum(V.shares(rows).values()) / max(1, len(V.shares(rows))):.0%}: a wrong run counts up to "
                                           f"{1 - SOLVED:.0%} for the checks it passed);", 1)
 
+    known = (0.0, set())
+
+    def settled(self) -> set:
+        """Tasks that every run of every program so far solved, or none: they are run only for the programs that are close to the best."""
+        if time.time() - self.known[0] < 30:
+            return self.known[1]
+        ok, who = collections.defaultdict(list), collections.defaultdict(set)
+        for f in (self.d / "runs").glob("p*.jsonl"):
+            for r in self.rows(f.stem):
+                ok[r["task"]].append(bool(r["ok"]))
+                who[r["task"]].add(f.stem)
+        self.known = (time.time(), {t for t, x in ok.items() if len(set(x)) == 1 and len(who[t]) >= SETTLED[0] and len(x) >= SETTLED[1]})
+        return self.known[1]
+
     def halves(self, i):
-        return self.ids, self.ids
+        done = self.settled()
+        return [t for t in self.ids if t not in done], [t for t in self.ids if t in done]
+
+    def todo(self, i, k):
+        ts = super().todo(i, k)
+        if i == "p0" or k == 0:
+            return ts
+        done = self.settled()
+        return [t for t in ts if t not in done]
+
+    def count(self, rows) -> float:
+        """Runs behind a measurement, as if the settled tasks had been run as often as the others."""
+        done = self.settled()
+        return sum(r["task"] not in done for r in rows) * len(self.ids) / max(1, len(self.ids) - len(done))
 
     # ------------------------------------------------ what the designers see
     def wrong(self, rows, rng, n) -> str:

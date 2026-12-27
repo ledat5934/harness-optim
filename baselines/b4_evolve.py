@@ -83,12 +83,13 @@ class Archive:
         """The starting program's share of right runs plus the mean difference to it on the tasks both have run."""
         s, p = self.share("p0"), self.share(i)
         both = [t for t in p if t in s]
-        return sum(s.values()) / max(1, len(s)) + (sum(p[t] - s[t] for t in both) / len(both) if both else 0.0)
+        n = len(s) if getattr(self.place, "SAME", False) else len(both)   # SAME: a task left out is one where no program differs
+        return sum(s.values()) / max(1, len(s)) + (sum(p[t] - s[t] for t in both) / n if both else 0.0)
 
     def est(self, i) -> float:
         if i == "p0":
             return self.raw(i)
-        n, up = len(self.rows.get(i, [])), self.programs[i].get("parent") or "p0"
+        n, up = getattr(self.place, "count", len)(self.rows.get(i, [])), self.programs[i].get("parent") or "p0"
         prior = self.est(up) if up in self.programs else self.raw("p0")
         return prior + n / (n + SHRINK) * (self.raw(i) - prior)
 
@@ -366,6 +367,14 @@ class Search:
         f = {k: (re.search(rf"{k}:\s*(.*?)(?=\n[A-Z]{{4,}}:|\n```|\Z)", got[1], re.S) or ["", ""])[1].strip() for k in ("FAULT", "CHANGE")}
         return {"parent": up, "from": "change", "name": (f["CHANGE"] or "change")[:80], "idea": f"{f['FAULT']} | {f['CHANGE']}", "want": None, "code": got[0], "saw": bool(other)}
 
+    later = 0   # after the first phase every `later`-th step still writes a new program (0: none)
+
+    def seed_no(self, i: int) -> int | None:
+        """Which new program step `i` writes; None: it changes a measured one."""
+        if i < self.seeds:
+            return i
+        return self.seeds + (i - self.seeds) // self.later if self.later and (i - self.seeds) % self.later == 0 else None
+
     def step(self, i: int):
         if str(i) in self.a.steps or (self.until and time.time() > self.until and f"p{i + 1}" not in self.a.programs):
             return
@@ -374,7 +383,8 @@ class Search:
             note = self.raced(name)
         else:
             try:
-                p = self.seed_program(i, rng) if i < self.seeds else self.changed_program(i, rng)
+                new = self.seed_no(i)
+                p = self.changed_program(i, rng) if new is None else self.seed_program(new, rng)
             except NoIdeas as e:
                 p, note = None, f"no ideas: {e}"
             else:
