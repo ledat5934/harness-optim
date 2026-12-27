@@ -163,6 +163,14 @@ class Place(R.Place):
     def rows(self, i) -> list[dict]:
         return [r for r in super().rows(i) if r["task"] in self.ids]
 
+    def ahead(self, i, code, n) -> list[dict]:
+        """The next `n` rolls of a program, all at the same time."""
+        full = self.rolls(i)
+        ks = range(full, min(full + n, R.MOST))
+        with ThreadPoolExecutor(max(1, len(ks))) as ex:
+            list(ex.map(lambda k: N.episodes(self.bench, self.split, self.todo(i, k), self.root(code), self.client, f"{self.tag}_{self.bench}_{i}_{k}", self.file(i), i, k), ks))
+        return self.rows(i)
+
     def halves(self, i):
         done = self.settled()
         return [t for t in self.ids if t not in done], [t for t in self.ids if t in done]
@@ -249,15 +257,16 @@ def search():
         place.file(i).exists() and place.file(i).rename(place.file(i).with_suffix(".refused.txt"))
         say(f"  {i}: names something of one or two tasks only, taken out")
     a.save()
-    until = datetime.datetime.fromisoformat(os.environ["I108_UNTIL"]).replace(tzinfo=datetime.timezone.utc).timestamp()
+    f = WS / "until"   # a time written there counts instead of the one in the environment
+    until = datetime.datetime.fromisoformat(f.read_text().strip() if f.exists() else os.environ["I108_UNTIL"]).replace(tzinfo=datetime.timezone.utc).timestamp()
     V.Search(place.client, place, a, SEEDS, STEPS, SEED, G.Papers(R.PAPERS, place.lint_text), say).run(TOGETHER, until)
     lead = lambda n: sorted((i for i in a.measured() if i != "p0"), key=lambda i: -a.est(i))[:n]
     for _ in range(LEADERS * R.MOST):
         need = [i for i in lead(LEADERS) if place.rolls(i) < R.MOST]
         if not need:
             break
-        with ThreadPoolExecutor(TOGETHER) as ex:
-            for i, rows in zip(need, ex.map(lambda i: place.measure(i, a.programs[i]["code"], more=1), need)):
+        with ThreadPoolExecutor(TOGETHER) as ex:   # about half of the missing rolls at once, then a new look at who leads
+            for i, rows in zip(need, ex.map(lambda i: place.ahead(i, a.programs[i]["code"], max(2, (R.MOST - place.rolls(i) + 1) // 2)), need)):
                 a.runs(i, rows)
     for i in lead(LEADERS):
         say(f"  {i} from {a.programs[i]['parent']} ({a.programs[i]['from']}), level {a.level(i)}, estimate {a.est(i):.1%} against {a.est('p0'):.1%}: {place.line(a.rows[i])}")
@@ -296,10 +305,9 @@ def choose():
 
     def rolls(names, ks, parts, last=None):
         for split, ids in parts:
-            for k in ks:
-                with ThreadPoolExecutor(4) as ex:
-                    list(ex.map(lambda a: N.episodes(BENCH, split, ids, arms[a], client, f"i108v_{a.replace(' ', '_')}_{k}", out, a, k), names))
-                say(f"  choice: {split} part of {len(ids)} tasks, roll {k + 1} of {len(names)} versions done")
+            with ThreadPoolExecutor(8) as ex:
+                list(ex.map(lambda x: N.episodes(BENCH, split, ids, arms[x[1]], client, f"i108v_{x[1].replace(' ', '_')}_{x[0]}", out, x[1], x[0]), [(k, a) for k in ks for a in names]))
+            say(f"  choice: {split} part of {len(ids)} tasks, rolls {ks[0] + 1} to {ks[-1] + 1} of {len(names)} versions done")
             if split != "train" and ids != last:
                 drop(ids)
 
