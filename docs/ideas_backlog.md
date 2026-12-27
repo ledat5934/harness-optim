@@ -2538,3 +2538,20 @@ Mã: `scripts/i102_run.py`, `tests/test_i102_run.py`. Chỉ mở khi (a) cả ha
 - **Dự đoán của tôi trước khi chạy:** AppWorld test +1 đến +3 điểm, khoảng 35% khả năng đạt ngưỡng; TB2 +1 đến +4, khoảng 25%.
 - **Ước tính lại hạn mức (01:48 UTC, từ 69 lượt đo đầu tiên):** chương trình của người thiết kế mạnh gọi model 2–7 lần mỗi lượt, khoảng 70 nghìn token, gấp 3–4 lần ở I-83. Cả phòng 32 lần thử × 100 lượt vào khoảng 220 triệu token (25 điểm hạn mức), không phải vài triệu như tôi đoán. Vẫn chạy: phần thiếu hụt rơi vào phép xác nhận 250 câu của I-85, việc này sẽ chạy nốt sau khi hạn mức tuần mở lại (01/01, 22:50 UTC).
 
+
+### Hết hạn mức 5 giờ, đổi thứ tự chạy (03:45 UTC 2026-12-27)
+- Từ 02:50 UTC cả ba tài khoản hết hạn mức 5 giờ (mở lại lúc 04:52, 05:27, 06:47). Hạn mức tuần còn 6/19/33% (58 điểm), giảm 30 điểm trong một giờ khi bốn việc chạy cùng lúc.
+- **Thứ tự mới**, chỉ đổi thứ tự, luật và cỡ mẫu giữ nguyên: (1) I-103 AppWorld (phòng, chọn, test); (2) I-103 TB2 cùng lúc với phần còn lại của bước chọn I-85; (3) I-100 AppWorld, I-100 TB2 và mọi việc khác sau khi có hạn mức tuần mới. Lý do: chỉ I-103 có thể cho số test mới trong 58 điểm này; phép xác nhận của I-85 (55–85 điểm) dù thế nào cũng phải chờ tuần mới.
+- I-100 TB2 dừng giữa vòng một để nhường container. Lúc dừng mới có một ứng viên đo xong: 12,5% (H0 18,8%). Việc này giữ nguyên dữ liệu và sẽ chạy tiếp từ chỗ dừng.
+- Trong lúc chờ, bước `keep` của I-103 TB2 chạy trước, vì bước này không gọi model.
+
+**I-103 AppWorld, giữa chừng (10 lần thử xong, đo trên 40 lượt trượt và 60 lượt đúng của tập huấn luyện; trước khi có khâu cuối là 85,3%):**
+
+| Phiên | Tỉ lệ đúng qua các lần thử | Tốt nhất: cứu lượt trượt / giữ lượt đúng |
+|---|---|---|
+| 1 | 85,0 · 87,1 | 12% / 100% |
+| 2 | 86,8 · 84,6 · 85,7 · 87,5 | 15% / 100% |
+| 3 | 84,2 | 2% / 98% |
+| 4 | **90,1** · 84,6 · 89,7 | 32% / 100% |
+
+Người thiết kế nhỏ ở I-83: tốt nhất 86,4% sau 36 lần thử. Đây là điểm trên lượt mà phiên được xem, chưa qua bước chọn, nên chưa kết luận.
