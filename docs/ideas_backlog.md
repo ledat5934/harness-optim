@@ -2909,11 +2909,11 @@ thành công. Đã thêm lỗi này vào `spoiled`; hai lượt đó được ch
 |---|---|---|---|
 | bỏ mốc đầu lượt ("start") | **72,7%** | 48/66 | 34,4 |
 | bỏ mốc sau mỗi lệnh ("result") | 71,2% | 47/66 | 30,4 |
-| đủ ba mốc, ghép vào harness đang dùng | 70,8% | 46/65 | 37,1 |
-| đủ ba mốc (bản đã đo test 43,9%) | 69,2% | 45/65 | 39,1 |
+| đủ ba mốc, ghép vào harness đang dùng | 71,2% | 47/66 | 37,1 |
+| đủ ba mốc (bản đã đo test 43,9%) | 69,7% | 46/66 | 39,4 |
 | bỏ mốc lúc định nộp ("end") | 57,6% | 38/66 | 14,9 |
 
-- Hai lượt bị cổng ngắt kết nối đang chạy bù. Dù cả hai được giải (46/66 và 47/66), bản "bỏ mốc đầu lượt" vẫn cao nhất, nên bản thắng đã chắc.
+- Đủ 330 lượt sạch (xong 12:23 UTC). Hai lượt bị cổng ngắt kết nối đã chạy bù, cả hai được giải; bản thắng không đổi so với trước khi chạy bù.
 - So với bản đủ ba mốc: bỏ "end" −12,1 điểm (95% −21,2..−4,5; hơn ở 0 bài, kém ở 6 bài); bỏ "start" +3,0 (−4,5..+10,6); bỏ "result" +1,5 (−4,5..+7,6);
   ghép với harness đang dùng +1,5 (−6,1..+10,6). Chỉ khác biệt của mốc "end" vượt mức ngẫu nhiên.
 - Nghĩa là phần làm tăng điểm nằm ở lúc agent định nộp bài. Hai mốc kia không cho thấy tác dụng, ghép với harness đang dùng cũng không thêm gì rõ rệt.
