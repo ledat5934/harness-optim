@@ -2872,3 +2872,11 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - **Đã dựng (07:1x UTC 28/12):** `scripts/i109_run.py`, xếp hàng chờ dòng "DONE test" của I-108. Thứ tự khi bằng điểm: tắt khâu đầu, tắt khâu sau kết quả, tắt khâu nộp, nguyên bản, nguyên bản + harness hiện tại.
 
 **Nhắc lại về quyền của baseline (07:1x UTC 28/12), sửa câu trong đăng ký I-108 và trong câu trả lời cho người dùng cùng ngày:** "B1–B3 không có quyền viết khâu chốt / chương trình đi kèm" là sai với B1 và B2 (xem "Đính chính về quyền của baseline" ở trên): hai phương pháp này được viết lại ô `agent_loop` tuỳ ý, nên cả hai thứ đó nằm trong phạm vi của chúng. Quyền mà baseline thật sự không có là sửa công cụ tìm kiếm và chỉ mục của BrowseComp-Plus. Vì vậy phép so cùng quyền trên BrowseComp-Plus là bản không có công cụ mới: vòng lặp viết lại + khâu chốt, 37,7% (H0 cùng đợt 23,0%; bảng chính B1 22,0 / B2 23,3 / B3 18,3). Với I-108, khác biệt còn lại là thông báo kiểm tra trượt của bài huấn luyện, điểm từng phần và số lượt chạy.
+
+## Vòng 78 với Gemini (07:42 UTC 28/12): phản biện bản thiết kế 7 bước, chưa viết code
+Chỉ gửi ý tưởng và số tổng hợp trên bài train.
+- **Nhận, chờ người dùng đồng ý (bước 2a):** mỗi thành phần được thử đủ rộng trước khi bị loại. Nếu một phiên có 50% khả năng vô ích thì 2 phiên bỏ lỡ thành phần tốt 25% số lần, 4 phiên chỉ còn 6,25%. Đo lại hai bản đầu của mỗi thành phần bằng lượt mới rồi mới chia lượt thử, để không chọn nhầm bản may mắn. Khoảng 45% lượt cho thử rộng, 55% dồn vào thành phần dẫn đầu.
+- **Nhận:** tín hiệu trước khi bài đầu tiên được giải: (a) phần kiểm tra qua thêm so với trạng thái ban đầu, trừ điểm nếu làm hỏng kiểm tra vốn đã qua; (b) chạy 8 lượt trên bài chưa từng giải, xem có lượt nào giải được không (tỉ lệ thật 15% thì 8 lượt thấy ít nhất một lần đúng với xác suất 73%).
+- **Nhận:** điểm yếu lớn nhất là nhận bản sửa trên chính các bài dùng để chẩn đoán và viết nó. Cần một nhóm bài train giữ kín, chỉ dùng ở bước 5.
+- **Không nhận:** bỏ 2b, 3a, 4a. Lý do trái với số đã đo: trên AppWorld, hai bản sửa đi qua đúng các bước này đưa test từ 77,6 lên 83,8. Người dùng cũng đã chọn giữ 2b.
+- **Chưa quyết:** bỏ bước tỉa. Trước đây tỉa bỏ 0/11 phần trên AppWorld và TB2, nhưng từng bỏ 2 phần trên BrowseComp-Plus; I-109 sẽ cho thêm số liệu.
