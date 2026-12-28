@@ -2918,3 +2918,8 @@ thành công. Đã thêm lỗi này vào `spoiled`; hai lượt đó được ch
   ghép với harness đang dùng +1,5 (−6,1..+10,6). Chỉ khác biệt của mốc "end" vượt mức ngẫu nhiên.
 - Nghĩa là phần làm tăng điểm nằm ở lúc agent định nộp bài. Hai mốc kia không cho thấy tác dụng, ghép với harness đang dùng cũng không thêm gì rõ rệt.
 - Bản do pipeline giao ra sau bước ghép và tỉa: **bỏ mốc đầu lượt**. Chưa đo test; chỉ đo nếu người dùng đồng ý, và khi đó con số nào ra cũng là số của bản cuối.
+
+**Vòng 80 với Gemini (28/12, chỉ gửi ý tưởng và số trên train/validation).** Gemini nghi điểm tăng của chương trình đi kèm chỉ là khớp với 22 bài, đề nghị đo trên bài chưa thấy
+(66 lượt). Số đã lưu trả lời được: cả 22 bài đều không được dùng khi tìm (13 bài huấn luyện để riêng, 9 bài validation). Bỏ mốc "end" tụt ở cả hai phần: 71,8 → 59,0 trên bài
+huấn luyện, 66,7 → 55,6 trên validation. Vậy không cần 66 lượt đó. Điều chưa loại trừ được: 22 bài này đã dùng để chọn bản, nên con số tuyệt đối vẫn lạc quan. Hai quyết định về
+luật nhận và về cách dùng kết quả tỉa ghi ở `docs/pipeline_design.md`.
