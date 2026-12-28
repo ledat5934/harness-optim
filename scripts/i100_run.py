@@ -32,7 +32,7 @@ AGAIN = 6   # a run that the gateway or the machine spoiled says nothing about a
 
 
 def spoiled(r) -> bool:
-    return bool(r.get("error")) and (str(r["error"]).startswith(("LLMError", "BudgetExceeded")) or bool(E.LOST.search(str(r["error"]))))
+    return bool(r.get("error")) and (str(r["error"]).startswith(("LLMError", "BudgetExceeded", "ChunkedEncodingError")) or bool(E.LOST.search(str(r["error"]))))
 
 
 def clean(rows):

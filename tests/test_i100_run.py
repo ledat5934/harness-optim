@@ -21,9 +21,10 @@ def row(t, ok, k=0, cand="a", error=None):
 
 
 def test_spoiled_runs_are_made_again_and_the_first_good_one_counts(R):
-    rows = [row("t", False, error="LLMError: 503"), row("u", False, error="RuntimeError: No such container: x"), row("t", True), row("t", False), row("v", False, error="CallCap: more")]
+    rows = [row("t", False, error="LLMError: 503"), row("u", False, error="RuntimeError: No such container: x"), row("t", True), row("t", False), row("v", False, error="CallCap: more"),
+            row("w", False, error="ChunkedEncodingError: Connection broken"), row("w", True)]
     got = {(r["task_id"], r["success"]) for r in R.clean(rows)}
-    assert got == {("t", True), ("v", False)}  # a harness that fails by itself has failed
+    assert got == {("t", True), ("v", False), ("w", True)}  # a harness that fails by itself has failed
 
 
 def test_tasks_every_stored_run_solves_are_left_out(R):

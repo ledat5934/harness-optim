@@ -2896,3 +2896,9 @@ Chỉ gửi ý tưởng và số tổng hợp trên bài train.
 - **Phải nói khi báo cáo:** lượt đối chứng chạy ở ngày khác, 2–3 container một lúc; p7 chạy 12 container một lúc. 51/264 lượt của p7 chạm giới hạn thời gian của bài, harness hiện tại 15/264; không tách được phần do p7 gọi công cụ nhiều hơn và phần do máy bận hơn. B1–B3 không có thông báo kiểm tra không qua, điểm từng phần và chừng này lượt chạy. Cùng 33 bài test đã đo nhiều phiên bản trước.
 - Số này không quay lại bước nào của pipeline. Đề nghị đo lại các bản đầu bằng lượt mới và giữ kín một nhóm bài train (vòng 78 với Gemini) có trước khi biết kết quả này.
 - I-109 chạy tiếp như đã đăng ký; bản của nó chỉ được đo test nếu người dùng đồng ý.
+
+
+**Sửa quy tắc giữa chừng (2026-12-28, 11:2x UTC; lúc này có 312/330 lượt, chưa ai xem tỉ lệ của bản nào).** Quy tắc cũ: lượt hỏng do cổng gọi
+mô hình hoặc do máy thì chạy lại. Mã nhận diện (`spoiled` trong `scripts/i100_run.py`) bỏ sót lỗi `ChunkedEncodingError` (cổng ngắt kết nối khi
+đang trả lời; trong mã chỉ `llm.py` gọi mạng nên lỗi này luôn là của cổng). Có 2 lượt như vậy, thuộc bản "whole" và "whole main", đang bị tính là không
+thành công. Đã thêm lỗi này vào `spoiled`; hai lượt đó được chạy lại, bản thắng tính sau khi đủ 330 lượt sạch. Test của I-108 không có lượt nào bị lỗi này.
