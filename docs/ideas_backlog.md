@@ -2869,3 +2869,4 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - **Khi nào:** sau khi test của I-108 chạy xong, để không tranh máy với lượt test. Kết quả test của I-108 không đổi thiết kế này.
 - **Test:** chỉ khi bản giao ra khác p7 và người dùng đồng ý đo thêm một phiên bản nữa trên cùng 33 bài.
 - **Phải nói khi báo cáo:** 22 bài này đã dùng để chọn p7; 66 lượt mỗi bản chỉ thấy được chênh lệch lớn (khoảng 10 điểm).
+- **Đã dựng (07:1x UTC 28/12):** `scripts/i109_run.py`, xếp hàng chờ dòng "DONE test" của I-108. Thứ tự khi bằng điểm: tắt khâu đầu, tắt khâu sau kết quả, tắt khâu nộp, nguyên bản, nguyên bản + harness hiện tại.
