@@ -155,9 +155,9 @@ def share(rows, a, ks) -> dict:
     return {t: sum(x) / len(x) for t, x in v.items()}
 
 
-def compare(rows, a: str, b: str, ks, n: int = 20000) -> dict:
+def compare(rows, a: str, b: str, ks, n: int = 20000, ks_b=None) -> dict:
     """a against b, paired by task: gain, 95% interval over tasks, one-sided p of sign flips"""
-    x, y = share(rows, a, ks), share(rows, b, ks)
+    x, y = share(rows, a, ks), share(rows, b, ks if ks_b is None else ks_b)
     ts, rng, m = sorted(x), random.Random(0), lambda v: sum(v) / len(v)
     d = [x[t] - y[t] for t in ts]
     p = (1 + sum(sum(e if rng.random() < .5 else -e for e in d) >= sum(d) - 1e-9 for _ in range(n))) / (n + 1)

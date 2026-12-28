@@ -11,7 +11,7 @@ model in every role, from H0. Rules: docs/ideas_backlog.md. New against I-106, a
   python scripts/i108_run.py start      groups the tasks and grades every untouched state once (no model call)
   python scripts/i108_run.py search     until I108_UNTIL (UTC, "2026-12-27T22:30")
   python scripts/i108_run.py choose     finalists in H0 and in the main pipeline's harness on tasks no designer has seen -> final.json
-  python scripts/i108_run.py test       every method side by side on the official test tasks, once
+  python scripts/i108_run.py test       the new version on the official test tasks, once
 Task ids and texts are never printed.
 """
 from __future__ import annotations
@@ -398,35 +398,46 @@ def choose():
     say(f"DONE choose, winner {win}, tokens {client.used}")
 
 
-def arms_of_test(client) -> dict:
-    """Every method of the table, with the harness its own pipeline ended with. B2 ended with H0 itself here (same files), so its number is H0's."""
-    runs = C.ROOT / "results" / "tb2mid" / "runs"
-    arms = {"H0": (C.H0_ROOT, None), "B1": (runs / "b1" / BENCH / "candidates" / "r1", None),
-            "B3": (C.H0_ROOT, F.memo_arm(BENCH, runs, client, WS / "b3_scratch")), "main": (E.current(BENCH), None)}
-    won = json.loads((WS / "final.json").read_text()) if (WS / "final.json").exists() else {"id": "main"}
-    return arms if won["id"] in arms else {**arms, "new": (Path(won["root"]), None)}
+def new_version() -> dict:
+    """The version the choice delivers; when it keeps the harness in use, the best new one of the choice is measured, and reported as not delivered."""
+    won = json.loads((WS / "final.json").read_text())
+    if won["id"] not in ("main", "H0"):
+        return {**won, "delivered": True}
+    rows = [r for r in H.clean(I.rows_of(WS / "choice.jsonl")) if r["cand"] not in ("main", "H0")]
+    n, most = collections.Counter(r["cand"] for r in rows), collections.defaultdict(list)
+    for r in rows:
+        most[r["cand"]].append({"task": r["task_id"], "ok": r["success"]})
+    full = [a for a in most if n[a] > .8 * max(n.values())]            # those that got all the rolls of the choice
+    a = max(sorted(full), key=lambda a: (lambda v: sum(v) / len(v))(list(V.shares(most[a]).values())))
+    return {"id": a, "root": str(WS / "roots" / a.replace(" ", "_")), "delivered": False}
 
 
 def test():
-    """All methods side by side, in the same hours, under one lock of the settings (scripts/fair_test.py)."""
+    """The new version alone on the official test tasks, under one lock of the settings (scripts/fair_test.py); compared with the stored runs of the others."""
     os.environ.pop("TB2_TRAIN_CHECKS", None)
+    os.environ["TB2_SEATS_FILE"] = str(WS / "seats_test")   # fewer containers at once than in the search: the stored runs had two or three, and a busy machine uses up a run's time
     split, ids = C.protocol_tasks(BENCH, E.CFG[BENCH])["test"]
-    client, d = I.Meter(I.MODEL), WS / "fair"
-    arms = arms_of_test(client)
+    won, d = new_version(), WS / "fair"
+    say(f"  measured: {won['id']}, " + ("delivered by the choice" if won["delivered"] else "the best new version of the choice, which kept the harness in use"))
     last = datetime.datetime.fromisoformat((WS / "test_until").read_text().strip()).replace(tzinfo=datetime.timezone.utc).timestamp()   # set before the first test run
-    F.Test(BENCH, split, ids, arms, client, d, "i108f", I.WORKERS, say).run(TEST_ROLLS, LEAST, last)
-    report(list(arms), ids)
+    F.Test(BENCH, split, ids, {"new": (Path(won["root"]), None)}, I.Meter(I.MODEL), d, "i108f", I.WORKERS, say).run(TEST_ROLLS, LEAST, last)
+    report(ids)
     say("DONE test")
 
 
-def report(arms, ids):
-    """The registered comparisons, once, on the rolls that every arm has."""
-    rows = F.rows_of(WS / "fair" / "test.jsonl")
-    ks = F.whole(rows, arms, ids)
-    say(f"  {len(ks)} rolls of {len(ids)} test tasks: " + ", ".join(f"{a} {sum(F.share(rows, a, ks).values()) / len(ids):.1%}" for a in arms))
-    best = "new" if "new" in arms else "main"
-    for a, b in ([("new", "main")] if best == "new" else []) + [(best, "H0"), (best, "B1"), (best, "B3")]:
-        say("  " + F.text(a, b, F.compare(rows, a, b, ks), ALPHA))
+def report(ids):
+    """The registered comparison, once: the new runs against the stored runs of the harness in use and of H0."""
+    rows, tb2 = F.rows_of(WS / "fair" / "test.jsonl"), C.ROOT / "results" / "tb2mid"
+    ks = F.whole(rows, ["new"], ids)
+    rows += [{"cand": "main", "k": k, "task_id": t, "success": ok} for t, v in N.control(BENCH).items() for k, ok in enumerate(v)]
+    for f in ("h0", "rerun"):
+        for r in I.rows_of(tb2 / f"{f}_{BENCH}.jsonl"):
+            m = re.fullmatch(rf"h0_{BENCH}_test(?:_r(\d+))?", str(r.get("run_tag")))
+            if m or (f == "h0" and r.get("phase") == "test"):
+                rows.append({**r, "cand": "H0", "k": int(m[1]) if m and m[1] else 1})
+    say(f"  new: {len(ks)} rolls of {len(ids)} test tasks, {sum(F.share(rows, 'new', ks).values()) / len(ids):.1%}")
+    for b, ks_b, what in (("main", range(99), "harness in use, 8 stored rolls"), ("H0", range(1, 6), "H0, its 5 rolls of the table"), ("H0", range(1, 99), "H0, all stored rolls")):
+        say("  " + F.text("new", what, F.compare(rows, "new", b, ks, ks_b=ks_b), ALPHA if b == "main" else None))
 
 
 if __name__ == "__main__":

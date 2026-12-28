@@ -2819,3 +2819,11 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - **Nếu không bản mới nào thắng ở bước chọn:** vẫn đo bốn bên còn lại theo cách này, để có bảng công bằng.
 - **Vẫn không bằng nhau, phải nói khi báo cáo:** quyền sửa và ngân sách tìm của các pipeline (B1–B3 không có thông báo kiểm tra trượt, điểm từng phần, chương trình đi kèm, và số lượt chạy như I-108). Khoá cấu hình chỉ làm cho phép đo công bằng, không làm cho ngân sách tìm bằng nhau.
 - **Hai bộ bài kia:** các số so sánh của BrowseComp-Plus và AppWorld cũng gồm những lượt đo khác ngày; sẽ đo lại bằng cùng bước này sau TB2.
+
+**I-108, bước test theo yêu cầu mới của người dùng (02:00 UTC 28/12; bước chọn chưa xong, chưa có lượt test nào):** "vì ít thời gian nên tạm dùng số 43% luôn, và đo các ý tưởng mới đi". Thay cho cách đo năm bên ghi ở trên:
+- Chỉ chạy bản mới trên 33 bài test, vẫn dưới khoá cấu hình (`results/i108/fair/settings.json`). Không đo lại H0, B1, B3 và harness hiện tại lúc này.
+- So sánh đã đăng ký: với 8 lượt đã lưu của harness hiện tại (44,3%; 43,0% là trung bình 5 lượt trong bảng), đảo dấu theo bài, một phía, 0,025. Nêu kèm khoảng tăng so với H0: 5 lượt trong bảng (35,2%) và mọi lượt đã lưu (38,4%).
+- **Kết quả là số tạm:** lượt mới và lượt cũ đo khác ngày, mà H0 đã cho thấy hai đợt đo chênh khoảng 7 điểm. Kết luận chắc cần đo năm bên cùng lúc (`fair_test.py` đã sẵn), làm khi có thời gian.
+- Số container khi test là 12, không phải 26 như lúc tìm và chọn: các lượt đã lưu chạy 2–3 container cùng lúc, và máy bận làm hết giờ của bài. 12 vẫn nhiều hơn lúc trước, nên phần lệch còn lại (nếu có) là bất lợi cho bản mới.
+- Nếu bước chọn giữ harness hiện tại: đo bản mới tốt nhất của bước chọn (trong các bản có đủ lượt), và báo rõ là pipeline không giao bản đó.
+- Thêm một tài khoản GPT lúc 01:54 UTC; không đổi mục nào của cấu hình.
