@@ -2855,3 +2855,17 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - So với harness hiện tại (8 lượt đã lưu, 44,3%): +5,7 điểm, khoảng 95% từ −6,1 đến +17,4, hơn ở 12 bài, kém ở 7 bài, p một phía 0,198. Chưa đạt ngưỡng 0,025.
 - So với H0: +14,8 điểm với 5 lượt trong bảng (35,2%), +11,6 điểm với mọi lượt đã lưu (38,4%).
 - Việc xem sớm không đổi gì trong phép đo: vẫn chạy bản p7, tối đa 8 lượt, không mở lượt mới sau 12:00 UTC, so sánh đã đăng ký tính lại một lần trên mọi lượt trọn. Kết quả không quay lại bước nào của pipeline.
+
+**I-108, đính chính số của bước chọn (07:0x UTC 28/12):** p7 được 72,7% (64/88), không phải 71,6%. Một lượt của p7 bị ngắt vì đầy đĩa lúc chấm, bị tính là sai khi bước chọn ra kết quả (03:12), và đã được chạy lại lúc 03:18 (đúng). Bản thắng không đổi.
+
+**Đếm trên 88 lượt của p7 ở bước chọn (bài huấn luyện chưa thấy + validation, không có bài test):** khâu soát cuối gửi tác tử quay lại làm tiếp ở 79/88 lượt, trung bình 5,7 lần mỗi lượt; số lần gọi công cụ mỗi lượt 10,9 (H0) → 36,8 (p7). Chưa có phép đo nào tách ba khâu của p7 (danh sách việc lúc đầu, góp ý sau hai kết quả đầu, soát lúc nộp), nên chưa biết khâu nào tạo ra mức tăng.
+
+# I-109: làm nốt bước ghép và bước tỉa cho Terminal-Bench 2, đăng ký trước lượt chạy đầu tiên (2026-12-28, 07:0x UTC)
+
+**Vì sao:** I-108 mới ghép p10 và p28 vào harness hiện tại (hơn khi đứng riêng 1,1 và 4,5 điểm), chưa ghép bản thắng p7. Bước tỉa của pipeline cũng chưa chạy cho chương trình đi kèm.
+- **Năm bản:** p7; p7 đặt vào harness hiện tại; p7 tắt từng khâu (lúc đầu, sau kết quả công cụ, lúc nộp). Tắt khâu là thao tác máy móc của pipeline: chương trình không được gọi ở loại sự kiện đó. Không sửa câu chữ nào.
+- **Đo:** 22 bài của bước chọn, 3 lượt mới mỗi bản, chạy xen kẽ. Lượt cũ của p7 không dùng, vì p7 được chọn nhờ chính các lượt đó.
+- **Chọn:** tỉ lệ đúng cao nhất; bằng nhau thì giữ bản ít khâu hơn, rồi tới p7.
+- **Khi nào:** sau khi test của I-108 chạy xong, để không tranh máy với lượt test. Kết quả test của I-108 không đổi thiết kế này.
+- **Test:** chỉ khi bản giao ra khác p7 và người dùng đồng ý đo thêm một phiên bản nữa trên cùng 33 bài.
+- **Phải nói khi báo cáo:** 22 bài này đã dùng để chọn p7; 66 lượt mỗi bản chỉ thấy được chênh lệch lớn (khoảng 10 điểm).
