@@ -17,7 +17,7 @@ Chỉ ghi điều đã bàn; chưa viết code thêm cho phần nào ở đây. 
 | 4c. Chấm khâu chốt | Gắn vào lượt đã lưu | BCP |
 | 4d. Chấm bản sửa đổi cả lượt | Chạy trọn trên bài của 2a, 2b và hàng rào; có điểm từng phần | BCP, TB2 |
 | 5. Nhận hoặc loại | Hơn mức nhiễu, không giảm số bài giải trọn; ghi sổ; quay lại bước 1 với harness mới | cả ba bộ (3a); chưa nối cho 3b |
-| 6. Ghép và tỉa | Đo tổ hợp các bản tốt nhất trên bài chưa thấy; bỏ thử từng phần | BCP; TB2 đang chờ chạy (I-109) |
+| 6. Ghép và tỉa | Đo tổ hợp các bản tốt nhất trên bài chưa thấy; bỏ thử từng phần | BCP; TB2 đang chạy (I-109) |
 | 7. Test | Đo harness cuối, không quay lại bước nào | cả ba bộ |
 
 ## Bước 4: trường hợp nào thì rẽ nhánh thế nào
@@ -56,3 +56,17 @@ Bước 2b cũng rẽ nhánh nhưng để tìm chỗ sai: chỉ dùng harness hi
 ## Bước 7: test
 
 - Đóng băng harness cuối, khoá cài đặt chung (`scripts/fair_test.py`), chạy nhiều lượt trên cả tập test, tính tỉ lệ giải trọn, so từng bài với từng bài. Kết quả không quay lại bước nào, kể cả khi thua.
+
+## Bước 2a.2, bản nháp (28/12, sau vòng 79 với Gemini; chờ người dùng đồng ý, chưa viết code)
+
+1. **Chia bài một lần, ngẫu nhiên trong từng nhóm (chưa giải, lúc được lúc không, luôn giải):** phần tìm và phần giữ kín. Phần giữ kín gồm cả bài validation. Không phiên viết nào thấy lượt chạy hay điểm của phần này.
+2. **Ba nhóm chỗ sửa thay cho sáu**, đủ cả sáu thành phần: (A) công cụ; (B) vòng lặp, ngữ cảnh, trí nhớ và skill, chính sách công cụ; (C) kiểm tra và chốt đáp án, chương trình đi kèm. Sáu nhóm riêng thì chỉ bước thử rộng và đo lại đã hết khoảng 900 lượt.
+3. **Thử rộng:** mỗi nhóm 4 bản viết mới, độc lập, một lượt trên bài tìm còn chỗ + 3 bài hàng rào. Điểm = 0,75 × giải trọn + 0,25 × kiểm tra qua thêm; làm hỏng kiểm tra vốn đã qua thì bị trừ.
+4. **Đo lại:** hai bản đầu mỗi nhóm chạy 2 lượt mới; giá trị của nhóm chỉ tính trên lượt mới, trừ điểm H0 chạy cùng lúc.
+5. **Dồn sức:** phần lượt còn lại cho hai nhóm tốt nhất, 2/3 bản mới, 1/3 sửa tiếp bản dẫn đầu đã có ít nhất 3 lượt.
+6. **Quyết định trên phần giữ kín:** chỉ 1–2 bản thắng được đo, 4 lượt, cạnh harness hiện tại. Tối đa 2 vòng và 6–8 lần đo trên phần giữ kín, tính cả bước ghép.
+7. **Dấu hiệu rẻ để xếp thứ tự nhóm, lấy từ lượt đã lưu:** (A) tỉ lệ lượt không thành công có lỗi công cụ hoặc thông tin cần chưa từng hiện ra; (B) chênh lệch giữa "ít nhất một lượt giải được" và "một lượt giải được"; (C) tỉ lệ lượt tự nộp khi còn hơn nửa số bước.
+
+- **Giới hạn phải nói:** với 20–40 bài giữ kín, chỉ mức hơn khoảng 14–17 điểm mới thấy chắc chắn. AppWorld chỉ còn khoảng 8/50 bài train chưa ổn định nên gần như không đo được bằng cách này.
+- **Chưa quyết:** luật nhận. Đòi vượt hẳn mức may rủi sẽ loại phần lớn bản sửa hơn 4–8 điểm; chỉ cần điểm cao hơn thì dễ nhận bản may mắn.
+- **Không nhận từ Gemini:** các mức tăng cụ thể mà nó gán cho từng thành phần (không có nguồn).
