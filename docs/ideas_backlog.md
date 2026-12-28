@@ -2833,3 +2833,4 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - **Bước tìm:** 6 lượt ở 5 chương trình (p7 hai lượt; p1, p6, p19m, p34 mỗi bản một). Mỗi lượt kéo điểm của chương trình đó xuống khoảng 1 điểm. Ba bản vào bước chọn không đổi (p7 vốn đã vào, p1 vẫn dưới p7). Không chạy lại bước tìm.
 - **Bước test:** `fair_test.py` chạy lại mọi lượt có lỗi, nên không bị ảnh hưởng.
 - **Nhanh hơn:** nửa sau của bước chọn trên bài huấn luyện chạy song song (`second`), vì bước chọn đi lần lượt từng nhóm bài và để máy trống. Cùng bản, cùng quy tắc, cùng số lượt.
+- **Dòng của bài đã bỏ:** 2 lượt xong của H0 trên bài bị bỏ vì đầy đĩa vẫn nằm trong file kết quả và sẽ bị tính vào điểm riêng của H0. Đã đưa ra (`choice.left_out_task.txt`); mọi bản giờ có đúng 22 bài.
