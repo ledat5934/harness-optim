@@ -2850,3 +2850,8 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - Điểm của bản thắng bị thổi lên vì nó là bản cao nhất trong 7 bản; mức hơn thật trên test nhiều khả năng nhỏ hơn 10 điểm.
 - 22 bài là ít: 4 lượt × 22 bài, 1 bài đổi kết quả ở mọi lượt là 4,5 điểm.
 - Test của p7 đang chạy trên 33 bài chính thức, so với 8 lượt đã lưu của harness hiện tại (44,3%; bảng chính 43,0%).
+
+**I-108, số tạm (05:41 UTC 28/12, mới 2 lượt trọn; người dùng hỏi nên xem sớm hơn mốc 3 lượt đã định):** p7 đạt 50,0% trên 33 bài test (14/33 và 19/33).
+- So với harness hiện tại (8 lượt đã lưu, 44,3%): +5,7 điểm, khoảng 95% từ −6,1 đến +17,4, hơn ở 12 bài, kém ở 7 bài, p một phía 0,198. Chưa đạt ngưỡng 0,025.
+- So với H0: +14,8 điểm với 5 lượt trong bảng (35,2%), +11,6 điểm với mọi lượt đã lưu (38,4%).
+- Việc xem sớm không đổi gì trong phép đo: vẫn chạy bản p7, tối đa 8 lượt, không mở lượt mới sau 12:00 UTC, so sánh đã đăng ký tính lại một lần trên mọi lượt trọn. Kết quả không quay lại bước nào của pipeline.
