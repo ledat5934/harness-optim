@@ -2880,3 +2880,19 @@ Chỉ gửi ý tưởng và số tổng hợp trên bài train.
 - **Nhận:** điểm yếu lớn nhất là nhận bản sửa trên chính các bài dùng để chẩn đoán và viết nó. Cần một nhóm bài train giữ kín, chỉ dùng ở bước 5.
 - **Không nhận:** bỏ 2b, 3a, 4a. Lý do trái với số đã đo: trên AppWorld, hai bản sửa đi qua đúng các bước này đưa test từ 77,6 lên 83,8. Người dùng cũng đã chọn giữ 2b.
 - **Chưa quyết:** bỏ bước tỉa. Trước đây tỉa bỏ 0/11 phần trên AppWorld và TB2, nhưng từng bỏ 2 phần trên BrowseComp-Plus; I-109 sẽ cho thêm số liệu.
+
+## I-108, KẾT QUẢ TEST (09:16 UTC 28/12): KHÔNG hơn harness hiện tại
+33 bài test × 8 lượt của p7 (264 lượt, 116 lượt giải trọn), tính một lần theo phép so đã đăng ký:
+
+| So với | Trước | p7 | Chênh (95%) | Bài hơn / kém | p một phía |
+|---|---|---|---|---|---|
+| harness hiện tại, 8 lượt đã lưu (đăng ký, ngưỡng 0,025) | 44,3% | 43,9% | −0,4 (−10,2 đến +10,6) | 9 / 7 | 0,549 |
+| H0, 5 lượt của bảng | 35,2% | 43,9% | +8,8 (+0,5 đến +17,8) | 15 / 6 | 0,029 |
+| H0, mọi lượt đã lưu | 38,4% | 43,9% | +5,6 (−3,6 đến +14,9) | 15 / 7 | 0,119 |
+
+- Từng lượt: 42,4 / 57,6 / 39,4 / 42,4 / 51,5 / 36,4 / 45,5 / 36,4%. Số tạm 50,0% báo lúc 05:41 là trung bình hai lượt đầu, trong đó có lượt cao nhất; nó không đứng vững.
+- Bước chọn cho p7 hơn harness hiện tại 11,3 điểm trên 22 bài huấn luyện và validation (72,7 so với 61,4); trên test không còn.
+- Ba lượt chạy lại là lượt lỗi máy, không phải lượt sai.
+- **Phải nói khi báo cáo:** lượt đối chứng chạy ở ngày khác, 2–3 container một lúc; p7 chạy 12 container một lúc. 51/264 lượt của p7 chạm giới hạn thời gian của bài, harness hiện tại 15/264; không tách được phần do p7 gọi công cụ nhiều hơn và phần do máy bận hơn. B1–B3 không có thông báo kiểm tra không qua, điểm từng phần và chừng này lượt chạy. Cùng 33 bài test đã đo nhiều phiên bản trước.
+- Số này không quay lại bước nào của pipeline. Đề nghị đo lại các bản đầu bằng lượt mới và giữ kín một nhóm bài train (vòng 78 với Gemini) có trước khi biết kết quả này.
+- I-109 chạy tiếp như đã đăng ký; bản của nó chỉ được đo test nếu người dùng đồng ý.
