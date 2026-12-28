@@ -2834,3 +2834,19 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - **Bước test:** `fair_test.py` chạy lại mọi lượt có lỗi, nên không bị ảnh hưởng.
 - **Nhanh hơn:** nửa sau của bước chọn trên bài huấn luyện chạy song song (`second`), vì bước chọn đi lần lượt từng nhóm bài và để máy trống. Cùng bản, cùng quy tắc, cùng số lượt.
 - **Dòng của bài đã bỏ:** 2 lượt xong của H0 trên bài bị bỏ vì đầy đĩa vẫn nằm trong file kết quả và sẽ bị tính vào điểm riêng của H0. Đã đưa ra (`choice.left_out_task.txt`); mọi bản giờ có đúng 22 bài.
+
+**I-108, bước chọn xong (≈03:15 UTC 28/12; ghi lúc 03:20, khi mới 4 bài test chạy xong, chưa trọn lượt nào và chưa xem điểm):** 22 bài (13 bài huấn luyện chưa dùng khi tìm, 9 bài validation). Bản thắng: **p7** (chương trình đi kèm đặt trên H0).
+
+| Bản | Điểm chọn | Bài huấn luyện chưa thấy | Validation | Số lượt |
+|---|---|---|---|---|
+| p7 | 71,6% | 71,2% | 72,2% | 4 |
+| p10 + harness hiện tại | 69,3% | 71,2% | 66,7% | 4 |
+| harness hiện tại | 61,4% | 65,4% | 55,6% | 4 |
+| p10 | 68,2% | 69,2% | 66,7% | 2 |
+| p28 + harness hiện tại | 63,6% | 65,4% | 61,1% | 2 |
+| p28 | 59,1% | 69,2% | 44,4% | 2 |
+| H0 | 54,5% | 65,4% | 38,9% | 2 |
+
+- Điểm của bản thắng bị thổi lên vì nó là bản cao nhất trong 7 bản; mức hơn thật trên test nhiều khả năng nhỏ hơn 10 điểm.
+- 22 bài là ít: 4 lượt × 22 bài, 1 bài đổi kết quả ở mọi lượt là 4,5 điểm.
+- Test của p7 đang chạy trên 33 bài chính thức, so với 8 lượt đã lưu của harness hiện tại (44,3%; bảng chính 43,0%).
