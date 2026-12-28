@@ -19,3 +19,40 @@ Chỉ ghi điều đã bàn; chưa viết code thêm cho phần nào ở đây. 
 | 5. Nhận hoặc loại | Hơn mức nhiễu, không giảm số bài giải trọn; ghi sổ; quay lại bước 1 với harness mới | cả ba bộ (3a); chưa nối cho 3b |
 | 6. Ghép và tỉa | Đo tổ hợp các bản tốt nhất trên bài chưa thấy; bỏ thử từng phần | BCP; TB2 đang chờ chạy (I-109) |
 | 7. Test | Đo harness cuối, không quay lại bước nào | cả ba bộ |
+
+## Bước 4: trường hợp nào thì rẽ nhánh thế nào
+
+Hai lượt làm khác nhau. **Phát lại:** harness mới đi lại lượt đã lưu; câu trả lời của mô hình và kết quả công cụ lấy từ bản ghi, không gọi mô hình; tìm chỗ đầu tiên harness mới gửi yêu cầu khác hoặc làm hành động khác (điểm rẽ). **Rẽ nhánh:** dựng lại môi trường bằng cách chạy lại các lệnh cũ tới điểm rẽ, rồi cho mô hình chạy tiếp thật.
+
+| Trường hợp | Cách làm | So với |
+|---|---|---|
+| Không đổi lượt nào | Loại ngay | không cần |
+| Lượt này không bị đổi | Không rẽ, hiệu = 0 | không cần |
+| Đổi ở giữa lượt | Giữ phần trước, chạy 2 nhánh mới và 1 nhánh cũ từ điểm rẽ | trung bình của điểm cũ đã lưu và nhánh cũ |
+| Đổi ở cuối: harness cũ đã nộp, harness mới còn làm tiếp hoặc kết thúc khác | Giữ trọn lượt cũ, chạy 2 nhánh mới | điểm cũ đã lưu |
+| Đổi từ lời gọi đầu | Không có phần để giữ, nhánh là cả lượt; thường rơi vào dòng dưới | như dòng dưới |
+| Đổi trên 30% số lượt, hoặc phát lại đúng dưới 70% số lượt | Không rẽ; chạy trọn cạnh harness hiện tại, tối đa 3 lượt, sau mỗi lượt giữ nửa tốt hơn | harness hiện tại chạy cùng lúc |
+| Lượt không phát lại đúng được | Bỏ lượt đó | không |
+| Tool mới (4b) | Không rẽ; gửi lại truy vấn đã lưu, bản tốt nhất chạy trọn | tool cũ, cùng truy vấn |
+| Khâu chốt không gọi công cụ (4c) | Không rẽ; gắn vào cuối lượt đã lưu | chính lượt đó |
+| Vòng lặp mới, chương trình đi kèm, bài học (4d) | Không rẽ; chạy trọn | harness hiện tại, cùng bài |
+
+Bước 2b cũng rẽ nhánh nhưng để tìm chỗ sai: chỉ dùng harness hiện tại, ở mốc 25%, 50%, 75% của lượt không thành công, 2 nhánh mỗi mốc.
+
+## Bước 5: nhận hoặc loại
+
+- **Bản sửa nhỏ, chấm bằng rẽ nhánh:** hiệu trung bình trên mọi lượt validation (lượt không bị đổi tính 0) phải lớn hơn biên sai số; biên nới rộng theo số bản chấm cùng lúc (Bonferroni 0,1).
+- **Bản chạy trọn:** mức hơn phải vượt 90% các mức hơn chỉ do may rủi, mô phỏng từ các lượt của chính harness hiện tại.
+- **Cả hai:** số lượt giải trọn không được giảm, vì điểm từng phần có thể tăng mà số bài giải được lại giảm.
+- **Được nhận:** bản mới thành harness hiện tại, quay lại bước 1. **Bị loại:** ghi vào sổ loại bản sửa, số đo và lý do; vòng sau ưu tiên loại ít được thử.
+- **Còn thiếu:** bản sửa lớn chưa đi qua vòng này; hiện các bản đầu bảng được đo trên bài chưa dùng khi tìm, bản cao nhất thắng, rồi dừng.
+
+## Bước 6: ghép và tỉa
+
+- **Ghép:** đo mọi tổ hợp của các bản thắng, có cả H0 trong bảng, trên bài chưa dùng khi tìm. BrowseComp-Plus: 3 vòng lặp × 2 tool × có/không khâu chốt = 12 tổ hợp, 45 bài; mỗi cặp vòng lặp và tool 3 lượt, ba cặp đầu thêm 3 lượt. Tool và khâu chốt cũng đã được chọn trên 45 bài này.
+- **Tỉa:** bỏ thử từng phần, chạy lượt mới; bỏ hẳn nếu điểm không kém đi và số lượt giải trọn không giảm; lặp lại tới khi không bỏ được nữa. AppWorld (validation): bỏ bài học 82,2 → 73,3; bỏ vòng lặp 82,2 → 80,0; giữ cả hai. BrowseComp-Plus: đã bỏ 2 phần.
+- **Bằng điểm:** lấy bản ít phần hơn.
+
+## Bước 7: test
+
+- Đóng băng harness cuối, khoá cài đặt chung (`scripts/fair_test.py`), chạy nhiều lượt trên cả tập test, tính tỉ lệ giải trọn, so từng bài với từng bài. Kết quả không quay lại bước nào, kể cả khi thua.
