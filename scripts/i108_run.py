@@ -11,7 +11,7 @@ model in every role, from H0. Rules: docs/ideas_backlog.md. New against I-106, a
   python scripts/i108_run.py start      groups the tasks and grades every untouched state once (no model call)
   python scripts/i108_run.py search     until I108_UNTIL (UTC, "2026-12-27T22:30")
   python scripts/i108_run.py choose     finalists in H0 and in the main pipeline's harness on tasks no designer has seen -> final.json
-  python scripts/i108_run.py test       the chosen harness on the official test tasks, once
+  python scripts/i108_run.py test       every method side by side on the official test tasks, once
 Task ids and texts are never printed.
 """
 from __future__ import annotations
@@ -36,6 +36,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).res
 os.environ.setdefault("I106_WS", str(Path(__file__).resolve().parents[1] / "results" / "i108"))
 
 import i106_run as R  # noqa: E402
+import fair_test as F  # noqa: E402
 
 BS, C, E, G, H, I, L, N, P, V = R.BS, R.C, R.E, R.G, R.H, R.I, R.L, R.N, R.P, R.V
 BENCH, WS, SEED = "terminal_bench2", R.WS, 108
@@ -397,28 +398,35 @@ def choose():
     say(f"DONE choose, winner {win}, tokens {client.used}")
 
 
-def test():
-    os.environ.pop("TB2_TRAIN_CHECKS", None)
-    f = WS / "final.json"
-    won = json.loads(f.read_text()) if f.exists() else {"id": "main"}
-    if won["id"] in ("main", "H0"):
-        return say(f"DONE test: {won['id']} stays, its test result is known")
-    split, ids = C.protocol_tasks(BENCH, E.CFG[BENCH])["test"]
-    client, out = I.Meter(I.MODEL), WS / BENCH / "test.jsonl"
-    last = datetime.datetime.fromisoformat((WS / "test_until").read_text().strip()).replace(tzinfo=datetime.timezone.utc).timestamp()   # set before the first test run
+def arms_of_test(client) -> dict:
+    """Every method of the table, with the harness its own pipeline ended with. B2 ended with H0 itself here (same files), so its number is H0's."""
+    runs = C.ROOT / "results" / "tb2mid" / "runs"
+    arms = {"H0": (C.H0_ROOT, None), "B1": (runs / "b1" / BENCH / "candidates" / "r1", None),
+            "B3": (C.H0_ROOT, F.memo_arm(BENCH, runs, client, WS / "b3_scratch")), "main": (E.current(BENCH), None)}
+    won = json.loads((WS / "final.json").read_text()) if (WS / "final.json").exists() else {"id": "main"}
+    return arms if won["id"] in arms else {**arms, "new": (Path(won["root"]), None)}
 
-    def roll(k):
-        if k >= LEAST and time.time() > last and not any(r["k"] == k for r in I.rows_of(out)):
-            return 0   # the clock alone decides how many rolls there are; no result is looked at
-        N.episodes(BENCH, split, ids, Path(won["root"]), client, f"i108x_{k}", out, "new", k)
-        say(f"  test roll {k + 1} done")
-        return 1
-    with ThreadPoolExecutor(2) as ex:   # two rolls at a time: a few tasks take an hour
-        n = sum(ex.map(roll, range(TEST_ROLLS)))
-    N.WS, N.OUT, N.host = WS, R.OUT, E.current   # the registered comparison of I-104 with these runs
-    N.TEST_ROLLS = {**N.TEST_ROLLS, BENCH: n}
-    N.analyse(BENCH)
+
+def test():
+    """All methods side by side, in the same hours, under one lock of the settings (scripts/fair_test.py)."""
+    os.environ.pop("TB2_TRAIN_CHECKS", None)
+    split, ids = C.protocol_tasks(BENCH, E.CFG[BENCH])["test"]
+    client, d = I.Meter(I.MODEL), WS / "fair"
+    arms = arms_of_test(client)
+    last = datetime.datetime.fromisoformat((WS / "test_until").read_text().strip()).replace(tzinfo=datetime.timezone.utc).timestamp()   # set before the first test run
+    F.Test(BENCH, split, ids, arms, client, d, "i108f", I.WORKERS, say).run(TEST_ROLLS, LEAST, last)
+    report(list(arms), ids)
     say("DONE test")
+
+
+def report(arms, ids):
+    """The registered comparisons, once, on the rolls that every arm has."""
+    rows = F.rows_of(WS / "fair" / "test.jsonl")
+    ks = F.whole(rows, arms, ids)
+    say(f"  {len(ks)} rolls of {len(ids)} test tasks: " + ", ".join(f"{a} {sum(F.share(rows, a, ks).values()) / len(ids):.1%}" for a in arms))
+    best = "new" if "new" in arms else "main"
+    for a, b in ([("new", "main")] if best == "new" else []) + [(best, "H0"), (best, "B1"), (best, "B3")]:
+        say("  " + F.text(a, b, F.compare(rows, a, b, ks), ALPHA))
 
 
 if __name__ == "__main__":
