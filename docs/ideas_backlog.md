@@ -2827,3 +2827,9 @@ Nguyên văn: «dùng cùng 1 backbone model trên thực nghiệm». Từ đây
 - Số container khi test là 12, không phải 26 như lúc tìm và chọn: các lượt đã lưu chạy 2–3 container cùng lúc, và máy bận làm hết giờ của bài. 12 vẫn nhiều hơn lúc trước, nên phần lệch còn lại (nếu có) là bất lợi cho bản mới.
 - Nếu bước chọn giữ harness hiện tại: đo bản mới tốt nhất của bước chọn (trong các bản có đủ lượt), và báo rõ là pipeline không giao bản đó.
 - Thêm một tài khoản GPT lúc 01:54 UTC; không đổi mục nào của cấu hình.
+
+**I-108, lỗi phép đo tìm thấy và sửa khi bước chọn đang chạy (02:23 UTC 28/12, chưa xem điểm của bản nào):** lượt bị ngắt vì đầy đĩa trong lúc chấm được ghi là lỗi, nhưng bộ lọc `LOST` không nhận ra câu báo lỗi này nên vẫn tính là lượt sai.
+- **Bước chọn:** 4 lượt như vậy, 2 của H0 và 2 của harness hiện tại, không lượt nào của bản mới. Tức là bản mới được lợi khoảng 2 điểm. Đã đưa 4 dòng ra (`choice.not_graded.txt`), sửa bộ lọc, chạy lại 4 lượt trước khi tính kết quả.
+- **Bước tìm:** 6 lượt ở 5 chương trình (p7 hai lượt; p1, p6, p19m, p34 mỗi bản một). Mỗi lượt kéo điểm của chương trình đó xuống khoảng 1 điểm. Ba bản vào bước chọn không đổi (p7 vốn đã vào, p1 vẫn dưới p7). Không chạy lại bước tìm.
+- **Bước test:** `fair_test.py` chạy lại mọi lượt có lỗi, nên không bị ảnh hưởng.
+- **Nhanh hơn:** nửa sau của bước chọn trên bài huấn luyện chạy song song (`second`), vì bước chọn đi lần lượt từng nhóm bài và để máy trống. Cùng bản, cùng quy tắc, cùng số lượt.

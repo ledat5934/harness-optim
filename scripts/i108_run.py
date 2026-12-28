@@ -360,6 +360,33 @@ def ahead():
     say(f"DONE ahead, tokens {client.used}")
 
 
+def second():
+    """What is missing of the first half (runs that a full disk broke off), then the second half of the choice on the training part, beside `choose`, which is then waiting for the last runs of the validation part: the same versions
+    by the same rule. Prints counts only."""
+    os.environ.pop("TB2_TRAIN_CHECKS", None)
+    out, client, parts, half = WS / "choice.jsonl", I.Meter(I.MODEL), groups(), VAL_ROLLS // 2
+    final = json.loads((WS / BENCH / "L" / "final.json").read_text())
+    roots = {t["id"]: WS / "roots" / t["id"] for t in final} | {f"{t['id']} main": WS / "roots" / f"{t['id']}_main" for t in final[:KEPT]} | {"H0": C.H0_ROOT}
+
+    def acc(a):
+        rs = [r for r in H.clean(I.rows_of(out)) if r["cand"] == a and r["k"] < half]
+        assert len(rs) == half * sum(len(ids) for _, ids in parts), "the first half is not complete"
+        return sum(V.shares([{"task": r["task_id"], "ok": r["success"]} for r in rs]).values()) / len({r["task_id"] for r in rs})
+    roots["main"] = E.current(BENCH)
+    split, ids = parts[0]
+    list(ThreadPoolExecutor(4).map(lambda x: N.episodes(BENCH, split, ids, roots[x[0]], client, f"i108v_{x[0]}_{x[1]}", out, *x), AHEAD[:4]))   # whatever is still missing of the first half
+    good = sorted(roots_in_order(final), key=lambda a: -acc(a))[:STAY]
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(lambda x: N.episodes(BENCH, split, ids, roots[x[1]], client, f"i108v_{x[1].replace(' ', '_')}_{x[0]}", out, x[1], x[0]),
+                    [(k, a) for k in range(half, VAL_ROLLS) for a in good]))
+    say("DONE second")
+
+
+def roots_in_order(final) -> list[str]:
+    """The versions of the choice besides the main one, in the order `choose` lists them (it settles ties)"""
+    return ["H0"] + [t["id"] for t in final] + [f"{t['id']} main" for t in final if t["id"] in [x["id"] for x in final][:KEPT]]
+
+
 def choose():
     os.environ.pop("TB2_TRAIN_CHECKS", None)
     out, client, parts = WS / "choice.jsonl", I.Meter(I.MODEL), groups()
@@ -445,6 +472,6 @@ if __name__ == "__main__":
     (WS / BENCH).mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     sys.stdout = open(WS / f"{cmd}.log", "a", buffering=1)  # what the runs print holds task ids: into a file that is never shown
-    {"start": start, "search": search, "ahead": ahead, "choose": choose, "test": test}[cmd]()
+    {"start": start, "search": search, "ahead": ahead, "second": second, "choose": choose, "test": test}[cmd]()
     say(f"  {(time.time() - t0) / 60:.0f} min")
     os._exit(0)
