@@ -17,7 +17,7 @@ Chỉ ghi điều đã bàn; chưa viết code thêm cho phần nào ở đây. 
 | 4c. Chấm khâu chốt | Gắn vào lượt đã lưu | BCP |
 | 4d. Chấm bản sửa đổi cả lượt | Chạy trọn trên bài của 2a, 2b và hàng rào; có điểm từng phần | BCP, TB2 |
 | 5. Nhận hoặc loại | Hơn mức nhiễu, không giảm số bài giải trọn; ghi sổ; quay lại bước 1 với harness mới | cả ba bộ (3a); chưa nối cho 3b |
-| 6. Ghép và tỉa | Đo tổ hợp các bản tốt nhất trên bài chưa thấy; bỏ thử từng phần | BCP; TB2 đang chạy (I-109) |
+| 6. Ghép và tỉa | Đo tổ hợp các bản tốt nhất trên bài chưa thấy; bỏ thử từng phần | BCP; TB2 (I-109: bỏ mốc đầu lượt, chưa đo test) |
 | 7. Test | Đo harness cuối, không quay lại bước nào | cả ba bộ |
 
 ## Bước 4: trường hợp nào thì rẽ nhánh thế nào
@@ -51,6 +51,7 @@ Bước 2b cũng rẽ nhánh nhưng để tìm chỗ sai: chỉ dùng harness hi
 
 - **Ghép:** đo mọi tổ hợp của các bản thắng, có cả H0 trong bảng, trên bài chưa dùng khi tìm. BrowseComp-Plus: 3 vòng lặp × 2 tool × có/không khâu chốt = 12 tổ hợp, 45 bài; mỗi cặp vòng lặp và tool 3 lượt, ba cặp đầu thêm 3 lượt. Tool và khâu chốt cũng đã được chọn trên 45 bài này.
 - **Tỉa:** bỏ thử từng phần, chạy lượt mới; bỏ hẳn nếu điểm không kém đi và số lượt giải trọn không giảm; lặp lại tới khi không bỏ được nữa. AppWorld (validation): bỏ bài học 82,2 → 73,3; bỏ vòng lặp 82,2 → 80,0; giữ cả hai. BrowseComp-Plus: đã bỏ 2 phần.
+- **Tỉa trên TB2 (I-109, train và validation):** chương trình đi kèm có ba mốc can thiệp: đầu lượt, sau mỗi lệnh, lúc định nộp. Bỏ mốc lúc định nộp làm điểm tụt 69,2 → 57,6%; bỏ mốc đầu lượt 72,7%, bỏ mốc sau mỗi lệnh 71,2%, ghép vào harness đang dùng 70,8% (ba khác biệt này nằm trong mức ngẫu nhiên). Bản giao ra: bỏ mốc đầu lượt.
 - **Bằng điểm:** lấy bản ít phần hơn.
 
 ## Bước 7: test
