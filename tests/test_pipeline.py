@@ -106,6 +106,14 @@ def test_merge_takes_the_best_and_the_smaller_on_a_tie(tmp_path, monkeypatch):
     assert s.left() == 5
 
 
+def test_merge_leaves_out_rejected_parts(tmp_path, monkeypatch):
+    s, h, tk = sealed(tmp_path, monkeypatch, {"": .5, "b": .6, "bt": .65})
+    monkeypatch.setattr(DE, "GAIN", .08)
+    s.accept(h[""], [h["b"]])
+    assert s.accept(h["b"], [h["bt"]]) == h["b"]
+    assert [p["id"] for p in s.merge([{**h["b"][0], "gain": .1}], h["b"])] == ["b"]
+
+
 def test_pruning(tmp_path, monkeypatch):
     s, h, tk = sealed(tmp_path, monkeypatch, {"": .4, "c": .6, "t": .5, "ct": .6})
     monkeypatch.setattr(HN, "smaller", lambda x: [(p["id"], [q for q in x if q is not p]) for p in x])

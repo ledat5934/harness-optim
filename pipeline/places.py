@@ -179,13 +179,14 @@ class Place:
         s = collections.defaultdict(list)
         for r in self.rows0:
             s[r["task"]].append(r["ok"])
-        ts = rng.sample(sorted(t for t, v in s.items() if not all(v)) or sorted(s), 3)
+        some = lambda xs, n: rng.sample(xs, min(n, len(xs)))
+        ts = some(sorted(t for t, v in s.items() if not all(v)) or sorted(s), 3)
         if self.kind == "search":
             q = self.queries()
             return [{"task": t, "queries": rng.choice([r["queries"] for r in q if r["task"] == t] or [[self.tk.labels["question"][t][:200]]])[:2]} for t in ts]
         if self.kind == "answer":
             cs = self.cases()
-            return rng.sample([c for c in cs if c["kind"] != "kept"], min(2, sum(c["kind"] != "kept" for c in cs))) + rng.sample([c for c in cs if c["kind"] == "kept"], 1)
+            return some([c for c in cs if c["kind"] != "kept"], 2) + some([c for c in cs if c["kind"] == "kept"], 1)
         return ts[:2]
 
     def dry(self, code, inputs):

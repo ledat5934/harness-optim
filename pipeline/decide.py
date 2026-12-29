@@ -76,10 +76,11 @@ class Sealed:
         hs = sorted(hs, key=lambda h: -sum(p.get("gain") or 0 for p in h))[:max(0, self.left())]
         if hs:
             self.table(hs, base)
-        best = max(self.seen.values(), key=lambda x: (round(x["ok"], 9), -len(x["parts"])))
-        for x in sorted(self.seen.values(), key=lambda x: -x["ok"]):
+        ids = {p["id"] for p in parts}
+        table = [x for x in self.seen.values() if {p["id"] for p in x["parts"]} <= ids]   # what holds a rejected part is not in it
+        for x in sorted(table, key=lambda x: -x["ok"]):
             say(f"  {x['name']}: {x['ok']:.1%}")
-        return best["parts"]
+        return max(table, key=lambda x: (round(x["ok"], 9), -len(x["parts"])))["parts"]
 
     def prune(self, h: list[dict]) -> list[dict]:
         """Fresh runs of the harness and of each version with one thing less; what brings nothing goes, one thing at a time."""
