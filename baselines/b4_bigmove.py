@@ -88,12 +88,16 @@ class Guarded:
         from baselines import b4_answer as A
         from baselines import b4_beside as BS
         from baselines import b4_close as CL
+        from baselines import b4_newtool as NT
         from baselines import b4_tool as T
         from baselines import b4_seeker as S
         seek = S.attach(self.h.root, task, env, llm, rec)  # a harness with its own search agent (I-85) ...
         env, own = (seek, seek.n) if seek else T.attach(self.h.root, task, env)  # ... or its own search tool (I-76)
         env = part = A.attach(self.h.root, task, env, llm, rec)  # ... and its own last part (I-77), with its own call limit
         e, m = _limits(env, llm, task, stats, self.budget and self.budget[1])
+        new = NT.source(self.h.root)  # ... and tools it answers itself (v30)
+        new = new and NT.NewTools(new, task, e, m, rec, lambda: stats["actions"], own=llm)
+        e = new.env if new else e
         src = CL.source(self.h.root)
         w = src and CL.Watch(e, m)  # ... and a part that goes on, with the tools, where the loop ended (I-83)
         closing, (he, hm) = {}, (w.env, w.llm) if w else (e, m)
@@ -103,6 +107,8 @@ class Guarded:
             out = self.h.run(task, side.env if side else he, side.llm if side else hm, rec)
             if side:
                 closing = {"beside_" + k: v for k, v in side.finish().items()}
+            if new:
+                closing |= {"newtool_" + k: v for k, v in new.finish().items()}
             if w:
                 closing |= {"closing_" + k: v for k, v in CL.apply(src, task, w.steps, env, llm, rec, max(0, task.max_steps - stats["actions"])).items()}
             return out
@@ -111,7 +117,7 @@ class Guarded:
                 seek.close()
             self.last = self.h.last
             if self.last is not None:
-                self.last.meta = {**(self.last.meta or {}), "limits": {**stats, **(own or {}), **getattr(part, "n", {}),
+                self.last.meta = {**(self.last.meta or {}), "limits": {**stats, **(own or {}), **(part.n if isinstance(part, A.AnswerEnv) else {}),
                                                                              **closing}}
 
 

@@ -68,6 +68,11 @@ def module(src: str) -> dict:
     return ns
 
 
+def replaying(client) -> bool:
+    """`client` serves the saved answers of a stored run, in the order in which they were given."""
+    return getattr(client, "live", None) is False
+
+
 def root_of(src: str, dest: Path, parent: Path) -> Path:
     from baselines import common as C
     f = dest / FILE
@@ -80,6 +85,8 @@ def root_of(src: str, dest: Path, parent: Path) -> Path:
 class Beside:
     """`env` and `llm` for the host harness, with the part between them and the real ones. `used()`: tool calls the whole run has made (the hand-in
     is not counted, as in the benchmark). `own`: the client of the part's own model calls, outside the limit of the agent's."""
+    PART = "beside_part"   # the name under which its calls are recorded
+    ENTRY = "beside"
 
     def __init__(self, src, task, env, llm, rec, used, own=None):
         self.task, self.real, self.rec, self.used = task, env, rec, used
@@ -92,7 +99,7 @@ class Beside:
         self.n = {"calls": 0, "tokens": 0, "actions": 0, "events": 0, "texts": 0, "go_on": 0, "errors": 0}
         self.fn = None
         try:
-            self.fn = module(src)["beside"]
+            self.fn = module(src)[self.ENTRY]
         except Exception as e:  # noqa: BLE001
             self._raised(e)
         part = self
@@ -122,7 +129,7 @@ class Beside:
             return SPENT
         r = self.real.step(tool, args)
         self.n["actions"] += tool != self.fin
-        self.rec.step(tool, args, r.observation, by="beside_part")
+        self.rec.step(tool, args, r.observation, by=self.PART)
         self.over = bool(r.done) or (tool == self.fin and self.fin is not None)  # the last hand-in stands until the agent goes on
         return r.observation
 
@@ -134,7 +141,7 @@ class Beside:
             messages = [{"role": "user", "content": messages}]
         if not (isinstance(messages, list) and messages and all(isinstance(m, dict) and m.get("role") and ("content" in m or m.get("tool_calls")) for m in messages)):
             raise ValueError("`messages` must be a string or a list of {'role': ..., 'content': ...}; `chat_many` takes a list of such messages")
-        ask = lambda ms, **k: self.ask.chat(ms, tag=f"h:{self.task.benchmark}", **k)
+        ask = lambda ms, **k: self.ask.chat(ms, tag=f"h:{self.task.benchmark}:check", **k)   # not a turn of the agent: a replay serves its saved answer
         try:
             r = ask(messages, tools=tools, tool_choice=tool_choice, temperature=temperature, max_tokens=max_tokens)
         except Exception as e:
@@ -152,7 +159,7 @@ class Beside:
 
     def _keep(self, rs):
         for r in rs:
-            self.rec.llm(r, step=self.rec.steps, check="beside_part")
+            self.rec.llm(r, step=self.rec.steps, check=self.PART)
         return [_plain(r) for r in rs]
 
     def _chat(self, messages, tools=None, tool_choice=None, temperature=None, max_tokens=None):
@@ -160,7 +167,8 @@ class Beside:
         return types.SimpleNamespace(content=r["content"], tool_calls=r["tool_calls"])
 
     def _chat_many(self, batch, temperature=None, max_tokens=None):
-        rs = self._keep(pooled(lambda m: self._one(m, None, None, temperature, max_tokens), list(batch)))
+        one = lambda m: self._one(m, None, None, temperature, max_tokens)
+        rs = self._keep([one(m) for m in batch] if replaying(self.ask) else pooled(one, list(batch)))
         return [types.SimpleNamespace(content=r["content"], tool_calls=None) for r in rs]
 
     def _raised(self, e):

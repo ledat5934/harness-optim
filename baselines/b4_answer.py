@@ -36,7 +36,7 @@ def check(src: str, imports, lint=lambda s: None) -> str:
     return T.safe(src, imports) or lint(src) or ("" if re.search(SIGNATURE, src, re.M) else "the module does not define `answer`")
 
 
-def apply(src: str, question: str, results: list[dict], draft: str, chat, tag=None, log=None) -> tuple[str, dict]:
+def apply(src: str, question: str, results: list[dict], draft: str, chat, tag=None, log=None, in_order=False) -> tuple[str, dict]:
     """(the answer to submit, statistics). `chat(messages, **k)` is the client's; a part that raises or returns nothing leaves the draft."""
     n, fault = {"calls": 0, "tokens": 0}, []
 
@@ -57,6 +57,8 @@ def apply(src: str, question: str, results: list[dict], draft: str, chat, tag=No
         return types.SimpleNamespace(content=r.content or "")
 
     def many(batch, temperature=None, max_tokens=None):
+        if in_order:
+            return [one(m, temperature, max_tokens) for m in batch]
         with ThreadPoolExecutor(8) as ex:
             return list(ex.map(lambda m: one(m, temperature, max_tokens), list(batch)))
     ns: dict = {}
@@ -138,7 +140,8 @@ class AnswerEnv:
         if not draft:
             return self.env.step(tool, args)
         log = None if self.rec is None else lambda m, r: self.rec.llm(r, step=getattr(self.rec, "steps", 0), check="answer_stage")
-        text, n = apply(self.src, self.task.instruction, self.results, str(draft), self.llm.chat, f"h:{self.task.benchmark}", log)
+        text, n = apply(self.src, self.task.instruction, self.results, str(draft), self.llm.chat, f"h:{self.task.benchmark}:check", log,
+                        in_order=getattr(self.llm, "live", None) is False)   # a replay serves the saved answers in their order
         self.n = {"answer_calls": n["calls"], "answer_tokens": n["tokens"], "answer_errors": int("error" in n), "answer_changed": int(text != str(draft))}
         if self.rec is not None:
             self.rec.note("answer_stage", draft=str(draft), answer=text, **n)

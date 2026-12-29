@@ -469,12 +469,13 @@ def analyse(code: str, examples: list[dict], chat, corpus=None) -> str:
     return p.first["text"]
 
 
-def asker(chat, tag, seen=lambda messages, r: None):
-    """chat(batch, temperature, max_tokens) -> texts, over the client's `chat`"""
+def asker(chat, tag, seen=lambda messages, r: None, client=None):
+    """chat(batch, temperature, max_tokens) -> texts, over the client's `chat`; in turn while `client` serves the saved answers of a stored run"""
     from llm import pooled
 
     def many(batch, temperature, max_tokens):
-        out = pooled(lambda m: chat(m, tag=tag, temperature=temperature, max_tokens=max_tokens), batch)
+        one = lambda m: chat(m, tag=tag, temperature=temperature, max_tokens=max_tokens)
+        out = [one(m) for m in batch] if getattr(client, "live", None) is False else pooled(one, batch)
         for m, r in zip(batch, out):
             seen(m, r)
         return [r.content or "" for r in out]
@@ -488,7 +489,7 @@ class SeekEnv:
     def __init__(self, env, src, task, llm, rec, proc=None):
         self.env, self.src, self.task, self.rec, self.line, self.proc = env, src, task, rec, None, proc or (lambda: live(src))
         self.n, self.log = {"tool_calls": 0, "tool_errors": 0, "tool_llm_calls": 0, "tool_llm_tokens": 0}, []
-        self.chat = asker(llm.chat, f"h:{task.benchmark}", self._seen)
+        self.chat = asker(llm.chat, f"h:{task.benchmark}:check", self._seen, llm)
 
     def _seen(self, messages, r):
         self.n["tool_llm_calls"] += 1
@@ -525,6 +526,8 @@ class SeekEnv:
         if "error" in r:
             self.n["tool_errors"] += 1
             return self.env.step(tool, args)
+        if self.rec is not None:
+            self.rec.mark = {"own": True}   # the environment was not asked: a replay must not look for its answer there
         return StepResult(T.render(r["hits"]))
 
     def close(self):

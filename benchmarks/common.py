@@ -69,6 +69,11 @@ def agent_call(tag) -> bool:
     return str(tag).startswith("h:") and not str(tag).endswith(":check")
 
 
+def agent_turn(e: dict) -> bool:
+    """Whether a recorded event is a model reply to the agent's own request. A hand-in that a companion program answered (`held_back`) is one."""
+    return e.get("type") == "llm" and e.get("check", "held_back") == "held_back"
+
+
 class Recorder:
     """Collects a JSON trajectory for one episode; also accumulates token/cost from LLM responses."""
 
@@ -79,6 +84,7 @@ class Recorder:
         self.cost = 0.0
         self.llm_calls = 0
         self.steps = 0
+        self.mark: dict = {}   # put on the next recorded step: `own`, a tool call that the harness answered itself (b4_newtool)
         self.t0 = time.time()
 
     def llm(self, resp, **kw):
@@ -100,6 +106,7 @@ class Recorder:
 
     def step(self, tool: str, args: dict, observation: str, **kw):
         self.steps += 1
+        kw, self.mark = {**self.mark, **kw}, {}
         self.events.append({"type": "step", "n": self.steps, "tool": tool, "args": args,
                             "observation": observation, **kw})
         if VERBOSE:

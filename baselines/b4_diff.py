@@ -45,6 +45,7 @@ from types import SimpleNamespace
 
 from baselines import b4_branch as V
 from baselines import common as C
+from benchmarks.common import agent_turn
 
 
 REPLAY_ENV = os.environ.get("B4_REPLAY_ENV", "1") == "1"  # dry replays serve saved observations: no environment
@@ -61,6 +62,14 @@ _BLANK = re.compile(r"[ \t]+")
 _CAL = re.compile(r"\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|"
                   r"Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|Mon(?:day)?|Tue(?:sday)?|"
                   r"Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\b")
+
+
+def harness(root):
+    """The harness of a root as complete runs use it: with the parts it owns besides its slots, if there are any."""
+    if any((Path(root) / p).exists() for p in C.PARTS):
+        from baselines.b4_bigmove import Guarded
+        return Guarded(root)
+    return C.LazyHarness(root)
 
 
 def volatile_norm(text: str) -> str:
@@ -85,7 +94,7 @@ def faithful_prefix(new: list[dict], old: list[dict]) -> int:
     so = [e for e in old if e.get("type") == "step"]
     k = si = 0
     for e in new:
-        if e.get("type") == "llm" and "check" not in e:
+        if agent_turn(e):
             k += 1
         elif e.get("type") == "step":
             if si >= len(so) or e.get("tool") != so[si].get("tool") or \
@@ -113,11 +122,12 @@ class DiffLLM:
         self.real, self.ref, self.dry, self.judge, self.limit = real, ref, dry, judge, limit
         self.force_at = force_at  # v18: go live at this agent call even when the request matches (a resample)
         self.live_max, self.n_live = live_max, 0  # I-17 lookahead: agent calls allowed past the divergence point
-        self.saved = [e for e in events if e.get("type") == "llm" and "check" not in e]
+        self.saved = [e for e in events if agent_turn(e)]
+        self.steps = [e for e in events if e.get("type") == "step"]
         self.hashes: list[str] = []
         # I-27: the saved auxiliary answers, the reference's hashes of their requests (None: that call had no saved
         # answer), and how many were served
-        self.saved_checks = [e for e in events if e.get("type") == "llm" and "check" in e] if CHECK_REPLAY else []
+        self.saved_checks = [e for e in events if e.get("type") == "llm" and not agent_turn(e)] if CHECK_REPLAY else []
         self.ref_checks, self.check_hashes, self.j = checks, [], 0
         self.i, self.live, self.fork_call, self.beyond = 0, False, None, False
         self.overrun = False  # recording: the harness asked for more agent responses than the saved run holds
@@ -237,7 +247,7 @@ class ReplayEnv:
     def __init__(self, spec: dict, events: list[dict]):
         from benchmarks.common import TaskSpec
         self.spec = TaskSpec(**{k: v for k, v in spec.items() if k in TaskSpec.__dataclass_fields__})
-        self.saved = [e for e in events if e.get("type") == "step"]
+        self.saved = [e for e in events if e.get("type") == "step" and not e.get("own")]
         self.done_last, self.bl = False, None
         self.i, self.diverged, self.at, self.view = 0, False, None, None
 
@@ -273,7 +283,7 @@ def _steps(events: list[dict]) -> list:
 def _has_checks(src: dict) -> bool:
     """Whether the saved run holds auxiliary model calls (a reference made before I-27 is then remade)."""
     try:
-        return any(e.get("type") == "llm" and "check" in e for e in V.load_events(src["trajectory_path"]))
+        return any(e.get("type") == "llm" and not agent_turn(e) for e in V.load_events(src["trajectory_path"]))
     except Exception:
         return True
 
@@ -301,7 +311,7 @@ def reference(bench: str, split: str, src: dict, src_root, cache: Path) -> dict:
             pass
     ev = V.load_events(src["trajectory_path"])
     bl = DiffLLM(None, ev)
-    res = C.adapter(bench).run_episode(src["task_id"], C.LazyHarness(src_root), bl, split=split,
+    res = C.adapter(bench).run_episode(src["task_id"], harness(src_root), bl, split=split,
                                        run_tag=f"ref_{V._fid(src['trajectory_path'])}_p{os.getpid()}")  # own path per run
     new = V.load_events(res.trajectory_path)
     obs = lambda evs: [volatile_norm(str(e.get("observation"))) for e in evs if e.get("type") == "step"]  # noqa: E731
@@ -364,9 +374,9 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
             renv.bl = bl
             d = json.loads(Path(src["trajectory_path"]).read_text(encoding="utf-8"))
             renv.done_last = (d.get("outcome") or {}).get("stopped") == "done" if isinstance(d.get("outcome"), dict) else False
-            res = run_with_env(bench, src["task_id"], lambda: renv, C.LazyHarness(root), bl, run_tag=run_tag)
+            res = run_with_env(bench, src["task_id"], lambda: renv, harness(root), bl, run_tag=run_tag)
         else:
-            res = ad.run_episode(src["task_id"], C.LazyHarness(root), bl, split=split, run_tag=run_tag)
+            res = ad.run_episode(src["task_id"], harness(root), bl, split=split, run_tag=run_tag)
         if renv is not None and renv.diverged and (bl.fork_call is None or renv.at <= bl.fork_call) and \
                 (lim is None or renv.at < lim):  # the edit changed an executed action first (inside the prefix)
             bl.live, bl.fork_call, bl.beyond = True, renv.at, False
@@ -376,7 +386,7 @@ def run_diff(bench: str, split: str, srcs: list[dict], root, src_root, client, t
         same = not bl.live and not err and bl.i == len(bl.saved) and _steps(V.load_events(res.trajectory_path)) == _steps(ev)
         if not same and not bl.live and not err and not dry and not lookahead:  # ended differently: judge it
             bl = DiffLLM(client, ev, ref["hashes"], judge=True, checks=ref.get("checks"))
-            res = ad.run_episode(src["task_id"], C.LazyHarness(root), bl, split=split, run_tag=run_tag)
+            res = ad.run_episode(src["task_id"], harness(root), bl, split=split, run_tag=run_tag)
             err = res.error
         rec = {**dataclasses.asdict(res), **base, "error": err, "wall_s": round(time.time() - t0, 1),
                "model": getattr(client, "model", None), "branched": not same and not err, "fork_call": bl.fork_call, "live": bool(bl.live),

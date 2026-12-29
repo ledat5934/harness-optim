@@ -174,6 +174,7 @@ from baselines import b4_v8 as X
 from baselines import b4_signatures as S
 from baselines import common as C
 from baselines.hg import runtime as R
+from benchmarks.common import agent_turn
 from baselines.proposer_io import apply_files, extract_json, gate_hint, reply_files
 
 N_HYP = int(os.environ.get("B4_N_HYP", "5"))        # hypotheses asked per round (text only)
@@ -2961,7 +2962,7 @@ def controlled_effect(recs: list[dict], ctrl: dict, touched: dict, label: dict |
 
 def agent_calls(ev: list[dict]) -> int:
     """Agent model calls of a saved run (the responses a fork can serve back)."""
-    return sum(1 for e in ev if e.get("type") == "llm" and "check" not in e)
+    return sum(1 for e in ev if agent_turn(e))
 
 
 def fork_points(n: int, points=None) -> list[int]:
@@ -2974,7 +2975,7 @@ def split_at_call(ev: list[dict], p: int) -> tuple[list[dict], list[dict]]:
     """A run's events before its p-th agent call (0-based) and from it on."""
     i = 0
     for j, e in enumerate(ev):
-        if e.get("type") == "llm" and "check" not in e:
+        if agent_turn(e):
             if i == p:
                 return ev[:j], ev[j:]
             i += 1
