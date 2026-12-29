@@ -2923,3 +2923,29 @@ thành công. Đã thêm lỗi này vào `spoiled`; hai lượt đó được ch
 (66 lượt). Số đã lưu trả lời được: cả 22 bài đều không được dùng khi tìm (13 bài huấn luyện để riêng, 9 bài validation). Bỏ mốc "end" tụt ở cả hai phần: 71,8 → 59,0 trên bài
 huấn luyện, 66,7 → 55,6 trên validation. Vậy không cần 66 lượt đó. Điều chưa loại trừ được: 22 bài này đã dùng để chọn bản, nên con số tuyệt đối vẫn lạc quan. Hai quyết định về
 luật nhận và về cách dùng kết quả tỉa ghi ở `docs/pipeline_design.md`.
+
+## I-110, PIPELINE THỐNG NHẤT, bảy bước của `docs/pipeline_design.md` trên cả ba benchmark (đăng ký 2026-12-29, trước lượt chạy thật đầu tiên)
+
+**Vì sao.** Người dùng đồng ý với bản thiết kế và yêu cầu viết mã đúng như vậy rồi chạy trên BrowseComp-Plus, AppWorld và Terminal-Bench 2. Trước đây mỗi phần là một thực
+nghiệm riêng, có chỗ tôi tự chọn mở phần nào trước; lần này một runner làm cả bảy bước từ H0, cùng luật cho ba benchmark, một mô hình (luna-low) cho mọi vai.
+
+**Mã.** `pipeline/tasks.py` (bước 1, 2: chia bài, điểm), `small.py` (2b, 3a, 4a, 5), `explore.py` + `places.py` (2a.2, 3b, 4b, 4c, 4d), `decide.py` (5, 6), `run.py` (vòng chính, 7).
+
+**Luật (cố định cho cả ba benchmark).**
+1. Chia một lần, theo tỉ lệ giải được của H0: phần để tìm và phần để riêng (validation + 10 bài train). Người thiết kế không thấy gì của phần để riêng.
+2. Điểm một lượt: giải được = 1; không thì 0,25 × phần kiểm tra mới qua so với lúc chưa làm gì, trừ phần làm hỏng.
+3. Mỗi vòng chạy song song hai nhánh. Nhánh nhỏ: phát lại từ các điểm mốc của lượt không thành công, 4 bản sửa một thành phần, đo bằng phát lại rồi rẽ nhánh trên lượt của phần để
+   riêng (ngưỡng Bonferroni 0,1; số bài giải được không giảm); bản đổi quá 30% lượt hoặc phát lại đúng dưới 70% thì đua lượt đầy đủ 3 lần, mỗi lần loại nửa, phải hơn 90% mức
+   tăng do ngẫu nhiên. Nhận tối đa 2 bản mỗi vòng, mỗi thành phần một bản.
+4. Nhánh lớn: ba nhóm (A công cụ; B vòng lặp, ngữ cảnh, trí nhớ, chính sách công cụ; C kiểm tra, chốt đáp án, chương trình đi kèm). Mỗi nhóm 4 chương trình viết độc lập, 1 lượt; 2 bản đầu
+   mỗi nhóm thêm 2 lượt mới, giá trị nhóm chỉ tính từ 2 lượt này trừ harness hiện tại chạy cùng lúc; 12 bản nữa cho hai nhóm tốt nhất (8 viết mới, 4 sửa bản dẫn đầu có từ 3 lượt); chọn
+   nhiều nhất 2 bản có ước lượng cao hơn harness hiện tại (co về harness hiện tại bằng sức nặng 25 lượt).
+5. Trước khi chạy đầy đủ: công cụ tìm và khâu chốt đáp án của BrowseComp-Plus thử trên câu truy vấn và lượt đã lưu (nháp gấp đôi số cần, chỉ giữ bản hơn cái đang có). AppWorld và
+   Terminal-Bench 2 không có công cụ cũ tương ứng để gửi lại truy vấn nên công cụ mới đi thẳng tới lượt đầy đủ.
+6. Phần để riêng: 4 lượt mỗi bản, chạy xen kẽ với harness hiện tại; nhận khi giải thêm từ 3 điểm. Nhiều nhất 8 bản được nhìn phần này, tính cả bước ghép. Nhiều nhất 2 vòng.
+7. Ghép: mọi tổ hợp của các phần đã nhận, có H0 trong bảng, bằng nhau thì lấy bản ít phần hơn. Tỉa bằng lượt mới, bỏ phần nào mà bỏ đi điểm và số bài giải được không giảm.
+8. Đóng băng rồi đo test một lần, cùng cài đặt đã khoá (`scripts/fair_test.py`): BrowseComp-Plus 3 lượt × 100, AppWorld 5 × 99, Terminal-Bench 2 8 × 33, so với H0 theo từng bài. Kết quả
+   nào ra cũng báo; không sửa lại pipeline theo số test. Không phần nào được nhận thì harness cuối là H0 và nói rõ như vậy.
+
+**Phải nói khi báo cáo.** Baseline chưa được quyền viết công cụ tìm trên BrowseComp-Plus. Prompt của pipeline chỉ nói sửa ở đâu, điều tra thế nào, đo thế nào và giao diện của phần được viết.
+Terminal-Bench 2 bỏ các bài train có image không vừa đĩa của máy này. Trước lượt chạy thật có một bản chạy thử nhỏ (6 bài, số bé) chỉ để kiểm tra mã; kết quả của nó không dùng.

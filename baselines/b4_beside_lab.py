@@ -101,10 +101,10 @@ def pieces(path) -> list[tuple[int, str]]:
             if e.get("content"):
                 out.append((i + 1, f"[the agent wrote] {e['content']}"))
         elif k == "llm":
-            who = {OWN: "the part's model replied", "held_back": "the agent handed in, and the part sent it on"}.get(e["check"], "a model call of the harness itself replied")
+            who = {OWN: "the part's model replied", "tool_part": "the model called by the harness's own tool replied", "search_agent": "the model called by the search program replied", "held_back": "the agent handed in, and the part sent it on"}.get(e["check"], "a model call of the harness itself replied")
             out.append((i + 1, f"[{who}] {e.get('content') or ''}{calls(e)}"))
-        elif k == "step" and e.get("by") == OWN:
-            out.append((i + 1, f"[the part called] {e['tool']} {json.dumps(e.get('args') or {}, ensure_ascii=False)}\n[result] {e.get('observation') or ''}"))
+        elif k == "step" and e.get("by"):
+            out.append((i + 1, f"[{'the part' if e['by'] == OWN else 'the harness own tool'} called] {e['tool']} {json.dumps(e.get('args') or {}, ensure_ascii=False)}\n[result] {e.get('observation') or ''}"))
         elif k == "step":
             i += 1
             out.append((i, f"[tool call {i} of the agent] {e['tool']} {json.dumps(e.get('args') or {}, ensure_ascii=False)}\n[what it read] {e.get('observation') or ''}"))

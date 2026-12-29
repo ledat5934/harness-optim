@@ -1,6 +1,6 @@
 # Thiết kế pipeline, chốt dần khi thảo luận với người dùng
 
-Chỉ ghi điều đã bàn; chưa viết code thêm cho phần nào ở đây. Mốc: 28/12/2026. Cột "đã chạy" nói phần nào đã có trong thực nghiệm.
+Người dùng đồng ý viết mã và chạy trên cả ba benchmark ngày 29/12/2026. Mã ở `pipeline/` (runner `scripts/pipeline_run.py`), luật của lần chạy đầu ở mục I-110 của `docs/ideas_backlog.md`. Cột "đã chạy" nói phần nào đã có trong thực nghiệm trước ngày đó.
 
 **Phạm vi (đã chốt).** Harness gồm sáu thành phần: trí nhớ, ngữ cảnh, vòng lặp, chính sách công cụ, công cụ, kiểm tra và chốt đáp án. Pipeline được sửa mọi thứ của harness, kể cả thêm tool và skill (tool thuộc "công cụ", skill thuộc "trí nhớ"). Không đụng tới: mô hình, kho tài liệu, bài toán, cách chấm. Bắt đầu từ H0; một model cho mọi vai.
 
@@ -58,7 +58,7 @@ Bước 2b cũng rẽ nhánh nhưng để tìm chỗ sai: chỉ dùng harness hi
 
 - Đóng băng harness cuối, khoá cài đặt chung (`scripts/fair_test.py`), chạy nhiều lượt trên cả tập test, tính tỉ lệ giải trọn, so từng bài với từng bài. Kết quả không quay lại bước nào, kể cả khi thua.
 
-## Bước 2a.2, bản nháp (28/12, sau vòng 79 với Gemini; chờ người dùng đồng ý, chưa viết code)
+## Bước 2a.2 (28/12, sau vòng 79 với Gemini; người dùng đồng ý ngày 29/12, mã ở `pipeline/explore.py`)
 
 1. **Chia bài một lần, ngẫu nhiên trong từng nhóm (chưa giải, lúc được lúc không, luôn giải):** phần tìm và phần giữ kín. Phần giữ kín gồm cả bài validation. Không phiên viết nào thấy lượt chạy hay điểm của phần này.
 2. **Ba nhóm chỗ sửa thay cho sáu**, đủ cả sáu thành phần: (A) công cụ; (B) vòng lặp, ngữ cảnh, trí nhớ và skill, chính sách công cụ; (C) kiểm tra và chốt đáp án, chương trình đi kèm. Sáu nhóm riêng thì chỉ bước thử rộng và đo lại đã hết khoảng 900 lượt.
