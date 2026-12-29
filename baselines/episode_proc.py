@@ -269,6 +269,34 @@ def run(req: dict, slot: int) -> dict | None:
 _SLOTS, _BUSY = threading.Lock(), set()
 
 
+class Seats:
+    """At most this many children of one process at a time, over all of its calls: the number in the file EPISODE_SEATS_FILE, which may change while it
+    runs. No limit without the file."""
+
+    def __init__(self):
+        self.used, self.cond = 0, threading.Condition()
+
+    def free(self) -> bool:
+        try:
+            return self.used < int(Path(os.environ["EPISODE_SEATS_FILE"]).read_text())
+        except (KeyError, OSError, ValueError):
+            return True
+
+    def __enter__(self):
+        with self.cond:
+            while not self.free():
+                self.cond.wait(5)
+            self.used += 1
+
+    def __exit__(self, *_):
+        with self.cond:
+            self.used -= 1
+            self.cond.notify()
+
+
+SEATS = Seats()
+
+
 def pmap(reqs: list[dict], procs: int, base: int = 0) -> list[dict | None]:
     """Run the requests `procs` at a time, each in its own process on the lowest slot from `base` up that nobody in this process uses
     (two calls at the same time never share a slot)."""
@@ -279,7 +307,8 @@ def pmap(reqs: list[dict], procs: int, base: int = 0) -> list[dict | None]:
             s = next(n for n in itertools.count(base) if n not in _BUSY)
             _BUSY.add(s)
         try:
-            return run(rq, s)
+            with SEATS:
+                return run(rq, s)
         finally:
             with _SLOTS:
                 _BUSY.discard(s)

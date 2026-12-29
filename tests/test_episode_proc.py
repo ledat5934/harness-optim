@@ -112,3 +112,27 @@ def test_off_the_main_thread_a_single_appworld_episode_goes_to_a_process_and_a_l
         t = threading.Thread(target=lambda: got.update({ids[0]: C.evaluate("appworld", "train", ids, tmp_path, None, "t", tmp_path / "o.jsonl", workers=2)}))
         t.start(), t.join()
     assert [r["task_id"] for r in got["a"]] == ["a"] and got["b"] == []
+
+
+def test_seats_limit_children_over_all_calls(tmp_path, monkeypatch):
+    import threading
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from baselines import episode_proc as E
+    f = tmp_path / "seats"
+    f.write_text("2")
+    monkeypatch.setenv("EPISODE_SEATS_FILE", str(f))
+    now, most, lock = [0], [0], threading.Lock()
+
+    def run(rq, slot):
+        with lock:
+            now[0] += 1
+            most[0] = max(most[0], now[0])
+        time.sleep(.02)
+        with lock:
+            now[0] -= 1
+        return rq
+    monkeypatch.setattr(E, "run", run)
+    with ThreadPoolExecutor(3) as ex:
+        got = list(ex.map(lambda _: E.pmap([1, 2, 3], 3), range(3)))
+    assert got == [[1, 2, 3]] * 3 and most[0] == 2
