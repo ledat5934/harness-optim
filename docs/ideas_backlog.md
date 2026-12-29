@@ -2949,3 +2949,7 @@ nghiệm riêng, có chỗ tôi tự chọn mở phần nào trước; lần nà
 
 **Phải nói khi báo cáo.** Baseline chưa được quyền viết công cụ tìm trên BrowseComp-Plus. Prompt của pipeline chỉ nói sửa ở đâu, điều tra thế nào, đo thế nào và giao diện của phần được viết.
 Terminal-Bench 2 bỏ các bài train có image không vừa đĩa của máy này. Trước lượt chạy thật có một bản chạy thử nhỏ (6 bài, số bé) chỉ để kiểm tra mã; kết quả của nó không dùng.
+
+**Tạm dừng 2026-12-29 10:16 UTC theo yêu cầu của người dùng; chỉ chạy tiếp khi người dùng bảo.** Cả ba benchmark đang ở vòng 1, nhánh lớn; chưa phần nào
+được nhận, chưa đo phần để riêng, chưa đo test. Trạng thái nằm trong `results/v30/` (chỉ có trên máy này, không commit); chạy lại đúng lệnh cũ thì pipeline
+đi tiếp từ các lượt đã xong, các lượt đang dở lúc dừng được chạy lại từ đầu. Luật đã đăng ký ở trên giữ nguyên.
