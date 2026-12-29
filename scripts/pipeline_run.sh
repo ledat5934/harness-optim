@@ -2,7 +2,7 @@
 # usage: pipeline_run.sh optimise|test browsecomp_plus|appworld|terminal_bench2      (PIPE_MAIN: another script with the same arguments)
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
-export RESULTS_SUFFIX=luna6low LLM_TIMEOUT=600 B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0 B4_GUARD=0
+export RESULTS_SUFFIX=luna6low LLM_TIMEOUT=600 LLM_AUTH_WAIT_MAX_N=${LLM_AUTH_WAIT_MAX_N:-400} B4_END_REVIEW=0 B4_GIVEUP_GATE=0 B4_END_GIVEUP=0 B4_METACOG=0 B4_GUARD=0
 PY=/root/bcp-venv/bin/python
 case "$2" in
   appworld)
