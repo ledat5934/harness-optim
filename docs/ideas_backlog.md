@@ -2966,3 +2966,7 @@ H0 24,4%; H0+c1bsr0 35,6% (+11,2 điểm, khoảng tin cậy 95% theo câu hỏi
 kém 4). Cả hai được nhận theo luật đã đăng ký; harness vào vòng 2 là H0+c1bsr0; còn 6 lần đo phần để riêng. Cả hai là công cụ tìm kiếm do agent luna-low viết từ đầu:
 c1bsr0 tìm bằng cả câu truy vấn lẫn câu hỏi gốc, cắt tài liệu dài thành đoạn, xếp hạng lại theo từ khoá rồi cho model đọc và lọc đoạn có bằng chứng; c1bsr3 tìm nhiều
 bước, giữ sổ bằng chứng và đặt truy vấn mới từ câu trích. Nhánh nhỏ không nhận sửa đổi nào ở vòng 1. Baseline chưa được viết công cụ này. Chưa đo test.
+
+**Thay đổi về cách chạy, 2026-12-30 07:19 UTC (không đổi luật, không đổi nội dung lượt chạy nào).** Tiến trình chính của BrowseComp-Plus giữ 5,5 GB, trong đó khoảng 3 GB là
+bộ nhớ đã giải phóng nhưng còn nằm trong vùng cấp phát riêng của từng luồng; vì vậy AppWorld chỉ còn 2 lượt chạy cùng lúc. Đặt `MALLOC_ARENA_MAX=2` và
+`MALLOC_MMAP_THRESHOLD_=131072` cho BrowseComp-Plus (`scripts/pipeline_run.sh`), khởi động lại từ trạng thái đã lưu: tiến trình còn khoảng 2 GB, AppWorld trở lại 7 lượt.

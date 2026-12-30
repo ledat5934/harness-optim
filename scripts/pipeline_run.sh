@@ -12,6 +12,7 @@ case "$2" in
   browsecomp_plus)
     export BCP_JVM_HEAP=${BCP_JVM_HEAP:-3g} BCP_INDEX_KEEP_MB=${BCP_INDEX_KEEP_MB:-4000}
     export JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:G1PeriodicGCInterval=60000"
+    export MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072   # freed memory goes back to the machine: with a heap for each of its 60 threads this process kept 3 GB
     export SEEK_SEATS=${SEEK_SEATS:-8} SEEK_MIN_MB=${SEEK_MIN_MB:-3000}
     export LLM_CONCURRENCY=${LLM_CONCURRENCY:-64} I69_WORKERS=${I69_WORKERS:-12} PIPE_MEASURE=${PIPE_MEASURE:-2};;
   terminal_bench2)
