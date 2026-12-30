@@ -2999,3 +2999,6 @@ kiện nào đã có bằng chứng, trước khi kết thúc thì đòi kiểm 
 thêm c2bbr0 (chương trình đi kèm để kiểm tra) 38,1% (+2,5, khoảng tin cậy 95% theo câu −0,6 đến 5,6; hơn 5, kém 1); thêm c2bap0 (chốt đáp án) 33,8% (−1,9, −8,1 đến 3,1; hơn 4, kém 4).
 Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận; c2bbr0 chỉ thiếu 1 lượt trong 160, nhưng luật giữ nguyên. Vòng 2 có quá ít trạng thái để làm sửa nhỏ. Bước ghép: hai phần đã nhận
 (c1bsr0, c1bsr3) cùng là công cụ tìm kiếm nên không đứng chung được; bảng chọn H0+c1bsr0 (35,6; c1bsr3 33,1; H0 24,4). Đang tỉa bằng lượt mới, sau đó đo test một lần. Còn 4 lần đo phần để riêng.
+
+**BrowseComp-Plus, bước tỉa (2026-12-30 21:39 UTC).** 160 lượt mới mỗi bản trên phần để riêng: H0+c1bsr0 35,6% (điểm 35,8), bỏ c1bsr0 (tức H0) 19,4% (điểm 20,5). Phần này được giữ; harness cuối của
+pipeline trên BrowseComp-Plus là H0+c1bsr0, đóng băng, đo test một lần từ 21:40 UTC (3 lượt × 100 câu).
