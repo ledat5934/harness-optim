@@ -2974,3 +2974,17 @@ bộ nhớ đã giải phóng nhưng còn nằm trong vùng cấp phát riêng c
 **Kết quả từng phần, AppWorld, hết vòng 1 (2026-12-30 08:15 UTC).** Trên phần để riêng (40 bài, 4 lượt mỗi phiên bản, mỗi phiên bản 160 lượt, chạy cạnh nhau): H0 71,9%;
 H0+c1dbr1 70,0%; H0+c1btp0 70,6%. Không bản nào hơn H0 ít nhất 3 điểm nên không nhận gì, dù trên các bài dùng để tìm cả hai có điểm ước lượng cao hơn (74,6 và 72,0
 so với 71,3). Nhánh nhỏ cũng không nhận sửa đổi nào. Vòng 2 bắt đầu lại từ H0; còn 6 lần đo phần để riêng. Chưa đo test.
+
+**KẾT QUẢ AppWorld (2026-12-30 15:40 UTC): pipeline thống nhất không tìm được bản nào giữ được mức tăng; harness cuối là H0.** Theo luật đã đăng ký, không đo lại test: số test của lần
+chạy này là số của H0, 74,5% (5 lượt × 99 bài). Trên phần để riêng (40 bài × 4 lượt = 160 lượt mỗi bản; H0 71,9%, chạy một lần ở vòng 1 rồi dùng lại cho vòng 2):
+
+| Bản | Giải được | So với H0 (khoảng tin cậy 95% theo bài) | Bài hơn / kém |
+|---|---|---|---|
+| H0+c1btp0 (công cụ) | 70,6% | −1,2 (−7,5 đến 4,4) | 7 / 6 |
+| H0+c1dbr1 (đi kèm, kiểm tra) | 70,0% | −1,9 (−8,1 đến 4,4) | 5 / 8 |
+| H0+c2dtr1 (công cụ) | 70,0% | −1,9 (−7,5 đến 3,1) | 6 / 7 |
+| H0+c2bcr0 (vòng lặp) | 68,8% | −3,1 (−9,4 đến 3,1) | 7 / 11 |
+
+Cả bốn đều có ước lượng cao hơn H0 trên các bài dùng để tìm (hơn 0,7 đến 4,3 điểm sau khi co), tức là mức tăng ở khâu tìm là do chọn bản may nhất trong nhiều bản. Nhánh nhỏ có 8 bản thiết kế
+trong hai vòng: 4 bản không đổi gì trên các lượt đã lưu, 2 bản đo bằng phát lại không có lợi, 2 bản đua lượt đầy đủ (−3,3 và +1,7, cần 2,3 và 2,2). Kết quả này **kém bản pipeline cũ của
+chính chúng ta (83,8%)**, phải nói rõ khi báo cáo.
