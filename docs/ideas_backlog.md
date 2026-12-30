@@ -2970,3 +2970,7 @@ bước, giữ sổ bằng chứng và đặt truy vấn mới từ câu trích.
 **Thay đổi về cách chạy, 2026-12-30 07:19 UTC (không đổi luật, không đổi nội dung lượt chạy nào).** Tiến trình chính của BrowseComp-Plus giữ 5,5 GB, trong đó khoảng 3 GB là
 bộ nhớ đã giải phóng nhưng còn nằm trong vùng cấp phát riêng của từng luồng; vì vậy AppWorld chỉ còn 2 lượt chạy cùng lúc. Đặt `MALLOC_ARENA_MAX=2` và
 `MALLOC_MMAP_THRESHOLD_=131072` cho BrowseComp-Plus (`scripts/pipeline_run.sh`), khởi động lại từ trạng thái đã lưu: tiến trình còn khoảng 2 GB, AppWorld trở lại 7 lượt.
+
+**Kết quả từng phần, AppWorld, hết vòng 1 (2026-12-30 08:15 UTC).** Trên phần để riêng (40 bài, 4 lượt mỗi phiên bản, mỗi phiên bản 160 lượt, chạy cạnh nhau): H0 71,9%;
+H0+c1dbr1 70,0%; H0+c1btp0 70,6%. Không bản nào hơn H0 ít nhất 3 điểm nên không nhận gì, dù trên các bài dùng để tìm cả hai có điểm ước lượng cao hơn (74,6 và 72,0
+so với 71,3). Nhánh nhỏ cũng không nhận sửa đổi nào. Vòng 2 bắt đầu lại từ H0; còn 6 lần đo phần để riêng. Chưa đo test.
