@@ -2960,3 +2960,9 @@ Terminal-Bench 2 bỏ các bài train có image không vừa đĩa của máy n�
 từng lượt, mỗi tiến trình chiếm 300–570 MB; khi hai bản cùng đo, tới 16 tiến trình chạy song song làm hết bộ nhớ, một số lượt AppWorld và một lần cả tiến trình
 chính của BrowseComp-Plus bị ngắt (lượt dở được chạy lại). Từ nay `SEEK_SEATS=8`, `SEEK_MIN_MB=3000`: lượt mới chờ khi đã có 8 bản hoặc bộ nhớ trống dưới 3 GB
 (`Seats` trong `baselines/b4_seeker.py`, kiểm tra ở `tests/test_seek_seats.py`). Thời gian chờ không tính vào giới hạn thời gian của chương trình.
+
+**Kết quả từng phần, BrowseComp-Plus, hết vòng 1 (2026-12-30 04:55 UTC).** Trên phần để riêng (40 câu, 4 lượt mỗi phiên bản, mỗi phiên bản 160 lượt, chạy cạnh nhau):
+H0 24,4%; H0+c1bsr0 35,6% (+11,2 điểm, khoảng tin cậy 95% theo câu hỏi 1,9 đến 21,9; hơn ở 10 câu, kém ở 4 câu); H0+c1bsr3 33,1% (+8,8 điểm, 1,2 đến 16,9; hơn 11,
+kém 4). Cả hai được nhận theo luật đã đăng ký; harness vào vòng 2 là H0+c1bsr0; còn 6 lần đo phần để riêng. Cả hai là công cụ tìm kiếm do agent luna-low viết từ đầu:
+c1bsr0 tìm bằng cả câu truy vấn lẫn câu hỏi gốc, cắt tài liệu dài thành đoạn, xếp hạng lại theo từ khoá rồi cho model đọc và lọc đoạn có bằng chứng; c1bsr3 tìm nhiều
+bước, giữ sổ bằng chứng và đặt truy vấn mới từ câu trích. Nhánh nhỏ không nhận sửa đổi nào ở vòng 1. Baseline chưa được viết công cụ này. Chưa đo test.
