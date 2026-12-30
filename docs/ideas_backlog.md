@@ -2994,3 +2994,8 @@ H0 43,4%; H0+c1dbp1 55,3% (+11,8 điểm, khoảng tin cậy 95% theo bài −2,
 được nhận theo luật đã đăng ký (hơn từ 3 điểm); với 19 bài thì khoảng tin cậy còn rộng và chứa số 0, nên chưa phải bằng chứng chắc. Harness vào vòng 2 là H0+c1dbp1; còn 6 lần đo phần
 để riêng. Cả hai là chương trình đi kèm (nhóm kiểm tra, chốt đáp án) do agent luna-low viết: đầu lượt rút yêu cầu của đề thành danh sách điều kiện, sau mỗi kết quả công cụ đối chiếu điều
 kiện nào đã có bằng chứng, trước khi kết thúc thì đòi kiểm tra phần còn thiếu; c1rC1 còn tự chạy thêm một lệnh kiểm tra. Chưa đo test.
+
+**Kết quả từng phần, BrowseComp-Plus, hết vòng 2 và bước ghép (2026-12-30 21:00 UTC).** Trên phần để riêng, so với harness đang dùng H0+c1bsr0 (35,6%, các lượt đo ở vòng 1 được dùng lại):
+thêm c2bbr0 (chương trình đi kèm để kiểm tra) 38,1% (+2,5, khoảng tin cậy 95% theo câu −0,6 đến 5,6; hơn 5, kém 1); thêm c2bap0 (chốt đáp án) 33,8% (−1,9, −8,1 đến 3,1; hơn 4, kém 4).
+Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận; c2bbr0 chỉ thiếu 1 lượt trong 160, nhưng luật giữ nguyên. Vòng 2 có quá ít trạng thái để làm sửa nhỏ. Bước ghép: hai phần đã nhận
+(c1bsr0, c1bsr3) cùng là công cụ tìm kiếm nên không đứng chung được; bảng chọn H0+c1bsr0 (35,6; c1bsr3 33,1; H0 24,4). Đang tỉa bằng lượt mới, sau đó đo test một lần. Còn 4 lần đo phần để riêng.
