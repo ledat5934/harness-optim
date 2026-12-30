@@ -2988,3 +2988,9 @@ chạy này là số của H0, 74,5% (5 lượt × 99 bài). Trên phần để 
 Cả bốn đều có ước lượng cao hơn H0 trên các bài dùng để tìm (hơn 0,7 đến 4,3 điểm sau khi co), tức là mức tăng ở khâu tìm là do chọn bản may nhất trong nhiều bản. Nhánh nhỏ có 8 bản thiết kế
 trong hai vòng: 4 bản không đổi gì trên các lượt đã lưu, 2 bản đo bằng phát lại không có lợi, 2 bản đua lượt đầy đủ (−3,3 và +1,7, cần 2,3 và 2,2). Kết quả này **kém bản pipeline cũ của
 chính chúng ta (83,8%)**, phải nói rõ khi báo cáo.
+
+**Kết quả từng phần, Terminal-Bench 2, hết vòng 1 (2026-12-30 20:01 UTC).** Trên phần để riêng (19 bài, 4 lượt mỗi phiên bản, mỗi phiên bản 76 lượt, chạy cạnh nhau):
+H0 43,4%; H0+c1dbp1 55,3% (+11,8 điểm, khoảng tin cậy 95% theo bài −2,6 đến 27,6; hơn ở 5 bài, kém ở 2 bài); H0+c1rC1 52,6% (+9,2 điểm, −5,3 đến 25,0; hơn 5, kém 2). Cả hai
+được nhận theo luật đã đăng ký (hơn từ 3 điểm); với 19 bài thì khoảng tin cậy còn rộng và chứa số 0, nên chưa phải bằng chứng chắc. Harness vào vòng 2 là H0+c1dbp1; còn 6 lần đo phần
+để riêng. Cả hai là chương trình đi kèm (nhóm kiểm tra, chốt đáp án) do agent luna-low viết: đầu lượt rút yêu cầu của đề thành danh sách điều kiện, sau mỗi kết quả công cụ đối chiếu điều
+kiện nào đã có bằng chứng, trước khi kết thúc thì đòi kiểm tra phần còn thiếu; c1rC1 còn tự chạy thêm một lệnh kiểm tra. Chưa đo test.
