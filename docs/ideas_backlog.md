@@ -2953,3 +2953,5 @@ Terminal-Bench 2 bỏ các bài train có image không vừa đĩa của máy n�
 **Tạm dừng 2026-12-29 10:16 UTC theo yêu cầu của người dùng; chỉ chạy tiếp khi người dùng bảo.** Cả ba benchmark đang ở vòng 1, nhánh lớn; chưa phần nào
 được nhận, chưa đo phần để riêng, chưa đo test. Trạng thái nằm trong `results/v30/` (chỉ có trên máy này, không commit); chạy lại đúng lệnh cũ thì pipeline
 đi tiếp từ các lượt đã xong, các lượt đang dở lúc dừng được chạy lại từ đầu. Luật đã đăng ký ở trên giữ nguyên.
+
+**Chạy tiếp 2026-12-30 02:05 UTC theo yêu cầu của người dùng**, từ đúng trạng thái đã lưu, không đổi luật hay mã nào.
