@@ -3002,3 +3002,13 @@ Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận;
 
 **BrowseComp-Plus, bước tỉa (2026-12-30 21:39 UTC).** 160 lượt mới mỗi bản trên phần để riêng: H0+c1bsr0 35,6% (điểm 35,8), bỏ c1bsr0 (tức H0) 19,4% (điểm 20,5). Phần này được giữ; harness cuối của
 pipeline trên BrowseComp-Plus là H0+c1bsr0, đóng băng, đo test một lần từ 21:40 UTC (3 lượt × 100 câu).
+
+**KẾT QUẢ TEST BrowseComp-Plus (2026-12-30 22:50 UTC), đo một lần, 100 câu × 3 lượt, 0 lỗi, mọi vai cùng cx/gpt-6-luna-low.** Harness cuối H0+c1bsr0: 32,7% (32 / 35 / 31) so với H0 23,7% (lượt đã lưu):
+**+9,0 điểm (khoảng tin cậy 95% +2,7 đến +15,7), hơn ở 29 câu, kém ở 11 câu, p một phía 0,0057.** Mức tăng trên phần để riêng là +11,2 rồi +16,2 (lượt mới). Baseline chưa được quyền viết công cụ tìm
+kiếm này. Kết quả **thấp hơn nhiều so với bản pipeline cũ của chính chúng ta (56,0%)**, phải nói rõ khi báo cáo.
+
+**Vì sao thấp hơn bản cũ (đếm trên phần để tìm, sau khi đã đo test; không đổi gì ở lần chạy này).** Bản 56,0% có ba phần (công cụ, vòng lặp viết lại, khâu chốt), bản mới chỉ giữ được một phần. Phần công
+cụ cũng yếu hơn: 22 công cụ tìm kiếm viết trong hai vòng đều không dùng bước chuẩn bị (`prepare`) dù đề bài có nói tới quyền đó (0/22). Ở I-89 mỗi phiên agent có phòng thí nghiệm, được đo 12 lần và nhìn lại
+kết quả (53 công cụ); hai trong bốn phiên tìm ra cách dùng quyền này, và bốn bản "viết một lần" thua các bản của phòng thí nghiệm theo thước đo rẻ. Pipeline thống nhất viết mỗi chương trình một lần rồi
+đem đo, chỉ 4 chương trình của mỗi vòng là sửa từ bản dẫn đầu. Giả thuyết để bàn với người dùng, chưa kiểm chứng: mất vòng "thử, xem kết quả, viết lại" bên trong một phiên là lý do chính. Quan sát này về
+cơ chế cụ thể không được đưa vào đề bài của agent.
