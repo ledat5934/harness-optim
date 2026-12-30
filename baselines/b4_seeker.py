@@ -483,6 +483,39 @@ def asker(chat, tag, seen=lambda messages, r: None, client=None):
 
 
 # ---------------------------------------------------------------- a harness that owns a search agent
+class Seats:
+    """An execution setting, it changes no run: at most SEEK_SEATS runs of this process have a copy of a program at a time (a copy may take half a
+    gigabyte), and none is started while less than SEEK_MIN_MB of memory is free, unless it would be the only one. No limit without SEEK_SEATS."""
+
+    def __init__(self, free=None):
+        self.used, self.last, self.cond, self.free = 0, 0.0, threading.Condition(), free or self.available
+
+    @staticmethod
+    def available() -> float:
+        return next(int(x.split()[1]) for x in open("/proc/meminfo") if x.startswith("MemAvailable")) / 1024
+
+    def may(self) -> bool:
+        n = int(os.environ.get("SEEK_SEATS") or 0)
+        if not n or not self.used:
+            return True
+        low = float(os.environ.get("SEEK_MIN_MB", "2500"))
+        return self.used < n and self.free() > low and (self.free() > 2 * low or time.time() - self.last > 5)   # a new copy needs some seconds to grow
+
+    def take(self):
+        with self.cond:
+            while not self.may():
+                self.cond.wait(2)
+            self.used, self.last = self.used + 1, time.time()
+
+    def give(self):
+        with self.cond:
+            self.used -= 1
+            self.cond.notify_all()
+
+
+SEATS = Seats()
+
+
 class SeekEnv:
     """The environment with `search` answered by the harness's own search agent. A call that raises is answered by the original tool."""
 
@@ -502,7 +535,12 @@ class SeekEnv:
         try:
             p = self.proc()
             if self.line is None:
-                self.line = p.run()
+                SEATS.take()
+                try:
+                    self.line = p.run()
+                except BaseException:
+                    SEATS.give()
+                    raise
             self.line.put({"q": q, "question": self.task.instruction})
             r = serve(self.line, p.corpus, self.chat)
             bad = next((h["docid"] for h in r.get("hits") or [] if p.corpus.text(h["docid"]) is None), None)
@@ -534,6 +572,7 @@ class SeekEnv:
         if self.line is not None:
             self.line.close()
             self.line = None
+            SEATS.give()
 
 
 def attach(root, task, env, llm, rec):

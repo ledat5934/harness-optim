@@ -2955,3 +2955,8 @@ Terminal-Bench 2 bỏ các bài train có image không vừa đĩa của máy n�
 đi tiếp từ các lượt đã xong, các lượt đang dở lúc dừng được chạy lại từ đầu. Luật đã đăng ký ở trên giữ nguyên.
 
 **Chạy tiếp 2026-12-30 02:05 UTC theo yêu cầu của người dùng**, từ đúng trạng thái đã lưu, không đổi luật hay mã nào.
+
+**Thay đổi về cách chạy, 2026-12-30 04:17 UTC (không đổi luật, không đổi nội dung lượt chạy nào).** Công cụ tìm kiếm do agent viết chạy trong tiến trình riêng cho
+từng lượt, mỗi tiến trình chiếm 300–570 MB; khi hai bản cùng đo, tới 16 tiến trình chạy song song làm hết bộ nhớ, một số lượt AppWorld và một lần cả tiến trình
+chính của BrowseComp-Plus bị ngắt (lượt dở được chạy lại). Từ nay `SEEK_SEATS=8`, `SEEK_MIN_MB=3000`: lượt mới chờ khi đã có 8 bản hoặc bộ nhớ trống dưới 3 GB
+(`Seats` trong `baselines/b4_seeker.py`, kiểm tra ở `tests/test_seek_seats.py`). Thời gian chờ không tính vào giới hạn thời gian của chương trình.
