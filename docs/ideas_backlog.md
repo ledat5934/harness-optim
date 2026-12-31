@@ -3067,6 +3067,15 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
 
 **Ghi tiếp, 14:43 UTC 31/12, đủ 6 lượt trong H0 (240 lượt mỗi bản):** công cụ hiện tại 36,2%; **s3t3 40,4% (+4,2)**; s2t12 38,3% (+2,1, rơi từ 41,7% của 3 lượt đầu). Theo luật +3 điểm chỉ s3t3 được đặt vào harness hiện tại; đang chạy cạnh harness hiện tại, 40 bài niêm phong × 4 lượt mỗi bên.
 
+**Kết quả vòng 1 trên BrowseComp-Plus, 17:15 UTC 31/12 (ghi trước khi có kết quả test):** harness được thay.
+
+- **Trong harness hiện tại, chạy cạnh nhau, 40 bài niêm phong × 4 lượt mỗi bên (0 lỗi):** công cụ cũ 50,0%; s3t3 **56,9% (+6,9 điểm)**; khoảng 95% theo bài −1,2 đến +15,0; 10 bài tốt hơn, 5 bài kém hơn; p một phía 0,029. Trong H0 cùng hướng: +4,2 (khoảng 95% −5,4 đến +14,2). Số token mỗi lượt gần như nhau.
+- **Mức hơn này có thể cao hơn thực tế:** s3t3 là bản tốt nhất qua nhiều lần chọn trên cùng 40 bài, và luật +3 điểm vẫn thay nhầm một bản ngang bằng 20–26% số lần. Số để báo cáo là số test.
+- **Agent đã đổi gì** (tự viết, bắt đầu từ công cụ đang dùng): chia tài liệu thành các đoạn 2.500 ký tự, chồng nhau 1.000, thay cho 7.500 ký tự, chồng nhau 1.500; mỗi truy vấn xét 300 đoạn đầu thay cho 120. Số kết quả và độ dài trích đoạn trả về giữ nguyên (5 kết quả, 2.000 ký tự). Mã không chứa tên riêng, đáp án hay mã bài.
+- **Chi phí vòng 1:** khoảng 261 triệu token, 635 phút.
+- **Test:** 100 câu × 3 lượt, một lần, bắt đầu 17:15 UTC; không xem tỉ lệ trước khi đủ 300 lượt. Số 56,0 của bản cũ được đo ở ngày khác, không chạy cạnh.
+- **Dự đoán cập nhật của tôi trước khi có kết quả:** test cao hơn 56,0: 70%; từ 59 trở lên: 45%. (Dự đoán đăng ký lúc đầu cho mức sau là 15%.)
+
 ## I-111, Terminal-Bench 2: luật đặt trước (31/12, 15:12 UTC; v30 chưa xong, chưa có lượt nào của phép so này)
 
 - **Ba bản, chạy cạnh nhau trên 19 bài niêm phong của v30:** (1) harness đang dùng (test 44,3%); (2) harness v30 giao ra; (3) harness đang dùng, thêm những phần của v30 lắp được vào nó. Không model nào viết gì ở bước này và không sửa chữ nào bằng tay. Nếu v30 không giao phần nào thì harness đang dùng ở lại.
