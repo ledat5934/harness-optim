@@ -2995,6 +2995,10 @@ H0 43,4%; H0+c1dbp1 55,3% (+11,8 điểm, khoảng tin cậy 95% theo bài −2,
 để riêng. Cả hai là chương trình đi kèm (nhóm kiểm tra, chốt đáp án) do agent luna-low viết: đầu lượt rút yêu cầu của đề thành danh sách điều kiện, sau mỗi kết quả công cụ đối chiếu điều
 kiện nào đã có bằng chứng, trước khi kết thúc thì đòi kiểm tra phần còn thiếu; c1rC1 còn tự chạy thêm một lệnh kiểm tra. Chưa đo test.
 
+**Terminal-Bench 2, vòng 2, đo xong trên 16 bài để tìm (22:57 UTC 31/12; 3 lượt mỗi chương trình; chưa có số của phần niêm phong).** Host của vòng 2 (H0+c1dbp1): ước lượng 27,0%, giải được 20,8%.
+Bốn chương trình đứng đầu: c2rC0 (sửa từ bản dẫn đầu) 32,2% / 29,2%; c2bcr1 (từ lượt chạy) 30,7% / 27,1%; c2bcp0 (từ bài báo) 30,1% / 27,1%; c2rB0 (sửa từ bản dẫn đầu) 29,6% / 25,0%. Hai phần khác loại
+đi tiếp sang phần niêm phong: c2rC0 (chương trình đi kèm) và c2bcr1 (mã lõi). Đây là số đã qua chọn lọc trên 16 bài; quyết định chỉ dựa vào 19 bài niêm phong.
+
 **Kết quả từng phần, BrowseComp-Plus, hết vòng 2 và bước ghép (2026-12-30 21:00 UTC).** Trên phần để riêng, so với harness đang dùng H0+c1bsr0 (35,6%, các lượt đo ở vòng 1 được dùng lại):
 thêm c2bbr0 (chương trình đi kèm để kiểm tra) 38,1% (+2,5, khoảng tin cậy 95% theo câu −0,6 đến 5,6; hơn 5, kém 1); thêm c2bap0 (chốt đáp án) 33,8% (−1,9, −8,1 đến 3,1; hơn 4, kém 4).
 Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận; c2bbr0 chỉ thiếu 1 lượt trong 160, nhưng luật giữ nguyên. Vòng 2 có quá ít trạng thái để làm sửa nhỏ. Bước ghép: hai phần đã nhận
