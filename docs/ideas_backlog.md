@@ -3012,3 +3012,37 @@ cụ cũng yếu hơn: 22 công cụ tìm kiếm viết trong hai vòng đều k
 kết quả (53 công cụ); hai trong bốn phiên tìm ra cách dùng quyền này, và bốn bản "viết một lần" thua các bản của phòng thí nghiệm theo thước đo rẻ. Pipeline thống nhất viết mỗi chương trình một lần rồi
 đem đo, chỉ 4 chương trình của mỗi vòng là sửa từ bản dẫn đầu. Giả thuyết để bàn với người dùng, chưa kiểm chứng: mất vòng "thử, xem kết quả, viết lại" bên trong một phiên là lý do chính. Quan sát này về
 cơ chế cụ thể không được đưa vào đề bài của agent.
+
+---
+
+# I-111: PIPELINE v31, GIỮ PHẦN ĐÃ TÌM ĐƯỢC VÀ TÌM TIẾP TỪ ĐÓ, ĐĂNG KÝ (2026-12-31, trước lượt chạy đầu tiên)
+
+**Yêu cầu của người dùng (31/12):** bản thống nhất phải cho kết quả ít nhất bằng pipeline trước. v30 trên test: BrowseComp-Plus 32,7 (bản trước 56,0), AppWorld 74,5 (83,8), Terminal-Bench 2 đang chạy (43,9; harness đang dùng 44,3).
+
+**Vì sao v30 thấp hơn (chỉ dùng số trên train và validation):**
+1. **Không có bước rút kinh nghiệm.** Trên AppWorld, bỏ phần bài học và quy trình rút từ lượt train làm validation giảm từ 82,2 xuống 73,3. v30 không có bước này.
+2. **Nhánh sửa nhỏ chỉ còn một trong hai cách tìm chỗ sửa** (mốc then chốt), không còn dấu hiệu rút từ lượt chạy và các vòng tiến hoá.
+3. **Không có phòng thí nghiệm.** Công cụ tìm kiếm của bản trước đến từ 4 phiên × 12 lần viết, đo, viết lại; v30 viết một lần rồi đo.
+4. **Mỗi lần chạy bắt đầu lại từ đầu:** phần tốt đã tìm được ở lần chạy trước không được giữ, nên lần sau có thể kém hơn.
+
+**v31 đổi gì** (`pipeline/laps.py`, `scripts/pipeline_laps.py`; không sửa tệp nào của v30 khi Terminal-Bench 2 còn chạy):
+- **Giá phần đã tìm.** Mọi phần do các bước của pipeline tìm ra từ H0, cùng một model, và đã được chọn bằng luật đăng ký riêng trên train/validation, đều được giữ. Harness hiện tại là bản mà bước ghép đã giao. Kết quả test không được dùng để đưa phần nào lên giá.
+- **Vòng tiếp theo bắt đầu từ harness hiện tại.** Pipeline đo xem harness hiện tại mất lượt ở đâu, mở phòng thí nghiệm ở chỗ mất nhiều nhất, và agent bắt đầu từ chính phần đang dùng ở đó, không viết lại từ đầu.
+- **Chỉ thay khi hơn rõ.** Bản mới phải giải thêm ít nhất 3 điểm trên phần niêm phong, trong các lượt chạy cạnh nhau. Không đạt thì harness hiện tại ở lại. Vì vậy kết quả không thể tụt chỉ vì chạy thêm, ngoài sai số của phép chọn.
+
+**Vòng đầu trên BrowseComp-Plus, luật đặt trước:**
+- **Harness hiện tại:** vòng lặp MR (I-69/I-70) + công cụ chỉ mục (I-89) + khâu chốt (I-77), do bước ghép I-82 giao; tất cả tìm từ H0 bằng luna-low.
+- **Chia bài:** giữ nguyên của v30: 40 bài để tìm, 40 bài niêm phong. 10 trong 40 bài niêm phong là bài train mà các bước cũ từng thấy; điều này có lợi cho harness hiện tại, không có lợi cho bản mới.
+- **Chỗ mở:** harness hiện tại chạy 2 lượt trên 40 bài tìm. Nếu số lượt không gặp bằng chứng nhiều hơn số lượt thấy đáp án mà vẫn sai thì mở công cụ tìm kiếm.
+- **Phòng thí nghiệm:** 6 phiên × 12 lần đo, đề bài của I-89, chỉ khác là "công cụ hiện tại" thay cho "công cụ gốc". Đo bằng cách gửi lại câu truy vấn của lượt đã lưu; không gọi model.
+- **Chọn:** 3 chương trình tốt nhất mỗi phiên được đo bằng câu truy vấn trên phần niêm phong; mỗi phiên giữ 1, tối đa 4 bản. Các bản này cùng phần của v30 (c1bsr0, c1bsr3, c2bbr0) chạy trọn trong H0, 3 lượt; 2 bản đầu và công cụ hiện tại thêm 3 lượt. Bản nào hơn ít nhất 3 điểm thì được đặt vào harness hiện tại và chạy cạnh nó 4 lượt. Hơn ít nhất 3 điểm nữa thì thay.
+- **Test:** 100 câu × 3 lượt, một lần, chỉ khi harness thay đổi. Nếu không thay đổi, kết quả 56,0 giữ nguyên.
+- **AppWorld:** harness hiện tại là bản 83,8 (vòng tiến hoá + bài học và quy trình + hai sửa đổi nhỏ). v30 không tìm được gì mới. Vòng tiếp theo chờ hạn mức.
+- **Terminal-Bench 2:** chờ v30 chạy xong, rồi so phần của v30 với harness đang dùng trên phần niêm phong theo cùng luật.
+
+**Dự đoán của tôi:** phòng tìm ra công cụ hơn ít nhất 3 điểm trong H0: 45%; thay được harness hiện tại: 25%; test hơn 56,0 ít nhất 3 điểm: 15%.
+
+**Phải nói khi báo cáo:**
+- v31 được thiết kế sau khi thấy kết quả test của v30 thấp hơn bản trước. Khi harness không đổi, số của v31 chính là số của bản trước, không phải một phép đo mới.
+- Đây không phải lần chạy lại từ đầu. Muốn biết pipeline có lặp lại được mức 56,0 từ H0 hay không thì cần một lần chạy riêng, khoảng 0,5–1 tỉ token cho mỗi benchmark; làm khi có hạn mức và nếu người dùng muốn.
+- Baseline chưa có quyền viết công cụ tìm kiếm.
