@@ -3067,7 +3067,7 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
 
 **Ghi tiếp, 14:43 UTC 31/12, đủ 6 lượt trong H0 (240 lượt mỗi bản):** công cụ hiện tại 36,2%; **s3t3 40,4% (+4,2)**; s2t12 38,3% (+2,1, rơi từ 41,7% của 3 lượt đầu). Theo luật +3 điểm chỉ s3t3 được đặt vào harness hiện tại; đang chạy cạnh harness hiện tại, 40 bài niêm phong × 4 lượt mỗi bên.
 
-## I-111, Terminal-Bench 2: luật đặt trước (31/12, 15:30 UTC; v30 chưa xong, chưa có lượt nào của phép so này)
+## I-111, Terminal-Bench 2: luật đặt trước (31/12, 15:12 UTC; v30 chưa xong, chưa có lượt nào của phép so này)
 
 - **Ba bản, chạy cạnh nhau trên 19 bài niêm phong của v30:** (1) harness đang dùng (test 44,3%); (2) harness v30 giao ra; (3) harness đang dùng, thêm những phần của v30 lắp được vào nó. Không model nào viết gì ở bước này và không sửa chữ nào bằng tay. Nếu v30 không giao phần nào thì harness đang dùng ở lại.
 - **8 lượt mỗi bài thay vì 4.** Đây là chỗ khác với luật chung, đổi trước khi chạy, vì ở đây chỉ có 19 bài chứ không phải 40. Mô phỏng với hai bản mới cùng mức hơn thật: 4 lượt thì hai bản kém 5 điểm vẫn được thay 8–15% số lần, 8 lượt còn 2–6%; hai bản ngang bằng được thay 31–38%; hai bản hơn 5 điểm được thay 82–86%.
