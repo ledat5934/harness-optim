@@ -3076,6 +3076,25 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
 - **Test:** 100 câu × 3 lượt, một lần, bắt đầu 17:15 UTC; không xem tỉ lệ trước khi đủ 300 lượt. Số 56,0 của bản cũ được đo ở ngày khác, không chạy cạnh.
 - **Dự đoán cập nhật của tôi trước khi có kết quả:** test cao hơn 56,0: 70%; từ 59 trở lên: 45%. (Dự đoán đăng ký lúc đầu cho mức sau là 15%.)
 
+## I-111, vòng 2: BẢN NHÁP (31/12, trước khi có kết quả test của vòng 1; chưa đăng ký, chưa có mã, chưa chạy)
+
+**Vòng 1 cho thấy gì về chính pipeline (chỉ số trên train và validation):**
+- Phòng thí nghiệm chững từ khoảng lần thứ năm của mỗi phiên. Các bản tốt đều cùng một kiểu chương trình với công cụ đang dùng, khác tham số; khoảng một phần ba số lần thử rơi về mức của công cụ không có chỉ mục.
+- Bản đứng đầu khi phát lại câu truy vấn (s6t9) không thêm gì khi chạy trọn; bản thắng đứng thứ ba khi phát lại.
+- 40 bài niêm phong đã bị nhìn nhiều lần trong cùng một vòng (4 bản mới, 3 phần của v30, rồi vòng cuối).
+
+**Gemini vòng 82** (chỉ gửi số trên train và validation). Nhận, nhận một phần, không nhận:
+1. **Nhận: luật chọn chỗ mở phải tính cả việc chỗ đó đã được tìm tới đâu.** Điểm ưu tiên của một chỗ = phần lượt mất ở chỗ đó × độ mới. Độ mới là 1 nếu phần nằm trước nó vừa đổi; nếu không thì bằng mức phòng trước còn tăng ở nửa sau so với nửa đầu. Theo luật này vòng 2 mở vòng lặp (công cụ nằm dưới nó vừa đổi), không mở lại công cụ tìm kiếm.
+2. **Nhận: giữ nguyên cách chia 40/40.** Đổi hai nửa thì mọi bài đều đã có agent nhìn thấy. Đổi lại, các bản mới chỉ được so với nhau trên 40 bài tìm; mỗi vòng chỉ một bản được chạy trên bài niêm phong; dừng sau tối đa 3 vòng.
+3. **Nhận một phần: đo bằng lượt chạy trọn ngay trong phòng**, vì phép phát lại không xếp hạng đúng và không đo được chương trình có gọi model. Phần đang dùng được đưa cho agent dưới dạng một hàm gọi được, để bản mới không phải viết lại từ đầu.
+4. **Không nhận: buộc một số phiên phải viết loại chương trình có gọi model.** Đó là gợi ý cơ chế; giao diện chỉ được nói agent có quyền gọi model.
+5. **Không nhận: nâng ngưỡng thay lên 1,3 lần sai số.** Với 40 bài, ngưỡng đó bỏ lỡ phần lớn mức tăng thật 5 điểm. Giữ +3 điểm và báo cáo tỉ lệ thay nhầm.
+6. **AppWorld: dừng.** Harness hiện tại chỉ còn 8/50 bài train và 6/30 bài validation từng có lượt không thành công, ba phòng thí nghiệm trước không tìm thêm được gì. Cho agent tự ra thêm bài luyện thì không công bằng với baseline, và cùng model nhỏ khó viết được bài khó hơn kèm phép chấm đúng. Kết quả AppWorld giữ nguyên bản 83,8 theo luật "giữ phần đã tìm được"; đây là số của bản cũ, không phải phép đo mới.
+
+**Dự đoán của Gemini cho vòng 2 (mở vòng lặp): thêm từ 3 điểm trở lên, 25–35%.** Tôi đoán 25%.
+
+**Hạn mức:** mỗi lần thử vòng lặp cần khoảng 40 lượt chạy trọn (khoảng 18 triệu token), 28 lần thử khoảng 0,5 tỉ token. Chỉ chạy được sau ngày 6/1.
+
 ## I-111, Terminal-Bench 2: luật đặt trước (31/12, 15:12 UTC; v30 chưa xong, chưa có lượt nào của phép so này)
 
 - **Ba bản, chạy cạnh nhau trên 19 bài niêm phong của v30:** (1) harness đang dùng (test 44,3%); (2) harness v30 giao ra; (3) harness đang dùng, thêm những phần của v30 lắp được vào nó. Không model nào viết gì ở bước này và không sửa chữ nào bằng tay. Nếu v30 không giao phần nào thì harness đang dùng ở lại.
