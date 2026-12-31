@@ -3057,3 +3057,10 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
   3. Kiểm tra phép phát lại có xếp hạng đúng như lượt chạy trọn hay không. Vòng 1 cho số này miễn phí: so thứ hạng phát lại với thứ hạng chạy trọn trong H0 của các bản vào vòng cuối.
   4. Không dùng mãi 40 bài niêm phong: càng nhiều vòng nhìn vào cùng một phần, khả năng chọn nhầm càng tăng. Cần giới hạn số lần nhìn hoặc đổi phần niêm phong giữa các vòng.
   5. AppWorld: không có phép đo rẻ, nên bỏ lượt chạy vào các bài còn mở và một ít bài canh, để dành trước lượt chạy cho phần niêm phong.
+
+**Ghi tiếp, 14:30 UTC 31/12 (vẫn đang chạy; chưa đo test):**
+
+- **Phòng công cụ xong:** 72 lần đo, khoảng 39 triệu token. Trên câu truy vấn của phần niêm phong (gặp bằng chứng / gặp đáp án): công cụ hiện tại 50,0 / 28,3; bốn bản vào vòng cuối là s6t9 60,8 / 30,8, s4t2 55,8 / 32,5, s3t3 55,0 / 30,8, s2t12 53,3 / 30,8.
+- **Lượt chạy trọn trong H0, 40 bài niêm phong × 3 lượt đầu (120 lượt mỗi bản, 0 lỗi):** công cụ hiện tại 34,2%; s2t12 41,7%; s3t3 40,8%; s4t2 38,3%; s6t9 34,2%; phần của v30: c1bsr0 35,0%, c2bbr0 35,0%, c1bsr3 31,7%. Hai bản đi tiếp: s2t12 và s3t3.
+- Đây là số đã qua chọn lọc (2 bản cao nhất trong 7), nên mức hơn 7 điểm nhiều khả năng cao hơn thực tế. 3 lượt nữa của s2t12, s3t3 và công cụ hiện tại đang chạy; quyết định theo cả 6 lượt như đã đăng ký.
+- **Phát lại và chạy trọn không xếp hạng giống nhau:** s6t9 gặp bằng chứng nhiều nhất khi phát lại (+10,8 điểm) nhưng chạy trọn bằng công cụ hiện tại; s2t12 thấp nhất trong bốn bản khi phát lại mà cao nhất khi chạy trọn. Chỉ có 4 bản nên chưa kết luận được, nhưng đủ để vòng sau không loại bản nào chỉ dựa vào thứ hạng phát lại sát nhau.
