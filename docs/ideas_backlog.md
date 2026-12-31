@@ -3064,3 +3064,5 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
 - **Lượt chạy trọn trong H0, 40 bài niêm phong × 3 lượt đầu (120 lượt mỗi bản, 0 lỗi):** công cụ hiện tại 34,2%; s2t12 41,7%; s3t3 40,8%; s4t2 38,3%; s6t9 34,2%; phần của v30: c1bsr0 35,0%, c2bbr0 35,0%, c1bsr3 31,7%. Hai bản đi tiếp: s2t12 và s3t3.
 - Đây là số đã qua chọn lọc (2 bản cao nhất trong 7), nên mức hơn 7 điểm nhiều khả năng cao hơn thực tế. 3 lượt nữa của s2t12, s3t3 và công cụ hiện tại đang chạy; quyết định theo cả 6 lượt như đã đăng ký.
 - **Phát lại và chạy trọn không xếp hạng giống nhau:** s6t9 gặp bằng chứng nhiều nhất khi phát lại (+10,8 điểm) nhưng chạy trọn bằng công cụ hiện tại; s2t12 thấp nhất trong bốn bản khi phát lại mà cao nhất khi chạy trọn. Chỉ có 4 bản nên chưa kết luận được, nhưng đủ để vòng sau không loại bản nào chỉ dựa vào thứ hạng phát lại sát nhau.
+
+**Ghi tiếp, 14:43 UTC 31/12, đủ 6 lượt trong H0 (240 lượt mỗi bản):** công cụ hiện tại 36,2%; **s3t3 40,4% (+4,2)**; s2t12 38,3% (+2,1, rơi từ 41,7% của 3 lượt đầu). Theo luật +3 điểm chỉ s3t3 được đặt vào harness hiện tại; đang chạy cạnh harness hiện tại, 40 bài niêm phong × 4 lượt mỗi bên.
