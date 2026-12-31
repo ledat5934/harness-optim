@@ -3076,6 +3076,20 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
 - **Test:** 100 câu × 3 lượt, một lần, bắt đầu 17:15 UTC; không xem tỉ lệ trước khi đủ 300 lượt. Số 56,0 của bản cũ được đo ở ngày khác, không chạy cạnh.
 - **Dự đoán cập nhật của tôi trước khi có kết quả:** test cao hơn 56,0: 70%; từ 59 trở lên: 45%. (Dự đoán đăng ký lúc đầu cho mức sau là 15%.)
 
+**Kết quả test vòng 1 trên BrowseComp-Plus, 21:04 UTC 31/12 (đủ 300 lượt, 0 lỗi, phân tích một lần):** harness mới **68,7%** (ba lượt 70 / 69 / 67).
+
+| So sánh trên cùng 100 câu test | Chênh lệch (95% theo câu) | Câu tốt lên / kém đi | p một phía |
+|---|---|---|---|
+| Harness mới (68,7) so với H0 (23,7) | **+45,0 (+36,7 đến +53,3)** | 63 / 2 | < 0,0001 |
+| Harness mới (68,7) so với bản cũ của chính pipeline (56,0, đo 26/12) | **+12,7 (+5,7 đến +20,0)** | 30 / 11 | 0,0006 |
+
+- **Chỉ công cụ tìm kiếm khác nhau:** vòng lặp, khâu chốt và cấu hình giống hệt bản 56,0 (đối chiếu từng tệp). Mỗi lượt trung bình 13,6 bước và 378 nghìn token; bản cũ 15,7 bước và 433 nghìn.
+- **Không phải do model chấm dễ tay:** so chuỗi chữ, không qua model, đáp án đúng nằm trong câu trả lời ở 58,7% lượt của bản mới và 48,3% của bản cũ (+10,4). Dạng câu trả lời và độ dài của hai bên như nhau.
+- **Cao hơn dự đoán của tôi và cao hơn mức trên phần niêm phong (+6,9).** Khoảng tin cậy của hai phép đo chồng lên nhau, nên mức tăng thật có thể nằm giữa 7 và 13 điểm. Không dùng riêng con số 12,7 như mức tăng đã chắc chắn.
+- **Còn thiếu:** hai bản được đo cách nhau 5 ngày. Mã của `llm.py` và `baselines/common.py` có đổi giữa hai lần đo (mã phiên cho bộ nhớ đệm, thời gian chạy cho loại phần mới), và nhà cung cấp có thể đã đổi gì đó. **Đăng ký phép đo lại:** H0, bản cũ và bản mới chạy cạnh nhau, cùng 100 câu × 3 lượt, sau khi hạn mức tuần mở lại ngày 6/1. Báo cáo cả hai lần đo; harness không đổi theo kết quả. Dự đoán: bản mới hơn bản cũ ít nhất 3 điểm: 85%; điểm giữa +9.
+- **Phần do pipeline tự làm:** vòng lặp, công cụ, khâu chốt và cách ghép đều do agent luna-low và luật đếm số bài giải được, từ H0. **Phần không phải:** việc mở quyền viết công cụ, chỉ mục và khâu chốt là do người; v31 được thiết kế sau khi đã thấy kết quả test của v30; B1–B3 chưa có quyền viết công cụ.
+- Kết quả này không quay lại bước nào. Bản nháp vòng 2 bên dưới được viết trước khi có nó và giữ nguyên.
+
 ## I-111, vòng 2: BẢN NHÁP (31/12, trước khi có kết quả test của vòng 1; chưa đăng ký, chưa có mã, chưa chạy)
 
 **Vòng 1 cho thấy gì về chính pipeline (chỉ số trên train và validation):**
