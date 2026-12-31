@@ -3046,3 +3046,14 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
 - v31 được thiết kế sau khi thấy kết quả test của v30 thấp hơn bản trước. Khi harness không đổi, số của v31 chính là số của bản trước, không phải một phép đo mới.
 - Đây không phải lần chạy lại từ đầu. Muốn biết pipeline có lặp lại được mức 56,0 từ H0 hay không thì cần một lần chạy riêng, khoảng 0,5–1 tỉ token cho mỗi benchmark; làm khi có hạn mức và nếu người dùng muốn.
 - Baseline chưa có quyền viết công cụ tìm kiếm.
+
+## I-111, ghi chép giữa vòng 1 (31/12, 10:00 UTC; luật đã đăng ký không đổi)
+
+- **BrowseComp-Plus, phòng công cụ:** 41/72 lần đo. Công cụ hiện tại gặp bằng chứng 62,5% số lượt, gặp đáp án 33,1%; bản tốt nhất đến lúc này 68,8% / 36,9%. Các lần đo sau phần lớn chỉ đổi tham số của cùng một chương trình và không hơn nữa.
+- **Sai số của luật thay (mô phỏng, 40 bài × 4 lượt cạnh nhau, ngưỡng +3 điểm):** bản mới thật ra ngang bằng vẫn được thay 20–26%; bản kém 5 điểm được thay 1–3%; bản hơn 5 điểm bị bỏ lỡ 26–30%. Nghĩa là luật này chặn tốt việc tụt điểm, nhưng "đã thay" không có nghĩa là "đã chứng minh tốt hơn". Khi báo cáo phải nói vậy.
+- **Gemini vòng 81** (chỉ gửi số trên train và validation). Các ý đáng giữ cho vòng SAU, không áp vào vòng đang chạy:
+  1. Dừng sớm phiên đã chững và chuyển số lần đo còn lại cho phiên mới; lần thử chỉ đổi tham số không tính là chương trình mới.
+  2. Dành một phần lượt chạy cho loại chương trình không đo được bằng cách phát lại (có gọi model, có trạng thái).
+  3. Kiểm tra phép phát lại có xếp hạng đúng như lượt chạy trọn hay không. Vòng 1 cho số này miễn phí: so thứ hạng phát lại với thứ hạng chạy trọn trong H0 của các bản vào vòng cuối.
+  4. Không dùng mãi 40 bài niêm phong: càng nhiều vòng nhìn vào cùng một phần, khả năng chọn nhầm càng tăng. Cần giới hạn số lần nhìn hoặc đổi phần niêm phong giữa các vòng.
+  5. AppWorld: không có phép đo rẻ, nên bỏ lượt chạy vào các bài còn mở và một ít bài canh, để dành trước lượt chạy cho phần niêm phong.
