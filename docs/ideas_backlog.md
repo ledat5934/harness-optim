@@ -3066,3 +3066,14 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
 - **Phát lại và chạy trọn không xếp hạng giống nhau:** s6t9 gặp bằng chứng nhiều nhất khi phát lại (+10,8 điểm) nhưng chạy trọn bằng công cụ hiện tại; s2t12 thấp nhất trong bốn bản khi phát lại mà cao nhất khi chạy trọn. Chỉ có 4 bản nên chưa kết luận được, nhưng đủ để vòng sau không loại bản nào chỉ dựa vào thứ hạng phát lại sát nhau.
 
 **Ghi tiếp, 14:43 UTC 31/12, đủ 6 lượt trong H0 (240 lượt mỗi bản):** công cụ hiện tại 36,2%; **s3t3 40,4% (+4,2)**; s2t12 38,3% (+2,1, rơi từ 41,7% của 3 lượt đầu). Theo luật +3 điểm chỉ s3t3 được đặt vào harness hiện tại; đang chạy cạnh harness hiện tại, 40 bài niêm phong × 4 lượt mỗi bên.
+
+## I-111, Terminal-Bench 2: luật đặt trước (31/12, 15:30 UTC; v30 chưa xong, chưa có lượt nào của phép so này)
+
+- **Ba bản, chạy cạnh nhau trên 19 bài niêm phong của v30:** (1) harness đang dùng (test 44,3%); (2) harness v30 giao ra; (3) harness đang dùng, thêm những phần của v30 lắp được vào nó. Không model nào viết gì ở bước này và không sửa chữ nào bằng tay. Nếu v30 không giao phần nào thì harness đang dùng ở lại.
+- **8 lượt mỗi bài thay vì 4.** Đây là chỗ khác với luật chung, đổi trước khi chạy, vì ở đây chỉ có 19 bài chứ không phải 40. Mô phỏng với hai bản mới cùng mức hơn thật: 4 lượt thì hai bản kém 5 điểm vẫn được thay 8–15% số lần, 8 lượt còn 2–6%; hai bản ngang bằng được thay 31–38%; hai bản hơn 5 điểm được thay 82–86%.
+- **Thay khi hơn ít nhất 3 điểm;** nếu thay thì đo test 8 lượt × 33 task, một lần. Nếu không, số 44,3% của harness đang dùng giữ nguyên.
+- **Thiên lệch đã biết:** harness đang dùng từng được chọn trên các bài train và validation, có cả các bài niêm phong này, nên phép so có lợi cho nó.
+- Chạy sau khi v30 đo test xong trên Terminal-Bench 2; kết quả test của v30 không ảnh hưởng tới luật nào ở đây.
+- Mã: `pipeline/laps_tb2.py`, `scripts/pipeline_laps_tb2.py`.
+
+**Dự đoán của tôi:** thay được harness đang dùng 40%; nếu thay, test hơn 44,3 ít nhất 3 điểm 25%.
