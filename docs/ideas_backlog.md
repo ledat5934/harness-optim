@@ -3008,6 +3008,26 @@ cạnh nhau hoàn toàn; 61,8% là số cao nhất trong năm bản nên có ph�
 Ghi chú vận hành (06:30–09:20 UTC 1/1): một bài nặng làm đầy ổ đĩa và bộ nhớ (một container tới khoảng 3 GB đĩa và 7 GB bộ nhớ); 24 lượt của bài này bị ngắt giữa chừng và chạy lại, không tính là chưa giải được.
 Từ 09:19 UTC số container tự đổi: 6, và 2 khi bài đó đang chạy. Cài đặt chung của các lượt chạy không đổi.
 
+**Bước ghép, Terminal-Bench 2 (13:57 UTC 1/1/2027).** Đo thêm hai tổ hợp của các phần đã nhận, mỗi bản 76 lượt trên phần để riêng. Bảng chọn (chưa phải test):
+
+| Phiên bản | Giải được | So với H0 (khoảng tin cậy 95% theo bài) | Hơn / kém H0 (số bài) |
+|---|---|---|---|
+| **H0+c1dbp1+c2bcr1** (được chọn) | **61,8%** | +18,4 (5,3 đến 34,2) | 7 / 1 |
+| H0+c1rC1+c2bcr1 | 59,2% | +15,8 (5,3 đến 28,9) | 6 / 0 |
+| H0+c1dbp1 | 55,3% | +11,8 (−2,6 đến 27,6) | 5 / 2 |
+| H0+c1rC1 | 52,6% | +9,2 (−5,3 đến 25,0) | 5 / 2 |
+| H0+c2bcr1 | 44,7% | +1,3 (−6,6 đến 10,5) | 3 / 2 |
+| H0 | 43,4% | | |
+
+Phần ngữ cảnh c2bcr1 đứng một mình gần như không giúp gì (+1,3), nhưng đi cùng một chương trình đi kèm thì tăng thêm 6,6 điểm ở cả hai cặp. Khoảng cách 2,6 điểm giữa hai bản đầu bảng (−3,9 đến 11,8)
+không nói được bản nào hơn. Bản thắng là số cao nhất trong bảy bản nên số này có phần may mắn; bước tỉa đo lại bằng lượt mới: 6 phiên bản (bản thắng, bỏ c1dbp1, bỏ c2bcr1, và bỏ từng thời điểm đầu lượt /
+sau mỗi kết quả / cuối lượt của c1dbp1) × 19 bài × 4 lượt = 456 lượt. Sau đó mới đo test.
+
+**Lỗi đo đã sửa (14:00 UTC 1/1/2027, trước khi có số test nào).** Khi container mất đúng lúc đang chấm (máy hết chỗ), bộ chấm báo "the container was gone before the grading ended" để lượt đó được chạy lại, nhưng
+danh sách lỗi phải chạy lại (`LOST` trong `scripts/i83_run.py`) thiếu câu này, nên lượt bị tính là chưa giải được. Trong v30 có 3 lượt như vậy: H0+c1rC1 và H0+c2bcr1 mỗi bản một lượt trên phần để riêng (bỏ lượt đó
+thì là 53,3% và 45,3%), c2btp0 một lượt trên phần để tìm (10/48). Dù cả ba đều giải được thì các quyết định vẫn như cũ, nên giữ nguyên bảng. Tiến trình được khởi động lại lúc bước tỉa mới có 10 lượt; các lượt đó không có
+lỗi này và được giữ. Từ đây bước tỉa, test v30 và v31 đều chạy lại loại lượt này. I-108 có 7 dòng như vậy ở phần tìm, 0 ở test.
+
 **Kết quả từng phần, BrowseComp-Plus, hết vòng 2 và bước ghép (2026-12-30 21:00 UTC).** Trên phần để riêng, so với harness đang dùng H0+c1bsr0 (35,6%, các lượt đo ở vòng 1 được dùng lại):
 thêm c2bbr0 (chương trình đi kèm để kiểm tra) 38,1% (+2,5, khoảng tin cậy 95% theo câu −0,6 đến 5,6; hơn 5, kém 1); thêm c2bap0 (chốt đáp án) 33,8% (−1,9, −8,1 đến 3,1; hơn 4, kém 4).
 Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận; c2bbr0 chỉ thiếu 1 lượt trong 160, nhưng luật giữ nguyên. Vòng 2 có quá ít trạng thái để làm sửa nhỏ. Bước ghép: hai phần đã nhận

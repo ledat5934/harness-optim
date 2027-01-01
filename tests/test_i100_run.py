@@ -22,7 +22,8 @@ def row(t, ok, k=0, cand="a", error=None):
 
 def test_spoiled_runs_are_made_again_and_the_first_good_one_counts(R):
     rows = [row("t", False, error="LLMError: 503"), row("u", False, error="RuntimeError: No such container: x"), row("t", True), row("t", False), row("v", False, error="CallCap: more"),
-            row("w", False, error="ChunkedEncodingError: Connection broken"), row("w", True)]
+            row("w", False, error="ChunkedEncodingError: Connection broken"), row("w", True),
+            row("x", False, error="RuntimeError: the container was gone before the grading ended")]   # every error the grading raises for this machine's sake
     got = {(r["task_id"], r["success"]) for r in R.clean(rows)}
     assert got == {("t", True), ("v", False), ("w", True)}  # a harness that fails by itself has failed
 

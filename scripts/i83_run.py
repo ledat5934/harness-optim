@@ -221,7 +221,7 @@ class Forks:
         return any(e.get("by") == "closing_part" for e in json.loads(Path(r["trajectory_path"]).read_text(encoding="utf-8"))["events"])
 
 
-LOST = re.compile("the disk was full while the run was graded|No such container|RWLayer|docker run failed|docker pull failed|no space left", re.I)
+LOST = re.compile("the disk was full while the run was graded|the container was gone before the grading ended|No such container|RWLayer|docker run failed|docker pull failed|no space left", re.I)
 
 
 TOO_BIG = "(this machine cannot hold this run with a part: counted as unchanged)"
