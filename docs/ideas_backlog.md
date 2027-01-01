@@ -2999,6 +2999,15 @@ kiện nào đã có bằng chứng, trước khi kết thúc thì đòi kiểm 
 Bốn chương trình đứng đầu: c2rC0 (sửa từ bản dẫn đầu) 32,2% / 29,2%; c2bcr1 (từ lượt chạy) 30,7% / 27,1%; c2bcp0 (từ bài báo) 30,1% / 27,1%; c2rB0 (sửa từ bản dẫn đầu) 29,6% / 25,0%. Hai phần khác loại
 đi tiếp sang phần niêm phong: c2rC0 (chương trình đi kèm) và c2bcr1 (mã lõi). Đây là số đã qua chọn lọc trên 16 bài; quyết định chỉ dựa vào 19 bài niêm phong.
 
+**Kết quả từng phần, Terminal-Bench 2, hết vòng 2 (09:20 UTC 1/1/2027).** Trên phần để riêng (19 bài, 4 lượt mỗi phiên bản, 76 lượt), so với harness đang dùng H0+c1dbp1 (55,3%):
+H0+c1dbp1+c2bcr1 **61,8%** (+6,6 điểm, khoảng tin cậy 95% theo bài −3,9 đến 18,4; hơn ở 4 bài, kém ở 1); H0+c2rC0 56,6% (+1,3 điểm, không đạt ngưỡng 3 điểm). So với H0 (43,4%), bản
+61,8% hơn 18,4 điểm (5,3 đến 34,2; hơn ở 7 bài, kém ở 1). c2bcr1 được nhận theo luật đã đăng ký. Đây là phần ngữ cảnh do agent luna-low viết: trước mỗi bước, mã tách đề bài thành danh sách yêu cầu,
+tìm trong kết quả công cụ gần đây dòng nào là bằng chứng cho từng yêu cầu, rồi nhắc yêu cầu đầu tiên chưa có bằng chứng. Các lượt của H0 và H0+c1dbp1 đo ở vòng 1, của hai bản mới đo ở vòng 2, nên không chạy
+cạnh nhau hoàn toàn; 61,8% là số cao nhất trong năm bản nên có phần may mắn. Chưa đo test. Đang ghép (đo thêm H0+c2bcr1), sau đó tỉa bằng lượt mới, rồi test 8 lượt × 33 bài.
+
+Ghi chú vận hành (06:30–09:20 UTC 1/1): một bài nặng làm đầy ổ đĩa và bộ nhớ (một container tới khoảng 3 GB đĩa và 7 GB bộ nhớ); 24 lượt của bài này bị ngắt giữa chừng và chạy lại, không tính là chưa giải được.
+Từ 09:19 UTC số container tự đổi: 6, và 2 khi bài đó đang chạy. Cài đặt chung của các lượt chạy không đổi.
+
 **Kết quả từng phần, BrowseComp-Plus, hết vòng 2 và bước ghép (2026-12-30 21:00 UTC).** Trên phần để riêng, so với harness đang dùng H0+c1bsr0 (35,6%, các lượt đo ở vòng 1 được dùng lại):
 thêm c2bbr0 (chương trình đi kèm để kiểm tra) 38,1% (+2,5, khoảng tin cậy 95% theo câu −0,6 đến 5,6; hơn 5, kém 1); thêm c2bap0 (chốt đáp án) 33,8% (−1,9, −8,1 đến 3,1; hơn 4, kém 4).
 Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận; c2bbr0 chỉ thiếu 1 lượt trong 160, nhưng luật giữ nguyên. Vòng 2 có quá ít trạng thái để làm sửa nhỏ. Bước ghép: hai phần đã nhận
