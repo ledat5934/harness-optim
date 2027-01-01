@@ -34,6 +34,8 @@ def main(bench):
 
 if __name__ == "__main__":
     t0 = time.time()
+    (ROOT / "results/v31" / sys.argv[2] / "again").mkdir(parents=True, exist_ok=True)
+    sys.stdout = open(ROOT / "results/v31" / sys.argv[2] / "again" / "runs.log", "a", buffering=1)   # per-run lines: not read before the end
     main(sys.argv[2])
     from pipeline.tasks import say
     say(f"  {(time.time() - t0) / 60:.0f} min")
