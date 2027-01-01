@@ -3092,6 +3092,23 @@ cơ chế cụ thể không được đưa vào đề bài của agent.
 - **Cao hơn dự đoán của tôi và cao hơn mức trên phần niêm phong (+6,9).** Khoảng tin cậy của hai phép đo chồng lên nhau, nên mức tăng thật có thể nằm giữa 7 và 13 điểm. Không dùng riêng con số 12,7 như mức tăng đã chắc chắn.
 - **Còn thiếu:** hai bản được đo cách nhau 5 ngày. Mã của `llm.py` và `baselines/common.py` có đổi giữa hai lần đo (mã phiên cho bộ nhớ đệm, thời gian chạy cho loại phần mới), và nhà cung cấp có thể đã đổi gì đó. **Đăng ký phép đo lại:** H0, bản cũ và bản mới chạy cạnh nhau, cùng 100 câu × 3 lượt, sau khi hạn mức tuần mở lại ngày 6/1. Báo cáo cả hai lần đo; harness không đổi theo kết quả. Dự đoán: bản mới hơn bản cũ ít nhất 3 điểm: 85%; điểm giữa +9.
 - **Phép đo lại bắt đầu 01:4x UTC 1/1/2027** (`scripts/i111_again.py`), không chờ tới 6/1 vì hạn mức tuần của cả 5 tài khoản được mở lại sớm. Ba bản H0 / bản cũ / bản mới, 100 câu × 3 lượt, cùng giờ, cùng một khóa cấu hình, đổi thứ tự bản chạy trước sau mỗi lượt. Tỉ lệ chỉ được đọc một lần khi đủ 900 lượt; báo cáo cạnh số đo lần đầu, không thay số nào.
+
+**Kết quả phép đo lại, 03:28 UTC 1/1/2027 (đủ 900 lượt, 0 lỗi, một bộ cấu hình, đọc một lần):** số đo lần đầu được xác nhận.
+
+| Harness | Lần đầu | Đo lại cạnh nhau, 3 lượt × 100 câu | Từng lượt |
+|---|---|---|---|
+| H0 | 23,7 | 21,0 | 21 / 19 / 23 |
+| Bản cũ của pipeline | 56,0 (26/12) | 57,0 | 57 / 59 / 55 |
+| **Bản mới (v31)** | **68,7** (31/12) | **68,7** | 68 / 72 / 66 |
+
+- **Bản mới so với bản cũ, cùng giờ:** +11,7 điểm (95% theo câu +4,3 đến +18,7); 33 câu tốt lên, 10 câu kém đi; p một phía 0,0015. **So với H0:** +47,7 (+40,0 đến +55,3); 68 câu tốt lên, 0 câu kém đi.
+- **Dự đoán đã đăng ký** (bản mới hơn ít nhất 3 điểm: 85%; điểm giữa +9): đúng. Chênh lệch ngày đo và phần mã đổi giữa hai lần không giải thích được mức tăng.
+- **So chuỗi chữ, không qua model chấm:** đáp án đúng nằm trong câu trả lời ở 59,3% lượt của bản mới, 49,3% của bản cũ (+10,0), 15,3% của H0.
+- **Số bước / token mỗi lượt:** H0 5,8 / 26 nghìn; bản cũ 16,0 / 482 nghìn; bản mới 14,0 / 403 nghìn.
+- **Cách báo cáo:** nêu cả hai lần đo. Mức hơn bản cũ nói là khoảng 12 điểm, khoảng tin cậy 4 đến 19. Cùng 100 câu test ở cả hai lần, nên phép đo lại bỏ được nhiễu do model và do ngày đo, không bỏ được nhiễu do chọn câu.
+- Harness không đổi theo kết quả này và không có gì quay lại agent.
+
+**Ghi vận hành, 03:45 UTC 1/1:** từ 01:26 đến 03:25 UTC Terminal-Bench 2 gần như đứng yên vì đĩa chỉ còn khoảng 2,5 GB, chỉ mở được một container, và bộ canh đĩa đã dừng chính container đó (lượt ấy được ghi là lỗi máy và chạy lại, không tính là trượt). Dữ liệu thô của các thí nghiệm đã xong được nén bằng `scripts/pack_runs.py` (gói, đọc lại, so mã băm từng tệp rồi mới bỏ bản gốc; `restore` đưa về chỗ cũ); các tệp mà v30, v31, I-83, I-108 và I-109 còn đọc được giữ nguyên. Cài đặt của các lượt chạy không đổi, chỉ số container chạy cùng lúc đổi theo đĩa.
 - **Phần do pipeline tự làm:** vòng lặp, công cụ, khâu chốt và cách ghép đều do agent luna-low và luật đếm số bài giải được, từ H0. **Phần không phải:** việc mở quyền viết công cụ, chỉ mục và khâu chốt là do người; v31 được thiết kế sau khi đã thấy kết quả test của v30; B1–B3 chưa có quyền viết công cụ.
 - Kết quả này không quay lại bước nào. Bản nháp vòng 2 bên dưới được viết trước khi có nó và giữ nguyên.
 
