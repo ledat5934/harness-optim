@@ -3051,6 +3051,20 @@ Bản thắng đo lại bằng lượt mới được 60,5%, gần như lần ch
 kết quả" của chương trình đi kèm. Hai thời điểm đầu lượt và cuối lượt là phần đem lại mức tăng. Phần ngữ cảnh c2bcr1 ở lần này hầu như không thêm gì (1,3 điểm, không phân biệt được với 0), nhưng chưa chạm luật bỏ nên
 còn giữ. Vòng 2 đang chạy: bản mới và bốn bản bớt tiếp một thứ, 380 lượt.
 
+**Bước tỉa, vòng 2 xong, pipeline giao ra harness cuối (09:51 UTC 2/1/2027).** 380 lượt mới trên phần để riêng (không phải test). c1dbp1′ là chương trình đi kèm đã bỏ thời điểm "sau mỗi kết quả".
+
+| phiên bản | giải được | so với bản đang giữ | bài hơn / kém |
+|---|---|---|---|
+| **H0+c1dbp1′+c2bcr1 (bản đang giữ, đo lại)** | 59,2 | | |
+| bỏ c1dbp1′ ở cuối lượt | 56,6 | −2,6 (−10,5 đến 5,3) | 1 / 3 |
+| bỏ hẳn c1dbp1′ | 53,9 | −5,3 (−17,1 đến 5,3) | 3 / 6 |
+| bỏ c2bcr1 (phần ngữ cảnh) | 51,3 | −7,9 (−15,8 đến −1,3) | 1 / 6 |
+| bỏ c1dbp1′ ở đầu lượt | 50,0 | −9,2 (−21,1 đến 2,6) | 1 / 6 |
+
+Không còn thứ nào bỏ đi mà vẫn giải được ít nhất bằng, nên bước tỉa dừng. Harness cuối của v30 trên Terminal-Bench 2: H0 + chương trình đi kèm (chạy ở đầu lượt và cuối lượt) + phần ngữ cảnh c2bcr1. Ba lần đo
+trên phần để riêng (lúc chọn bản chưa tỉa 61,8; hai lần đo bản đã tỉa 61,8 và 59,2) nằm gần nhau; H0 là 43,4 (đo ở đợt chọn, không đo lại trong bước tỉa). Các khoảng tin cậy của từng phần rộng: phần ngữ cảnh ở
+vòng 1 chỉ kém 1,3 điểm khi bỏ, ở vòng 2 kém 7,9 điểm; bỏ hẳn chương trình đi kèm kém 11,8 rồi 5,3 điểm. Test 8 lượt × 33 bài bắt đầu 09:51 UTC.
+
 **Kết quả từng phần, BrowseComp-Plus, hết vòng 2 và bước ghép (2026-12-30 21:00 UTC).** Trên phần để riêng, so với harness đang dùng H0+c1bsr0 (35,6%, các lượt đo ở vòng 1 được dùng lại):
 thêm c2bbr0 (chương trình đi kèm để kiểm tra) 38,1% (+2,5, khoảng tin cậy 95% theo câu −0,6 đến 5,6; hơn 5, kém 1); thêm c2bap0 (chốt đáp án) 33,8% (−1,9, −8,1 đến 3,1; hơn 4, kém 4).
 Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận; c2bbr0 chỉ thiếu 1 lượt trong 160, nhưng luật giữ nguyên. Vòng 2 có quá ít trạng thái để làm sửa nhỏ. Bước ghép: hai phần đã nhận
