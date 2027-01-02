@@ -1,0 +1,512 @@
+== B4 TB2 b4tb2v8i = b4tb2v8 fork at signature stage + final config (MCV/FEC/GUARD/I-23/I-24) Sat Dec 12 10:08:29 UTC 2026
+shared H0 terminal_bench2: train=76 val=20 test=33
+rounds: 2
+  [b4 terminal_bench2] finish tool: 'finish'; H0 runs ended by: finish 76
+[budget] b4[terminal_bench2] round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=757801
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/restart_after_stall: +2 {'help': 4, 'none': 5, 'harm': 1}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/explore_then_verify: +3 {'help': 7, 'harm': 2, 'none': 1}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/track_evidence_state: +8 {'help': 8, 'none': 2}
+  [b4 terminal_bench2] round 1 rehearsal context_mgmt/preserve_key_results: +3 {'help': 3, 'none': 7}
+  [b4 terminal_bench2] round 1 rehearsal verifier/reject_unverified_finish: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 1 rehearsal agent_loop/recover_after_errors: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 1 rehearsal tool_policy/preserve_error_context: +2 {'help': 2, 'none': 8}
+  [b4 terminal_bench2] round 1 rehearsal tool_policy/avoid_stale_retries: +0 {'none': 10}
+  [b4 terminal_bench2] round 1 c1 agent_loop/track_evidence_state: `mode:unvalidated_heuristic_revision` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 11} when=`step >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c1] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger is populated only after executed tool results or verifier rejecti
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Ledger context is shown before step >= 1, including before any tool call -> 
+    [c1] attempt 0: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/tb2mid/runs/b4tb2v8i/terminal_bench2/roots/c1_rev_
+    [c1] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The ledger context replaces the recalled notes instead of supplementing them
+  [b4 terminal_bench2] round 1 c1: cover=1.0 shift={'n': 12, 'before': 1.0, 'after': 1.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 1, 'L': 4, 'n': 12, 'p': 0.9688} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c2 verifier/reject_unverified_finish: `finish_rejects` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 7, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`is_finish and errors_so_far >= 1` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Does not check is_finish and errors_so_far >= 1 as its action condition; it 
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a verification claim and an unresolved error, so it does not reject
+    [c2] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+    [c2] attempt 3: the file must call reg.register("verifier", "c2_reject_unverified_finish", ...)
+    [c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires a verification-claim phrase before examining errors or missing chec
+    [c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires an unresolved error for every rejection, so it does not reject a cl
+    [c2] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+    [c2] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and errors_so_far >= 1` holds at 49 of 887 executed calls, in
+  [b4 terminal_bench2] round 1 c2: cover=0.017 shift={'n': 1, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 1, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c3 agent_loop/recover_after_errors: `stale_streak` down obs={'mean_success': 0.029, 'mean_fail': 0.366, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`errors_so_far >= 2 and calls_since_new >= 1` {'runs': 9, 'n_runs': 76, 'in_failed': 0.195, 'in_success': 0.029}
+    [c3] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [c3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Text-based error detection treats ordinary evidence containing words such as
+    [c3] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The extra recovery_due_at != step check suppresses recovery when the conditi
+  [b4 terminal_bench2] round 1 c3: cover=0.167 shift={'n': 20, 'before': 1.2, 'after': 0.95, 'as_predicted': 3, 'opposite': 0, 'p': 0.125, 'shifted': False} outcome={'W': 2, 'L': 0, 'n': 20, 'p': 0.25} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c3] effects: steps: 24.6 -> 26.65 (higher in 14, lower in 4 of 20 branches); step_frac: 0.246 -> 0.267 (higher in 14, lower in 4 of 20 branches); loop_frac: 0.246 -> 0.267 (higher in 14, lower in 4 of 20 branches); llm_calls: 26.3 -> 27.45 (higher in 14, lower in 4 of 20 branches); n_actions: 23.6 -> 25.7 (higher in 14, lower in 3 of 20 branches); distinct_actions: 23.1 -> 25.4 (higher in 15, lower in 3 of 20 branches); obs_chars: 42532.9 -> 77986.9 (higher in 15, lower in 3 of 20 branches); tokens: 197721.9 -> 325372.2 (higher in 16, lower in 4 of 20 branches); distinct_results: 19.4 -> 22.7 (higher in 14, lower in 4 of 20 branches); max_tool_streak: 23.6 -> 25.7 (higher in 14, lower in 3 of 20 branches)
+    [c3] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The predicted reduction in stale_streak was not observed: its mean moved from 1.2 to 0.95, but the pipeline classifies behaviour as not changed as predicted. Success gains are too small to distinguish from noise, while tokens, steps, and tool-result volume rose substantially. No clear measured benefit justifies the added complexity.', 'claim': {'behaviour': 'stale_streak', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 terminal_bench2] round 1 c4 agent_loop/explore_then_verify: `mode:false_positive_validation` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 5} when=`is_finish and new_so_far >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c4] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The finish gate is based on a phase transition and absence of a verification
+    [c4] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The finish gate adds verification_started, no prior verification action, ref
+    [c4] attempt 2: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c4] attempt 3: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c4] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The finish gate additionally requires verification_started, which depends on
+    [c4] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The finish gate can withhold only two finish attempts, so a run can finish w
+    [c4] attempt 2: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c4] attempt 3: the edit works but is too narrow: it changed 2 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+  [b4 terminal_bench2] round 1 c4: cover=0.033 shift={'n': 2, 'before': 0.0, 'after': 0.5, 'as_predicted': 0, 'opposite': 1, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 2, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1 c5 context_mgmt/preserve_key_results: `n_actions - distinct_actions` down obs={'mean_success': 0.029, 'mean_fail': 0.122, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`step >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c5] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only after history exceeds keep_turns, rather than on every executed to
+    [c5] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only when history groups exceed keep_turns, rather than on every execut
+    [c5] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only after history groups exceed keep_turns, rather than on every execu
+    [c5] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The digest is built from all tool results in history and selects results usi
+    [c5] attempt 2: the edit works but is too narrow: it changed 3 of 60 saved runs, while its precondition `step >= 1` holds at 887 of 887 executed calls, in 76 of 76 saved runs (
+    [c5] attempt 3: the edit works but is too narrow: it changed 3 of 60 saved runs, while its precondition `step >= 1` holds at 887 of 887 executed calls, in 76 of 76 saved runs (
+  [b4 terminal_bench2] round 1 c5: cover=0.05 shift={'n': 3, 'before': 1.667, 'after': 2.0, 'as_predicted': 1, 'opposite': 1, 'p': 0.75, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 3, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 1: [('c1', 'agent_loop', 'INEFFECTIVE'), ('c2', 'verifier', 'INEFFECTIVE'), ('c3', 'agent_loop', 'INCONCLUSIVE'), ('c4', 'agent_loop', 'INEFFECTIVE'), ('c5', 'context_mgmt', 'INEFFECTIVE')] -> no candidate admitted
+[budget] b4[terminal_bench2] round 2 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=757801
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/diagnostic_helper_call: +6 {'none': 4, 'help': 6}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/fresh_context_restart: +5 {'help': 5, 'none': 5}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/search_open_composite: +0 {'none': 10}
+  [b4 terminal_bench2] round 2 rehearsal tool_policy/normalize_call_args: +1 {'none': 6, 'harm': 1, 'help': 3}
+  [b4 terminal_bench2] round 2 rehearsal agent_loop/run_artifact_audit: +5 {'help': 7, 'none': 2, 'harm': 1}
+  [b4 terminal_bench2] round 2 rehearsal tool_policy/offer_shell_check: +6 {'help': 6, 'none': 4}
+  [b4 terminal_bench2] round 2 rehearsal tool_policy/retain_error_tail: +4 {'help': 4, 'none': 6}
+  [b4 terminal_bench2] round 2 c6 agent_loop/diagnostic_helper_call: `check_calls` up obs={'mean_success': 0.0, 'mean_fail': 0.0, 'mixed_tasks': 7, 'agree': 0, 'disagree': 0, 'score': 0.0} when=`is_finish and new_so_far >= 1` {'runs': 76, 'n_runs': 76, 'in_failed': 1.0, 'in_success': 1.0}
+    [c6] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The wrapper returns every LLM response unchanged and never checks finish act
+    [c6] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Acts only when the response contains a finish action and results are recorde
+    [c6] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c6] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+    [c6] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The shown code never adds tool results to state["results"], so the evidence 
+    [c6] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The results list is never populated: _record_result is defined but never cal
+    [c6] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_finish and new_so_far >= 1` holds at 76 of 887 executed calls, in 76
+  [b4 terminal_bench2] round 2 c6: cover=1.0 shift={'n': 32, 'before': 0.0, 'after': 7.281, 'as_predicted': 32, 'opposite': 0, 'p': 0.0, 'shifted': True} outcome={'W': 4, 'L': 0, 'n': 32, 'p': 0.0625} -> SUPPORTED on training runs (behaviour changed as predicted)
+    [c6] effects: steps: 9.719 -> 28.0 (higher in 16, lower in 5 of 32 branches); step_frac: 0.097 -> 0.28 (higher in 16, lower in 5 of 32 branches); loop_frac: 0.097 -> 0.29 (higher in 27, lower in 0 of 32 branches); unexecuted_calls: 0.0 -> 1.0 (higher in 32, lower in 0 of 32 branches); llm_calls: 10.0 -> 53.656 (higher in 32, lower in 0 of 32 branches); n_actions: 8.719 -> 28.0 (higher in 27, lower in 0 of 32 branches); distinct_actions: 8.688 -> 26.781 (higher in 27, lower in 0 of 32 branches); repeat_ratio: 0.001 -> 0.016 (higher in 6, lower in 0 of 32 branches); n_errors: 1.188 -> 1.938 (higher in 8, lower in 0 of 32 branches); obs_chars: 28897.719 -> 587041.0 (higher in 28, lower in 0 of 32 branches); answered: 1.0 -> 0.0 (higher in 0, lower in 32 of 32 branches); answer_hedged: 1.0 -> 0.0 (higher in 0, lower in 32 of 32 branches); tokens: 51531.562 -> 420086.562 (higher in 32, lower in 0 of 32 branches); check_calls: 0.0 -> 7.281 (higher in 32, lower in 0 of 32 branches); distinct_results: 8.531 -> 23.844 (higher in 27, lower in 0 of 32 branches); max_tool_streak: 8.719 -> 28.0 (higher in 27, lower in 0 of 32 branches); stale_streak: 0.156 -> 1.094 (higher in 10, lower in 0 of 32 branches)
+    [c6] review: {'decision': 'adopt', 'benefit': 'success', 'reason': 'The edit produced four higher-graded runs and no lower-graded runs, for a net gain of four checks; the gain is statistically reliable, and three wins were directly caused by the edit rather than run-to-run variation. The substantial increases in tokens, steps, and tool results are acceptable costs for this measured success benefit, which must be confirmed on held-out tasks.', 'votes': {'adopt': 2, 'reject': 1}} -> admitted
+  [b4 terminal_bench2] round 2 c7 tool_policy/offer_shell_check: `n_actions` up obs={'mean_success': 8.943, 'mean_fail': 12.146, 'mixed_tasks': 7, 'agree': 3, 'disagree': 4, 'score': -0.143} when=`errors_so_far >= 1 and is_finish == 0` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c7] attempt 0: generalisation gate: import of 'shlex' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib', 'functools'
+    [c7] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Tool availability depends on bash and whether harness_check already exists, 
+    [c7] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Triggers on an error-like observation regardless of whether an artifact exis
+  [b4 terminal_bench2] round 2 c7: cover=0.646 shift={'n': 32, 'before': 9.719, 'after': 14.75, 'as_predicted': 15, 'opposite': 10, 'p': 0.2122, 'shifted': False} outcome={'W': 4, 'L': 2, 'n': 32, 'p': 0.3438} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c7] effects: stale_streak: 0.156 -> 0.438 (higher in 6, lower in 1 of 32 branches)
+    [c7] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit did not produce a reliable success gain, and it increased stale_streak without a measured benefit in cost or another useful outcome. More actions and repeated stale results add complexity without evidence that they improve the harness.', 'claim': {'behaviour': 'stale_streak', 'direction': 'up'}, 'votes': {'reject': 3}} -> rejected
+  [b4 terminal_bench2] round 2 c8 agent_loop/fresh_context_restart: `stale_streak` down obs={'mean_success': 0.029, 'mean_fail': 0.366, 'mixed_tasks': 7, 'agree': 0, 'disagree': 1, 'score': -1.0} when=`errors_so_far >= 2 and calls_since_new >= 1` {'runs': 9, 'n_runs': 76, 'in_failed': 0.195, 'in_success': 0.029}
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses distinct raw results, rather than the precondition's new-result determi
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Rejected finish attempts increment calls_since_new without checking whether 
+    [c8] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `errors_so_far >= 2 and calls_since_new >= 1` holds at 40 of 887 execute
+    [c8] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger is evaluated only after processing a result, and calls_since_new
+    [c8] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The restart condition is not the stated per-executed-call precondition: reje
+  [b4 terminal_bench2] round 2 c8: cover=0.167 shift={'n': 20, 'before': 1.2, 'after': 1.15, 'as_predicted': 3, 'opposite': 2, 'p': 0.5, 'shifted': False} outcome={'W': 3, 'L': 0, 'n': 20, 'p': 0.125} -> SUPPORTED on training runs (behaviour did NOT change as predicted)
+    [c8] effects: steps: 24.6 -> 20.75 (higher in 13, lower in 5 of 20 branches); step_frac: 0.246 -> 0.208 (higher in 13, lower in 5 of 20 branches); loop_frac: 0.246 -> 0.208 (higher in 13, lower in 5 of 20 branches); llm_calls: 26.3 -> 22.35 (higher in 13, lower in 5 of 20 branches); n_actions: 23.6 -> 19.75 (higher in 13, lower in 5 of 20 branches); distinct_actions: 23.1 -> 19.35 (higher in 13, lower in 5 of 20 branches); obs_chars: 42532.9 -> 112118.5 (higher in 16, lower in 2 of 20 branches); tokens: 197721.9 -> 158665.9 (higher in 13, lower in 6 of 20 branches); distinct_results: 19.4 -> 17.45 (higher in 13, lower in 5 of 20 branches); max_tool_streak: 23.6 -> 19.75 (higher in 13, lower in 5 of 20 branches)
+    [c8] review: {'decision': 'reject', 'benefit': 'efficiency', 'reason': 'The edit reduced mean tokens by about 20% and steps by about 16%, with no measured success losses, so it shows a potentially valuable efficiency benefit. However, the evidence is weak: only 20 branches, with graded gains in 3 and none in success, while the edit increased observation characters substantially; the token reduction should be validated on held-out tasks before adoption.', 'claim': {'behaviour': 'tokens', 'direction': 'down'}, 'votes': {'adopt': 1, 'reject': 1, 'revise': 1}} -> rejected
+  [b4 terminal_bench2] round 2 c9 agent_loop/run_artifact_audit: `n_actions - distinct_actions` up obs={'mean_success': 0.029, 'mean_fail': 0.122, 'mixed_tasks': 7, 'agree': 1, 'disagree': 0, 'score': 1.0} when=`errors_so_far >= 1 and is_finish == 0` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c9] attempt 0: generalisation gate: import from 'pathlib' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib', 'functo
+    [c9] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Audit is available even when errors_so_far is 0 and is_finish is 0, and the 
+    [c9] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The audit is offered only after an error-like observation, not when an artif
+    [c9] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The tool becomes available after an indexed artifact even if no error has oc
+    [c9] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The audit is offered only once per run and is suppressed on the final step, 
+  [b4 terminal_bench2] round 2 c9: cover=0.591 shift={'n': 32, 'before': 0.062, 'after': 0.188, 'as_predicted': 2, 'opposite': 1, 'p': 0.5, 'shifted': False} outcome={'W': 5, 'L': 4, 'n': 32, 'p': 0.5} -> INCONCLUSIVE: behaviour did NOT change as predicted, gain too small to tell from noise
+    [c9] effects: steps: 13.125 -> 18.031 (higher in 20, lower in 8 of 32 branches); step_frac: 0.131 -> 0.18 (higher in 20, lower in 8 of 32 branches); loop_frac: 0.131 -> 0.18 (higher in 20, lower in 8 of 32 branches); llm_calls: 13.438 -> 19.562 (higher in 21, lower in 8 of 32 branches); n_actions: 12.125 -> 17.062 (higher in 20, lower in 8 of 32 branches); distinct_actions: 12.062 -> 16.875 (higher in 20, lower in 8 of 32 branches); distinct_tools: 1.0 -> 1.156 (higher in 5, lower in 0 of 32 branches); obs_chars: 43020.281 -> 1395012.188 (higher in 21, lower in 11 of 32 branches); tokens: 88125.125 -> 172400.5 (higher in 23, lower in 9 of 32 branches); distinct_results: 11.656 -> 16.0 (higher in 20, lower in 8 of 32 branches); max_tool_streak: 12.125 -> 15.75 (higher in 20, lower in 8 of 32 branches)
+    [c9] review: {'decision': 'reject', 'benefit': 'other', 'reason': 'The edit did not produce a reliable success gain, and its measured effects were higher steps, tokens, and tool-result volume rather than a cost reduction. No other measured benefit offsets the added cost and complexity, so there is no clear value to carry forward.', 'claim': {'behaviour': 'steps', 'direction': 'down'}, 'votes': {'reject': 3}} -> rejected
+  [b4 terminal_bench2] round 2 c10 tool_policy/retain_error_tail: `mode:blocked_source_no_fallback` down obs={'mean_success': None, 'mean_fail': None, 'mixed_tasks': 0, 'agree': 0, 'disagree': 0, 'score': 0.0, 'note': 'cluster measure: filed failed runs', 'filed_runs': 7} when=`is_error == 1` {'runs': 49, 'n_runs': 76, 'in_failed': 0.707, 'in_success': 0.571}
+    [c10] attempt 0: validation failed (import / registry / offline toy run):
+variant load failed /home/user/harness-optim/results/tb2mid/runs/b4tb2v8i/terminal_bench2/roots/c10_a0/
+    [c10] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- the code acts when `The current result is a string containing one of the wor
+    [c10] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Only results of at most 500 characters are classified as error-like, and for
+    [c10] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_error == 1` holds at 112 of 887 executed calls, in 49 of 76 saved ru
+    [c10] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires the result to exceed the length limit and matches a fixed set of wo
+    [c10] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Uses a fixed prefix list rather than checking whether the result is a short 
+    [c10] attempt 2: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_error == 1` holds at 112 of 887 executed calls, in 49 of 76 saved ru
+    [c10] attempt 3: the edit works but is too narrow: it changed 1 of 60 saved runs, while its precondition `is_error == 1` holds at 112 of 887 executed calls, in 49 of 76 saved ru
+  [b4 terminal_bench2] round 2 c10: cover=0.017 shift={'n': 1, 'before': 0.0, 'after': 0.0, 'as_predicted': 0, 'opposite': 0, 'p': 1.0, 'shifted': False} outcome={'W': 0, 'L': 0, 'n': 1, 'p': 1.0} -> INEFFECTIVE: the code did not cause the behaviour (after one revision); the hypothesis itself is untested
+  [b4 terminal_bench2] round 2 c6 vs blind equal-steps rule: {'needed': True, 'min_step': 28, 'W': 2, 'L': 3, 'n': 32, 'p': 0.8125, 'cand_steps': 28.0, 'src_steps': 9.7, 'ctrl_steps': 22.7, 'ctrl_W': 4, 'ctrl_L': 1, 'worse': False}
+  [b4 terminal_bench2] round 2: [('c6', 'agent_loop', 'SUPPORTED and MERGED (held-out runs agree) (behaviour changed as predicted)'), ('c7', 'tool_policy', 'INCONCLUSIVE'), ('c8', 'agent_loop', 'SUPPORTED on training runs (behaviour did NOT change as predicted)'), ('c9', 'agent_loop', 'INCONCLUSIVE'), ('c10', 'tool_policy', 'INEFFECTIVE')] -> merged c6 (agent_loop/diagnostic_helper_call): train=0.500 val=0.700 (val over all 2 branches per touched run: 0.625)
+  [b4 terminal_bench2] lessons: 7 kept, 0 dropped (7 pairs, 6 never-solved)
+    [b4tb2v8i_terminal_bench2_c8_rev_a2_bake0] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_c8_rev_a2_bake1] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_c3_a3_bake0] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_c3_a3_bake1] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_bake_c7_on_5dd4d1b4_bake0] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_bake_c7_on_5dd4d1b4_bake1] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_bake_lessons80f560_on_5dd4d1b4_bake0] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_bake_lessons80f560_on_5dd4d1b4_bake1] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_bake_lessons55be47_on_5dd4d1b4_bake0] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_bake_lessons55be47_on_5dd4d1b4_bake1] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_fresh] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_prune_agent_loop0_on_5dd4d1b4_9537d5_bake0] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_prune_agent_loop0_on_5dd4d1b4_9537d5_bake1] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_fresh] resume: 8 cached, 2 to run
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_fresh] schemelike-metacircular-eval                                 ok=False steps=98 tok=1544804 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_fresh] rstan-to-pystan                                              ok=True steps=23 tok=587212 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_prune_agent_loop0_on_5dd4d1b4_9537d5_bake2] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake2_fresh] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_prune_agent_loop0_on_5dd4d1b4_9537d5_bake3] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake3_fresh] resume: 10 cached, 0 to run
+  [b4 terminal_bench2] backfit: {"harness": "c6_rev_a3", "without": [{"piece": "agent_loop:c6_diagnostic_helper_call", "score": 0.5863, "solve": 0.375, "n": 40}], "fresh": {"score": 0.6646, "solve": 0.55, "n": 40}}
+[budget] b4[terminal_bench2] signature round 1 spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=757977
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_sigtrain0] resume: 35 cached, 3 to run
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_sigtrain0] break-filter-js-from-html                                    ok=False steps=2 tok=11682 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_sigtrain0] polyglot-c-py                                                ok=False steps=5 tok=38665 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_sigtrain0] password-recovery                                            ok=False steps=97 tok=1158685 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_sigtrain1] resume: 38 cached, 0 to run
+  [b4 terminal_bench2] signature round 1: {'runs': 76, 'score': 0.4342} {'runs': 152, 'failed': 84, 'commits': 76, 'admitted': 5, 'families': {'step state': 5}, 'current_failed': 43, 'gone': 4}; kept [('step state', 19.488), ('step state', 16.309), ('step state', 5.296)]
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k0_fc201fef] regex-log                                ok=False was=False branched=True at=2/7 tok=14030 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k1_fc201fef] regex-log                                ok=False was=False branched=True at=2/7 tok=26077 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k1_c2240c7c] overfull-hbox                            ok=False was=False branched=True at=5/19 tok=364244 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k0_c2240c7c] overfull-hbox                            ok=True was=False branched=True at=5/19 tok=414973 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k1_d29e3181] cancel-async-tasks                       ok=False was=False branched=True at=2/9 tok=11389 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k0_d29e3181] cancel-async-tasks                       ok=False was=False branched=True at=2/9 tok=16751 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k0_14172828] adaptive-rejection-sampler               ok=False was=False branched=True at=10/38 tok=673422 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k1_6b56a132] overfull-hbox                            ok=False was=False branched=True at=4/14 tok=112422 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k1_876c929c] regex-log                                ok=False was=False branched=True at=2/9 tok=17015 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k0_876c929c] regex-log                                ok=False was=False branched=True at=2/9 tok=96392 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k0_d2955ca6] password-recovery                        ok=True was=False branched=True at=36/145 tok=961118 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k1_d2955ca6] password-recovery                        ok=True was=False branched=True at=36/145 tok=1003642 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k0_6b56a132] overfull-hbox                            ok=True was=False branched=True at=4/14 tok=760769 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k0_fc201fef] regex-log                                ok=False was=False branched=True at=4/7 tok=14000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv0_k1_14172828] adaptive-rejection-sampler               ok=False was=False branched=True at=10/38 tok=387824 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k1_fc201fef] regex-log                                ok=False was=False branched=True at=4/7 tok=14158 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k0_c2240c7c] overfull-hbox                            ok=False was=False branched=True at=10/19 tok=120749 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k0_d29e3181] cancel-async-tasks                       ok=False was=False branched=True at=4/9 tok=11397 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k1_14172828] adaptive-rejection-sampler               ok=False was=False branched=True at=19/38 tok=647103 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k0_6b56a132] overfull-hbox                            ok=False was=False branched=True at=7/14 tok=126695 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k1_d29e3181] cancel-async-tasks                       ok=False was=False branched=True at=4/9 tok=11349 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k0_876c929c] regex-log                                ok=True was=False branched=True at=4/9 tok=108736 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k1_c2240c7c] overfull-hbox                            ok=False was=False branched=True at=10/19 tok=1062381 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k1_6b56a132] overfull-hbox                            ok=False was=False branched=True at=7/14 tok=117380 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k1_876c929c] regex-log                                ok=False was=False branched=True at=4/9 tok=19553 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k0_14172828] adaptive-rejection-sampler               ok=False was=False branched=True at=19/38 tok=554595 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k0_d2955ca6] password-recovery                        ok=False was=False branched=True at=72/145 tok=1190185 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k0_fc201fef] regex-log                                ok=False was=False branched=True at=5/7 tok=25717 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k0_c2240c7c] overfull-hbox                            ok=False was=False branched=True at=14/19 tok=120966 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k0_d29e3181] cancel-async-tasks                       ok=False was=False branched=True at=4/9 tok=11424 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv1_k1_d2955ca6] password-recovery                        ok=True was=False branched=True at=72/145 tok=1281956 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k1_fc201fef] regex-log                                ok=False was=False branched=True at=5/7 tok=14080 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k1_c2240c7c] overfull-hbox                            ok=False was=False branched=True at=14/19 tok=150841 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k0_6b56a132] overfull-hbox                            ok=False was=False branched=True at=10/14 tok=105874 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k0_876c929c] regex-log                                ok=False was=False branched=True at=5/9 tok=26157 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k1_d29e3181] cancel-async-tasks                       ok=False was=False branched=True at=4/9 tok=11384 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k1_6b56a132] overfull-hbox                            ok=False was=False branched=True at=10/14 tok=197051 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k1_876c929c] regex-log                                ok=False was=False branched=True at=5/9 tok=43411 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k1_14172828] adaptive-rejection-sampler               ok=False was=False branched=True at=21/38 tok=1050261 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k0_d2955ca6] password-recovery                        ok=False was=False branched=True at=109/145 tok=1154190 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k0_14172828] adaptive-rejection-sampler               ok=False was=False branched=True at=21/38 tok=1108507 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcv2_k1_d2955ca6] password-recovery                        ok=True was=False branched=True at=109/145 tok=1205664 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcve_k0_d29e3181] cancel-async-tasks                       ok=True was=False branched=True at=1/9 tok=15497 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcve_k1_d29e3181] cancel-async-tasks                       ok=False was=False branched=True at=1/9 tok=17088 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcve_k1_fc201fef] regex-log                                ok=True was=False branched=True at=1/7 tok=50481 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcve_k0_fc201fef] regex-log                                ok=True was=False branched=True at=1/7 tok=65665 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcve_k0_14172828] adaptive-rejection-sampler               ok=False was=False branched=True at=3/38 tok=694774 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_mcve_k1_14172828] adaptive-rejection-sampler               ok=False was=False branched=True at=3/38 tok=925056 err=
+  [b4 terminal_bench2] signature round 1 decisive states: {'runs': 9, 'eligible': 9, 'forks': 60, 'live': 48, 'early': 3, 'cases': 6, 'v_by_point': {'0.08': 0.5, '0.25': 0.286, '0.50': 0.143, '0.75': 0.125}, 'at_frac': [0.14, 0.29, 0.11, 0.26, 0.44, 0.75]}
+    [l1a] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The qualifying reply length activates recovery on every later request, rathe
+    [l1a] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Tests reply_chars from the current row at a request rather than explicitly d
+    [l1b] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The code locates the most recent tool message in the entire message history,
+    [l1b] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The step != self.pending_step guard and pending state limit intervention to 
+    [l1c] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Recovery is activated on every replayed run because on_request sets errors t
+    [l1c] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Recovery is activated based on the cumulative count whenever a request is ma
+    [l1a2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- It activates on a qualifying request rather than specifically before the fir
+    [l1a2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The evidence index is populated only through record_call, which is not shown
+    [l1b2] attempt 0: validation failed (import / registry / offline toy run):
+Traceback (most recent call last):
+  File "<string>", line 16, in <module>
+    assert r.error is None, 
+    [l1b2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Reacts on every qualifying request after the first, not only the first quali
+    [l1b2] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- Requires row.step to equal view.first.step, so it may miss the first qualify
+    [l1c2] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts only unique tool-and-arguments signatures, not every error-like resul
+    [l1c2] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- Counts only errors seen by observe, so it does not act on a finish call when
+    [l1a3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger latches after any long reply, so the assessment can be added on 
+    [l1a3] attempt 1: generalisation gate: import from 'collections.abc' is not allowed (allowed: ['__future__', 'benchmarks.common', 'collections', 'copy', 'dataclasses', 'difflib',
+    [l1a3] attempt 2: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger and pending assignment are absent, so this code does not establi
+    [l1b3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger is latched permanently after any short result and does not check
+    [l1b3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The condition excludes finish calls, despite the precondition including qual
+    [l1d3] attempt 0: a reviewer who read your code and what it did on the replayed runs found defects:
+- Suppresses repeated prompts at the same step value, so later qualifying call
+    [l1d3] attempt 1: a reviewer who read your code and what it did on the replayed runs found defects:
+- The trigger remains true on every later error call, so the message can be ap
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_c2f3d6f3] dna-insert                               ok=False was=False branched=True at=6/15 tok=95934 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_6b56a132] overfull-hbox                            ok=False was=False branched=True at=4/14 tok=126025 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_dd96530b] break-filter-js-from-html                ok=False was=False branched=True at=8/9 tok=36476 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_95948bed] protein-assembly                         ok=False was=False branched=True at=9/19 tok=1262722 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_bfda1b16] path-tracing                             ok=False was=False branched=True at=6/157 tok=1235914 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_d61b3621] filter-js-from-html                      ok=False was=False branched=True at=4/6 tok=13739 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_796b6e0c] raman-fitting                            ok=False was=False branched=True at=4/11 tok=741125 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_3e98f1fd] make-mips-interpreter                    ok=False was=False branched=True at=13/18 tok=146437 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_196ea3d8] gcode-to-text                            ok=False was=False branched=True at=10/17 tok=58771 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_dd96530b] break-filter-js-from-html                ok=False was=False branched=True at=8/9 tok=20437 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_dbc0acb3] git-leak-recovery                        ok=True was=True branched=True at=7/14 tok=21112 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_3f87028b] write-compressor                         ok=False was=False branched=True at=2/123 tok=1021132 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_f25051a6] vulnerable-secret                        ok=True was=True branched=True at=8/13 tok=58494 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_d3c653cc] git-leak-recovery                        ok=True was=True branched=True at=5/8 tok=45283 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_bf8f7feb] sqlite-db-truncate                       ok=True was=True branched=True at=9/14 tok=79569 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_360e772a] dna-assembly                             ok=False was=False branched=True at=2/136 tok=946816 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_dbc0acb3] git-leak-recovery                        ok=True was=True branched=True at=7/14 tok=20943 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_c2073446] gpt2-codegolf                            ok=False was=False branched=True at=3/78 tok=747339 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_ff5e92bf] configure-git-webserver                  ok=True was=True branched=True at=4/9 tok=26300 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_8f475c5f] fix-git                                  ok=True was=True branched=True at=7/12 tok=57275 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_25cd0997] distribution-search                      ok=True was=True branched=True at=2/201 tok=31233 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_aecddfe8] pytorch-model-cli                        ok=True was=True branched=True at=4/11 tok=875664 err=
+    [b4tb2v8i_terminal_bench2_l1a2_a2_k0_15d7c323] adaptive-rejection-sampler               ok=True was=True branched=True at=33/40 tok=690146 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_796b6e0c] raman-fitting                            ok=False was=False branched=True at=4/11 tok=91321 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_k0_5dc39c77] write-compressor                         ok=False was=False branched=True at=9/143 tok=1274142 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_95948bed] protein-assembly                         ok=False was=False branched=True at=9/19 tok=334265 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_6b56a132] overfull-hbox                            ok=False was=False branched=True at=4/14 tok=83951 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_360e772a] dna-assembly                             ok=False was=False branched=True at=2/136 tok=167802 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_c2f3d6f3] dna-insert                               ok=False was=False branched=True at=6/15 tok=131732 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_dd96530b] break-filter-js-from-html                ok=False was=False branched=True at=8/9 tok=20401 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_196ea3d8] gcode-to-text                            ok=False was=False branched=True at=10/17 tok=95447 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_dd96530b] break-filter-js-from-html                ok=False was=False branched=True at=8/9 tok=29608 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_c2073446] gpt2-codegolf                            ok=False was=False branched=True at=3/78 tok=68060 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_aecddfe8] pytorch-model-cli                        ok=True was=True branched=True at=4/11 tok=40831 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_dbc0acb3] git-leak-recovery                        ok=True was=True branched=True at=7/14 tok=24442 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_bfda1b16] path-tracing                             ok=False was=False branched=True at=6/157 tok=2637436 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_d61b3621] filter-js-from-html                      ok=False was=False branched=True at=4/6 tok=13785 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_f25051a6] vulnerable-secret                        ok=True was=True branched=True at=8/13 tok=66473 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_ff5e92bf] configure-git-webserver                  ok=True was=True branched=True at=4/9 tok=32084 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_3e98f1fd] make-mips-interpreter                    ok=False was=False branched=True at=13/18 tok=2246285 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_d3c653cc] git-leak-recovery                        ok=True was=True branched=True at=5/8 tok=27221 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_5dc39c77] write-compressor                         ok=False was=False branched=True at=9/143 tok=1033463 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_dbc0acb3] git-leak-recovery                        ok=True was=True branched=True at=7/14 tok=31428 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_8f475c5f] fix-git                                  ok=True was=True branched=True at=7/12 tok=57748 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_bf8f7feb] sqlite-db-truncate                       ok=True was=True branched=True at=9/14 tok=357694 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_15d7c323] adaptive-rejection-sampler               ok=True was=True branched=True at=33/40 tok=678460 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a_k0_3f87028b] write-compressor                         ok=False was=False branched=True at=2/123 tok=516909 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_c2f3d6f3] dna-insert                               ok=False was=False branched=True at=13/15 tok=136426 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_6c6c9146] torch-pipeline-parallelism               ok=False was=False branched=True at=7/9 tok=59665 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_5779e896] path-tracing-reverse                     ok=False was=False branched=True at=17/28 tok=383867 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_3e98f1fd] make-mips-interpreter                    ok=False was=False branched=True at=13/18 tok=405988 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_3f87028b] write-compressor                         ok=False was=False branched=True at=11/123 tok=896028 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_9e3d73bf] cancel-async-tasks                       ok=True was=True branched=True at=3/5 tok=7042 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a2_k0_25cd0997] distribution-search                      ok=True was=True branched=True at=2/201 tok=1196109 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_5dc39c77] write-compressor                         ok=False was=False branched=True at=9/143 tok=842327 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_d29e3181] cancel-async-tasks                       ok=True was=False branched=True at=1/9 tok=10719 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_c2240c7c] overfull-hbox                            ok=False was=False branched=True at=1/19 tok=895422 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_5e00c612] gpt2-codegolf                            ok=False was=False branched=True at=1/28 tok=28033 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_1b4e070d] password-recovery                        ok=False was=True branched=True at=9/69 tok=1191875 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_bf8f7feb] sqlite-db-truncate                       ok=True was=True branched=True at=9/14 tok=80152 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_67c623f1] make-mips-interpreter                    ok=False was=False branched=True at=13/42 tok=1183675 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_cd80e543] configure-git-webserver                  ok=True was=True branched=True at=4/201 tok=32694 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_721c945c] build-cython-ext                         ok=False was=False branched=True at=1/22 tok=232531 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_94f657f2] path-tracing                             ok=False was=False branched=True at=1/133 tok=3086038 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_dd96530b] break-filter-js-from-html                ok=False was=False branched=True at=1/9 tok=16349 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_178d4a34] raman-fitting                            ok=False was=False branched=True at=1/11 tok=40520 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_cd80e543] configure-git-webserver                  ok=True was=True branched=True at=1/201 tok=42924 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_1db6667e] distribution-search                      ok=False was=True branched=True at=1/23 tok=52872 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_140209e3] gcode-to-text                            ok=False was=False branched=True at=1/146 tok=1285308 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_7d6a8ff8] build-pmars                              ok=True was=True branched=True at=1/16 tok=124089 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_k0_c374dd0a] count-dataset-tokens                     ok=True was=True branched=True at=1/13 tok=73295 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_d29e3181] cancel-async-tasks                       ok=False was=False branched=True at=1/9 tok=12075 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_c2240c7c] overfull-hbox                            ok=False was=False branched=True at=1/19 tok=409065 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_5e00c612] gpt2-codegolf                            ok=False was=False branched=True at=1/28 tok=63143 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_140209e3] gcode-to-text                            ok=False was=False branched=True at=1/146 tok=1349619 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_94f657f2] path-tracing                             ok=False was=False branched=True at=1/133 tok=1246136 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_178d4a34] raman-fitting                            ok=False was=False branched=True at=1/11 tok=51144 err=
+    [b4tb2v8i_terminal_bench2_l1a3_a3_k0_f7ecfde6] compile-compcert                         ok=True was=True branched=True at=3/32 tok=646472 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_dd96530b] break-filter-js-from-html                ok=False was=False branched=True at=1/9 tok=11157 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_721c945c] build-cython-ext                         ok=True was=False branched=True at=1/22 tok=516802 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_cd80e543] configure-git-webserver                  ok=True was=True branched=True at=1/201 tok=26233 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_c2f3d6f3] dna-insert                               ok=False was=False branched=True at=13/15 tok=101742 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_1db6667e] distribution-search                      ok=True was=True branched=True at=1/23 tok=36406 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_5779e896] path-tracing-reverse                     ok=False was=False branched=True at=17/28 tok=263528 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_c374dd0a] count-dataset-tokens                     ok=True was=True branched=True at=1/13 tok=41525 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1d3_k0_7d6a8ff8] build-pmars                              ok=True was=True branched=True at=1/16 tok=123626 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_6c6c9146] torch-pipeline-parallelism               ok=False was=False branched=True at=7/9 tok=85267 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_3f87028b] write-compressor                         ok=False was=False branched=True at=11/123 tok=945706 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_5dc39c77] write-compressor                         ok=False was=False branched=True at=9/143 tok=1123786 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_3e98f1fd] make-mips-interpreter                    ok=False was=False branched=True at=13/18 tok=2058592 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_9e3d73bf] cancel-async-tasks                       ok=True was=True branched=True at=3/5 tok=11437 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_1b4e070d] password-recovery                        ok=True was=True branched=True at=9/69 tok=130579 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_bf8f7feb] sqlite-db-truncate                       ok=True was=True branched=True at=9/14 tok=79940 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_cd80e543] configure-git-webserver                  ok=True was=True branched=True at=4/201 tok=27609 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_67c623f1] make-mips-interpreter                    ok=False was=False branched=True at=13/42 tok=2022863 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_ctl_l1a3_k0_f7ecfde6] compile-compcert                         ok=True was=True branched=True at=3/32 tok=585347 err=
+  [b4 terminal_bench2] signature round 1 screen: {'l1a': {'forks': 12, 'failed': 7, 'solved': 5, 'W': 2, 'L': 0, 'net': 3.5, 'pass': True, 'raw': {'W': 1, 'L': 0}, 'delta': 3.5, 'se': 2.303, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.111, 'solved': 0.0}, 'pairs': {'flagged': 4, 'failed': 3, 'solved': 5}, 'touched': {'flagged': 26, 'failed': 12, 'solved': 26}}, 'l1a2': {'forks': 12, 'failed': 7, 'solved': 5, 'W': 0, 'L': 0, 'net': 0.0, 'pass': False, 'raw': {'W': 0, 'L': 0}, 'delta': 0.0, 'se': 0.0, 'missing': 0, 'mean_diff': {'flagged': 0.0, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 4, 'failed': 3, 'solved': 5}, 'touched': {'flagged': 26, 'failed': 12, 'solved': 26}}, 'l1a3': {'forks': 12, 'failed': 7, 'solved': 5, 'W': 0, 'L': 3, 'net': -7.933, 'pass': False, 'raw': {'W': 0, 'L': 3}, 'delta': -7.933, 'se': 4.486, 'missing': 0, 'mean_diff': {'flagged': -0.167, 'failed': -0.111, 'solved': -0.1}, 'pairs': {'flagged': 4, 'failed': 3, 'solved': 5}, 'touched': {'flagged': 24, 'failed': 12, 'solved': 26}}, 'l1d3': {'forks': 12, 'failed': 8, 'solved': 4, 'W': 2, 'L': 2, 'net': -6.664, 'pass': True, 'raw': {'W': 1, 'L': 1}, 'delta': -6.664, 'se': 7.026, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.009, 'solved': -0.25}, 'pairs': {'flagged': 2, 'failed': 6, 'solved': 4}, 'touched': {'flagged': 6, 'failed': 37, 'solved': 30}}}
+  [b4 terminal_bench2] signature round 1 footprint gate: {'saved_runs': 40, 'l1a': {'touched': 35, 'faithful': 35, 'coverage': 0.875, 'share': 1.0, 'raced': True}, 'l1d3': {'touched': 40, 'faithful': 40, 'coverage': 1.0, 'share': 1.0, 'raced': True}}
+  [b4 terminal_bench2] signature round 1 FEC: {"runs": 40, "judged": [], "z": null, "passed": [], "rows": {"l1a": {"map": {"runs": 40, "forkable": 35, "coverage": 0.875, "touched": 35, "share": 1.0, "terminal": 0, "at_first_call": 0, "median_position": 0.25, "remaining": 25.09}, "cost": {"fec": 75.27, "cap": 60.0}}, "l1d3": {"map": {"runs": 40, "forkable": 40, "coverage": 1.0, "touched": 40, "share": 1.0, "terminal": 0, "at_first_call": 0, "median_position": 0.08, "remaining": 37.0}, "cost": {"fec": 111.0, "cap": 60.0}}}}
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] cobol-modernization                                          ok=False steps=7 tok=53856 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] cobol-modernization                                          ok=True steps=6 tok=44475 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] headless-terminal                                            ok=True steps=4 tok=21816 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] constraints-scheduling                                       ok=True steps=4 tok=38263 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] headless-terminal                                            ok=True steps=4 tok=25986 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] modernize-scientific-stack                                   ok=True steps=2 tok=13722 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] modernize-scientific-stack                                   ok=True steps=3 tok=20920 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] prove-plus-comm                                              ok=True steps=4 tok=13949 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] constraints-scheduling                                       ok=True steps=49 tok=1026088 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] mailman                                                      ok=True steps=60 tok=1105327 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] prove-plus-comm                                              ok=True steps=8 tok=22410 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] rstan-to-pystan                                              ok=True steps=13 tok=190442 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] polyglot-rust-c                                              ok=False steps=99 tok=1141945 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] polyglot-rust-c                                              ok=False steps=98 tok=1094755 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] sam-cell-seg                                                 ok=False steps=8 tok=93974 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] sam-cell-seg                                                 ok=False steps=6 tok=54315 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] mailman                                                      ok=False steps=99 tok=1426811 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] rstan-to-pystan                                              ok=True steps=9 tok=127113 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0] schemelike-metacircular-eval                                 ok=True steps=83 tok=1712767 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_fresh] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake0] schemelike-metacircular-eval                                 ok=False steps=31 tok=555836 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] constraints-scheduling                                       ok=False steps=3 tok=24442 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] cobol-modernization                                          ok=False steps=6 tok=41179 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] headless-terminal                                            ok=True steps=4 tok=19768 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] constraints-scheduling                                       ok=True steps=6 tok=48677 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] headless-terminal                                            ok=False steps=7 tok=34644 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] cobol-modernization                                          ok=True steps=10 tok=80164 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] modernize-scientific-stack                                   ok=True steps=2 tok=13718 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] modernize-scientific-stack                                   ok=True steps=3 tok=21809 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] prove-plus-comm                                              ok=True steps=3 tok=8996 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] prove-plus-comm                                              ok=True steps=4 tok=12998 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] mailman                                                      ok=True steps=43 tok=535413 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] mailman                                                      ok=True steps=66 tok=935363 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] polyglot-rust-c                                              ok=False steps=99 tok=744972 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] sam-cell-seg                                                 ok=False steps=7 tok=56357 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] sam-cell-seg                                                 ok=False steps=7 tok=70524 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] polyglot-rust-c                                              ok=False steps=99 tok=1032775 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] schemelike-metacircular-eval                                 ok=False steps=99 tok=1658195 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] rstan-to-pystan                                              ok=True steps=19 tok=286684 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1] schemelike-metacircular-eval                                 ok=False steps=99 tok=1542211 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_fresh] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_l1a_a2_bake1] rstan-to-pystan                                              ok=False steps=18 tok=282656 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake2_fresh] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] constraints-scheduling                                       ok=True steps=3 tok=28705 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] headless-terminal                                            ok=True steps=4 tok=17171 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] cobol-modernization                                          ok=True steps=15 tok=104896 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] modernize-scientific-stack                                   ok=True steps=3 tok=22154 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] prove-plus-comm                                              ok=True steps=4 tok=13273 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] mailman                                                      ok=True steps=23 tok=243248 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] sam-cell-seg                                                 ok=False steps=4 tok=34790 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] polyglot-rust-c                                              ok=False steps=69 tok=864427 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] schemelike-metacircular-eval                                 ok=False steps=33 tok=536477 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake2] rstan-to-pystan                                              ok=False steps=21 tok=434428 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake3_fresh] resume: 10 cached, 0 to run
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] constraints-scheduling                                       ok=False steps=4 tok=36798 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] headless-terminal                                            ok=False steps=5 tok=27787 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] cobol-modernization                                          ok=True steps=9 tok=64536 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] modernize-scientific-stack                                   ok=True steps=3 tok=18056 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] prove-plus-comm                                              ok=True steps=6 tok=20441 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] polyglot-rust-c                                              ok=False steps=99 tok=1178153 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] mailman                                                      ok=False steps=76 tok=1428707 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] sam-cell-seg                                                 ok=False steps=5 tok=43473 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] rstan-to-pystan                                              ok=False steps=34 tok=731469 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake3] schemelike-metacircular-eval                                 ok=False steps=98 tok=1755416 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] constraints-scheduling                                       ok=True steps=3 tok=27479 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] headless-terminal                                            ok=True steps=4 tok=17118 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] cobol-modernization                                          ok=True steps=7 tok=52999 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] modernize-scientific-stack                                   ok=True steps=3 tok=21452 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] prove-plus-comm                                              ok=True steps=29 tok=246996 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] polyglot-rust-c                                              ok=False steps=99 tok=954798 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] sam-cell-seg                                                 ok=False steps=9 tok=114218 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] mailman                                                      ok=True steps=98 tok=1770247 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] schemelike-metacircular-eval                                 ok=False steps=98 tok=1661500 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake0_confirm_l1d3] rstan-to-pystan                                              ok=True steps=24 tok=420305 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] constraints-scheduling                                       ok=True steps=3 tok=20858 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] cobol-modernization                                          ok=False steps=5 tok=28782 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] headless-terminal                                            ok=True steps=3 tok=12325 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] modernize-scientific-stack                                   ok=True steps=4 tok=26279 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] prove-plus-comm                                              ok=True steps=10 tok=42981 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] mailman                                                      ok=False steps=46 tok=544514 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] sam-cell-seg                                                 ok=False steps=8 tok=71773 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] polyglot-rust-c                                              ok=False steps=99 tok=1027551 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] schemelike-metacircular-eval                                 ok=False steps=98 tok=1740486 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake0_confirm_l1d3] rstan-to-pystan                                              ok=False steps=19 tok=314455 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] constraints-scheduling                                       ok=True steps=3 tok=29566 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] headless-terminal                                            ok=True steps=4 tok=22533 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] cobol-modernization                                          ok=True steps=10 tok=79986 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] modernize-scientific-stack                                   ok=True steps=3 tok=21660 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] prove-plus-comm                                              ok=True steps=6 tok=20464 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] mailman                                                      ok=True steps=24 tok=282824 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] sam-cell-seg                                                 ok=False steps=5 tok=36744 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] schemelike-metacircular-eval                                 ok=True steps=33 tok=486760 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] polyglot-rust-c                                              ok=False steps=99 tok=1255035 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_l1d3_a2_bake1_confirm_l1d3] rstan-to-pystan                                              ok=True steps=24 tok=496539 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] cobol-modernization                                          ok=True steps=6 tok=33391 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] headless-terminal                                            ok=True steps=5 tok=24704 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] constraints-scheduling                                       ok=True steps=8 tok=97727 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] modernize-scientific-stack                                   ok=True steps=3 tok=21779 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] prove-plus-comm                                              ok=True steps=7 tok=24035 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] rstan-to-pystan                                              ok=True steps=13 tok=163640 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] mailman                                                      ok=True steps=74 tok=1278954 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] polyglot-rust-c                                              ok=False steps=98 tok=1058986 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] sam-cell-seg                                                 ok=False steps=6 tok=49082 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_c6_rev_a3_bake1_confirm_l1d3] schemelike-metacircular-eval                                 ok=False steps=99 tok=2000821 $0.00000 err=
+  [b4 terminal_bench2] signature round 1 confirmation of l1d3: {'pass': False, 'winner': {'score': 0.7611, 'solve': 0.75, 'n': 20}, 'ref': {'score': 0.7, 'solve': 0.55, 'n': 20}, 'need': 0.0861, 'rolls': 2}
+  [b4 terminal_bench2] signature round 1: {"round": 1, "harness": "c6_rev_a3", "train": {"runs": 76, "score": 0.4342}, "mined": {"runs": 152, "failed": 84, "commits": 76, "admitted": 5, "families": {"step state": 5}, "current_failed": 43, "gone": 4}, "signatures": [{"family": "step state", "when": "reply_chars >= 273", "code": "", "text": "at some executed call of the run, `reply_chars >= 273` (reply_chars: characters of text the model wrote together with this call)", "stats": {"flagged": 82, "tasks": 31, "fail_flagged": 0.707, "fail_plain": 0.371, "halves": [{"flagged": 43, "fail_flagged": 0.744, "fail_plain": 0.364}, {"flagged": 39, "fail_flagged": 0.667, "fail_plain": 0.378}], "admitted": true, "failed_flagged": 58, "actionable": 1.0, "current_failed_flagged": 28}, "score": 19.488}, {"family": "step state", "when": "result_chars <= 26", "code": "", "text": "at some executed call of the run, `result_chars <= 26` (result_chars: characters of the result this call returned)", "stats": {"flagged": 62, "tasks": 26, "fail_flagged": 0.758, "fail_plain": 0.411, "halves": [{"flagged": 29, "fail_flagged": 0.724, "fail_plain": 0.489}, {"flagged": 33, "fail_flagged": 0.788, "fail_plain": 0.326}], "admitted": true, "failed_flagged": 47, "actionable": 1.0, "current_failed_flagged": 23}, "score": 16.309}, {"family": "step state", "when": "errors_so_far >= 4", "code": "", "text": "at some executed call of the run, `errors_so_far >= 4` (errors_so_far: error-like results of the run so far, this call's included)", "stats": {"flagged"
+  [b4 terminal_bench2] bake-off: {'incumbent': {'score': 0.7802, 'solve': 0.7, 'n': 20}, 'rolls': 2, 'chosen': 'incumbent', 'need': 0.0226, 'standalone': ['c8', 'c3'], 'c8': {'score': 0.6825, 'solve': 0.65, 'n': 20, 'net_on_forks': 3, 'kind': 'edit', 'guard': 'fewer full solves than the incumbent'}, 'c3': {'score': 0.7528, 'solve': 0.7, 'n': 20, 'net_on_forks': 2, 'kind': 'edit'}, 'c7': {'score': 0.7028, 'solve': 0.65, 'n': 20, 'net_on_forks': 2, 'kind': 'edit', 'guard': 'fewer full solves than the incumbent'}, 'lessons': {'score': 0.706, 'solve': 0.6, 'n': 20, 'net_on_forks': None, 'kind': 'lessons', 'guard': 'fewer full solves than the incumbent'}, 'lessons+wf': {'score': 0.7236, 'solve': 0.65, 'n': 20, 'net_on_forks': None, 'kind': 'lessons', 'guard': 'fewer full solves than the incumbent'}, 'need_pre': 0.0142, 'backfit': {'passes': [{'harness': 'c6_rev_a3', 'without': [{'piece': 'agent_loop:c6_diagnostic_helper_call', 'score': 0.5863, 'solve': 0.375, 'n': 40}], 'fresh': {'score': 0.6646, 'solve': 0.55, 'n': 40}}]}, 'sigboost': {'rounds': [{'round': 1, 'harness': 'c6_rev_a3', 'train': {'runs': 76, 'score': 0.4342}, 'mined': {'runs': 152, 'failed': 84, 'commits': 76, 'admitted': 5, 'families': {'step state': 5}, 'current_failed': 43, 'gone': 4}, 'signatures': [{'family': 'step state', 'when': 'reply_chars >= 273', 'code': '', 'text': 'at some executed call of the run, `reply_chars >= 273` (reply_chars: characters of text the model wrote together with this call)', 'stats': {'flagged': 82, 'tasks': 31, 'fail_flagged': 0.707, 'fail_plain': 0.371, 'halves': [{'flagged': 43, 'fail_flagged': 0.744, 'fail_plain': 0.364}, {'flagged': 39, 'fail_flagged': 0.667, 'fail_plain': 0.378}], 'admitted': True, 'failed_flagged': 58, 'actionable': 1.0, 'current_failed_flagged': 28}, 'score': 19.488}, {'family': 'step state', 'when': 'result_chars <= 26', 'code': '', 'text': 'at some executed call of the run, `result_chars <= 26` (result_chars: characters of the result this call returned)', 'stats': {'flagged': 62, 'tasks': 26, 'fail_flagged': 0.758, 'fail_plain': 0.411, 'halves': [{'flagged': 29, 'fail_flagged': 0.724, 'fail_plain': 0.489}, {'flagged': 33, 'fail_flagged': 0.788, 'fail_plain': 0.326}], 'admitted': True, 'failed_flagged': 47, 'actionable': 1.0, 'current_failed_flagged': 23}, 'score': 16.309}, {'family': 'step state', 'when': 'errors_so_far >= 4', 'code': '', 'text': "at some executed call of the run, `errors_so_far >= 4` (errors_so_far: error-like results of the run so far, this call's included)", 'stats': {'flagged': 19, 'tasks': 8, 'fail_flagged': 0.842, 'fail_plain': 0.511, 'halves': [{'flagged': 5, 'fail_flagged': 0.8, 'fail_plain': 0.563}, {'flagged': 14, 'fail_flagged': 0.857, 'fail_plain': 0.452}], 'admitted': True, 'failed_flagged': 16, 'actionable': 1.0, 'current_failed_flagged': 11}, 'score': 5.296}], 'mcv': {'runs': 9, 'eligible': 9, 'forks': 60, 'live': 48, 'early': 3, 'cases': 6, 'v_by_point': {'0.08': 0.5, '0.25': 0.286, '0.50': 0.143, '0.75': 0.125}, 'at_frac': [0.14, 0.29, 0.11, 0.26, 0.44, 0.75]}, 'built': [{'id': 'l1a', 'slot': 'agent_loop', 'kind': 'restart', 'name': 'long_reply_recover', 'touched': 64, 'n': 64, 'family': 'step state', 'guard': True, 'confine': {'target': 35, 'inside': 33, 'early': 2, 'outside': 29, 'precision': 0.516, 'recall': 1.0}}, {'id': 'l1a2', 'slot': 'agent_loop', 'kind': 'context', 'name': 'long_reply_evidence_view', 'touched': 64, 'n': 64, 'family': 'step state', 'guard': True, 'confine': {'target': 35, 'inside': 33, 'early': 2, 'outside': 29, 'precision': 0.516, 'recall': 1.0}}, {'id': 'l1a3', 'slot': 'agent_loop', 'kind': 'helper call', 'name': 'long_reply_evidence_chec', 'touched': 62, 'n': 62, 'family': 'step state', 'guard': True, 'confine': {'target': 33, 'inside': 31, 'early': 2, 'outside': 29, 'precision': 0.5, 'recall': 1.0}}, {'id': 'l1d3', 'slot': 'agent_loop', 'kind': 'control', 'name': 'recover_after_unproducti', 'touched': 73, 'n': 73, 'family': 'decisive', 'guard': True, 'when_cost': {'runs': 40, 'n': 40, 'median_position': 0.0, 'cost': 120.0, 'cap': 60.0, 'per_run': 1.0, 'tries': 3}, 'confine': {'target': 73, 'inside': 73, 'early': 0, 'outside': 0, 'precision': 1.0, 'recall': 1.0}}], 'not_built': [{'id': 'l1b', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 64 saved runs, 24 of them where and after the trigger holds (precision 0.375, needed 0.5)'}, {'id': 'l1c', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 63 saved runs, 5 of them where and after the trigger holds (precision 0.079, needed 0.5)'}, {'id': 'l1d', 'why': 'no measured precondition for the decisive states: `when` = `calls_since_new >= 1` holds between the state and the next resampled point in 1 of 6 decisive states the pipeline measured; it must hold in at least 3. State the situation those states share (the features at each state are shown above).'}, {'id': 'l1b2', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 64 saved runs, 24 of them where and after the trigger holds (precision 0.375, needed 0.5)'}, {'id': 'l1c2', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 62 saved runs, 4 of them where and after the trigger holds (precision 0.065, needed 0.5)'}, {'id': 'l1d2', 'why': 'no measured precondition for the decisive states: `when` = `step <= 2` holds between the state and the next resampled point in 2 of 6 decisive states the pipeline measured; it must hold in at least 3. State the situation those states share (the features at each state are shown above).'}, {'id': 'l1b3', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 64 saved runs, 24 of them where and after the trigger holds (precision 0.375, needed 0.5)'}, {'id': 'l1c3', 'why': 'after its rewrites the edit still acts beyond its trigger: it changed 62 saved runs, 4 of them where and after the trigger holds (precision 0.065, needed 0.5)'}], 'screen': {'l1a': {'forks': 12, 'failed': 7, 'solved': 5, 'W': 2, 'L': 0, 'net': 3.5, 'pass': True, 'raw': {'W': 1, 'L': 0}, 'delta': 3.5, 'se': 2.303, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.111, 'solved': 0.0}, 'pairs': {'flagged': 4, 'failed': 3, 'solved': 5}, 'touched': {'flagged': 26, 'failed': 12, 'solved': 26}}, 'l1a2': {'forks': 12, 'failed': 7, 'solved': 5, 'W': 0, 'L': 0, 'net': 0.0, 'pass': False, 'raw': {'W': 0, 'L': 0}, 'delta': 0.0, 'se': 0.0, 'missing': 0, 'mean_diff': {'flagged': 0.0, 'failed': 0.0, 'solved': 0.0}, 'pairs': {'flagged': 4, 'failed': 3, 'solved': 5}, 'touched': {'flagged': 26, 'failed': 12, 'solved': 26}}, 'l1a3': {'forks': 12, 'failed': 7, 'solved': 5, 'W': 0, 'L': 3, 'net': -7.933, 'pass': False, 'raw': {'W': 0, 'L': 3}, 'delta': -7.933, 'se': 4.486, 'missing': 0, 'mean_diff': {'flagged': -0.167, 'failed': -0.111, 'solved': -0.1}, 'pairs': {'flagged': 4, 'failed': 3, 'solved': 5}, 'touched': {'flagged': 24, 'failed': 12, 'solved': 26}}, 'l1d3': {'forks': 12, 'failed': 8, 'solved': 4, 'W': 2, 'L': 2, 'net': -6.664, 'pass': True, 'raw': {'W': 1, 'L': 1}, 'delta': -6.664, 'se': 7.026, 'missing': 0, 'mean_diff': {'flagged': 0.083, 'failed': 0.009, 'solved': -0.25}, 'pairs': {'flagged': 2, 'failed': 6, 'solved': 4}, 'touched': {'flagged': 6, 'failed': 37, 'solved': 30}}}, 'fp_gate': {'saved_runs': 40, 'l1a': {'touched': 35, 'faithful': 35, 'coverage': 0.875, 'share': 1.0, 'raced': True}, 'l1d3': {'touched': 40, 'faithful': 40, 'coverage': 1.0, 'share': 1.0, 'raced': True}}, 'fec': {'runs': 40, 'judged': [], 'z': None, 'passed': [], 'rows': {'l1a': {'map': {'runs': 40, 'forkable': 35, 'coverage': 0.875, 'touched': 35, 'share': 1.0, 'terminal': 0, 'at_first_call': 0, 'median_position': 0.25, 'remaining': 25.09}, 'cost': {'fec': 75.27, 'cap': 60.0}}, 'l1d3': {'map': {'runs': 40, 'forkable': 40, 'coverage': 1.0, 'touched': 40, 'share': 1.0, 'terminal': 0, 'at_first_call': 0, 'median_position': 0.08, 'remaining': 37.0}, 'cost': {'fec': 111.0, 'cap': 60.0}}}}, 'vs_fresh': {'score': 0.6646, 'solve': 0.55, 'n': 40, 'rolls': 4, 'need': 0.0792}, 'val': [{'id': 'l1a', 'score': 0.6948, 'solve': 0.45, 'n': 20, 'rolls': 2, 'out_at': 2, 'raced_out': 2}, {'id': 'l1d3', 'score': 0.7586, 'solve': 0.575, 'n': 40, 'rolls': 4, 'out_at': None}], 'confirm': {'ids': ['l1d3'], 'pass': False, 'winner': {'score': 0.7611, 'solve': 0.75, 'n': 20}, 'ref': {'score': 0.7, 'solve': 0.55, 'n': 20}, 'need': 0.0861, 'rolls': 2}}]}}
+[budget] b4[terminal_bench2] test spent=$15.921650 of MAX_USD=$50.00 remaining=$34.078350 (68.2%) calls=768929
+    [b4tb2v8i_terminal_bench2_test] bn-fit-modify                                                ok=True steps=10 tok=59474 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] circuit-fibsqrt                                              ok=True steps=39 tok=445842 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] feal-differential-cryptanalysis                              ok=False steps=2 tok=9715 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] feal-linear-cryptanalysis                                    ok=True steps=9 tok=73411 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] code-from-image                                              ok=True steps=57 tok=653405 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] chess-best-move                                              ok=False steps=98 tok=1016873 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] financial-document-processor                                 ok=False steps=13 tok=145178 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] large-scale-text-editing                                     ok=False steps=12 tok=78641 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] make-doom-for-mips                                           ok=False steps=98 tok=1907629 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] multi-source-data-merger                                     ok=True steps=4 tok=19215 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] pypi-server                                                  ok=True steps=5 tok=25368 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] mcmc-sampling-stan                                           ok=True steps=14 tok=92043 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] fix-ocaml-gc                                                 ok=True steps=98 tok=2408109 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] tune-mjcf                                                    ok=True steps=16 tok=106648 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] build-pov-ray                                                ok=False steps=30 tok=621568 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] db-wal-recovery                                              ok=False steps=8 tok=32898 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] extract-elf                                                  ok=False steps=7 tok=86335 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] extract-moves-from-video                                     ok=False steps=12 tok=99723 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] fix-code-vulnerability                                       ok=True steps=12 tok=141060 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] largest-eigenval                                             ok=False steps=6 tok=30041 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] llm-inference-batching-scheduler                             ok=True steps=11 tok=159111 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] log-summary-date-ranges                                      ok=True steps=4 tok=23637 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] caffe-cifar-10                                               ok=True steps=32 tok=552491 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] nginx-request-logging                                        ok=True steps=6 tok=36468 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] model-extraction-relu-logits                                 ok=False steps=7 tok=54686 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] portfolio-optimization                                       ok=True steps=3 tok=27029 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] regex-chess                                                  ok=False steps=12 tok=153039 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] sanitize-git-repo                                            ok=True steps=4 tok=34131 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] sparql-university                                            ok=False steps=6 tok=78789 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] query-optimize                                               ok=False steps=3 tok=25359 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] sqlite-with-gcov                                             ok=True steps=10 tok=57748 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] winning-avg-corewars                                         ok=True steps=25 tok=294957 $0.00000 err=
+    [b4tb2v8i_terminal_bench2_test] train-fasttext                                               ok=False steps=23 tok=282725 $0.00000 err=
+  [b4 terminal_bench2] test_branch: {'base': 0.3636, 'est': 0.3636, 'gain': 0.0, 'n': 33, 'touched': 0, 'task_wins': 0, 'task_losses': 0, 'task_p': 1.0, 'branch': {'W': 0, 'L': 0, 'n': 0, 'p': 1.0, 'Wt': 0, 'Lt': 0}, 'errors': 0, 'tokens': 0, 'k': 0, 'map': {'n': 21, 'unfaithful': 12, 'errors': 0, 'touched': 21, 'coverage': 1.0, 'terminal': 21, 'at_first_call': 0, 'median_position': 1.0, 'touched_failing': 1.0, 'touched_passing': 1.0}}
+DONE terminal_bench2 tag done, test=0.5454545454545454 merged=['c6'] test_branch={'base': 0.3636, 'est': 0.3636, 'gain': 0.0, 'n': 33, 'touched': 0, 'task_wins': 0, 'task_losses': 0, 'task_p': 1.0, 'branch': {'W': 0, 'L': 0, 'n': 0, 'p': 1.0, 'Wt': 0, 'Lt': 0}, 'errors': 0, 'tokens': 0, 'k': 0, 'map': {'n': 21, 'unfaithful': 12, 'errors': 0, 'touched': 21, 'coverage': 1.0, 'terminal': 21, 'at_first_call': 0, 'median_position': 1.0, 'touched_failing': 1.0, 'touched_passing': 1.0}}

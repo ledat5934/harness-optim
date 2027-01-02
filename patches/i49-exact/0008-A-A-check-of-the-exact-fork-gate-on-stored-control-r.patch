@@ -1,0 +1,77 @@
+From 7a2b3a20f33268ed0fc24a7626ba530ad36cf495 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 04:34:25 +0000
+Subject: [PATCH 08/13] A/A check of the exact fork gate on stored control
+ resamples
+
+Each design's own incumbent resamples are tested, with the exact stratified test, against the resamples other
+designs drew at the same calls at other times; also counts calls whose resamples returned identical token counts.
+Prints counts only.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UuqVzwVA5BB6n5KApcoznj
+---
+ scripts/aa_controls.py | 51 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 51 insertions(+)
+ create mode 100644 scripts/aa_controls.py
+
+diff --git a/scripts/aa_controls.py b/scripts/aa_controls.py
+new file mode 100644
+index 0000000..9a4dcd6
+--- /dev/null
++++ b/scripts/aa_controls.py
+@@ -0,0 +1,51 @@
++"""A/A check of the exact fork gate on stored control resamples (round 29; aggregate numbers only).
++
++Each design's own resamples of the incumbent (phase `fec_ctrl`) are treated as a fake edit and tested, with the exact
++stratified test of b4_fec, against the resamples that other designs drew at the same (saved run, agent call), drawn at
++other times. Under no drift over time the one-sided p-values are super-uniform. Also counts calls whose repeated
++resamples returned identical token counts (a response cache on the endpoint would make controls identical).
++Usage: python3 scripts/aa_controls.py RUNS.jsonl [...]  (prints counts only, never task ids)."""
++import json
++import sys
++from collections import defaultdict
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++from baselines import b4_fec as F  # noqa: E402
++
++
++def main(files: list[str]) -> dict:
++    ps, seen, calls, same_tok = [], set(), 0, 0
++    for f in files:
++        g = defaultdict(lambda: defaultdict(list))
++        tok = defaultdict(list)
++        for line in open(f, encoding="utf-8"):
++            try:
++                r = json.loads(line)
++            except Exception:
++                continue
++            if r.get("phase") != "fec_ctrl" or r.get("error") or not r.get("live") or r.get("run_tag") in seen:
++                continue
++            seen.add(r.get("run_tag"))
++            key = (r["fork_of"], r.get("fork_call"))
++            g[key][r.get("cand")].append(int(bool(r.get("success"))))
++            tok[key].append(r.get("tokens"))
++        for v in tok.values():
++            if len(v) >= 2:
++                calls += 1
++                same_tok += len(set(v)) == 1
++        for c in sorted({c for v in g.values() for c in v}, key=str):
++            st = [(sum(v[c]), len(v[c]), sum(x for o, l in v.items() if o != c for x in l),
++                   sum(len(l) for o, l in v.items() if o != c)) for v in g.values() if c in v and len(v) > 1]
++            if len(st) >= 3:
++                ps.append((F.strat_tail(st, upper=True), F.strat_tail(st, upper=False), len(st)))
++    out = {"designs": len(ps), "calls_with_2plus": calls, "calls_identical_tokens": same_tok}
++    for a in (0.05, 0.1, 0.2, 0.5):
++        out[f"upper_p<={a}"] = sum(p[0] <= a for p in ps)
++        out[f"lower_p<={a}"] = sum(p[1] <= a for p in ps)
++    out["median_strata"] = sorted(p[2] for p in ps)[len(ps) // 2] if ps else 0
++    return out
++
++
++if __name__ == "__main__":
++    print(json.dumps(main(sys.argv[1:]), indent=1))
+-- 
+2.43.0
+

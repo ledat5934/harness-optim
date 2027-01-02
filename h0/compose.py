@@ -121,7 +121,13 @@ class LazyHarness:
         self.last: Harness | None = None
 
     def run(self, task: TaskSpec, env, llm, rec) -> LoopOutcome:
-        h = compose(task, self.root, self.composer)
+        root, group = self.root, None
+        from h0 import route as RT
+        if RT.is_router(root):  # I-42b: the task runs under the root its group was given (h0/route.py)
+            root, group = RT.route_of(root, task.instruction)
+        h = compose(task, root, self.composer)
+        if group is not None:
+            h.meta = {**h.meta, "route_group": group, "route": Path(root).name}
         if self.shared_memory is not None:  # cross-episode memory object owned by the caller
             h.memory = self.shared_memory
         self.last = h

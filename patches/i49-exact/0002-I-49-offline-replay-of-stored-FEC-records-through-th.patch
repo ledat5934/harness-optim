@@ -1,0 +1,75 @@
+From 5cc19a2fc3ee11006c3e64c8f07a4e17bed610fc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 19 Dec 2026 00:08:39 +0000
+Subject: [PATCH 02/13] I-49: offline replay of stored FEC records through the
+ exact test and the z-test
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UuqVzwVA5BB6n5KApcoznj
+---
+ scripts/i49_replay.py | 53 +++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 53 insertions(+)
+ create mode 100644 scripts/i49_replay.py
+
+diff --git a/scripts/i49_replay.py b/scripts/i49_replay.py
+new file mode 100644
+index 0000000..44c8ce4
+--- /dev/null
++++ b/scripts/i49_replay.py
+@@ -0,0 +1,53 @@
++"""Offline: what the I-49 exact test would have decided on stored FEC records, next to the z-test (success outcomes,
++kind=resample with pooled controls, untouched runs 0, n = saved runs seen in the file). Counts only."""
++import collections, glob, json, math, sys
++from statistics import NormalDist
++sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
++import baselines.b4_fec as F
++ROOT = str(__import__("pathlib").Path(__file__).resolve().parents[1] / "results")
++out = {}
++for bench in ("appworld", "terminal_bench", "browsecomp_plus"):
++    files = [f for f in glob.glob(f"{ROOT}/**/b4*_{bench}*.jsonl", recursive=True) if "medium_ag2" not in f]
++    tally = collections.Counter()
++    seen_edits = set()
++    for f in files:
++        saved, ctrl, forks, seen = {}, collections.defaultdict(list), collections.defaultdict(lambda: collections.defaultdict(list)), set()
++        call = {}
++        for line in open(f):
++            try: r = json.loads(line)
++            except Exception: continue
++            if r.get("phase") not in ("fec", "fec_ctrl") or r.get("error") or r.get("unfaithful") or not r.get("fork_of"): continue
++            tp = r.get("trajectory_path")
++            if tp in seen: continue
++            seen.add(tp)
++            saved[r["fork_of"]] = int(bool(r.get("src_success")))
++            key = (r["fork_of"], r.get("fork_call"))
++            if r["phase"] == "fec_ctrl": ctrl[key].append(int(bool(r["success"])))
++            else:
++                forks[(r.get("round"), r.get("cand"))][key].append(int(bool(r["success"])))
++        by_round = collections.defaultdict(list)
++        for (rnd, cand) in forks: by_round[rnd].append(cand)
++        n = len(saved)
++        for rnd, cands in by_round.items():
++            m = len(cands)
++            pz, pe, holm_in = {}, {}, {}
++            for c in cands:
++                st = forks[(rnd, c)]
++                sig = json.dumps(sorted((k[0], k[1], tuple(v)) for k, v in st.items()), default=str)
++                dup = sig in seen_edits
++                seen_edits.add(sig)
++                v = [sum(fs) / len(fs) - (sum(ctrl[k]) / len(ctrl[k]) if ctrl.get(k) else saved[k[0]]) for k, fs in st.items()]
++                nn = max(n, len(v)); mu = sum(v) / nn
++                var = (sum((x - mu) ** 2 for x in v) + (nn - len(v)) * mu ** 2) / (nn - 1) if nn > 1 else 0
++                z = NormalDist().inv_cdf(1 - 0.1 / m)
++                pz[c] = (mu - z * math.sqrt(var / nn) > 1e-9, dup)
++                strata = [(sum(fs), len(fs), saved[k[0]] + sum(ctrl.get(k, [])), 1 + len(ctrl.get(k, []))) for k, fs in st.items()]
++                won = [(sum(fs), len(fs), sum(ctrl[k]), len(ctrl[k])) for k, fs in st.items() if saved[k[0]] and ctrl.get(k)]
++                pe[c] = {"est": {"delta": mu}, "p_gain": F.strat_tail(strata), "p_harm": F.strat_tail(won, upper=False) if won else None}
++            got = F.select_exact(pe, 0.1, 0.1)
++            for c in cands:
++                if pz[c][1]: tally["duplicate (same forks in another file)"] += 1; continue
++                tally["edits"] += 1
++                tally[f"z={'acc' if pz[c][0] else 'rej'} exact={'acc' if c in got['passed'] else ('veto' if c in got['vetoed'] else 'rej')}"] += 1
++    out[bench] = dict(tally)
++print(json.dumps(out, indent=1))
+-- 
+2.43.0
+

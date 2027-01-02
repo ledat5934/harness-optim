@@ -105,7 +105,7 @@ class AnseriniBM25:
         if not jars:
             raise FileNotFoundError("anserini fatjar not found (pip install --no-deps pyserini)")
         if not jnius_config.vm_running:
-            jnius_config.add_options("-Xmx1g", "--add-modules=jdk.incubator.vector")
+            jnius_config.add_options("-Xmx" + os.environ.get("BCP_JVM_HEAP", "1g"), "--add-modules=jdk.incubator.vector")
             jnius_config.set_classpath(jars[0])
         from jnius import autoclass
         self._s = autoclass("io.anserini.search.SimpleSearcher")(index_dir)
@@ -154,6 +154,12 @@ def list_tasks(split: str = "dev") -> list[str]:
     ids = [r["query_id"] for r in _subset()]
     return {"dev": ids[:N_DEV], "test": ids[N_DEV:], "dev80": ids[:N_DEV_MEDIUM], "heldout": ids[N_DEV_MEDIUM:],
             "subset": ids}[split]
+
+
+def references(ids: list[str]) -> dict[str, str]:
+    """Reference answers, for the pipeline's training-run analysis only (baselines/b4_milestone.py checks the ids)."""
+    want = set(ids)
+    return {r["query_id"]: r["answer"] for r in _subset() if r["query_id"] in want}
 
 
 class BCPEnv:
