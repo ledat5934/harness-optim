@@ -3035,6 +3035,22 @@ của nhân còn cho thấy 3 lần cả máy hết bộ nhớ, mỗi lần dừ
 có thể làm vài lượt của bài đó khó hơn bình thường; nó không phụ thuộc phiên bản đang đo, và không sửa lại được cho các lượt đã xong. Từ bây giờ,
 khi chỉ còn bài này thì chạy từng lượt một. Cài đặt của các lượt chạy không đổi.
 
+**Bước tỉa trên Terminal-Bench 2, vòng 1 xong (03:42 UTC 2/1/2027).** 456 lượt mới trên phần để riêng (19 bài × 4 lượt cho mỗi phiên bản; đây không phải test). Chênh lệch tính so với bản
+thắng đo lại trong cùng đợt này, khoảng tin cậy 95% lấy mẫu lại theo bài.
+
+| phiên bản | giải được | so với bản thắng | bài hơn / kém |
+|---|---|---|---|
+| H0+c1dbp1+c2bcr1 (bản thắng, đo lại) | 60,5 | | |
+| bỏ c1dbp1 ở thời điểm sau mỗi kết quả | 61,8 | +1,3 (−5,3 đến 9,2) | 2 / 2 |
+| bỏ c2bcr1 (phần ngữ cảnh) | 59,2 | −1,3 (−9,2 đến 6,6) | 3 / 3 |
+| bỏ c1dbp1 ở cuối lượt | 51,3 | −9,2 (−15,8 đến −2,6) | 0 / 6 |
+| bỏ hẳn c1dbp1 (chương trình đi kèm) | 48,7 | −11,8 (−21,1 đến −3,9) | 1 / 8 |
+| bỏ c1dbp1 ở đầu lượt | 44,7 | −15,8 (−28,9 đến −3,9) | 1 / 7 |
+
+Bản thắng đo lại bằng lượt mới được 60,5%, gần như lần chọn (61,8%), nên số lúc chọn không phải do may mắn nhiều. Theo luật đã có sẵn (bỏ thứ mà thiếu nó vẫn giải được ít nhất bằng), pipeline bỏ thời điểm "sau mỗi
+kết quả" của chương trình đi kèm. Hai thời điểm đầu lượt và cuối lượt là phần đem lại mức tăng. Phần ngữ cảnh c2bcr1 ở lần này hầu như không thêm gì (1,3 điểm, không phân biệt được với 0), nhưng chưa chạm luật bỏ nên
+còn giữ. Vòng 2 đang chạy: bản mới và bốn bản bớt tiếp một thứ, 380 lượt.
+
 **Kết quả từng phần, BrowseComp-Plus, hết vòng 2 và bước ghép (2026-12-30 21:00 UTC).** Trên phần để riêng, so với harness đang dùng H0+c1bsr0 (35,6%, các lượt đo ở vòng 1 được dùng lại):
 thêm c2bbr0 (chương trình đi kèm để kiểm tra) 38,1% (+2,5, khoảng tin cậy 95% theo câu −0,6 đến 5,6; hơn 5, kém 1); thêm c2bap0 (chốt đáp án) 33,8% (−1,9, −8,1 đến 3,1; hơn 4, kém 4).
 Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận; c2bbr0 chỉ thiếu 1 lượt trong 160, nhưng luật giữ nguyên. Vòng 2 có quá ít trạng thái để làm sửa nhỏ. Bước ghép: hai phần đã nhận
