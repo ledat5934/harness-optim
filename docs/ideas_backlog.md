@@ -3028,6 +3028,13 @@ danh sách lỗi phải chạy lại (`LOST` trong `scripts/i83_run.py`) thiếu
 thì là 53,3% và 45,3%), c2btp0 một lượt trên phần để tìm (10/48). Dù cả ba đều giải được thì các quyết định vẫn như cũ, nên giữ nguyên bảng. Tiến trình được khởi động lại lúc bước tỉa mới có 10 lượt; các lượt đó không có
 lỗi này và được giữ. Từ đây bước tỉa, test v30 và v31 đều chạy lại loại lượt này. I-108 có 7 dòng như vậy ở phần tìm, 0 ở test.
 
+**Ghi vận hành, bước tỉa trên Terminal-Bench 2 (02:15 UTC 2/1/2027).** Một bài của phần để riêng tốn tới khoảng 7 GB đĩa và 8 GB bộ nhớ mỗi
+lượt. Khi hai lượt của bài này chạy cùng lúc, máy (16 GB bộ nhớ) không chứa nổi: bộ canh đĩa dừng container lớn nhất, lượt đó được ghi là lỗi
+máy và chạy lại. Đến lúc này có 28 lượt bị dừng như vậy, tất cả thuộc đúng bài đó, và 19/24 lượt của nó đã trọn vẹn. Từ 20:12 UTC 1/1 nhật ký
+của nhân còn cho thấy 3 lần cả máy hết bộ nhớ, mỗi lần dừng một tiến trình nằm trong container (container vẫn còn, lượt vẫn được chấm). Việc này
+có thể làm vài lượt của bài đó khó hơn bình thường; nó không phụ thuộc phiên bản đang đo, và không sửa lại được cho các lượt đã xong. Từ bây giờ,
+khi chỉ còn bài này thì chạy từng lượt một. Cài đặt của các lượt chạy không đổi.
+
 **Kết quả từng phần, BrowseComp-Plus, hết vòng 2 và bước ghép (2026-12-30 21:00 UTC).** Trên phần để riêng, so với harness đang dùng H0+c1bsr0 (35,6%, các lượt đo ở vòng 1 được dùng lại):
 thêm c2bbr0 (chương trình đi kèm để kiểm tra) 38,1% (+2,5, khoảng tin cậy 95% theo câu −0,6 đến 5,6; hơn 5, kém 1); thêm c2bap0 (chốt đáp án) 33,8% (−1,9, −8,1 đến 3,1; hơn 4, kém 4).
 Không bản nào đạt ngưỡng 3 điểm đã đăng ký nên không nhận; c2bbr0 chỉ thiếu 1 lượt trong 160, nhưng luật giữ nguyên. Vòng 2 có quá ít trạng thái để làm sửa nhỏ. Bước ghép: hai phần đã nhận
